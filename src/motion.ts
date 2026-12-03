@@ -173,6 +173,9 @@ export function useTilt(maxDegrees = 6) {
             "--lp-ry",
             `${(x * maxDegrees).toFixed(2)}deg`,
           );
+          // Unitless -1..1 for highlights that follow the pointer
+          element.style.setProperty("--lp-tx", x.toFixed(3));
+          element.style.setProperty("--lp-ty", y.toFixed(3));
         });
       };
       const move = (event: PointerEvent) => {

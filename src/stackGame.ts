@@ -188,7 +188,7 @@ export function createStackGame(
   const tones = [0, 1, 2, 3, 4].map((i) => token(`--stack-${i}`, "#ffbe23"));
   const ink = token("--tb-ink", "#141414");
   const white = token("--tb-white", "#ffffff");
-  const blue = token("--tb-blue", "#405ada");
+  const blue = token("--tb-blue", "#0a3a9e");
   const yellow = token("--tb-yellow", "#ffbe23");
   const font = token("--tb-display", "sans-serif");
   // Lit top, a shaded left face and a darker right face per colour.

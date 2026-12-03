@@ -1,0 +1,162 @@
+/* Leonard's business card (src/BusinessCard.tsx), shared by the homepage
+   contact section and /card/. The face sizes everything in container units,
+   so the same card reads the same at 320px and at 560px. Only --tb-* tokens,
+   plus the brand amber for the star. */
+.bc {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  transform: perspective(1100px) rotateX(var(--lp-rx, 0deg))
+    rotateY(var(--lp-ry, 0deg));
+  transition: transform 0.6s var(--tb-ease-quint);
+}
+.bc-face {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  aspect-ratio: 1.66;
+  padding: 6cqw 6.6cqw 5.6cqw;
+  overflow: clip;
+  border-radius: 4.2cqw;
+  color: var(--tb-white);
+  background:
+    radial-gradient(
+      120% 90% at 92% -10%,
+      rgb(46 139 255 / 0.42),
+      transparent 58%
+    ),
+    radial-gradient(70% 70% at -10% 110%, rgb(125 184 255 / 0.16), transparent),
+    linear-gradient(150deg, #0c2a7a 0%, var(--tb-navy) 58%, #050f2c 100%);
+  box-shadow:
+    0 2px 6px rgb(8 22 61 / 0.18),
+    0 44px 80px -40px rgb(8 22 61 / 0.6);
+}
+/* The site's halftone, faint, and a hairline just inside the edge */
+.bc-face::before,
+.bc-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.bc-face::before {
+  background: radial-gradient(rgb(255 255 255 / 0.08) 0.5px, transparent 1px)
+    0 0 / 2.6cqw 2.6cqw;
+  mask-image: linear-gradient(115deg, transparent 35%, #000 100%);
+}
+.bc-face::after {
+  z-index: 2;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+}
+/* A soft highlight that follows the tilt (--lp-tx/--lp-ty from useTilt) */
+.bc-sheen {
+  position: absolute;
+  inset: -40%;
+  z-index: 1;
+  background: radial-gradient(
+    circle at calc(50% + var(--lp-tx, 0) * 22%)
+      calc(50% + var(--lp-ty, 0) * 22%),
+    rgb(255 255 255 / 0.16),
+    transparent 34%
+  );
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  pointer-events: none;
+}
+.bc:hover .bc-sheen {
+  opacity: 1;
+}
+.bc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4cqw;
+}
+.bc-logo {
+  display: block;
+  width: auto;
+  height: 8cqw;
+}
+.bc-site {
+  font: 700 2.1cqw var(--tb-mono);
+  letter-spacing: 0.18em;
+  color: rgb(255 255 255 / 0.55);
+}
+.bc-main {
+  display: flex;
+  align-items: center;
+  gap: 5cqw;
+  align-self: center;
+}
+.bc-photo img {
+  display: block;
+  width: 21cqw;
+  height: 21cqw;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  box-shadow:
+    0 0 0 0.6cqw rgb(255 255 255 / 0.9),
+    0 2cqw 4cqw -1cqw rgb(0 0 0 / 0.45);
+}
+.bc-who p {
+  margin: 0;
+  line-height: 1.3;
+}
+.bc-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 2.4cqw;
+  font-size: 7cqw;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.bc-name span {
+  font-size: 3.1cqw;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: rgb(255 255 255 / 0.72);
+}
+.bc-title {
+  margin-top: 1.6cqw !important;
+  font-size: 3.1cqw;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.bc-company {
+  margin-top: 0.6cqw !important;
+  font-size: 3cqw;
+  color: rgb(255 255 255 / 0.72);
+}
+.bc-tagline {
+  display: flex;
+  align-items: center;
+  gap: 1.8cqw;
+  margin: 0;
+  padding-top: 3.2cqw;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+  font-size: 3.3cqw;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  color: var(--tb-sky);
+}
+.bc-tagline svg {
+  width: 3.6cqw;
+  height: 3.6cqw;
+  flex: 0 0 auto;
+  fill: var(--tb-brand-amber);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bc {
+    transform: none;
+    transition: none;
+  }
+  .bc-sheen {
+    display: none;
+  }
+}

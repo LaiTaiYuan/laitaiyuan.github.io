@@ -1,19 +1,27 @@
 import { renderToString } from "react-dom/server";
+import Card from "./Card";
 import Home from "./Home";
 import LastMile from "./LastMile";
 import Toolbox from "./Toolbox";
 import { mileRests, mileSongs, mileSubtitle } from "./data/lastMile";
-import { profile, publicEvidence, tracks } from "./data/profile";
+import {
+  businessCard,
+  profile,
+  publicEvidence,
+  tracks,
+} from "./data/profile";
 
-type Page = "home" | "tools" | "lastMile";
+type Page = "home" | "tools" | "lastMile" | "card";
+
+const pages = { home: Home, tools: Toolbox, lastMile: LastMile, card: Card };
 
 export function render(page: Page) {
-  return renderToString(
-    page === "home" ? <Home /> : page === "tools" ? <Toolbox /> : <LastMile />,
-  );
+  const Page = pages[page];
+  return renderToString(<Page />);
 }
 
 const mileUrl = `${profile.url}last-mile/`;
+const cardUrl = businessCard.pageUrl;
 
 export function structuredData(page: Page) {
   const personId = `${profile.url}#person`;
@@ -37,8 +45,12 @@ export function structuredData(page: Page) {
     mainEntityOfPage: { "@id": `${profile.url}#profile` },
     image: `${profile.url}images/leonard-it-matters-2025.jpg`,
     description: profile.description,
-    jobTitle: profile.jobTitle,
-    hasOccupation: { "@type": "Occupation", name: profile.jobTitle },
+    // His role at work (from his e-card) and his craft
+    jobTitle: [businessCard.title, profile.jobTitle],
+    hasOccupation: [
+      { "@type": "Occupation", name: businessCard.title },
+      { "@type": "Occupation", name: profile.jobTitle },
+    ],
     nationality: { "@type": "Country", name: "台灣" },
     address: { "@type": "PostalAddress", addressCountry: "TW" },
     knowsLanguage: ["zh-Hant", "en"],
@@ -55,7 +67,9 @@ export function structuredData(page: Page) {
     alumniOf: { "@type": "CollegeOrUniversity", name: "輔仁大學" },
     worksFor: {
       "@type": "Organization",
-      name: "eGroupAI",
+      name: businessCard.company,
+      legalName: businessCard.companyLegal,
+      alternateName: businessCard.companyZh,
       url: profile.links.company,
     },
     sameAs: [
@@ -150,7 +164,22 @@ export function structuredData(page: Page) {
             ],
             isPartOf: { "@id": `${profile.url}#website` },
           }
-        : page === "lastMile"
+        : page === "card"
+          ? {
+              "@type": "ContactPage",
+              "@id": `${cardUrl}#page`,
+              url: cardUrl,
+              name: `${profile.chineseName} ${profile.name}｜電子名片`,
+              description: `${profile.chineseName}的電子名片：${businessCard.company} ${businessCard.companyZh} ${businessCard.title}。${businessCard.tagline}。`,
+              inLanguage: "zh-Hant",
+              primaryImageOfPage: `${profile.url}images/leonard-card-portrait.jpg`,
+              about: { "@id": personId },
+              mainEntity: { "@id": personId },
+              isPartOf: { "@id": `${profile.url}#website` },
+              breadcrumb: { "@id": `${cardUrl}#breadcrumb` },
+              relatedLink: [businessCard.url, profile.links.linkedin],
+            }
+          : page === "lastMile"
           ? {
               "@type": "WebPage",
               "@id": `${mileUrl}#page`,
@@ -192,6 +221,28 @@ export function structuredData(page: Page) {
                   position: 2,
                   name: "我的人生最後一哩路",
                   item: mileUrl,
+                },
+              ],
+            },
+          ]
+        : []),
+      ...(page === "card"
+        ? [
+            {
+              "@type": "BreadcrumbList",
+              "@id": `${cardUrl}#breadcrumb`,
+              itemListElement: [
+                {
+                  "@type": "ListItem",
+                  position: 1,
+                  name: `${profile.chineseName} ${profile.name}`,
+                  item: profile.url,
+                },
+                {
+                  "@type": "ListItem",
+                  position: 2,
+                  name: "電子名片",
+                  item: cardUrl,
                 },
               ],
             },

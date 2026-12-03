@@ -216,7 +216,7 @@ function readTokens(element: HTMLElement) {
     white: raw("--tb-white", "#ffffff"),
     green: raw("--tb-green", "#72b948"),
     coral: raw("--tb-coral", "#ff8b44"),
-    blue: raw("--tb-blue", "#405ada"),
+    blue: raw("--tb-blue", "#0a3a9e"),
     sky: raw("--tb-sky", "#8bc8f4"),
     yellow: raw("--tb-yellow", "#ffbe23"),
     yellowLight: raw("--tb-yellow-light", "#fff5d6"),

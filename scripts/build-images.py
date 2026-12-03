@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TARGETS = [
     ("public/images/leonard-it-matters-2025.jpg", "public/images/leonard-it-matters-2025", (800, 1200, 1600), 80, 58),
     ("public/tools/maker-street.png", "public/tools/maker-street", (1086, 2172), 84, 62),
+    ("public/images/leonard-card-portrait.jpg", "public/images/leonard-card-portrait", (240, 480), 82, 60),
 ]
 
 

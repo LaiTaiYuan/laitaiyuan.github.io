@@ -114,7 +114,7 @@ export function createStoryDots(
     styles.getPropertyValue(name).trim() || fallback;
   const tones = glyphs.map((_, i) => token(`--dot-${i}`, "#ffbe23"));
   const spark = token("--dot-spark", "#ffffff");
-  const shadow = token("--dot-shadow", "#405ada");
+  const shadow = token("--dot-shadow", "#0a3a9e");
   const dust = token("--dot-dust", "#8bc8f4");
 
   // Particle state in flat arrays: position, velocity, target, radius, a

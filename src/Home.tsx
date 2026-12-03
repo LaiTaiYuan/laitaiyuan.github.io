@@ -4,7 +4,7 @@ import { track } from "./analytics";
 import lion from "./data/lionScene.json";
 import { mileRests, mileSongs, mileStops, mileSubtitle } from "./data/lastMile";
 import { lionMotto } from "./data/lionQuips";
-import { profile, tracks } from "./data/profile";
+import { businessCard, profile, tracks } from "./data/profile";
 import { useLionHead } from "./lionHead";
 import { MileGlyph } from "./MileGlyph";
 import {
@@ -22,6 +22,8 @@ import type { Daypart } from "./motion";
 import { useStoryDots } from "./storyDots";
 import { useStackGame } from "./stackGame";
 import { BrandLogo, BrandStorySection } from "./BrandMark";
+import { BusinessCard } from "./BusinessCard";
+import { CardIcon } from "./CardIcon";
 import { IslandsSection } from "./Islands";
 
 const base = import.meta.env.BASE_URL;
@@ -720,6 +722,15 @@ export default function Home() {
             <a className="lp-nav-tools" href={`${base}tools/`}>
               工具小舖 <Arrow />
             </a>
+            <a
+              className="lp-nav-card"
+              href={`${base}card/`}
+              data-track="card/open-header"
+              data-track-title="頁首：交換名片"
+            >
+              <CardIcon />
+              交換名片
+            </a>
           </nav>
         </div>
       </header>
@@ -738,7 +749,7 @@ export default function Home() {
                   <span /> SOFTWARE × AI × MUSIC
                 </p>
                 <h1 id="hero-title">
-                  Leonard Lai<span>賴泰元</span>
+                  賴泰元<span>Leonard Lai</span>
                 </h1>
                 <p className="lp-hero-statement">
                   <span className="lp-line">
@@ -749,16 +760,29 @@ export default function Home() {
                   </span>
                 </p>
                 <p className="lp-hero-intro">
-                  我是賴泰元 Leonard，一名軟體工程師，也是一個喜歡故事的人。
-                  <br className="lp-desktop-break" />
-                  用技術與音樂，把聽見的需要，變成能一起完成的作品。
+                  我是賴泰元 Leonard，在 eGroupAI 陪企業把 AI
+                  用進日常流程；也寫程式、寫歌，把聽見的需要，變成能一起完成的作品。
+                </p>
+                <p className="lp-hero-role">
+                  <span>
+                    <strong>{businessCard.title}</strong>
+                  </span>
+                  <span>
+                    {businessCard.company} {businessCard.companyZh}
+                  </span>
                 </p>
                 <div className="lp-actions">
                   <a href="#story" className="lp-button" data-magnet="">
                     看看故事與作品 <Arrow down />
                   </a>
-                  <a href="#contact" className="lp-hero-link">
-                    分享你的故事 <Arrow down />
+                  <a
+                    href={`${base}card/`}
+                    className="lp-button lp-button-ghost"
+                    data-track="card/open-hero"
+                    data-track-title="主視覺：交換名片"
+                  >
+                    <CardIcon />
+                    交換名片
                   </a>
                 </div>
               </div>
@@ -1412,46 +1436,66 @@ export default function Home() {
           id="contact"
           aria-labelledby="contact-title"
         >
-          <div className="lp-container">
-            <div data-reveal="blur">
-              <p className="lp-eyebrow">EVERY STORY STARTS WITH A HELLO</p>
-              <h2 id="contact-title">
-                你的故事，
-                <br />
-                我也想聽。
-              </h2>
-            </div>
-            <div data-reveal="">
-              <p>
-                一段正在經歷的日常、一個想解決的問題，
-                <br />
-                或還在醞釀的點子，都歡迎和我分享。
-                <br />
-                不必先有完整的計畫，從一個故事開始就好。
+          <div className="lp-container lp-contact-grid">
+            <div className="lp-contact-copy">
+              <div data-reveal="blur">
+                <p className="lp-eyebrow">EVERY STORY STARTS WITH A HELLO</p>
+                <h2 id="contact-title">
+                  你的故事，
+                  <br />
+                  我也想聽。
+                </h2>
+              </div>
+              <p data-reveal="">
+                一段正在經歷的日常、一個想解決的問題，或還在醞釀的點子，都歡迎和我分享。不必先有完整的計畫，從一個故事開始就好。
               </p>
-              <a
-                href={links.linkedin}
-                className="lp-button lp-button-plane"
-                target="_blank"
-                rel="noopener noreferrer"
-                data-magnet=""
-              >
-                在 LinkedIn 分享故事
-                <span className="lp-plane-slot" aria-hidden="true">
-                  <Arrow />
-                  <svg className="lp-plane" viewBox="0 0 24 24" fill="none">
-                    <path
-                      d="M3 11.5 21 3l-5 18-4.5-7.5L3 11.5Zm8.5 2L21 3"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinejoin="round"
-                      fill="var(--tb-white)"
-                    />
-                  </svg>
-                </span>
-                <span className="toolbox-sr-only">（另開分頁）</span>
-              </a>
+              <div className="lp-actions" data-reveal="">
+                <a
+                  href={`${base}card/`}
+                  className="lp-button"
+                  data-magnet=""
+                  data-track="card/open-contact"
+                  data-track-title="聯繫：交換名片"
+                >
+                  <CardIcon />
+                  交換名片
+                </a>
+                <a
+                  href={links.linkedin}
+                  className="lp-button lp-button-ghost lp-button-plane"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  在 LinkedIn 分享故事
+                  <span className="lp-plane-slot" aria-hidden="true">
+                    <Arrow />
+                    <svg className="lp-plane" viewBox="0 0 24 24" fill="none">
+                      <path
+                        d="M3 11.5 21 3l-5 18-4.5-7.5L3 11.5Zm8.5 2L21 3"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinejoin="round"
+                        fill="var(--tb-navy)"
+                      />
+                    </svg>
+                  </span>
+                  <span className="toolbox-sr-only">（另開分頁）</span>
+                </a>
+              </div>
             </div>
+            <a
+              className="lp-contact-card"
+              href={`${base}card/`}
+              data-reveal="scale"
+              data-track="card/open-contact-card"
+              data-track-title="聯繫：名片卡"
+            >
+              <BusinessCard photoSizes="(max-width: 760px) 24vw, 120px" />
+              <span className="lp-contact-card-cta">
+                存進通訊錄、加 LINE 或掃 QR code
+                <Arrow />
+              </span>
+            </a>
           </div>
         </section>
       </main>

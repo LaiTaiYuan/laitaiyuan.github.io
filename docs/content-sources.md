@@ -1,6 +1,6 @@
 # 公開內容與來源
 
-最後核對：2026-10-30。只記錄公開、可驗證及本人明確提供的內容。
+最後核對：2026-12-03。只記錄公開、可驗證及本人明確提供的內容。
 
 ## 身分與目前工作
 
@@ -9,6 +9,13 @@
 - Java、Spring Boot、RESTful API 與資料庫背景參考本人先前公開的 [my-portfolio](https://github.com/LaiTaiYuan/my-portfolio)；不沿用技能百分比與未核對的專案成效。
 - [eGroupAI 官網](https://www.egroupai.com/zh-TW)介紹 AI Sandbox 的企業內網部署、知識與流程應用、資料與權限自主。首頁清楚標示為公司業務，未將公司所有成果歸為個人貢獻。
 - LinkedIn 目前需登入，未推測完整任職年資、精確職稱或起迄時間。以可核對的實作里程碑呈現經歷。
+
+## 電子名片
+
+- 本人於 2026-12-03 提供 [eGroupAI 官方電子名片](https://www.egroupai.com/zh-TW/card/leonard-lai)，要求放上本站。名片頁與首頁名片使用的職稱「AI Technical Program Manager」、公司「eGroupAI 益群健康資訊」（公司全名益群健康資訊股份有限公司）、標語「讓 AI 走進每一個流程」、問候語、LINE 連結、聯絡人檔（`contact.vcf`）與公司地址、總機、官網、關於我們連結，都照抄這張官方電子名片，不另外改寫。
+- 名片上的本人照片取自同一張電子名片的 `/team-card/leonard-lai.jpg`，存為 `public/images/leonard-card-portrait.jpg`，再由 `scripts/build-images.py` 產生 240／480 的 AVIF／WebP。
+- 官方名片上的手機與 Email 刻意不寫進本站 HTML 或 repo，避免被自動程式收集；訪客透過「存進通訊錄」（官方 vCard）或官方電子名片取得。`scripts/check-site.mjs` 會確認首頁與名片頁沒有手機號碼或 `@egroupai.com` 信箱。
+- 名片頁 QR code 指向官方電子名片網址，由 `scripts/build-card-qr.mjs` 產生。
 
 ## 好理家在與獎項
 

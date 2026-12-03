@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <title>賴泰元電子名片社群分享圖片原稿（public/og-card.png）</title>
+    <!-- Render at 1200×630 (for example with Playwright) and save as
+         public/og-card.png. The card face is the same CSS the site uses. -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../src/toolbox.css" />
+    <link rel="stylesheet" href="../src/businessCard.css" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+      }
+      /* toolbox.css reserves a scrollbar gutter on :root; a still image has none */
+      :root {
+        scrollbar-gutter: auto;
+      }
+      body {
+        display: grid;
+        grid-template-columns: 470px 1fr;
+        align-items: center;
+        gap: 40px;
+        padding: 0 64px;
+        background:
+          radial-gradient(
+            55% 80% at 88% 10%,
+            rgb(46 139 255 / 0.16),
+            transparent 70%
+          ),
+          var(--tb-paper);
+      }
+      .copy p {
+        margin: 0;
+      }
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font:
+          700 15px Consolas,
+          monospace;
+        letter-spacing: 3px;
+        color: var(--tb-blue);
+      }
+      .eyebrow::before {
+        content: "";
+        width: 28px;
+        height: 1px;
+        background: currentColor;
+      }
+      h1 {
+        margin: 22px 0 0;
+        font-size: 76px;
+        line-height: 1.05;
+        letter-spacing: 3px;
+      }
+      h1 span {
+        display: block;
+        margin-top: 10px;
+        font-size: 26px;
+        font-weight: 500;
+        letter-spacing: 1px;
+        color: var(--tb-muted);
+      }
+      .role {
+        margin-top: 28px !important;
+        font-size: 21px;
+        font-weight: 700;
+      }
+      .company {
+        margin-top: 4px !important;
+        font-size: 19px;
+        color: var(--tb-muted);
+      }
+      .save {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 34px !important;
+        padding: 14px 26px;
+        border-radius: 999px;
+        background: var(--tb-blue);
+        color: #fff;
+        font-size: 19px;
+        font-weight: 700;
+      }
+      .bc {
+        width: 560px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="copy">
+      <p class="eyebrow">BUSINESS CARD · 電子名片</p>
+      <h1>賴泰元<span>Leonard Lai</span></h1>
+      <p class="role">AI Technical Program Manager</p>
+      <p class="company">eGroupAI 益群健康資訊</p>
+      <p class="save">＋ 一鍵存進通訊錄</p>
+    </div>
+    <div class="bc">
+      <div class="bc-face">
+        <div class="bc-top">
+          <img
+            class="bc-logo"
+            src="../public/brand/lai-logo-reversed.svg"
+            alt=""
+          />
+          <span class="bc-site">LAITAIYUAN.GITHUB.IO</span>
+        </div>
+        <div class="bc-main">
+          <picture class="bc-photo"
+            ><img src="../public/images/leonard-card-portrait-480.webp" alt=""
+          /></picture>
+          <div class="bc-who">
+            <p class="bc-name">賴泰元<span>Leonard Lai</span></p>
+            <p class="bc-title">AI Technical Program Manager</p>
+            <p class="bc-company">eGroupAI 益群健康資訊</p>
+          </div>
+        </div>
+        <p class="bc-tagline">
+          <svg viewBox="101 87 34 34">
+            <path
+              d="M118 87 Q118 104 135 104 Q118 104 118 121 Q118 104 101 104 Q118 104 118 87 Z"
+            /></svg
+          >讓 AI 走進每一個流程
+        </p>
+      </div>
+    </div>
+  </body>
+</html>

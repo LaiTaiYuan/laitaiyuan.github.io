@@ -38,11 +38,13 @@ npm run preview
 - `last-mile/index.html`、`src/LastMile.tsx`、`src/lastMile.css`：「我的人生最後一哩路」頁，一部用歌寫成的人生電影；`src/mileRoad.ts` 是五線譜公路的 canvas 引擎、捲動場景與 Web Audio 鈴聲，`src/MileGlyph.tsx` 以同一組形狀畫出音符與休止符（首頁音樂區的入口也用它）。
 - `src/data/lastMile.ts`：這一哩路上的每一站。寫好一首新歌時，把那一站的 `songs` 改成首數，休止符就會變成音符、首頁與片尾名單的數字一起更新；每站的 `story` 可以直接改成自己的話。
 - `src/Islands.tsx`、`src/islands.css`：首頁「LAI 群島」區塊（舞台、島嶼導覽、平面地圖後備）；`src/islandWorld.ts` 是 three.js 的群島世界（島形取自品牌標誌、沙灘斷崖草地、網點海面、toon 光影與墨線、動物路線、鏡頭、近看與晨昏），`src/islandModels.ts` 是地標與動物模型，兩者只在區塊接近畫面時以獨立 chunk 載入；島、地標與說明文字在 `src/data/islands.ts`，地標連到網站上對應的作品或頁面；點地標、抱動物與彩蛋的對白在 `src/data/islandPlay.ts`。
-- `src/data/profile.ts`：姓名、平台連結與音樂作品。
+- `card/index.html`、`src/Card.tsx`、`src/card.css`：電子名片頁（`/card/`），一鍵存進通訊錄（官方 vCard）、LINE、LinkedIn、分享與 QR code；`src/BusinessCard.tsx`、`src/businessCard.css` 是首頁聯繫區與名片頁共用的名片。名片文字在 `src/data/profile.ts` 的 `businessCard`。
+- `scripts/build-card-qr.mjs`：把官方電子名片網址轉成 QR code 的 SVG 路徑，寫進 `src/data/cardQr.ts`（`node scripts/build-card-qr.mjs`，需要開發依賴 `qrcode`）；網址改了再跑一次。
+- `src/data/profile.ts`：姓名、平台連結、音樂作品與名片資料。
 - `docs/content-sources.md`：公開事實來源、角色歸屬、本人提供的照片與插畫出處。
-- `src/entry-server.tsx` 與 `scripts/prerender.mjs`：建置時產生兩頁完整 HTML 與 JSON-LD，瀏覽器再 hydrate；停用 JavaScript 仍可閱讀及使用連結。
-- `index.html`、`tools/index.html`：各自的 title、description、canonical、Open Graph 與社群分享資訊。
-- `public/robots.txt`、`public/sitemap.xml`、`public/og-image.png`：爬蟲入口、網站地圖與分享圖片。
+- `src/entry-server.tsx` 與 `scripts/prerender.mjs`：建置時產生各頁完整 HTML 與 JSON-LD，瀏覽器再 hydrate；停用 JavaScript 仍可閱讀及使用連結。
+- `index.html`、`tools/index.html`、`last-mile/index.html`、`card/index.html`：各自的 title、description、canonical、Open Graph 與社群分享資訊。
+- `public/robots.txt`、`public/sitemap.xml`、`public/og-image.png`、`public/og-card.png`：爬蟲入口、網站地圖與分享圖片。分享圖片的原稿是 `scripts/social-card.html`（首頁）與 `scripts/social-card-card.html`（名片頁，直接引用網站的名片 CSS），以 1200×630 截圖產生。
 - `scripts/check-site.mjs`：建置後檢查可索引性、身分與內容、結構化資料和公開檔案範圍。
 - `DESIGN.md`：視覺規則、元件行為與來源映射；tokens 以 `src/toolbox.css` 為唯一實際來源。
 
@@ -50,7 +52,7 @@ SEO 提供搜尋引擎所需的基礎內容與標記，不代表已被收錄或�
 
 搜尋身分以「賴泰元」為主：兩頁的 title、description、og:site_name 與 JSON-LD `WebSite.name` 都以賴泰元開頭，人物 JSON-LD 的 `name` 為賴泰元，Leonard Lai／LeonardLai／Lai Tai-Yuan 列於 `alternateName`；首頁 `<link rel="me">` 與 `sameAs` 指向本人 GitHub、LinkedIn、YouTube 與 Spotify，工具頁以「賴泰元 Leonard Lai 的個人首頁」文字連回首頁並附 BreadcrumbList。`scripts/check-site.mjs` 會確認上述名稱訊號存在。人物 JSON-LD 以固定 `#person` 連結官方帳號、報導、AWS 資格及有署名的音樂作品。AIEC 送測以實務能力呈現；個人價值、參與角色與資訊來源同時可在 HTML 閱讀。依 [Google 的 AI 搜尋指引](https://developers.google.com/search/docs/appearance/ai-features)，維持可爬取、可索引、有文字內容且與結構化資料一致的網站；不把特殊 AI 檔案或標記當成收錄保證。
 
-`profile.updatedAt` 與首頁 sitemap 的 `lastmod` 只在個人內容實際更新時調整，不隨每日工具同步排程刷新。所有權驗證與索引成效需在 Search Console／Bing Webmaster Tools 另行確認；目前未加入任何第三方追蹤程式。新站要盡快出現在「賴泰元」的搜尋結果，最有效的是在 [Search Console](https://search.google.com/search-console) 以 HTML 標記驗證 `https://laitaiyuan.github.io/`（把 `google-site-verification` meta 加進 `index.html` 的 `<head>`）、提交 `sitemap.xml`，並對首頁與 `/tools/` 使用「網址檢查 → 要求建立索引」；同時在 GitHub 個人檔案、LinkedIn 與 YouTube 頻道說明放上網址，讓爬蟲從已收錄的頁面連過來。
+`profile.updatedAt` 與首頁 sitemap 的 `lastmod` 只在個人內容實際更新時調整，不隨每日工具同步排程刷新。所有權驗證與索引成效需在 Search Console／Bing Webmaster Tools 另行確認。流量以不設 cookie 的 GoatCounter 計數，見 `src/analytics.ts`。新站要盡快出現在「賴泰元」的搜尋結果，最有效的是在 [Search Console](https://search.google.com/search-console) 以 HTML 標記驗證 `https://laitaiyuan.github.io/`（把 `google-site-verification` meta 加進 `index.html` 的 `<head>`）、提交 `sitemap.xml`，並對首頁與 `/tools/` 使用「網址檢查 → 要求建立索引」；同時在 GitHub 個人檔案、LinkedIn 與 YouTube 頻道說明放上網址，讓爬蟲從已收錄的頁面連過來。
 
 ## 部署
 

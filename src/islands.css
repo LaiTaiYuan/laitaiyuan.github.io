@@ -5,7 +5,7 @@
    --------------------------------------------------------------------------- */
 .lp-islands {
   background: var(--tb-blue-light);
-  border-top: 3px solid var(--tb-ink);
+  border-top: 1px solid var(--tb-hairline);
 }
 .lp-islands .lp-eyebrow {
   color: var(--tb-blue);
@@ -23,9 +23,9 @@
   height: min(680px, calc(100vh - 130px));
   height: min(680px, calc(100svh - 130px));
   min-height: 420px;
-  border: 3px solid var(--tb-ink);
+  border: 1px solid var(--tb-hairline);
   border-radius: 16px;
-  box-shadow: 7px 7px 0 var(--tb-ink);
+  box-shadow: var(--tb-shadow-lg);
   background: var(--tb-blue);
   overflow: clip;
   isolation: isolate;
@@ -127,11 +127,11 @@
   padding: 4px 11px 4px 4px;
   transform: translate(-50%, -100%);
   background: var(--tb-white);
-  border: 2px solid var(--tb-ink);
+  border: 1px solid var(--tb-hairline);
   border-radius: 999px;
-  box-shadow: 3px 3px 0 var(--tb-ink);
+  box-shadow: var(--tb-shadow);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.3;
   white-space: nowrap;
   transition:
@@ -199,9 +199,9 @@
   height: 26px;
   transform: translate(-50%, calc(-100% - 7px)) scale(0.4);
   background: var(--tb-yellow);
-  border: 2px solid var(--tb-ink);
+  border: 1px solid var(--tb-hairline);
   border-radius: 50%;
-  box-shadow: 2px 2px 0 var(--tb-ink);
+  box-shadow: var(--tb-shadow-sm);
   color: var(--tb-ink);
   font: 900 12px var(--tb-mono);
   transition:
@@ -279,7 +279,7 @@
   padding: 0 22px;
   color: var(--tb-paper);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0.4em;
   animation-name: isl-film-bottom;
 }
@@ -343,11 +343,11 @@
   padding: 7px 14px;
   background: var(--tb-white);
   color: var(--tb-ink);
-  border: 2px solid var(--tb-ink);
+  border: 1px solid var(--tb-hairline);
   border-radius: 999px;
-  box-shadow: 3px 3px 0 var(--tb-ink);
+  box-shadow: var(--tb-shadow);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
   cursor: pointer;
   animation: isl-pop 0.45s var(--tb-ease-spring) both;
 }
@@ -365,9 +365,9 @@
   gap: 2px;
   padding: 3px;
   background: var(--tb-white);
-  border: 2px solid var(--tb-ink);
+  border: 1px solid var(--tb-hairline);
   border-radius: 999px;
-  box-shadow: 3px 3px 0 var(--tb-ink);
+  box-shadow: var(--tb-shadow);
 }
 .isl-time button {
   width: 30px;
@@ -378,7 +378,7 @@
   background: none;
   color: var(--tb-ink);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
   cursor: pointer;
 }
 .isl-time button:hover {
@@ -395,14 +395,14 @@
   padding: 4px 11px 4px 8px;
   background: var(--tb-white);
   color: var(--tb-ink);
-  border: 2px solid var(--tb-ink);
+  border: 1px solid var(--tb-hairline);
   border-radius: 999px;
-  box-shadow: 3px 3px 0 var(--tb-ink);
+  box-shadow: var(--tb-shadow);
   font: 700 12px var(--tb-mono);
   cursor: pointer;
 }
 .isl-eggs b {
-  font-weight: 900;
+  font-weight: 700;
 }
 .isl-eggs:hover {
   background: var(--tb-yellow-light);
@@ -426,11 +426,11 @@
   padding: 7px 14px;
   background: var(--tb-yellow);
   color: var(--tb-ink);
-  border: 2px solid var(--tb-ink);
+  border: 1px solid var(--tb-hairline);
   border-radius: 999px;
-  box-shadow: 3px 3px 0 var(--tb-ink);
+  box-shadow: var(--tb-shadow);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.45;
   animation: isl-pop 0.45s var(--tb-ease-spring) both;
 }
@@ -455,9 +455,9 @@
   object-fit: cover;
   object-position: 50% 6%;
   background: var(--tb-yellow-light);
-  border: 2px solid var(--tb-ink);
+  border: 1px solid var(--tb-hairline);
   border-radius: 50%;
-  box-shadow: 2px 2px 0 var(--tb-ink);
+  box-shadow: var(--tb-shadow-sm);
 }
 .isl-lion > span {
   position: relative;
@@ -465,9 +465,9 @@
   padding: 8px 13px;
   background: var(--tb-white);
   color: var(--tb-ink);
-  border: 2px solid var(--tb-ink);
+  border: 1px solid var(--tb-hairline);
   border-radius: 14px;
-  box-shadow: 3px 3px 0 var(--tb-ink);
+  box-shadow: var(--tb-shadow);
   font-size: 13px;
   font-weight: 700;
   line-height: 1.55;
@@ -481,13 +481,13 @@
   width: 12px;
   height: 12px;
   background: var(--tb-white);
-  border-bottom: 2px solid var(--tb-ink);
-  border-left: 2px solid var(--tb-ink);
+  border-bottom: 1px solid var(--tb-hairline);
+  border-left: 1px solid var(--tb-hairline);
   rotate: 45deg;
 }
 .isl-lion strong {
   display: block;
-  font-weight: 900;
+  font-weight: 700;
 }
 @keyframes isl-pop {
   from {
@@ -515,7 +515,7 @@
   color: var(--tb-ink);
   font-family: var(--tb-body);
   font-size: 16px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0;
 }
 .isl-list {
@@ -528,13 +528,13 @@
 .isl-entry {
   overflow: hidden;
   background: var(--tb-white);
-  border: 2px solid var(--tb-ink);
+  border: 1px solid var(--tb-hairline);
   border-radius: 12px;
-  box-shadow: 4px 4px 0 var(--tb-ink);
+  box-shadow: var(--tb-shadow);
   transition: box-shadow 0.25s ease;
 }
 .isl-entry.is-open {
-  box-shadow: 6px 6px 0 var(--tb-ink);
+  box-shadow: var(--tb-shadow-lg);
 }
 .isl-entry h3 {
   margin: 0;
@@ -587,7 +587,7 @@
 .isl-name {
   display: grid;
   font-size: 15px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.4;
 }
 .isl-name small {
@@ -596,7 +596,7 @@
 }
 .isl-detail {
   padding: 2px 12px 14px;
-  border-top: 2px solid var(--tb-ink);
+  border-top: 1px solid var(--tb-hairline);
 }
 .tb-js .isl-entry:not(.is-open) .isl-detail {
   display: none;
@@ -631,7 +631,7 @@
   width: 24px;
   height: 24px;
   background: var(--tb-yellow);
-  border: 2px solid var(--tb-ink);
+  border: 1px solid var(--tb-hairline);
   border-radius: 50%;
   font: 900 11px var(--tb-mono);
 }
@@ -642,7 +642,7 @@
 .isl-spots h4 {
   margin: 1px 0 2px;
   font-size: 14px;
-  font-weight: 900;
+  font-weight: 700;
 }
 /* A landmark's name flies the camera up close to it */
 .isl-spots h4 button {
@@ -660,7 +660,7 @@
 .isl-zoom {
   padding: 1px 7px;
   background: var(--tb-white);
-  border: 1.5px solid var(--tb-ink);
+  border: 1px solid var(--tb-hairline);
   border-radius: 999px;
   font: 700 10px/1.5 var(--tb-mono);
   letter-spacing: 0.04em;
@@ -686,7 +686,7 @@
 .isl-spots a {
   border-bottom: 1px solid currentColor;
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 700;
 }
 .isl-spots a:hover {
   color: var(--tb-blue);
@@ -694,7 +694,7 @@
 .isl-routes {
   padding: 12px 14px;
   background: var(--tb-white);
-  border: 2px dashed var(--tb-ink);
+  border: 1px dashed var(--tb-hairline-strong);
   border-radius: 12px;
 }
 .isl-routes p {
@@ -723,7 +723,7 @@
   width: 25px;
   height: 25px;
   background: var(--tb-yellow);
-  border: 2px solid var(--tb-ink);
+  border: 1px solid var(--tb-hairline);
   border-radius: 7px;
   font-size: 12px;
 }
@@ -735,7 +735,7 @@
 }
 .isl-routes strong {
   margin-right: 4px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 @media (max-width: 1100px) {
@@ -761,7 +761,7 @@
     height: 66svh;
     min-height: 380px;
     border-radius: 14px;
-    box-shadow: 5px 5px 0 var(--tb-ink);
+    box-shadow: var(--tb-shadow-lg);
   }
   .isl-hud {
     inset: 10px 10px auto;

@@ -32,6 +32,31 @@ export const profile = {
   },
 };
 
+// Leonard's business card at work (the official eGroupAI e-card he linked on
+// 2026-12-03). His phone number and email stay on that card and in its
+// contact file: this public site links to them instead of printing them, so
+// crawlers cannot harvest them. Sources in docs/content-sources.md.
+export const businessCard = {
+  title: "AI Technical Program Manager",
+  company: "eGroupAI",
+  companyZh: "益群健康資訊",
+  companyLegal: "益群健康資訊股份有限公司",
+  tagline: "讓 AI 走進每一個流程",
+  greeting:
+    "您好，我是泰元，在 eGroupAI 陪企業把 AI 用進日常流程。從一個流程開始，今天就用得上；有我幫得上的地方，歡迎隨時找我。",
+  url: "https://www.egroupai.com/zh-TW/card/leonard-lai",
+  vcard: "https://www.egroupai.com/zh-TW/card/leonard-lai/contact.vcf",
+  line: "https://line.me/ti/p/126R_09-tT",
+  companySite: "https://www.egroupai.com/zh-TW",
+  companyAbout: "https://www.egroupai.com/zh-TW/company/about",
+  companyAddress: "台北市大安區辛亥路二段47號1樓",
+  companyMap:
+    "https://www.google.com/maps/search/?api=1&query=%E5%8F%B0%E5%8C%97%E5%B8%82%E5%A4%A7%E5%AE%89%E5%8D%80%E8%BE%9B%E4%BA%A5%E8%B7%AF%E4%BA%8C%E6%AE%B547%E8%99%9F1%E6%A8%93",
+  companyPhone: "02-2362-2508",
+  companyTel: "tel:+886223622508",
+  pageUrl: "https://laitaiyuan.github.io/card/",
+};
+
 export const publicEvidence = [
   {
     name: "輔大資管系：好理家在開發與獲獎報導",

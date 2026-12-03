@@ -5,6 +5,7 @@ for (const route of [
   "index.html",
   "tools/index.html",
   "last-mile/index.html",
+  "card/index.html",
 ]) {
   const html = await readFile(`dist/${route}`, "utf8");
   assert(
@@ -72,7 +73,30 @@ assert.equal(
   "The island guide lists four islands",
 );
 assert(!/islandWorld/.test(home), "The 3D islands load lazily");
+// The business card page: one clear first step, the official e-card one tap
+// away, and no personal phone number or email printed in the public HTML.
+const card = await readFile("dist/card/index.html", "utf8");
+assert(card.includes("存進通訊錄"), "Card page offers to save the contact");
+assert(
+  card.includes("egroupai.com/zh-TW/card/leonard-lai/contact.vcf"),
+  "Card page links the official contact file",
+);
+assert(
+  card.includes("AI Technical Program Manager"),
+  "Card page names the role",
+);
+assert(/class="cd-qr"/.test(card), "Card page draws the QR code");
+for (const [route, html] of [
+  ["index.html", home],
+  ["card/index.html", card],
+])
+  assert(
+    !/09\d{2}-?\d{3}-?\d{3}|\+8869\d{8}|[\w.]+@egroupai\.com/.test(html),
+    `${route} keeps the personal phone number and email off the page`,
+  );
+assert(home.includes('href="/card/"'), "Homepage links to the card page");
 const sitemap = await readFile("dist/sitemap.xml", "utf8");
+assert(sitemap.includes("https://laitaiyuan.github.io/card/"));
 assert(sitemap.includes("https://laitaiyuan.github.io/tools/"));
 assert(sitemap.includes("https://laitaiyuan.github.io/last-mile/"));
 const mile = await readFile("dist/last-mile/index.html", "utf8");

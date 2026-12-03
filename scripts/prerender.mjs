@@ -14,6 +14,7 @@ try {
     ["home", "index.html"],
     ["tools", "tools/index.html"],
     ["lastMile", "last-mile/index.html"],
+    ["card", "card/index.html"],
   ]) {
     const path = resolve("dist", file);
     const html = await readFile(path, "utf8");

@@ -2,9 +2,11 @@
 <html lang="zh-Hant">
   <head>
     <meta charset="utf-8" />
-    <title>Leonard Lai 社群分享圖片原稿</title>
+    <title>Leonard Lai 社群分享圖片原稿（public/og-image.png）</title>
+    <!-- Render at 1200×630 (for example with Playwright) and save as
+         public/og-image.png. Colours are the --tb-* tokens in src/toolbox.css. -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap"
       rel="stylesheet"
     />
     <style>
@@ -19,102 +21,117 @@
         overflow: hidden;
       }
       body {
-        background: #405ada;
-        color: #fff9eb;
+        color: #fff;
         font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+        background:
+          radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.4px) 0 0 /
+            28px 28px,
+          radial-gradient(
+            60% 80% at 85% 10%,
+            rgb(46 139 255 / 0.32),
+            transparent 70%
+          ),
+          #08163d;
       }
       .card {
+        position: relative;
         width: 1200px;
         height: 630px;
-        position: relative;
-        padding: 64px 55px;
-        border: 12px solid #141414;
+        padding: 74px 64px;
       }
       .eyebrow {
-        font:
-          700 14px Consolas,
-          monospace;
-        letter-spacing: 3px;
-        color: #fff9eb;
-        margin: 0 0 25px;
-      }
-      h1 {
-        font-size: 62px;
-        margin: 0;
-        font-weight: 900;
-        line-height: 1.15;
-        letter-spacing: -3px;
-      }
-      h1 span {
-        font-size: 24px;
-        display: block;
-        letter-spacing: 4px;
-        margin-top: 14px;
-      }
-      .statement {
-        font-size: 42px;
-        color: #ffbe23;
-        font-weight: 900;
-        line-height: 1.6;
-        margin: 27px 0 0;
-        text-shadow: 3px 3px #141414;
-        position: relative;
-        z-index: 1;
-      }
-      img {
-        position: absolute;
-        width: 660px;
-        height: auto;
-        right: 8px;
-        bottom: 82px;
-      }
-      .foot {
-        position: absolute;
-        bottom: 0;
-        left: 0;
-        width: 100%;
-        height: 62px;
-        background: #ffbe23;
-        border-top: 4px solid #141414;
-        color: #141414;
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        padding: 0 45px;
-        font-weight: 900;
-        font-size: 17px;
-      }
-      .url {
+        gap: 12px;
+        margin: 0 0 26px;
         font:
           700 15px Consolas,
           monospace;
+        letter-spacing: 3px;
+        color: rgb(255 255 255 / 0.75);
       }
-      .note {
-        position: absolute;
-        right: 40px;
-        top: 65px;
-        transform: rotate(5deg);
-        border: 3px solid #141414;
-        background: #fff9eb;
-        color: #141414;
+      .eyebrow i {
+        width: 9px;
+        height: 9px;
         border-radius: 50%;
-        padding: 13px 24px;
-        font-size: 15px;
-        font-weight: 900;
+        background: #ffb020;
+        box-shadow: 0 0 0 4px rgb(255 176 32 / 0.2);
+      }
+      h1 {
+        display: flex;
+        align-items: baseline;
+        gap: 18px;
+        margin: 0;
+        font-size: 88px;
+        line-height: 1.05;
+        font-weight: 700;
+        letter-spacing: 4px;
+      }
+      h1 span {
+        font-size: 28px;
+        font-weight: 500;
+        letter-spacing: 1px;
+        color: rgb(255 255 255 / 0.7);
+      }
+      .statement {
+        margin: 34px 0 0;
+        font-size: 46px;
+        line-height: 1.45;
+        font-weight: 700;
+      }
+      .statement span {
+        display: block;
+        color: #7db8ff;
+      }
+      .role {
+        margin: 30px 0 0;
+        font-size: 20px;
+        color: rgb(255 255 255 / 0.75);
+      }
+      .role b {
+        color: #fff;
+      }
+      img {
+        position: absolute;
+        right: 24px;
+        top: 92px;
+        width: 600px;
+        height: auto;
+      }
+      .foot {
+        position: absolute;
+        left: 64px;
+        right: 64px;
+        bottom: 34px;
+        display: flex;
+        justify-content: space-between;
+        padding-top: 18px;
+        border-top: 1px solid rgb(255 255 255 / 0.16);
+        font-size: 17px;
+        color: rgb(255 255 255 / 0.7);
+      }
+      .foot b {
+        font:
+          700 16px Consolas,
+          monospace;
+        letter-spacing: 1px;
+        color: #fff;
       }
     </style>
   </head>
   <body>
-    <main class="card">
-      <p class="eyebrow">SOFTWARE × AI × MUSIC</p>
-      <h1>Leonard Lai<span>賴泰元</span></h1>
-      <p class="statement">聽故事、寫故事，<br />一起創造故事。</p>
-      <span class="note">你的故事，我也想聽。</span>
-      <img src="../public/images/leonard-lion-studio.png" alt="" />
+    <div class="card">
+      <p class="eyebrow"><i></i>SOFTWARE × AI × MUSIC</p>
+      <h1>賴泰元<span>Leonard Lai</span></h1>
+      <p class="statement">聽故事、寫故事，<span>一起創造故事。</span></p>
+      <p class="role">
+        <b>AI Technical Program Manager</b>・eGroupAI 益群健康資訊
+      </p>
+      <img src="../public/images/lion/base.png" alt="" />
       <div class="foot">
-        <span>立足台灣 ✦ 軟體工程 ✦ AI 應用 ✦ 音樂創作</span
-        ><span class="url">laitaiyuan.github.io</span>
+        <span>立足台灣 ・ 軟體工程 ・ AI 應用 ・ 音樂創作</span>
+        <b>laitaiyuan.github.io</b>
       </div>
-    </main>
+    </div>
   </body>
 </html>
