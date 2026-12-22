@@ -292,10 +292,39 @@ function LionScene({
   );
 }
 
+// Which lion this visitor likes better, kept between visits where storage works
+const lionStore = "lion-view";
+function useLionView() {
+  const [flat, setFlat] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(lionStore) === "flat") setFlat(true);
+    } catch {
+      // Private mode or blocked storage: the 3D one, as always.
+    }
+  }, []);
+  const choose = useCallback((next: boolean) => {
+    setFlat(next);
+    try {
+      window.localStorage.setItem(lionStore, next ? "flat" : "3d");
+    } catch {
+      // It lasts until the page is closed.
+    }
+  }, []);
+  return [flat, choose] as const;
+}
+
+const lionViews = [
+  { flat: false, name: "3D", label: "3D 立體獅子", track: "3d" },
+  { flat: true, name: "平面", label: "平面插畫獅子", track: "flat" },
+] as const;
+
 // On stage: the 3D desk (src/studioModel.ts), or the drawing it was modelled
-// on. Either way a tap on the lion makes it talk.
+// on, where there is no 3D or the visitor picks it. Either way a tap on the
+// lion makes it talk.
 function HeroArt({ daypart }: { daypart: Daypart }) {
-  const head = useLionHead(daypart);
+  const [flat, choose] = useLionView();
+  const head = useLionHead(daypart, flat);
   const { poke, greet } = head;
   const { status } = useWorld();
   const onTap = useCallback(
@@ -319,18 +348,40 @@ function HeroArt({ daypart }: { daypart: Daypart }) {
         label="戳一下 3D 工作桌前的獅子，聽牠說句話"
         onTap={onTap}
         onGreet={greet}
+        data-flat={flat ? "" : undefined}
       >
         <LionScene head={head} />
       </Exhibit>
-      <span className="lp-art-caption">
-        {status === "live" ? (
-          <>
-            <b>↔</b> 拖曳轉動，桌上的東西都可以點
-          </>
-        ) : (
-          "LEONARD’S LITTLE BIG IDEAS"
+      <div className="lp-art-foot">
+        {status === "live" && (
+          <div className="lp-art-views" role="group" aria-label="獅子的樣子">
+            {lionViews.map((view) => (
+              <button
+                key={view.name}
+                type="button"
+                aria-pressed={flat === view.flat}
+                aria-label={view.label}
+                data-track={`lion/view/${view.track}`}
+                data-track-title={`切換獅子：${view.label}`}
+                onClick={() => choose(view.flat)}
+              >
+                {view.name}
+              </button>
+            ))}
+          </div>
         )}
-      </span>
+        <span className="lp-art-caption">
+          {status !== "live" ? (
+            "LEONARD’S LITTLE BIG IDEAS"
+          ) : flat ? (
+            "戳一下獅子，牠會回你話"
+          ) : (
+            <>
+              <b>↔</b> 拖曳轉動，桌上的東西都可以點
+            </>
+          )}
+        </span>
+      </div>
       <span className="toolbox-sr-only" aria-live="polite">
         {head.heard}
       </span>
