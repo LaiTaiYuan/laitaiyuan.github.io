@@ -1,0 +1,168 @@
+/* 中国：一幅水墨长卷。宣纸、朱砂印、回纹锦边、冰裂纹窗格，裱成立轴的字画。 */
+:root {
+  --fg: 34 31 28;
+  --bg: 240 235 223;
+  --lead: #a02116;
+  --pop: #7a4a00;
+  --glow-1: 150 160 164;
+  --glow-2: 220 150 120;
+  --grain: repeating-linear-gradient(
+    0deg,
+    rgb(110 90 50 / 0.045) 0 1px,
+    transparent 1px 4px
+  );
+
+  --ink: #26221e;
+  --muted: #5a5249;
+  --key: #a02116;
+  --key-over: #7d150c;
+  --panel: #fffcf4;
+  --panel-low: #f3ecdc;
+  --edge: 122 74 30;
+  --cast: 50 40 24;
+  /* A hanging scroll: rods, brocade, then the painting */
+  --slab:
+    linear-gradient(#7a3d22, #4a1f0e) 0 0 / 100% 10px no-repeat,
+    linear-gradient(#7a3d22, #3c170a) 0 100% / 100% 10px no-repeat,
+    url("./art/zh-Hans-brocade.svg") 0 10px / 37px 22px repeat-x,
+    url("./art/zh-Hans-brocade.svg") 0 calc(100% - 10px) / 37px 22px repeat-x,
+    linear-gradient(rgb(255 252 244 / 0.8), rgb(255 252 244 / 0.8)),
+    url("./art/zh-Hans-cloud.svg"), #fffcf4;
+  --slab-line: 0 solid transparent;
+  --slab-shadow:
+    -7px 0 0 -3px #4a1f0e, 7px 0 0 -3px #4a1f0e,
+    0 30px 46px -24px rgb(50 40 24 / 0.6);
+  --tile: #fffcf4;
+  --tile-shadow:
+    inset 0 0 0 1px #7a4a1e, inset 0 0 0 4px #fffcf4,
+    inset 0 0 0 5px rgb(160 33 22 / 0.45), 0 16px 22px -16px rgb(50 40 24 / 0.6);
+  --tile-down: inset 0 0 0 1px #7a4a1e, inset 0 0 0 5px rgb(160 33 22 / 0.45);
+  --key-side: #5d0f08;
+  --cta-side: #5d0f08;
+  --pill: 4px;
+  --tb-radius: 2px;
+
+  --title: "Ma Shan Zheng", var(--tb-body);
+  --title-space: 0.05em;
+  /* The stroke of a dry brush */
+  --rule: linear-gradient(
+      90deg,
+      rgb(160 33 22 / 0.85),
+      rgb(160 33 22 / 0.5) 62%,
+      transparent
+    )
+    0 97% / 100% 0.07em no-repeat;
+
+  --awning: url("./art/zh-Hans-brocade.svg") 50% 0;
+  --awning-h: 26px;
+  --frieze: url("./art/zh-Hans-fret.svg") 50% 0 / 44px 22px, #f7f1e2;
+  --frieze-h: 22px;
+
+  --tb-ink: #26221e;
+  --tb-muted: #655c51;
+  --tb-paper: #f7f1e4;
+  --tb-white: #fffdf8;
+  --tb-navy: #2b0c08;
+  --tb-blue: #951c12;
+  --tb-blue-hover: #6f1109;
+  --tb-blue-light: #f8e9e2;
+  --tb-sky: #c9d6cf;
+  --tb-yellow: #f0c566;
+  --tb-yellow-light: #fbf1d6;
+  --tb-coral: #dd7a5c;
+  --tb-green: #86a68a;
+  --tb-hairline: rgb(110 60 20 / 0.22);
+  --tb-hairline-strong: rgb(110 60 20 / 0.45);
+  --tb-focus: #951c12;
+}
+
+/* Brush lettering is small for its size */
+.lp-hero h1 {
+  font-size: clamp(56px, 6.6vw, 100px);
+}
+.lp-hero-statement {
+  font-size: clamp(34px, 3.9vw, 58px);
+  line-height: 1.25;
+}
+.uv .lp-section h2,
+.lp-story h2 {
+  font-size: clamp(38px, 4.9vw, 76px);
+  line-height: 1.12;
+}
+
+/* The scroll's edges need room */
+.uv-slab.lp-project-copy,
+.uv-slab.lp-medical-copy,
+.uv-slab {
+  padding-block: 58px 56px;
+}
+.cd-page .cd-qr {
+  padding-block: 46px;
+}
+
+/* His key is a red seal, the others are ink */
+.uv
+  :is(
+    .lp-button-white,
+    .lp-hero .lp-button,
+    .lp-contact .lp-button,
+    .lp-music .lp-button,
+    .uv-visit
+  ):not(.lp-button-ghost) {
+  background: #a02116;
+  color: #fff3dc;
+}
+.uv
+  :is(
+    .lp-button-white,
+    .lp-hero .lp-button,
+    .lp-contact .lp-button,
+    .lp-music .lp-button,
+    .uv-visit
+  ):not(.lp-button-ghost):hover {
+  background: #7d150c;
+}
+
+/* Small titles are strips of red paper with gold writing */
+:is(.uv, .cd-page) .lp-eyebrow {
+  width: fit-content;
+  padding: 9px 20px 9px 15px;
+  outline: 1px solid #f0c566;
+  outline-offset: -5px;
+  background: #a02116;
+  color: #ffeec4;
+  text-shadow: none;
+}
+.uv-intro .lp-eyebrow {
+  margin-inline: auto;
+}
+
+.uv :is(.lp-game-stage, .isl-stage, .lp-browser-card, .lp-mark-stage),
+.uv-screen img {
+  border: 9px solid #5b2a17;
+  outline: 1px solid #f0c566;
+  outline-offset: -6px;
+}
+
+/* The tools page: a red gate with a lattice of cracked ice */
+.toolbox-page {
+  background:
+    linear-gradient(rgb(149 28 18 / 0.8), rgb(149 28 18 / 0.8)),
+    url("./art/zh-Hans-ice.svg"), #951c12;
+}
+.toolbox-hero,
+.toolbox-header {
+  background: none;
+}
+
+/* The last mile, by night and into this country's morning */
+.mile-page {
+  --mile-night: #141210;
+  --mile-deep: #2a2723;
+  --mile-low: #5a534a;
+  --mile-side: #8c1f12;
+  --mile-hours:
+    #0e0f12 #26292c #6d7472 #cfd6d2, #17171a #3a3a3e #8f8a84 #ddd6ca,
+    #3a2b2c #7c5550 #d99a7e #f3cdb0, #7d8a90 #d8b9a4 #f7dcae #ffe9cc;
+  --mile-sun: #e2583c;
+}

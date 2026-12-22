@@ -1,0 +1,87 @@
+/* What a country adds to the pages besides its colours: a craft of its own, as
+   an awning over every page, as a band along the strip of interests and the
+   footers, and as the texture of slabs. Loaded after the pages' own styles;
+   the themes (src/themes/<language>.css) come last and fill these names in,
+   from the pattern tiles in src/themes/art. In the built site only the themes
+   are sure to come last (pages share their styles in pieces), so whatever has
+   to win over a page's own rule here says so with one class more. */
+:root {
+  --awning: none; /* the background of the band at the top of a page */
+  --awning-h: 0px;
+  --frieze: none; /* the background of the bands further down */
+  --frieze-h: 0px;
+}
+
+/* --- The awning ------------------------------------------------------------
+   Hangs from the top edge of the window; rolled up while the page is read. */
+:is(.lp-header, .toolbox-header, .mile-header) {
+  padding-top: var(--awning-h);
+  transition: padding-top 0.35s ease;
+}
+:is(.toolbox-header, .mile-header) {
+  position: relative;
+}
+:is(.lp-header, .toolbox-header, .mile-header)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--awning-h);
+  background: var(--awning);
+  pointer-events: none;
+  transition: transform 0.35s ease;
+}
+@media (min-width: 761px) {
+  .portfolio-page:not(.is-home) {
+    padding-top: calc(85px + var(--awning-h));
+  }
+  .portfolio-page.is-home .lp-hero-stage {
+    padding-top: calc(85px + var(--awning-h));
+  }
+  .lp-header.is-scrolled {
+    padding-top: 0;
+  }
+  .lp-header.is-scrolled::before {
+    transform: translateY(-101%);
+  }
+}
+@media (max-width: 760px) {
+  .portfolio-page.is-home .lp-hero-stage {
+    padding-top: calc(124px + var(--awning-h));
+  }
+}
+
+/* --- Friezes --------------------------------------------------------------- */
+:is(.lp-interest-strip, .toolbox-ribbon)::before,
+:is(.lp-footer, .toolbox-footer, .mile-footer)::before {
+  content: "";
+  display: block;
+  height: var(--frieze-h);
+  background: var(--frieze);
+  pointer-events: none;
+}
+.portfolio-page .lp-footer {
+  padding-top: 0;
+}
+.lp-footer::before {
+  margin-bottom: 32px;
+}
+@media (max-width: 760px) {
+  .lp-footer::before {
+    margin-bottom: 22px;
+  }
+}
+
+/* --- Small titles ----------------------------------------------------------
+   Each starts with the lion's paw print, wherever he is */
+.portfolio-page .lp-eyebrow::before {
+  width: 20px;
+  height: 20px;
+  -webkit-mask: url("./themes/art/paw.svg") center / contain no-repeat;
+  mask: url("./themes/art/paw.svg") center / contain no-repeat;
+}
+.portfolio-page .lp-hero-eyebrow::before {
+  display: block;
+}
+.lp-hero-eyebrow > span {
+  display: none;
+}

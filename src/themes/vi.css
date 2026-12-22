@@ -1,0 +1,121 @@
+/* Đêm hội đèn lồng: sơn mài đỏ đen dát vàng, hoa văn trống đồng, phố Hội. */
+:root {
+  --fg: 255 243 226;
+  --bg: 28 12 14;
+  --lead: #ffc566;
+  --pop: #ff9f85;
+  --glow-1: 200 50 30;
+  --glow-2: 190 110 20;
+  --grain: radial-gradient(rgb(255 200 110 / 0.16) 1px, transparent 1.5px) 0 0 /
+    34px 34px;
+
+  --ink: #fff3e2;
+  --muted: #e2c9b4;
+  --key: #ffc566;
+  --key-over: #ffdc9e;
+  --panel: #4b120e;
+  --panel-low: #300b0a;
+  --edge: 226 176 74;
+  --cast: 10 0 0;
+  --slab:
+    linear-gradient(
+      115deg,
+      transparent 38%,
+      rgb(255 220 180 / 0.1) 46% 50%,
+      transparent 58%
+    ),
+    radial-gradient(90% 120% at 12% 0, #7a1b13, #430f0c 58%, #250807);
+  --slab-line: 2px solid #c9953a;
+  --slab-shadow:
+    inset 0 0 0 5px rgb(40 8 7 / 0.9), inset 0 0 0 6px rgb(226 176 74 / 0.6),
+    inset 0 2px 30px rgb(255 140 90 / 0.2), 0 9px 0 #8a5a17,
+    0 48px 56px -30px rgb(10 0 0 / 0.95);
+  --tile: linear-gradient(160deg, #6d1811, #330b0a);
+  --tile-shadow:
+    inset 0 0 0 1px #c9953a, 0 5px 0 #8a5a17,
+    0 20px 24px -14px rgb(10 0 0 / 0.95);
+  --tile-down: inset 0 0 0 1px #c9953a, 0 1px 0 #8a5a17;
+  --key-side: #a86e1e;
+  --cta-side: #d99a3a;
+  --tb-radius: 14px;
+
+  --title: "Lobster", var(--tb-body);
+  --title-space: 0.005em;
+  --rule: linear-gradient(90deg, #e2b04a, #ff7a4a) 0 98% / 100% 0.07em no-repeat;
+
+  --awning: url("./art/vi-lanterns.svg") 50% 0;
+  --awning-h: 62px;
+  --frieze: url("./art/vi-drum.svg") 50% 0;
+  --frieze-h: 48px;
+
+  --tb-ink: #2b1310;
+  --tb-muted: #6d554c;
+  --tb-paper: #fcf5ea;
+  --tb-white: #fffdf8;
+  --tb-navy: #270807;
+  --tb-blue: #7c1710;
+  --tb-blue-hover: #9c2015;
+  --tb-blue-light: #fbece4;
+  --tb-sky: #a8d8cf;
+  --tb-yellow: #f6bf52;
+  --tb-yellow-light: #fdf1d5;
+  --tb-coral: #f0855f;
+  --tb-green: #7fb884;
+  --tb-focus: #7c1710;
+}
+@media (max-width: 760px) {
+  :root {
+    --awning: url("./art/vi-lanterns.svg") 50% 0 / auto 44px;
+    --awning-h: 44px;
+  }
+}
+
+.lp-hero h1,
+.uv-intro h2 {
+  text-shadow: 0 2px 26px rgb(255 150 60 / 0.55);
+}
+
+/* Small titles are lacquered shop boards */
+:is(.uv, .cd-page) .lp-eyebrow {
+  width: fit-content;
+  padding: 9px 20px 9px 15px;
+  border: 1.5px solid #e2b04a;
+  border-radius: 6px;
+  background: linear-gradient(#a3251a, #751610);
+  box-shadow: 0 4px 0 #4a0d09;
+  color: #ffe5ad;
+  text-shadow: none;
+}
+.uv-intro .lp-eyebrow {
+  margin-inline: auto;
+}
+
+.uv :is(.lp-game-stage, .isl-stage, .lp-browser-card, .lp-mark-stage),
+.uv-screen img {
+  border: 6px solid #3a0d0b;
+  outline: 1.5px solid #c9953a;
+}
+
+/* The tools page: red lacquer */
+.toolbox-page {
+  background:
+    linear-gradient(rgb(124 23 16 / 0.93), rgb(124 23 16 / 0.93)),
+    url("./art/vi-drum.svg") 0 0 / 108px,
+    #7c1710;
+}
+.toolbox-hero,
+.toolbox-header {
+  background: none;
+}
+
+/* The last mile, by night and into this country's morning */
+.mile-page {
+  --mile-night: #1a0a0c;
+  --mile-deep: #38110f;
+  --mile-low: #7a2a1a;
+  --mile-side: #a02a18;
+  --mile-hours:
+    #12081a #341434 #7a3450 #f0b8b8, #230a1c #5a1a30 #b04a40 #ffc4a8,
+    #4a1220 #a83428 #f58a3e #ffd098, #a04a4a #e8906a #ffd070 #ffeebc;
+  --mile-sun: #ff8a30;
+}

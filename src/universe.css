@@ -5,10 +5,13 @@
    page reads on the painted sky of night.css. */
 .uv {
   position: relative;
+  --halo:
+    0 0 3px rgb(var(--bg)), 0 0 3px rgb(var(--bg)),
+    0 0 5px rgb(var(--bg) / 0.9), 0 0 11px rgb(var(--bg) / 0.85),
+    0 0 24px rgb(var(--bg) / 0.8);
   /* Things that turn or fly in never widen the page */
   overflow-x: clip;
-  color: #fff;
-  --tb-focus: var(--tb-yellow);
+  color: rgb(var(--fg));
 }
 /* The canvas is a little taller than the screen and travels down the page with
    the reader; universeWorld.ts moves it, so it needs the whole page to do so. */
@@ -95,20 +98,34 @@
   }
 }
 
-/* Scenes with their own daylight keep the original palette */
-.uv :is(.lp-game-stage, .isl-stage, .lp-browser-card, .lp-mark-stage) {
-  --tb-ink: #0d1733;
-  --tb-muted: #5a6175;
-  --tb-white: #ffffff;
-  --tb-paper: #f6f5f1;
-  --tb-line: #e2e0d9;
-  --tb-hairline: rgb(13 23 51 / 0.12);
-  --tb-hairline-strong: rgb(13 23 51 / 0.22);
-  --tb-blue: #0a3a9e;
-  --tb-blue-hover: #0d47bf;
-  --tb-blue-light: #eef3fc;
-  --tb-yellow-light: #fff6e1;
-  --tb-focus: var(--tb-yellow);
+/* Scenes with their own daylight, and bright things that stand on the sky,
+   have the colours of paper */
+.uv
+  :is(
+    .lp-game-stage,
+    .lp-game-legend li,
+    .isl-stage,
+    .isl-num,
+    .isl-routes b,
+    .isl-entry.is-open h3 button,
+    .lp-browser-card,
+    .lp-mark-stage,
+    .lp-art-note
+  ) {
+  --tb-ink: var(--day-ink);
+  --tb-muted: var(--day-muted);
+  --tb-white: var(--day-white);
+  --tb-paper: var(--day-paper);
+  --tb-line: var(--day-line);
+  --tb-hairline: var(--day-hairline);
+  --tb-hairline-strong: var(--day-hairline-strong);
+  --tb-blue: var(--day-blue);
+  --tb-blue-hover: var(--day-blue-hover);
+  --tb-blue-light: var(--day-blue-light);
+  --tb-sky: var(--day-sky);
+  --tb-yellow: var(--day-yellow);
+  --tb-yellow-light: var(--day-yellow-light);
+  --tb-focus: var(--day-yellow);
 }
 .uv .lp-browser-card {
   color: var(--tb-ink);
@@ -119,21 +136,18 @@
 .uv .isl-num,
 .uv .isl-routes b,
 .uv .isl-entry.is-open h3 button {
-  color: #0d1733;
-}
-.uv .lp-game-legend li:nth-child(5n) {
-  background: #fff;
+  color: var(--tb-ink);
 }
 .uv .isl-entry.is-open .isl-name small,
 .uv .isl-entry.is-open .isl-pun {
-  color: rgb(13 23 51 / 0.76);
+  color: color-mix(in srgb, var(--day-ink) 82%, transparent);
 }
 .uv .isl-letter {
-  background: linear-gradient(160deg, #4b93ff, #1550d0);
+  background: var(--day-blue);
 }
 .uv .isl-entry[data-island="you"] .isl-letter {
   background: #fff;
-  color: #0d1733;
+  color: var(--day-ink);
 }
 
 .uv .lp-section {
@@ -142,7 +156,7 @@
 .uv .lp-section h2 {
   font-size: clamp(34px, 4.5vw, 66px);
   line-height: 1.25;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--title-space, 0.02em);
 }
 .uv :is(h2, h3) {
   text-wrap: balance;
@@ -210,15 +224,15 @@
 
 /* --- Header: floats over the sky ------------------------------------------ */
 html:has(.is-home) {
-  --tb-scrollbar-track: #061034;
-  --tb-scrollbar-thumb: #37539c;
-  --tb-scrollbar-hover: #7db8ff;
-  --tb-scrollbar-active: #fff;
-  background: #061034;
+  --tb-scrollbar-track: rgb(var(--bg));
+  --tb-scrollbar-thumb: rgb(var(--fg) / 0.4);
+  --tb-scrollbar-hover: var(--lead);
+  --tb-scrollbar-active: rgb(var(--fg));
+  background: rgb(var(--bg));
 }
 .portfolio-page.is-home {
   padding-top: 0;
-  background: #061034;
+  background: rgb(var(--bg));
 }
 .is-home .lp-header {
   position: absolute;
@@ -226,16 +240,20 @@ html:has(.is-home) {
   left: 0;
   right: 0;
   z-index: 30;
-  color: #fff;
-  background: transparent;
+  color: rgb(var(--fg));
+  /* Moons, towers and lanterns pass behind it: they fade into the sky there */
+  background: linear-gradient(
+    rgb(var(--bg) / 0.92),
+    rgb(var(--bg) / 0.78) 66%,
+    transparent
+  );
   border-color: transparent;
-  --tb-focus: var(--tb-yellow);
   transition:
     background-color 0.35s ease,
     border-color 0.35s ease;
 }
 .is-home .lp-header .lp-brand small {
-  color: rgb(255 255 255 / 0.7);
+  color: rgb(var(--fg) / 0.76);
 }
 .is-home .lp-header nav a[aria-current],
 .is-home .lp-header nav a:not(.lp-nav-card):hover {
@@ -258,7 +276,7 @@ html:has(.is-home) {
   display: none; /* the sky is lit by the world now */
 }
 .uv .lp-interest-strip {
-  background: rgb(5 13 41 / 0.6);
+  background: rgb(var(--bg) / 0.66);
   border-block: 1px solid var(--tb-hairline-dark);
 }
 /* The desk is anchored to the layout: nothing may slide its box about */
@@ -267,6 +285,63 @@ html:has(.is-home) {
   animation: none;
   transform: none;
   opacity: 1;
+}
+
+/* Words that stand on the sky itself: petals, lanterns and mountains pass
+   behind them, so they carry a halo of the sky's own colour. What has a plate
+   of its own needs none. */
+.uv.is-live .uv-content {
+  text-shadow: var(--halo);
+}
+.uv.is-live
+  :is(
+    .uv-slab,
+    .lp-button:not(.lp-button-ghost),
+    .lp-art-note,
+    .lp-interest-strip,
+    .lp-award-ribbon,
+    .lp-portrait figcaption,
+    .lp-mark-stage,
+    .lp-mark-parts > div,
+    .lp-browser-card,
+    .lp-game-stage,
+    .lp-game-legend li,
+    .lp-play,
+    .lp-mile-teaser,
+    .lp-tool-signs a,
+    .isl-stage,
+    .isl-index,
+    .isl-routes,
+    .lp-postcards a,
+    .lp-footer
+  ) {
+  text-shadow: none;
+}
+/* And these lie right across the scenes */
+.lp-hero-figure:has(.is-abroad) + .lp-art-foot .lp-art-caption,
+.uv.is-live :is(.lp-art-caption, .lp-story-hint) {
+  padding: 5px 13px;
+  border-radius: var(--pill);
+  background: rgb(var(--bg) / 0.86);
+  text-shadow: none;
+}
+
+.uv.is-live .lp-hero h1 > span {
+  color: rgb(var(--fg) / 0.94);
+}
+
+/* Frames of the themes are outlines too: this one stands out from the sky */
+.uv .lp-game-stage:focus-visible {
+  outline: 3px solid rgb(var(--fg));
+  outline-offset: 6px;
+}
+
+/* --- Story ------------------------------------------------------------------ */
+.uv .lp-story-num {
+  color: color-mix(in srgb, var(--dot) 40%, rgb(var(--fg)));
+}
+.uv .lp-story-chapter p:last-child {
+  color: rgb(var(--fg) / 0.86);
 }
 
 /* --- Gallery ------------------------------------------------------------- */
@@ -286,7 +361,7 @@ html:has(.is-home) {
   font-size: clamp(38px, 6.4vw, 92px);
   line-height: 1.2;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--title-space, 0.02em);
 }
 .uv-intro h2 span {
   display: inline-block;
@@ -297,7 +372,7 @@ html:has(.is-home) {
   font-size: 17px;
   line-height: 1.9;
   text-wrap: balance;
-  color: rgb(255 255 255 / 0.8);
+  color: rgb(var(--fg) / 0.84);
 }
 .uv-work {
   display: grid;
@@ -327,11 +402,11 @@ html:has(.is-home) {
   display: block;
   width: 100%;
   height: auto;
-  border: 6px solid #101f4d;
+  border: 6px solid var(--panel);
   border-radius: 16px;
   box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.12),
-    0 40px 90px -30px #000,
+    0 0 0 1px rgb(var(--fg) / 0.14),
+    0 40px 90px -30px rgb(var(--cast)),
     0 0 110px -30px var(--accent);
   transform: rotateY(14deg) rotateX(4deg);
   transition: opacity 0.6s ease;
@@ -348,24 +423,34 @@ html:has(.is-home) {
 .uv-num {
   font: 700 13px var(--tb-mono);
   letter-spacing: 0.14em;
-  color: var(--accent);
+  /* A product's own colour, taken towards the text until it reads */
+  color: color-mix(in srgb, var(--accent) 16%, rgb(var(--fg)));
+}
+/* Small, thin and far apart: a halo is not enough for these */
+.uv.is-live .uv-num {
+  width: fit-content;
+  margin-inline-start: -11px;
+  padding: 4px 11px;
+  border-radius: var(--pill);
+  background: rgb(var(--bg) / 0.8);
+  text-shadow: none;
 }
 .uv-num span {
   margin-inline-start: 6px;
-  color: rgb(255 255 255 / 0.5);
+  color: rgb(var(--fg) / 0.8);
 }
 .uv-kind {
   margin-top: 18px;
   font-size: 15px;
   font-weight: 500;
-  color: rgb(255 255 255 / 0.76);
+  color: rgb(var(--fg) / 0.8);
 }
 .uv-copy h3 {
   margin-top: 2px;
   font-size: clamp(40px, 5vw, 72px);
   line-height: 1.15;
   font-weight: 700;
-  letter-spacing: 0.01em;
+  letter-spacing: var(--title-space, 0.01em);
 }
 .uv-headline {
   margin-top: 18px;
@@ -378,7 +463,7 @@ html:has(.is-home) {
   margin-top: 12px;
   font-size: 16px;
   line-height: 1.85;
-  color: rgb(255 255 255 / 0.8);
+  color: rgb(var(--fg) / 0.84);
 }
 .uv-note {
   margin-top: 16px;
@@ -394,7 +479,7 @@ html:has(.is-home) {
   padding: 0;
   list-style: none;
   font-size: 14px;
-  color: rgb(255 255 255 / 0.76);
+  color: rgb(var(--fg) / 0.8);
 }
 .uv-tags li::before {
   content: "";
@@ -412,7 +497,7 @@ html:has(.is-home) {
   color: var(--tb-ink);
 }
 .uv .uv-visit:hover {
-  background: var(--accent);
+  background: color-mix(in srgb, var(--accent) 26%, var(--tb-white));
 }
 
 /* --- Finale: every screen in one ring ------------------------------------ */
@@ -432,7 +517,7 @@ html:has(.is-home) {
 .uv-finale-copy p {
   margin-top: 14px;
   font-size: 16px;
-  color: rgb(255 255 255 / 0.78);
+  color: rgb(var(--fg) / 0.82);
 }
 .uv-ring {
   display: none;
@@ -463,9 +548,9 @@ html:has(.is-home) {
   gap: 8px;
   min-height: 46px;
   padding: 8px 20px;
-  border: 1px solid rgb(255 255 255 / 0.28);
-  border-radius: 999px;
-  background: rgb(5 13 41 / 0.6);
+  border: 1px solid rgb(var(--fg) / 0.42);
+  border-radius: var(--pill);
+  background: rgb(var(--bg) / 0.7);
   font-size: 15px;
   font-weight: 700;
   transition:
@@ -475,8 +560,8 @@ html:has(.is-home) {
 }
 .uv-index a:hover {
   border-color: var(--accent);
-  background: var(--accent);
-  color: var(--tb-ink);
+  background: color-mix(in srgb, var(--accent) 26%, rgb(var(--fg)));
+  color: rgb(var(--bg));
 }
 .uv-index .lp-arrow {
   width: 15px;
@@ -488,7 +573,7 @@ html:has(.is-home) {
     position: fixed;
   }
   .is-home .lp-header.is-scrolled {
-    background: rgb(5 13 41 / 0.86);
+    background: rgb(var(--bg) / 0.92);
     border-color: var(--tb-hairline-dark);
   }
 }

@@ -565,10 +565,11 @@ export async function createStreet(
         const first = 1 + i * JOINTS;
         const floor = FLOOR + i;
         const { neck, feet, tail, arm, facing } = actor;
-        // Shops rise from left to right, then their lamps flicker on
+        // Shops rise from left to right, then their lamps flicker on: once or
+        // twice, far from the three times in a second that can hurt (WCAG 2.3.1)
         const start = narrow ? 0.1 : 0.12 + i * 0.16;
         const lit = clamp((age - start - 0.42) * 5);
-        const spark = lit < 1 && Math.sin(age * 90 + i) < 0 ? 0.25 : 1;
+        const spark = lit < 1 && Math.sin(age * 44 + i) < 0 ? 0.25 : 1;
         const want = active === i ? 1.25 : active < 0 ? 1 : 0.88;
         actor.power +=
           (lit * spark * want - actor.power) *

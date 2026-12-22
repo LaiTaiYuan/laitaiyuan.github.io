@@ -43,6 +43,8 @@ import {
   v3,
 } from "./worldKit";
 import type { Coat, Frame, Hit, Model, Shop } from "./worldKit";
+import type { Country, Spare } from "./worlds/stage";
+import { PAINT } from "./paints";
 import { createSynth } from "./synth";
 import type { LionMind } from "./lionMind";
 
@@ -53,6 +55,7 @@ import type { LionMind } from "./lionMind";
 // desk answers to a tap; see `tap()`.
 
 type StudioPart =
+  | `local-${number}`
   | "lion"
   | "bulb"
   | "lamp"
@@ -67,14 +70,11 @@ type StudioPart =
   | "book";
 
 const GOLD = "#ffb01f";
-const CREAM = "#ffe7bd";
 const BLUE = "#0a47d8";
-const BLUE_DEEP = "#062fa0";
 const BLUE_SOFT = "#5b8efd";
 const YELLOW = "#ffc21a";
 const ORANGE = "#fa7a12";
 const GREEN = "#4fa745";
-const GREEN_DEEP = "#2f7a35";
 const INK = "#12182c";
 const STEEL = "#25345c";
 
@@ -315,12 +315,12 @@ function buildHead(coarse: boolean) {
   // Headphones: the band rides over the mane, lit rings on the cups
   head.add(
     new TorusGeometry(2.02, 0.14, 8, coarse ? 30 : 46, Math.PI * 0.94),
-    { tint: YELLOW, gloss: 0.8 },
+    { tint: PAINT.band, gloss: 0.8 },
     at(0, 0.04, 0.16, 0, 0, Math.PI * 0.03, 1, 1, 1.5),
   );
   head.add(
     new TorusGeometry(1.88, 0.12, 8, coarse ? 30 : 46, Math.PI * 0.96),
-    { tint: BLUE, gloss: 0.8 },
+    { tint: PAINT.cups, gloss: 0.8 },
     at(0, 0.04, 0.16, 0, 0, Math.PI * 0.02, 1, 1, 1.9),
   );
   for (const s of [-1, 1]) {
@@ -331,8 +331,8 @@ function buildHead(coarse: boolean) {
         at((1.56 + x) * s, -0.16, 0.34, 0, -0.32 * s, (-Math.PI / 2) * s),
       );
     cup(0.64, 0.24, 0, { tint: "#0b1a4a", gloss: 0.2 });
-    cup(0.7, 0.24, 0.2, { tint: BLUE, gloss: 0.9 });
-    cup(0.56, 0.08, 0.42, { tint: YELLOW, gloss: 0.9 });
+    cup(0.7, 0.24, 0.2, { tint: PAINT.cups, gloss: 0.9 });
+    cup(0.56, 0.08, 0.42, { tint: PAINT.band, gloss: 0.9 });
     cup(0.44, 0.08, 0.46, { tint: "#2e8bff", gloss: 0.6, glow: 0.55 });
     head.add(
       limb(v3(1.96 * s, 0.44, 0.18), v3(1.94 * s, 0.02, 0.3), 0.1, 0.1, 8),
@@ -508,16 +508,20 @@ void main() {
 export async function createStudio(
   { coarse, keep, breathe }: Shop,
   mind: LionMind,
+  country: Country,
 ): Promise<Model> {
   const group = new Group();
+  // What the country leaves out, to put its own there
+  const has = (spare: Spare) => !country.without?.includes(spare);
   const synth = createSynth(0.12);
   keep({ dispose: synth.close });
   const body = keep(toy({ pops: true, lamps: 2 }));
   const skin = keep(toy({ lamps: 2 }));
+  const face = keep(toy({ lamps: 2, face: true }));
   const leafy = keep(toy({ pops: true, lamps: 2, twoSided: true }));
   const lampPlaces = skin.uniforms.uLamps.value as Vector4[];
   const lampTints = skin.uniforms.uLampTint.value as Vector3[];
-  for (const material of [body, leafy]) {
+  for (const material of [body, leafy, face]) {
     material.uniforms.uLamps = skin.uniforms.uLamps;
     material.uniforms.uLampTint = skin.uniforms.uLampTint;
   }
@@ -544,12 +548,12 @@ export async function createStudio(
   set.from(0, -0.4, 0, 0);
   set.add(
     box(14.7, 0.24, 3.8, 0.1, 2),
-    { tint: "#ffc01c", gloss: 0.35 },
+    { tint: PAINT.desk, gloss: 0.35 },
     at(0, -0.12, 0),
   );
   set.add(
     box(14.5, 0.3, 3.62, 0.08, 2),
-    { tint: "#f4860f", gloss: 0.25 },
+    { tint: PAINT.deskSide, gloss: 0.25 },
     at(0, -0.36, 0),
   );
   for (const [x, z] of [
@@ -566,19 +570,19 @@ export async function createStudio(
         0.15,
         10,
       ),
-      { tint: "#f98a12", to: "#d9650a", gloss: 0.3 },
+      { tint: PAINT.deskLeg, to: PAINT.deskFoot, gloss: 0.3 },
     );
 
   // Chair and lion's body
   set.from(0, -3.4, -2.6, 0.18);
   set.add(
     drum(1.35, 0.36, 28, 0.14),
-    { tint: YELLOW, gloss: 0.4 },
+    { tint: PAINT.chair, gloss: 0.4 },
     at(0, -2.2, -2.6),
   );
   set.add(
     box(2.9, 2.3, 0.34, 0.16, 2),
-    { tint: YELLOW, gloss: 0.4 },
+    { tint: PAINT.chair, gloss: 0.4 },
     at(0, 0.05, -3.95, -0.08),
   );
   set.add(limb(v3(0, -1.9, -3.6), v3(0, -0.8, -4.0), 0.12, 0.12, 8), {
@@ -604,14 +608,14 @@ export async function createStudio(
     );
   }
   set.from(0, -1.6, -2.6, 0.3);
-  const shirt: Coat = { tint: CREAM, gloss: 0.15 };
-  const denim: Coat = { tint: BLUE, gloss: 0.3 };
+  const shirt: Coat = { tint: PAINT.shirt, gloss: 0.15 };
+  const denim: Coat = { tint: PAINT.denim, gloss: 0.3 };
   set.add(ball(1.46, 1.7, 1.0, 24, 16), denim, at(0, -0.4, -2.82));
   set.add(ball(1.56, 1.08, 1.0, 24, 16), shirt, at(0, 0.72, -2.86));
   set.add(ball(1.12, 1.16, 1.02, 20, 14), denim, at(0, 0.18, -2.72));
   set.add(
     box(0.95, 0.62, 0.16, 0.08),
-    { tint: BLUE_DEEP, gloss: 0.3 },
+    { tint: PAINT.denimDeep, gloss: 0.3 },
     at(0.42, 0.34, -1.74, -0.1, 0.2),
   );
   for (const s of [-1, 1]) {
@@ -633,7 +637,7 @@ export async function createStudio(
     );
     set.add(
       ball(0.17, 0.17, 0.09, 14, 8),
-      { tint: YELLOW, gloss: 1 },
+      { tint: PAINT.button, gloss: 1 },
       at(0.78 * s, 0.8, -1.76),
     );
     // Jeans, rolled cuffs, paws
@@ -647,7 +651,7 @@ export async function createStudio(
     );
     set.add(
       drum(0.6, 0.34, 20, 0.12),
-      { tint: BLUE_SOFT, gloss: 0.3 },
+      { tint: PAINT.cuff, gloss: 0.3 },
       at(1.42 * s, -3.02, -0.58),
     );
     set.add(
@@ -719,7 +723,7 @@ export async function createStudio(
   const elbow = v3(-6.75, 2.45, -1.15);
   set.add(
     drum(0.62, 0.16, 26, 0.06),
-    { tint: GREEN_DEEP, gloss: 0.7 },
+    { tint: PAINT.lampBase, gloss: 0.7 },
     at(-6.2, 0, -1.2),
   );
   for (const z of [-0.09, 0.09]) {
@@ -731,7 +735,7 @@ export async function createStudio(
         0.06,
         7,
       ),
-      { tint: GREEN, gloss: 0.8 },
+      { tint: PAINT.lamp, gloss: 0.8 },
     );
     set.add(
       limb(
@@ -741,7 +745,7 @@ export async function createStudio(
         0.06,
         7,
       ),
-      { tint: GREEN, gloss: 0.8 },
+      { tint: PAINT.lamp, gloss: 0.8 },
     );
   }
   set.add(
@@ -757,7 +761,7 @@ export async function createStudio(
   set.from(-3.65, 0, -0.95, 0.54);
   set.add(
     box(3.62, 2.66, 0.3, 0.14, 2),
-    { tint: CREAM, gloss: 0.45 },
+    { tint: PAINT.machine, gloss: 0.45 },
     onMonitor(at(0, 2.06, 0, -0.05)),
   );
   set.add(
@@ -772,7 +776,7 @@ export async function createStudio(
   );
   set.add(
     box(1.7, 0.12, 0.95, 0.05),
-    { tint: CREAM, gloss: 0.45 },
+    { tint: PAINT.machine, gloss: 0.45 },
     onMonitor(at(0, 0.06, 0)),
   );
   shadows.push([-3.65, -0.9, 1.7, 0.85]);
@@ -796,39 +800,43 @@ export async function createStudio(
       at(0.05, 0, 0.05).premultiply(place),
     );
   };
-  set.from(-4.5, 0, 1.05, 0.62);
-  book(-4.5, 0.15, 1.05, 1.75, 0.3, 1.2, 0.16, BLUE);
-  set.from(-4.5, 0.2, 1.05, 0.7);
-  book(-4.52, 0.44, 1.02, 1.6, 0.27, 1.1, -0.08, "#ff8a1f");
+  if (has("books")) {
+    set.from(-4.5, 0, 1.05, 0.62);
+    book(-4.5, 0.15, 1.05, 1.75, 0.3, 1.2, 0.16, BLUE);
+    set.from(-4.5, 0.2, 1.05, 0.7);
+    book(-4.52, 0.44, 1.02, 1.6, 0.27, 1.1, -0.08, "#ff8a1f");
+  }
   shadows.push([-4.45, 1.1, 1.15, 0.85]);
-  set.from(-2.95, 0, 1.1, 0.74);
-  set.add(
-    lathe(
-      [
-        [0, 0],
-        [0.32, 0],
-        [0.4, 0.08],
-        [0.41, 0.84],
-        [0.38, 0.9],
-        [0.34, 0.84],
-        [0.33, 0.7],
-        [0, 0.7],
-      ],
-      24,
-    ),
-    { tint: BLUE, gloss: 0.9 },
-    at(-2.95, 0, 1.1),
-  );
-  set.add(
-    drum(0.325, 0.03, 20, 0.01),
-    { tint: "#5a2f12", gloss: 0.9 },
-    at(-2.95, 0.69, 1.1),
-  );
-  set.add(
-    new TorusGeometry(0.24, 0.07, 8, 18, Math.PI * 1.1),
-    { tint: BLUE, gloss: 0.9 },
-    at(-2.57, 0.45, 1.1, 0, 0, -Math.PI * 0.55),
-  );
+  if (has("mug")) {
+    set.from(-2.95, 0, 1.1, 0.74);
+    set.add(
+      lathe(
+        [
+          [0, 0],
+          [0.32, 0],
+          [0.4, 0.08],
+          [0.41, 0.84],
+          [0.38, 0.9],
+          [0.34, 0.84],
+          [0.33, 0.7],
+          [0, 0.7],
+        ],
+        24,
+      ),
+      { tint: PAINT.mug, gloss: 0.9 },
+      at(-2.95, 0, 1.1),
+    );
+    set.add(
+      drum(0.325, 0.03, 20, 0.01),
+      { tint: "#5a2f12", gloss: 0.9 },
+      at(-2.95, 0.69, 1.1),
+    );
+    set.add(
+      new TorusGeometry(0.24, 0.07, 8, 18, Math.PI * 1.1),
+      { tint: PAINT.mug, gloss: 0.9 },
+      at(-2.57, 0.45, 1.1, 0, 0, -Math.PI * 0.55),
+    );
+  }
   shadows.push([-2.9, 1.15, 0.6, 0.5]);
 
   // Laptop, seen from behind its lid
@@ -847,7 +855,7 @@ export async function createStudio(
   );
   set.add(
     box(2.4, 1.62, 0.08, 0.04),
-    { tint: CREAM, gloss: 0.5, glow: 0.12 },
+    { tint: PAINT.machine, gloss: 0.5, glow: 0.12 },
     onLaptop(at(0, 0.9, 0.86, 0.1)),
   );
   set.add(
@@ -920,7 +928,7 @@ export async function createStudio(
   set.from(3.45, 0, 0.92, 0.9);
   set.add(
     box(3.05, 0.3, 1.5, 0.09, 2),
-    { tint: BLUE, gloss: 0.7 },
+    { tint: PAINT.keyboard, gloss: 0.7 },
     onKeys(at(0, 0.17, 0)),
   );
   set.add(
@@ -1008,7 +1016,6 @@ export async function createStudio(
   book(5.62, 0.11, 0.42, 2.1, 0.22, 1.5, 0.1, "#ffd15a");
   book(5.66, 0.32, 0.42, 1.95, 0.2, 1.4, -0.04, BLUE);
   shadows.push([5.65, 0.5, 1.35, 1.0]);
-  set.from(6.8, 0, 1.25, 1.12);
   const pot = (x: number, z: number, r: number, h: number, tint: string) =>
     set.add(
       lathe(
@@ -1027,156 +1034,163 @@ export async function createStudio(
       { tint, gloss: 0.6 },
       at(x, 0, z),
     );
-  pot(6.75, 1.2, 0.5, 0.82, "#fff1da");
-  set.add(
-    sweep(
-      new CatmullRomCurve3(
-        Array.from({ length: 24 }, (_, i) => {
-          const a = (i / 24) * TAU;
-          return v3(
-            6.75 + Math.cos(a) * 0.475,
-            0.42 + Math.sin(a * 6) * 0.06,
-            1.2 + Math.sin(a) * 0.475,
-          );
-        }),
-        true,
-      ),
-      () => 0.045,
-      72,
-      5,
-    ),
-    { tint: BLUE_SOFT, gloss: 0.6 },
-  );
-  set.add(
-    drum(0.44, 0.03, 18, 0.01),
-    { tint: "#4a2a12", gloss: 0 },
-    at(6.75, 0.72, 1.2),
-  );
-  for (let i = 0; i < 15; i++) {
-    const a = i * 2.4;
-    const lean = 0.25 + (i / 15) * 0.85;
+  if (has("succulent")) {
+    set.from(6.8, 0, 1.25, 1.12);
+    pot(6.75, 1.2, 0.5, 0.82, "#fff1da");
     set.add(
-      lock(
-        v3(6.75 + Math.cos(a) * 0.08, 0.72, 1.2 + Math.sin(a) * 0.08),
-        v3(
-          Math.cos(a) * Math.sin(lean),
-          Math.cos(lean),
-          Math.sin(a) * Math.sin(lean),
-        ).normalize(),
-        1.05 - (i / 15) * 0.25,
-        0.13,
-        v3(0, -0.12, 0),
-        v3(-Math.cos(a), 0.5, -Math.sin(a)).normalize(),
-        4,
+      sweep(
+        new CatmullRomCurve3(
+          Array.from({ length: 24 }, (_, i) => {
+            const a = (i / 24) * TAU;
+            return v3(
+              6.75 + Math.cos(a) * 0.475,
+              0.42 + Math.sin(a * 6) * 0.06,
+              1.2 + Math.sin(a) * 0.475,
+            );
+          }),
+          true,
+        ),
+        () => 0.045,
+        72,
+        5,
       ),
-      { tint: "#2c6e2a", to: "#7cc04a", gloss: 0.45 },
+      { tint: BLUE_SOFT, gloss: 0.6 },
     );
+    set.add(
+      drum(0.44, 0.03, 18, 0.01),
+      { tint: "#4a2a12", gloss: 0 },
+      at(6.75, 0.72, 1.2),
+    );
+    for (let i = 0; i < 15; i++) {
+      const a = i * 2.4;
+      const lean = 0.25 + (i / 15) * 0.85;
+      set.add(
+        lock(
+          v3(6.75 + Math.cos(a) * 0.08, 0.72, 1.2 + Math.sin(a) * 0.08),
+          v3(
+            Math.cos(a) * Math.sin(lean),
+            Math.cos(lean),
+            Math.sin(a) * Math.sin(lean),
+          ).normalize(),
+          1.05 - (i / 15) * 0.25,
+          0.13,
+          v3(0, -0.12, 0),
+          v3(-Math.cos(a), 0.5, -Math.sin(a)).normalize(),
+          4,
+        ),
+        { tint: "#2c6e2a", to: "#7cc04a", gloss: 0.45 },
+      );
+    }
   }
   shadows.push([6.8, 1.25, 0.7, 0.55]);
 
   await breathe();
 
   // The pothos on the left, and its vines down the front of the desk
-  set.from(-6.15, 0, 0.75, 0.58);
-  leaves.from(-6.15, 0.9, 0.75, 0.78);
-  pot(-6.15, 0.75, 0.66, 1.1, "#fff1da");
-  set.add(
-    drum(0.58, 0.03, 18, 0.01),
-    { tint: "#4a2a12", gloss: 0 },
-    at(-6.15, 1.0, 0.75),
-  );
-  shadows.push([-6.1, 0.8, 0.95, 0.75]);
-  const hang = (
-    p: Vector3,
-    size: number,
-    yaw: number,
-    tilt: number,
-    spin: number,
-  ) => {
-    const light = roll() > 0.6;
-    leaves.add(
-      heartLeaf(),
-      {
-        tint: light ? "#b4d642" : "#86bf3a",
-        to: light ? "#5a9c2c" : "#3f8a2c",
-        gloss: 0.45,
-      },
-      new Matrix4()
-        .makeTranslation(p.x, p.y, p.z)
-        .multiply(new Matrix4().makeRotationY(yaw))
-        .multiply(new Matrix4().makeRotationX(tilt))
-        .multiply(new Matrix4().makeRotationZ(spin))
-        .multiply(new Matrix4().makeScale(size, size, size)),
-    );
-  };
-  for (let i = 0; i < 17; i++) {
-    const a = i * 2.399;
-    const r = 0.25 + (i / 17) * 0.75;
-    const y = 1.95 - (i / 17) * 0.75 + roll() * 0.15;
-    const p = v3(-6.15 + Math.cos(a) * r, y, 0.75 + Math.sin(a) * r * 0.9);
+  if (has("pothos")) {
+    set.from(-6.15, 0, 0.75, 0.58);
+    leaves.from(-6.15, 0.9, 0.75, 0.78);
+    pot(-6.15, 0.75, 0.66, 1.1, "#fff1da");
     set.add(
-      limb(
-        v3(-6.15 + Math.cos(a) * 0.1, 1.0, 0.75 + Math.sin(a) * 0.1),
-        p,
-        0.03,
-        0.022,
-        5,
-      ),
-      { tint: "#4f8a2c" },
+      drum(0.58, 0.03, 18, 0.01),
+      { tint: "#4a2a12", gloss: 0 },
+      at(-6.15, 1.0, 0.75),
     );
-    hang(
-      p,
-      0.72 + roll() * 0.25,
-      Math.PI / 2 - a,
-      -0.75 + roll() * 0.5,
-      (roll() - 0.5) * 0.5,
-    );
-  }
-  const vines: [number, number, number][][] = [
-    [
-      [-6.4, 1.05, 1.1],
-      [-6.95, 0.95, 1.7],
-      [-7.15, -0.2, 2.15],
-      [-6.85, -1.7, 2.2],
-      [-6.6, -2.9, 2.1],
-    ],
-    [
-      [-5.95, 1.05, 1.2],
-      [-5.75, 0.7, 1.95],
-      [-5.7, -0.5, 2.2],
-      [-5.25, -1.7, 2.25],
-      [-4.75, -2.5, 2.15],
-    ],
-    [
-      [-6.2, 1.05, 1.25],
-      [-6.3, 0.75, 1.95],
-      [-6.25, -0.6, 2.25],
-      [-6.0, -2.2, 2.3],
-      [-5.75, -3.7, 2.2],
-    ],
-  ];
-  vines.forEach((points, k) => {
-    const curve = new CatmullRomCurve3(points.map(([x, y, z]) => v3(x, y, z)));
-    set.add(
-      sweep(curve, () => 0.03, 22, 5),
-      { tint: "#4f8a2c" },
-    );
-    const count = 7;
-    for (let i = 0; i < count; i++) {
-      const t = 0.24 + (i / (count - 1)) * 0.76;
+    shadows.push([-6.1, 0.8, 0.95, 0.75]);
+    const hang = (
+      p: Vector3,
+      size: number,
+      yaw: number,
+      tilt: number,
+      spin: number,
+    ) => {
+      const light = roll() > 0.6;
+      leaves.add(
+        heartLeaf(),
+        {
+          tint: light ? "#b4d642" : "#86bf3a",
+          to: light ? "#5a9c2c" : "#3f8a2c",
+          gloss: 0.45,
+        },
+        new Matrix4()
+          .makeTranslation(p.x, p.y, p.z)
+          .multiply(new Matrix4().makeRotationY(yaw))
+          .multiply(new Matrix4().makeRotationX(tilt))
+          .multiply(new Matrix4().makeRotationZ(spin))
+          .multiply(new Matrix4().makeScale(size, size, size)),
+      );
+    };
+    for (let i = 0; i < 17; i++) {
+      const a = i * 2.399;
+      const r = 0.25 + (i / 17) * 0.75;
+      const y = 1.95 - (i / 17) * 0.75 + roll() * 0.15;
+      const p = v3(-6.15 + Math.cos(a) * r, y, 0.75 + Math.sin(a) * r * 0.9);
+      set.add(
+        limb(
+          v3(-6.15 + Math.cos(a) * 0.1, 1.0, 0.75 + Math.sin(a) * 0.1),
+          p,
+          0.03,
+          0.022,
+          5,
+        ),
+        { tint: "#4f8a2c" },
+      );
       hang(
-        curve.getPointAt(t),
-        0.62 + roll() * 0.28 - i * 0.02,
-        (roll() - 0.5) * 0.8,
-        0.12 + roll() * 0.3,
-        (i % 2 ? 0.75 : -0.75) + (k - 1) * 0.1,
+        p,
+        0.72 + roll() * 0.25,
+        Math.PI / 2 - a,
+        -0.75 + roll() * 0.5,
+        (roll() - 0.5) * 0.5,
       );
     }
-  });
+    const vines: [number, number, number][][] = [
+      [
+        [-6.4, 1.05, 1.1],
+        [-6.95, 0.95, 1.7],
+        [-7.15, -0.2, 2.15],
+        [-6.85, -1.7, 2.2],
+        [-6.6, -2.9, 2.1],
+      ],
+      [
+        [-5.95, 1.05, 1.2],
+        [-5.75, 0.7, 1.95],
+        [-5.7, -0.5, 2.2],
+        [-5.25, -1.7, 2.25],
+        [-4.75, -2.5, 2.15],
+      ],
+      [
+        [-6.2, 1.05, 1.25],
+        [-6.3, 0.75, 1.95],
+        [-6.25, -0.6, 2.25],
+        [-6.0, -2.2, 2.3],
+        [-5.75, -3.7, 2.2],
+      ],
+    ];
+    vines.forEach((points, k) => {
+      const curve = new CatmullRomCurve3(
+        points.map(([x, y, z]) => v3(x, y, z)),
+      );
+      set.add(
+        sweep(curve, () => 0.03, 22, 5),
+        { tint: "#4f8a2c" },
+      );
+      const count = 7;
+      for (let i = 0; i < count; i++) {
+        const t = 0.24 + (i / (count - 1)) * 0.76;
+        hang(
+          curve.getPointAt(t),
+          0.62 + roll() * 0.28 - i * 0.02,
+          (roll() - 0.5) * 0.8,
+          0.12 + roll() * 0.3,
+          (i % 2 ? 0.75 : -0.75) + (k - 1) * 0.1,
+        );
+      }
+    });
+  }
 
   await breathe();
   mesh(set.build({ pops: true }), body);
-  mesh(leaves.build({ pops: true }), leafy);
+  if (has("pothos")) mesh(leaves.build({ pops: true }), leafy);
 
   // Soft contact shadows on the desk
   {
@@ -1336,7 +1350,7 @@ export async function createStudio(
   head.position.set(0, 1.42, 0.15);
   neck.add(head);
   group.add(neck);
-  mesh(buildHead(coarse), skin, head);
+  mesh(buildHead(coarse), face, head);
   await breathe();
   const whites = new Clay();
   const pupilClay = new Clay();
@@ -1360,8 +1374,8 @@ export async function createStudio(
   const eyes = new Group();
   eyes.position.set(0.0, 0.26, 0.99);
   head.add(eyes);
-  mesh(whites.build(), skin, eyes);
-  const pupils = mesh(pupilClay.build(), skin, eyes);
+  mesh(whites.build(), face, eyes);
+  const pupils = mesh(pupilClay.build(), face, eyes);
   const lids = new Clay();
   for (const s of [-1, 1])
     lids.add(
@@ -1377,7 +1391,7 @@ export async function createStudio(
       ),
       { tint: "#4a230a", gloss: 0.3 },
     );
-  const shut = mesh(lids.build(), skin, head);
+  const shut = mesh(lids.build(), face, head);
   const jaw = new Group();
   head.add(jaw);
   mesh(
@@ -1393,7 +1407,7 @@ export async function createStudio(
         at(0, -0.94, 1.14),
       )
       .build(),
-    skin,
+    face,
     jaw,
   );
 
@@ -1452,17 +1466,19 @@ export async function createStudio(
       ),
       { tint: GOLD, gloss: 0.3 },
     );
-    clay.add(
-      drum(0.21, 0.32, 18, 0.05),
-      { tint: BLUE, gloss: 0.9 },
-      at(hand.x + 0.02, hand.y + 0.42, hand.z),
-    );
-    for (let i = 0; i < 3; i++)
+    if (has("bulb")) {
       clay.add(
-        new TorusGeometry(0.215, 0.025, 6, 20),
-        { tint: "#0a2a80", gloss: 1 },
-        at(hand.x + 0.02, hand.y + 0.5 + i * 0.09, hand.z, Math.PI / 2),
+        drum(0.21, 0.32, 18, 0.05),
+        { tint: BLUE, gloss: 0.9 },
+        at(hand.x + 0.02, hand.y + 0.42, hand.z),
       );
+      for (let i = 0; i < 3; i++)
+        clay.add(
+          new TorusGeometry(0.215, 0.025, 6, 20),
+          { tint: "#0a2a80", gloss: 1 },
+          at(hand.x + 0.02, hand.y + 0.5 + i * 0.09, hand.z, Math.PI / 2),
+        );
+    }
     mesh(clay.build(), skin, arm);
   }
   // Rays around the bulb, like the drawing's
@@ -1521,6 +1537,8 @@ export async function createStudio(
   );
   glass.position.copy(bulbAt);
   arm.add(glass);
+  rays.visible = has("rays");
+  glass.visible = has("bulb");
 
   // Tail
   const tail = new Group();
@@ -1580,7 +1598,7 @@ export async function createStudio(
           ],
           30,
         ),
-        { tint: GREEN, to: "#6cc45c", gloss: 0.8 },
+        { tint: PAINT.lamp, to: PAINT.lampLight, gloss: 0.8 },
         at(0.36, 0.1, 0.12),
       )
       .build(),
@@ -1779,7 +1797,48 @@ export async function createStudio(
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -4.12;
   floor.renderOrder = 2;
+  floor.visible = has("floor");
   group.add(floor);
+
+  // --- The country around the desk ----------------------------------------------
+  const pluck = (semitone: number, delay = 0) =>
+    synth.play(country.voice ?? "toy", 261.63 * 2 ** (semitone / 12), delay);
+  const arrive = (delay: number) => {
+    const t = Math.max(0, popping.value - delay);
+    return Math.max(0.0001, 1 - Math.exp(-7 * t) * Math.cos(11 * t));
+  };
+  const show = await country.build({
+    coarse,
+    keep,
+    breathe,
+    group,
+    head,
+    neck,
+    arm,
+    hand: v3(1.62, 1.6, 1.02),
+    body,
+    skin,
+    leafy,
+    mesh,
+    pluck,
+    arrive,
+    tune: (notes, beat = 0.24) =>
+      notes.forEach((note, i) => {
+        if (note !== null) pluck(note, i * beat);
+      }),
+    drums: synth.drum,
+    notes: (from, amount) =>
+      noteBits.throw(from, amount, { speed: 1, up: 2.4, size: 0.32, long: 2 }),
+    sparks: (from, amount) =>
+      starBits.throw(from, amount, { speed: 2, up: 2.4, size: 0.3, long: 1.5 }),
+    steam: (from, amount) =>
+      steamBits.throw(from, amount, {
+        speed: 0.22,
+        up: 1.1,
+        size: 0.42,
+        long: 1.9,
+      }),
+  });
 
   // --- What can be touched: spheres, nearest along the ray wins -----------------
   const targets: { part: StudioPart; at: Vector3; r: number }[] = [
@@ -1802,6 +1861,11 @@ export async function createStudio(
     { part: "album", at: v3(5.75, 1.0, -1.25), r: 0.95 },
     { part: "book", at: v3(-0.4, 0.1, 1.32), r: 0.85 },
     { part: "book", at: v3(-4.5, 0.3, 1.05), r: 0.75 },
+    ...(show.taps ?? []).map(({ at, r }, i) => ({
+      part: `local-${i}` as const,
+      at,
+      r,
+    })),
   ];
   const inverse = new Matrix4();
   const local = { origin: v3(0, 0, 0), direction: v3(0, 0, 0) };
@@ -1874,11 +1938,18 @@ export async function createStudio(
   bulbTone.value.copy(hues[0]);
   const world = v3(0, 0, 0);
 
-  const pluck = (semitone: number, delay = 0) => {
-    const frequency = 261.63 * 2 ** (semitone / 12);
-    synth.note(frequency, delay, 0.7, "triangle", 0.7);
-    synth.note(frequency * 2, delay, 0.4, "sine", 0.15);
-  };
+  // The keyboard has no place to point at: it gets the lion and the jokes of
+  // the country in turns
+  let presses = 0;
+  function next(): Hit | null {
+    const jokes = show.taps?.filter(({ say }) => say).length ?? 0;
+    const turn = presses++;
+    if (!jokes || turn % 2 === 0) return null;
+    let left = ((turn - 1) / 2) % jokes;
+    const index = show.taps!.findIndex(({ say }) => say && left-- === 0);
+    return { part: `local-${index}`, key: -1 };
+  }
+
   function tap(hit: Hit | null) {
     if (!hit) return;
     const { part, key } = hit;
@@ -1888,7 +1959,12 @@ export async function createStudio(
       if (touched) uHit.value.set(...touched.at.toArray(), touched.r * 1.5);
       uHitAge.value = 0;
     }
-    if (part === "lamp") {
+    if (part.startsWith("local-")) {
+      const { go, say } = show.taps![Number(part.slice(6))];
+      go?.();
+      // What the lion says about it goes to the page with the tap
+      hit.say = say;
+    } else if (part === "lamp") {
       state.lampOn = state.lampOn ? 0 : 1;
       state.nodV += 5;
     } else if (part === "bulb") {
@@ -1924,7 +2000,12 @@ export async function createStudio(
       });
     } else if (part === "vinyl") {
       state.spinTo = state.spinTo > 3 ? 1.1 : 7;
-      [0, 4, 7, 11, 12].forEach((note, i) => pluck(note, i * 0.13));
+      if (country.song)
+        country.song.forEach(([note], i, song) => {
+          const from = song.slice(0, i).reduce((sum, [, b]) => sum + b, 0);
+          if (note !== null) pluck(note, from * (country.beat ?? 0.24));
+        });
+      else [0, 4, 7, 11, 12].forEach((note, i) => pluck(note, i * 0.13));
       noteBits.throw(v3(5.66, 0.8, 0.4), 4, {
         speed: 1.1,
         up: 2.4,
@@ -1971,10 +2052,6 @@ export async function createStudio(
     if (state.born < 0) state.born = time;
     const age = time - state.born;
     popping.value = age;
-    const arrive = (delay: number) => {
-      const t = Math.max(0, age - delay);
-      return Math.max(0.0001, 1 - Math.exp(-7 * t) * Math.cos(11 * t));
-    };
     // Lion
     const breath = Math.sin(time * 1.37);
     neck.scale.setScalar(arrive(0.42));
@@ -2059,6 +2136,7 @@ export async function createStudio(
     noteBits.tick(dt, -0.5);
     codeBits.tick(dt, -1.2);
     steamBits.tick(dt, 0.2);
+    show.tick?.(time, dt, age);
 
     // Floor
     floorTime.value = time;
@@ -2094,12 +2172,13 @@ export async function createStudio(
 
   return {
     group,
-    span: 15.36,
+    span: country.span ?? 15.36,
     pitch: 0.33,
     reach: 0.85,
     zoom: 1.28,
     find,
     tap,
+    next,
     enter() {
       state.born = -1;
     },

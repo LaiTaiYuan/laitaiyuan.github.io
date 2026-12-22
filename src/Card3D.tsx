@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { track } from "./analytics";
 import { cardQr } from "./data/cardQr";
 import { businessCard, profile } from "./data/profile";
+import { isHeld } from "./still";
 
 const base = import.meta.env.BASE_URL;
 
@@ -137,7 +138,7 @@ function useCardSpin() {
       ([entry]) => {
         if (!entry.isIntersecting) return;
         hello.disconnect();
-        if (still) return;
+        if (still || isHeld()) return;
         state.y = REST - 300;
         apply();
         wake();

@@ -1,5 +1,5 @@
 import { LanguageMenu } from "./LanguageMenu";
-import { gap, pageBase, t } from "./i18n";
+import { gap, language, pageBase, t } from "./i18n";
 import type { CSSProperties } from "react";
 import { BrandLogo } from "./BrandLogo";
 import {
@@ -12,6 +12,8 @@ import {
 } from "./data/lastMile";
 import type { MileStop } from "./data/lastMile";
 import { MileGlyph } from "./MileGlyph";
+import { MotionToggle } from "./MotionToggle";
+import { worldImage } from "./travel";
 import {
   PROLOGUE,
   TITLE,
@@ -53,19 +55,17 @@ export default function LastMile() {
       <a className="toolbox-skip" href="#main">
         {t("跳至主要內容")}
       </a>
+      <MotionToggle />
       <header className="mile-header">
         <div className="mile-container mile-header-inner">
-          <a
-            className="mile-brand"
-            href={pageBase}
-            aria-label={t("賴泰元 Leonard Lai 個人網站首頁")}
-          >
+          <a className="mile-brand" href={pageBase}>
             <span className="mile-monogram" aria-hidden="true">
               <BrandLogo />
             </span>
             <span>
               LEONARD LAI<small>{t("賴泰元的創作基地")}</small>
             </span>
+            <span className="toolbox-sr-only">{t("首頁")}</span>
           </a>
           <nav aria-label={t("人生最後一哩路導覽")}>
             <a href={pageBase}>{t("個人首頁")}</a>
@@ -321,6 +321,15 @@ export default function LastMile() {
               </div>
             </dl>
             <p className="mile-wish mile-credits-wish">{mileWish}</p>
+            <img
+              className="mile-lion"
+              src={worldImage(language.id)}
+              alt=""
+              width="560"
+              height="560"
+              loading="lazy"
+              decoding="async"
+            />
             <p className="mile-tbc">
               {t("未完待續")}
               {gap}

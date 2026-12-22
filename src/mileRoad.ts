@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MileStop } from "./data/lastMile";
 import type { MileWorld } from "./mileWorld";
+import { moves } from "./still";
 
 // 「我的人生最後一哩路」: the last mile is a road made of a music staff, five
 // lines running to the horizon. Everyone on Leonard's list stands beside it:
@@ -435,7 +436,7 @@ export function createMileRoad(
     frame = 0;
     const dt = then ? clamp((now - then) / 1000, 0, 1 / 20) : 0;
     then = now;
-    clock += dt;
+    if (moves(now)) clock += dt; // see still.ts
     draw(dt);
     frame = requestAnimationFrame(tick);
   }

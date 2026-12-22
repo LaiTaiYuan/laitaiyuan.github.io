@@ -39,7 +39,7 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  background: var(--tb-white);
+  background: #fff;
   border: 1px solid var(--tb-hairline);
   border-radius: 12px;
   box-shadow: var(--tb-shadow-sm);
@@ -98,14 +98,14 @@
   gap: 8px;
   align-items: center;
   padding: 10px 18px;
-  border-radius: 999px;
-  background: var(--tb-blue);
-  color: var(--tb-white);
+  border-radius: var(--pill);
+  background: var(--day-blue);
+  color: #fff;
   font-weight: 700;
   box-shadow: var(--tb-shadow-sm);
 }
 .lp-header nav .lp-nav-card:hover {
-  background: var(--tb-blue-hover);
+  background: var(--day-blue-hover);
   box-shadow: var(--tb-shadow);
 }
 .lp-nav-card svg {
@@ -180,10 +180,7 @@
 }
 /* A faint dot screen, the same halftone the story below is drawn in */
 .lp-hero-stage {
-  background:
-    radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.4px) 0 0 / 28px
-      28px,
-    rgb(0 0 30 / var(--shade));
+  background: var(--grain), rgb(var(--cast) / var(--shade));
   transition: background-color 1.5s ease;
 }
 .lp-hero-stage::before {
@@ -220,7 +217,7 @@
   display: flex;
   gap: 10px;
   align-items: center;
-  color: rgb(255 255 255 / 0.78);
+  color: rgb(var(--fg) / 0.78);
   font-size: 12px;
 }
 .lp-hero-eyebrow::before {
@@ -231,7 +228,7 @@
   height: 8px;
   background: var(--tb-yellow);
   border-radius: 50%;
-  box-shadow: 0 0 0 4px rgb(255 176 32 / 0.18);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tb-yellow) 18%, transparent);
 }
 .lp-hero h1 {
   display: flex;
@@ -241,13 +238,13 @@
   font-size: clamp(44px, 5vw, 72px);
   line-height: 1.1;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--title-space, 0.04em);
 }
 .lp-hero h1 > span {
   font-size: clamp(18px, 1.6vw, 22px);
   letter-spacing: 0.06em;
   font-weight: 500;
-  color: rgb(255 255 255 / 0.7);
+  color: rgb(var(--fg) / 0.76);
 }
 .lp-hero-statement {
   font-size: clamp(28px, 3.1vw, 44px);
@@ -255,7 +252,7 @@
   font-weight: 700;
   color: var(--tb-white);
   margin-block: 22px 20px;
-  letter-spacing: 0.01em;
+  letter-spacing: var(--title-space, 0.01em);
 }
 .lp-hero-statement .lp-line + .lp-line {
   color: var(--tb-sky);
@@ -273,7 +270,7 @@
   max-width: 34em;
   font-size: 16px;
   line-height: 1.9;
-  color: rgb(255 255 255 / 0.8);
+  color: rgb(var(--fg) / 0.84);
 }
 .lp-hero-role {
   display: flex;
@@ -282,7 +279,7 @@
   gap: 8px 12px;
   margin-top: 22px;
   font-size: 14px;
-  color: rgb(255 255 255 / 0.72);
+  color: rgb(var(--fg) / 0.76);
 }
 .lp-hero-role strong {
   color: var(--tb-white);
@@ -296,7 +293,7 @@
   margin-block-end: 2px;
   margin-inline-end: 12px;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.4);
+  background: rgb(var(--fg) / 0.4);
   vertical-align: middle;
 }
 .lp-actions {
@@ -316,7 +313,7 @@
   background: var(--tb-blue);
   color: var(--tb-white);
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--pill);
   box-shadow: var(--tb-shadow-sm);
   font-weight: 700;
   font-size: 15px;
@@ -369,7 +366,7 @@
 .lp-button-ghost:hover,
 .lp-hero .lp-button-ghost:hover,
 .lp-contact .lp-button-ghost:hover {
-  background: rgb(255 255 255 / 0.1);
+  background: rgb(var(--fg) / 0.1);
   box-shadow: none;
 }
 .lp-hero-link {
@@ -386,7 +383,7 @@
 }
 .lp-hero-art {
   position: relative;
-  padding-top: 20px;
+  padding-top: 62px; /* the bubble's */
   align-self: center;
 }
 .lp-hero-figure {
@@ -507,14 +504,17 @@ html:not(.tb-js) .lp-lion-poke {
   stroke-linejoin: round;
   opacity: 0;
 }
-/* The lion's speech bubble: its motto, or a line from src/data/lionQuips.ts */
+/* The lion's speech bubble: its motto, or a line from src/data/lionQuips.ts.
+   There is room for one line above the desk; more of them go upwards, so that
+   nothing below moves when it talks. */
 .lp-art-note {
-  position: relative;
+  position: absolute;
+  bottom: calc(100% - 62px);
+  right: 7%;
   z-index: 1;
   display: block;
-  width: fit-content;
-  max-width: 88%;
-  margin: 0 7% 0 auto;
+  width: max-content;
+  max-width: min(88%, 23em);
   padding: 10px 20px;
   background: var(--tb-white);
   color: var(--tb-ink);
@@ -549,6 +549,7 @@ html:not(.tb-js) .lp-lion-poke {
 /* Under the desk: which lion, and what can be done with it. The switch sits at
    the outer end, so it stays under the finger when the words change. */
 .lp-art-foot {
+  position: relative;
   display: flex;
   flex-direction: row-reverse;
   align-items: center;
@@ -557,32 +558,32 @@ html:not(.tb-js) .lp-lion-poke {
   margin: 8px 18px 0;
 }
 .lp-art-caption {
-  color: rgb(255 255 255 / 0.9);
+  color: rgb(var(--fg) / 0.92);
   letter-spacing: 0.06em;
   font-size: 13px;
   line-height: 1.5;
   text-wrap: balance;
   text-shadow:
-    0 0 4px #050d29,
-    0 0 14px #050d29;
+    0 0 4px rgb(var(--bg)),
+    0 0 14px rgb(var(--bg));
 }
 .lp-art-views {
   display: flex;
   flex: none;
   gap: 2px;
   padding: 3px;
-  border: 1px solid rgb(148 196 255 / 0.36);
-  border-radius: 999px;
-  background: rgb(8 20 58 / 0.72);
+  border: 1px solid rgb(var(--edge) / 0.5);
+  border-radius: var(--pill);
+  background: rgb(var(--bg) / 0.78);
 }
 .lp-art-views button {
   min-width: 52px;
   min-height: 36px;
   padding: 0 14px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--pill);
   background: none;
-  color: rgb(255 255 255 / 0.82);
+  color: rgb(var(--fg) / 0.86);
   font: inherit;
   font-size: 13px;
   font-weight: 700;
@@ -593,15 +594,15 @@ html:not(.tb-js) .lp-lion-poke {
     color 0.25s ease;
 }
 .lp-art-views button:hover {
-  color: #fff;
+  color: rgb(var(--fg));
 }
 .lp-art-views button[aria-pressed="true"] {
   background: var(--tb-sky);
-  color: #07133a;
+  color: rgb(var(--bg));
 }
 .lp-interest-strip {
-  background: #061232;
-  color: rgb(255 255 255 / 0.82);
+  background: rgb(var(--bg));
+  color: rgb(var(--fg) / 0.86);
   border-top: 1px solid var(--tb-hairline-dark);
 }
 .lp-marquee {
@@ -672,7 +673,7 @@ html:not(.tb-js) .lp-lion-poke {
   font-size: clamp(30px, 3.2vw, 46px);
   line-height: 1.4;
   font-weight: 700;
-  letter-spacing: 0.01em;
+  letter-spacing: var(--title-space, 0.01em);
 }
 .lp-story h2 span {
   color: var(--tb-sky);
@@ -767,7 +768,7 @@ html:not(.tb-js) .lp-lion-poke {
   font-size: clamp(30px, 3.2vw, 46px);
   line-height: 1.4;
   font-weight: 700;
-  letter-spacing: 0.01em;
+  letter-spacing: var(--title-space, 0.01em);
 }
 .lp-section-heading {
   display: flex;
@@ -786,8 +787,7 @@ html:not(.tb-js) .lp-lion-poke {
 /* The words a heading leans on: brand blue, with a fine rule drawn under */
 .lp-underline {
   color: var(--tb-blue);
-  background: linear-gradient(rgb(46 139 255 / 0.45), rgb(46 139 255 / 0.45)) 0
-    92% / 100% 0.07em no-repeat;
+  background: var(--rule);
 }
 /* Two exhibits, each beside its own slab of copy */
 .lp-featured-project,
@@ -925,7 +925,7 @@ html:not(.tb-js) .lp-lion-poke {
   border: 1px solid var(--tb-hairline);
   background: var(--tb-paper);
   padding: 6px 14px;
-  border-radius: 999px;
+  border-radius: var(--pill);
   font-size: 13px;
   font-weight: 500;
   color: var(--tb-muted);
@@ -1068,11 +1068,8 @@ html:not(.tb-js) .lp-lion-poke {
   gap: 2px;
   padding: 12px 18px;
   border-radius: 14px;
-  background: linear-gradient(162deg, #17358a, #0a1b4e);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.3),
-    0 6px 0 #0a1f5c,
-    0 22px 30px -14px rgb(0 0 10 / 0.9);
+  background: var(--tile);
+  box-shadow: var(--tile-shadow);
   font-size: 13px;
   color: var(--tb-muted);
   transform: translateZ(96px);
@@ -1080,7 +1077,7 @@ html:not(.tb-js) .lp-lion-poke {
 .lp-portrait figcaption span:first-child {
   font: 700 13px var(--tb-mono);
   letter-spacing: 0.06em;
-  color: #fff;
+  color: var(--tb-ink);
 }
 .lp-about-copy > p:not(.lp-eyebrow) {
   font-size: 16px;
@@ -1230,7 +1227,7 @@ html:not(.tb-js) .lp-lion-poke {
 }
 .lp-channel-link > span {
   font-size: 14px;
-  color: rgb(255 255 255 / 0.72);
+  color: rgb(var(--fg) / 0.76);
 }
 .lp-skills .w3 {
   display: grid;
@@ -1262,7 +1259,7 @@ html:not(.tb-js) .lp-lion-poke {
   font: 700 12px var(--tb-mono);
   letter-spacing: 0.12em;
   margin-top: 16px;
-  color: var(--tb-blue);
+  color: color-mix(in srgb, var(--tb-blue) 76%, var(--tb-ink));
 }
 .lp-journey-grid {
   display: grid;
@@ -1314,13 +1311,13 @@ html:not(.tb-js) .lp-lion-poke {
   background: radial-gradient(
     circle at 34% 28%,
     #fff 0 6%,
-    #a8d2ff 22%,
-    #2e8bff 56%,
-    #0a2f96 90%
+    color-mix(in srgb, var(--tb-blue) 55%, #fff) 22%,
+    var(--tb-blue) 56%,
+    color-mix(in srgb, var(--tb-blue) 60%, #000) 90%
   );
   box-shadow:
     0 0 0 5px var(--tb-blue-light),
-    0 0 20px rgb(46 139 255 / 0.75);
+    0 0 20px color-mix(in srgb, var(--tb-blue) 60%, transparent);
   border-radius: 50%;
 }
 .lp-timeline h3 {
@@ -1435,7 +1432,7 @@ html:not(.tb-js) .lp-lion-poke {
   align-items: center;
   padding: 12px 16px;
   border: 1px solid var(--tb-hairline);
-  border-radius: 14px;
+  border-radius: min(14px, var(--tb-radius));
   background: var(--tb-white);
   box-shadow: var(--tb-shadow-sm);
 }
@@ -1607,7 +1604,7 @@ html:not(.tb-js) .lp-lion-poke {
 .lp-game-legend li {
   padding: 5px 12px;
   border: 1px solid var(--tb-hairline);
-  border-radius: 999px;
+  border-radius: var(--pill);
   background: var(--tb-yellow);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.6),
@@ -1643,10 +1640,10 @@ html:not(.tb-js) .lp-lion-poke {
   max-height: min(720px, calc(100svh - 140px));
   border-radius: var(--tb-radius);
   box-shadow:
-    0 0 0 1px rgb(148 196 255 / 0.4),
-    0 14px 0 #0b2b86,
-    0 15px 0 #3565d8,
-    0 60px 70px -34px rgb(0 0 10 / 0.95);
+    0 0 0 1px rgb(var(--edge) / 0.4),
+    0 14px 0 color-mix(in srgb, var(--tb-blue) 78%, #000),
+    0 15px 0 color-mix(in srgb, var(--tb-blue) 72%, #fff),
+    0 60px 70px -34px rgb(var(--cast) / 0.95);
   background: var(--tb-blue);
   color: var(--tb-white);
   overflow: clip;
@@ -1661,7 +1658,7 @@ html:not(.tb-js) .lp-lion-poke {
     0 0 0 1px rgb(255 190 130 / 0.6),
     0 14px 0 #a34a1c,
     0 15px 0 #ff9a5c,
-    0 60px 70px -34px rgb(0 0 10 / 0.95);
+    0 60px 70px -34px rgb(var(--cast) / 0.95);
 }
 .lp-game-stage:focus-visible {
   outline: 2px solid var(--tb-focus);
@@ -1711,7 +1708,7 @@ html:not(.tb-js) .lp-lion-poke {
 }
 .lp-game-tools b {
   font-size: 15px;
-  color: var(--tb-yellow);
+  color: color-mix(in srgb, var(--tb-yellow) 70%, #fff);
 }
 .lp-game-sound {
   display: grid;
@@ -1801,7 +1798,7 @@ html:not(.tb-js) .lp-lion-poke {
   color: var(--tb-sky);
 }
 .lp-music .lp-section-heading > p {
-  color: rgb(255 255 255 / 0.72);
+  color: rgb(var(--fg) / 0.78);
 }
 /* The record shelf: every single side by side in one row, newest first. Each
    is a box with a front, a spine and a disc halfway out, turned a little so
@@ -1917,7 +1914,7 @@ html:not(.tb-js) .lp-lion-poke {
   background: var(--tb-white);
   color: var(--tb-ink);
   box-shadow:
-    0 4px 0 #9db4e6,
+    0 4px 0 var(--cta-side),
     0 16px 20px -8px rgb(0 0 0 / 0.7);
   font-size: 14px;
   padding-left: 2px;
@@ -1928,7 +1925,7 @@ html:not(.tb-js) .lp-lion-poke {
   justify-content: space-between;
   font: 12px var(--tb-mono);
   letter-spacing: 0.06em;
-  color: rgb(255 255 255 / 0.72);
+  color: rgb(var(--fg) / 0.76);
   margin-top: 26px;
 }
 .lp-record h3 {
@@ -1938,7 +1935,7 @@ html:not(.tb-js) .lp-lion-poke {
 }
 .lp-record p {
   font-size: 14px;
-  color: rgb(255 255 255 / 0.72);
+  color: rgb(var(--fg) / 0.76);
   margin-top: 5px;
 }
 /* The equalizer floor the shelf stands on (exhibitModels.ts); painted bars
@@ -1953,7 +1950,7 @@ html:not(.tb-js) .lp-lion-poke {
   inset: 30% 0 0;
   background: repeating-linear-gradient(
     90deg,
-    #2e8bff 0 16px,
+    var(--lead) 0 16px,
     transparent 16px 24px
   );
   mask: linear-gradient(transparent, rgb(0 0 0 / 0.7));
@@ -1967,8 +1964,12 @@ html:not(.tb-js) .lp-lion-poke {
   gap: 28px;
   margin-top: 44px;
   padding: 28px 34px;
+  --tb-yellow: #ffc24a;
+  --tb-sky: #a9d2ff;
+  --tb-ink: #0d1733;
+  --tb-white: #ffffff;
   background: linear-gradient(120deg, #0a1238, #12236c 62%, #1f4ab8);
-  color: var(--tb-paper);
+  color: #f6f5f1;
   border: 1px solid rgb(148 196 255 / 0.3);
   border-radius: var(--tb-radius);
   box-shadow:
@@ -2001,6 +2002,7 @@ html:not(.tb-js) .lp-lion-poke {
 .lp-mile-score .mile-glyph {
   height: clamp(24px, 3vw, 43px);
   width: auto;
+  min-width: 0;
   overflow: visible;
   stroke-width: 0.07;
   stroke-linejoin: round;
@@ -2038,14 +2040,14 @@ html:not(.tb-js) .lp-lion-poke {
   padding: 12px 20px;
   background: var(--tb-white);
   color: var(--tb-ink);
-  border-radius: 999px;
+  border-radius: var(--pill);
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
 }
 @media (max-width: 1100px) {
   .lp-mile-teaser {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 18px;
     padding: 22px 20px;
   }
@@ -2064,7 +2066,7 @@ html:not(.tb-js) .lp-lion-poke {
 }
 .lp-music-links > span {
   font-size: 14px;
-  color: rgb(255 255 255 / 0.72);
+  color: rgb(var(--fg) / 0.76);
   margin-inline-end: auto;
 }
 .lp-music .lp-text-link:hover {
@@ -2083,7 +2085,7 @@ html:not(.tb-js) .lp-lion-poke {
 }
 .lp-player-area p {
   font-size: 13px;
-  color: rgb(255 255 255 / 0.7);
+  color: rgb(var(--fg) / 0.76);
   padding-top: 12px;
 }
 .lp-player-area .lp-text-link {
@@ -2129,7 +2131,7 @@ html:not(.tb-js) .lp-lion-poke {
   gap: 2px;
   padding: 13px 12px 14px;
   border: 1px solid var(--tb-hairline);
-  border-radius: 20px;
+  border-radius: var(--tb-radius);
   background: var(--tb-white);
   text-align: center;
 }
@@ -2212,7 +2214,7 @@ html:not(.tb-js) .lp-lion-poke {
   margin-top: 24px;
   font-size: 16px;
   line-height: 1.9;
-  color: rgb(255 255 255 / 0.78);
+  color: rgb(var(--fg) / 0.82);
 }
 .lp-contact .lp-actions {
   margin-top: 36px;
@@ -2306,9 +2308,6 @@ html:not(.tb-js) .lp-lion-poke {
   }
   .portfolio-page {
     padding-top: 85px;
-  }
-  .portfolio-page .toolbox-skip {
-    z-index: 40;
   }
   .lp-header {
     position: fixed;
@@ -2420,7 +2419,7 @@ html:not(.tb-js) .lp-lion-poke {
   .lp-header nav {
     width: 100%;
     justify-content: space-between;
-    gap: 14px;
+    gap: 8px;
     font-size: 12px;
   }
   .lp-header nav .lp-nav-tools {
@@ -2470,12 +2469,12 @@ html:not(.tb-js) .lp-lion-poke {
   .lp-hero-art {
     width: min(560px, 100%);
     justify-self: center;
-    padding: 0;
+    padding: 42px 0 0;
   }
   .lp-art-note {
+    bottom: calc(100% - 35px);
     font-size: 12px;
     padding: 8px 16px;
-    margin-bottom: 7px;
   }
   .lp-art-tail {
     width: 22px;
@@ -3138,14 +3137,10 @@ html:not(.tb-js) .lp-lion-poke {
 }
 @media (hover: hover) {
   .lp-press-row:hover {
-    background-color: #16327f;
+    background-color: var(--panel);
     border-color: transparent;
     border-radius: 14px;
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.3),
-      0 8px 0 #0c2468,
-      0 9px 0 #2450b8,
-      0 40px 40px -24px rgb(0 0 10 / 0.9);
+    box-shadow: var(--tile-shadow);
     transform: translate3d(0, -6px, 54px) rotateX(9deg);
   }
 }
@@ -3567,7 +3562,7 @@ html:not(.tb-js) .lp-lion-poke {
     align-items: baseline;
     gap: 7px;
     padding: 8px 15px 8px 12px;
-    border: 2px solid rgb(255 255 255 / 0.35);
+    border: 2px solid rgb(var(--fg) / 0.6);
     border-radius: 30px;
     background: transparent;
     color: var(--tb-white);
@@ -3594,7 +3589,7 @@ html:not(.tb-js) .lp-lion-poke {
     right: 0;
     bottom: 0;
     height: 4px;
-    background: rgb(255 255 255 / 0.12);
+    background: rgb(var(--fg) / 0.14);
   }
   .lp-story-progress > span {
     display: block;
@@ -3988,6 +3983,9 @@ html:not(.tb-js) .lp-lion-poke {
   }
   .tb-js .lp-mark-replay {
     display: none;
+  }
+  .lp-marquee {
+    overflow: visible;
   }
   .lp-marquee-group[aria-hidden] {
     display: none;

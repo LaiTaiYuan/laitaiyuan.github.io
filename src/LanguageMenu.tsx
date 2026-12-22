@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { track } from "./analytics";
+import type { CSSProperties, ReactNode } from "react";
+import { arrive, nextStop, place, placeOf, timeAt } from "./data/places";
 import { language, t } from "./i18n";
-import { languages, languageStore } from "./languages";
+import { languages } from "./languages";
 import type { Language } from "./languages";
-
-const base = import.meta.env.BASE_URL;
+import { remember, trip, worldImage } from "./travel";
 
 // Said in the language on offer, not the one of the page
 const offers: Record<string, string> = {
@@ -24,14 +24,10 @@ const offers: Record<string, string> = {
   id: "Lihat dalam bahasa Indonesia",
 };
 
-// Remembered, so the automatic choice (languages.ts) never overrules theirs
-function remember(id: string) {
-  try {
-    window.localStorage.setItem(languageStore, id);
-  } catch {
-    // Private mode or blocked storage: the address still keeps the language.
-  }
-}
+// Letters in the longest word of the city, for the size of its stamp
+const cityLetters = Math.max(
+  ...place.city.split(" ").map((word) => [...word].length),
+);
 
 function Globe() {
   return (
@@ -48,18 +44,91 @@ function Globe() {
   );
 }
 
+// "Next stop: 東京", a link to the next city without a stamp. The name is in
+// that city's language, and says so to screen readers.
+export function NextStop({
+  stamps,
+  page,
+  top,
+  children,
+}: {
+  stamps: readonly string[];
+  page: string;
+  top?: boolean;
+  children?: ReactNode;
+}) {
+  const next = nextStop(stamps);
+  const [before, after] = t("下一站：{0}").split("{0}");
+  return (
+    <a {...trip(next, page, top)}>
+      <span>
+        {before}
+        <span lang={next.id}>{placeOf(next).city}</span>
+        {after}
+      </span>
+      {children}
+    </a>
+  );
+}
+
 // The same page in every language, as real links: they work without
-// JavaScript and lead crawlers to each version. `page` is its address below
-// the language ("" for the homepage).
+// JavaScript and lead crawlers to each version. It is a passport as well: in
+// each language the lion lives in another city (data/places.ts), and every
+// city visited gives a stamp. `page` is the address of the page below the
+// language ("" for the homepage).
 export function LanguageMenu({ page }: { page: string }) {
   const menuRef = useRef<HTMLDetailsElement>(null);
+  const noteRef = useRef<HTMLDivElement>(null);
   const [offer, setOffer] = useState<Language | null>(null);
+  const [stamps, setStamps] = useState<readonly string[]>([]);
+  const [landed, setLanded] = useState(false); // a new stamp is being shown
+  const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
+    const { stamps, fresh } = arrive();
+    setStamps(stamps);
     const best = window.__bestLanguage;
-    if (best && best !== language.id)
-      setOffer(languages.find((item) => item.id === best) ?? null);
+    const other =
+      best && best !== language.id
+        ? languages.find((item) => item.id === best)
+        : undefined;
+    // Those who came by themselves need no offer to go back
+    if (other && stamps.length < 2) setOffer(other);
+    else if (fresh) {
+      // Whoever has the passport open already sees the stamp there
+      const timer = window.setTimeout(
+        () => setLanded(!menuRef.current?.open),
+        1400,
+      );
+      return () => window.clearTimeout(timer);
+    }
   }, []);
+
+  // The new stamp stays, with no hurry to read it, until it is closed or the
+  // visitor goes on: down the page, or by keyboard to what it may cover.
+  useEffect(() => {
+    const note = noteRef.current;
+    if (!landed || !note) return;
+    const top = window.scrollY;
+    const leave = () => {
+      if (Math.abs(window.scrollY - top) > window.innerHeight / 2)
+        setLanded(false);
+    };
+    const pass = ({ target }: FocusEvent) => {
+      const where = note.compareDocumentPosition(target as Node);
+      if (
+        where & Node.DOCUMENT_POSITION_FOLLOWING &&
+        !(where & Node.DOCUMENT_POSITION_CONTAINED_BY)
+      )
+        setLanded(false);
+    };
+    window.addEventListener("scroll", leave, { passive: true });
+    document.addEventListener("focusin", pass);
+    return () => {
+      window.removeEventListener("scroll", leave);
+      document.removeEventListener("focusin", pass);
+    };
+  }, [landed]);
 
   useEffect(() => {
     const menu = menuRef.current;
@@ -72,53 +141,130 @@ export function LanguageMenu({ page }: { page: string }) {
         menu.querySelector("summary")?.focus();
       } else if (!menu.contains(event.target as Node)) menu.open = false;
     };
+    // The clocks run while the passport is open
+    let clock = 0;
+    const toggle = () => {
+      window.clearInterval(clock);
+      if (!menu.open) return;
+      setLanded(false);
+      setNow(new Date());
+      clock = window.setInterval(() => setNow(new Date()), 20000);
+    };
+    // Tabbing out of it closes it: it lies over what comes next
+    const leave = (event: FocusEvent) => {
+      if (
+        menu.open &&
+        event.relatedTarget &&
+        !menu.contains(event.relatedTarget as Node)
+      )
+        menu.open = false;
+    };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", close);
+    menu.addEventListener("toggle", toggle);
+    menu.addEventListener("focusout", leave);
     return () => {
+      window.clearInterval(clock);
       document.removeEventListener("pointerdown", close);
       document.removeEventListener("keydown", close);
+      menu.removeEventListener("toggle", toggle);
+      menu.removeEventListener("focusout", leave);
     };
   }, []);
 
-  const href = (item: Language) => `${base}${item.path}${page}`;
-  // Keeps the place on the page and the chosen category
-  const go =
-    (item: Language) => (event: { currentTarget: HTMLAnchorElement }) => {
-      remember(item.id);
-      track(`language/${item.id}`, `切換語言：${item.name}`);
-      event.currentTarget.href = `${href(item)}${window.location.search}${window.location.hash}`;
-    };
+  const count = t("已蓋 {0} / {1} 個章", stamps.length, languages.length);
+  const full = stamps.length === languages.length;
+  const invitation = full
+    ? t("每座城市的章都蓋滿了，你就是環遊世界的獅子王！")
+    : t("換一種語言，獅子就搬去那座城市。");
 
   return (
     <>
       <details className="lang" ref={menuRef}>
-        <summary aria-label={t("選擇語言（目前：{0}）", language.name)}>
+        <summary aria-label={`${language.name} · ${t("選擇語言")}`}>
           <Globe />
           <span>{language.name}</span>
         </summary>
-        <ul>
-          {languages.map((item) => (
-            <li key={item.id}>
-              <a
-                href={href(item)}
-                lang={item.id}
-                hrefLang={item.id}
-                dir={item.dir ?? "ltr"}
-                aria-current={item.id === language.id ? "true" : undefined}
-                onClick={go(item)}
-              >
-                {item.name}
-              </a>
-            </li>
-          ))}
-        </ul>
+        <div className={full ? "lang-book is-full" : "lang-book"}>
+          <p className="lang-title">
+            <strong>{t("環遊世界護照")}</strong>
+            <span>{count}</span>
+          </p>
+          <ul>
+            {languages.map((item) => {
+              const { city } = placeOf(item);
+              const been = stamps.includes(item.id);
+              return (
+                <li key={item.id}>
+                  <a
+                    {...trip(item, page)}
+                    lang={item.id}
+                    dir={item.dir ?? "ltr"}
+                    aria-current={item.id === language.id ? "true" : undefined}
+                  >
+                    <img
+                      src={worldImage(item.id, "-small")}
+                      alt=""
+                      width="144"
+                      height="144"
+                      loading="lazy"
+                      decoding="async"
+                      style={{ backgroundColor: item.color }}
+                    />
+                    <span className="lang-name">
+                      <b>{item.name}</b>
+                      <span>
+                        {city}
+                        {now && <time> {timeAt(item, now)}</time>}
+                      </span>
+                    </span>
+                    {been && (
+                      <span className="lang-stamp" lang={language.id}>
+                        <span className="toolbox-sr-only">{t("已蓋章")}</span>
+                      </span>
+                    )}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="lang-hint">{invitation}</p>
+        </div>
       </details>
+      <div
+        className={landed ? "lang-landed is-on" : "lang-landed"}
+        ref={noteRef}
+      >
+        <p role="status">
+          {landed && (
+            <>
+              <b>{t("{0}的入境章，蓋好了！", place.city)}</b>{" "}
+              {stamps.length < 2 || full ? invitation : `${count}${t("。")}`}
+            </>
+          )}
+        </p>
+        {landed && (
+          <>
+            <span
+              className="lang-seal"
+              style={{ "--letters": cityLetters } as CSSProperties}
+              aria-hidden="true"
+            >
+              {place.city}
+            </span>
+            <span className="lang-landed-go">
+              {!full && <NextStop stamps={stamps} page={page} />}
+              <button type="button" onClick={() => setLanded(false)}>
+                {t("收起")}
+              </button>
+            </span>
+          </>
+        )}
+      </div>
       {offer && (
         <div className="lang-offer" lang={offer.id} dir={offer.dir ?? "ltr"}>
           <Globe />
-          <a href={href(offer)} hrefLang={offer.id} onClick={go(offer)}>
-            {offers[offer.id]}
-          </a>
+          <a {...trip(offer, page)}>{offers[offer.id]}</a>
           <button
             type="button"
             aria-label={t("維持目前的語言")}

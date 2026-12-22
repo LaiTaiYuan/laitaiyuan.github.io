@@ -1,0 +1,192 @@
+// How well text stands out from what is really behind it, picture by picture:
+// patterns, photos and the 3D world count as they are on the screen. Every text
+// is photographed twice, as it is and with its letters made transparent; what
+// shows through then, under the letters and right beside them, is its
+// background (a halo around the letters is part of that).
+
+// In the page: every run of text in the window, with the colour it is set in.
+// What is fixed over the page (header, buttons) is read by itself, `over`.
+export function readTexts(over) {
+  const texts = [];
+  const { innerWidth: width, innerHeight: height } = window;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  const name = (element) => {
+    const names = [];
+    for (let at = element; at && at !== document.body; at = at.parentElement) {
+      const own = (at.getAttribute("class") ?? "").trim().split(/\s+/)[0];
+      names.unshift(own ? `.${own}` : at.localName);
+      if (names.length === 3) break;
+    }
+    return names.join(" ");
+  };
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const text = node.data.trim();
+    const element = node.parentElement;
+    // Stars and arrows between the words say nothing
+    if (!/[\p{L}\p{N}]/u.test(text)) continue;
+    if (element.closest("script, style, noscript, title, option")) continue;
+    if (!element.checkVisibility({ visibilityProperty: true })) continue;
+    if (element.closest(".toolbox-sr-only, :disabled")) continue;
+    const style = getComputedStyle(element);
+    let alpha = 1;
+    let fixed = false;
+    let moving = false; // still on its way in, or already out of the window
+    for (let at = element; at; at = at.parentElement) {
+      const { opacity, position } = getComputedStyle(at);
+      alpha *= Number(opacity);
+      if (position === "fixed") fixed = true;
+      if (at.dataset.reveal !== undefined && opacity < 0.97) moving = true;
+    }
+    if (alpha < 0.05 || fixed !== over || moving) continue;
+    range.selectNodeContents(node);
+    const rects = [...range.getClientRects()]
+      .map((r) => ({
+        left: Math.max(0, Math.floor(r.left)),
+        top: Math.max(0, Math.floor(r.top)),
+        right: Math.min(width, Math.ceil(r.right)),
+        bottom: Math.min(height, Math.ceil(r.bottom)),
+      }))
+      .filter((r) => r.right - r.left > 2 && r.bottom - r.top > 4);
+    if (!rects.length) continue;
+    // The sides of thick letters are part of the letters, not their background
+    if (/\) -?[\d.]+px -?[\d.]+px 0px/.test(style.textShadow))
+      element.style.setProperty("text-shadow", "none", "important");
+    const size = parseFloat(style.fontSize);
+    texts.push({
+      text: text.slice(0, 40),
+      name: name(element),
+      color: style.color,
+      alpha,
+      large: size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700),
+      size,
+      // Filled with something else than a colour: read off the picture
+      painted:
+        style.webkitTextFillColor !== style.color ||
+        /^rgba\(.*, 0\)$|\/ 0\)$/.test(style.color),
+      rects,
+    });
+  }
+  return texts;
+}
+
+// In a page of our own: the two pictures compared
+export async function compare([before, after, texts, scale]) {
+  const load = async (data) => {
+    const bitmap = await createImageBitmap(
+      await (await fetch(`data:image/png;base64,${data}`)).blob(),
+    );
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.drawImage(bitmap, 0, 0);
+    return context.getImageData(0, 0, bitmap.width, bitmap.height);
+  };
+  const [shown, bare] = await Promise.all([load(before), load(after)]);
+  const line = new Float64Array(256).map((_, i) => {
+    const v = i / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  const light = (r, g, b) =>
+    0.2126 * line[Math.round(r)] +
+    0.7152 * line[Math.round(g)] +
+    0.0722 * line[Math.round(b)];
+  const paint = new OffscreenCanvas(1, 1).getContext("2d");
+  const parse = (color) => {
+    paint.clearRect(0, 0, 1, 1);
+    paint.fillStyle = color;
+    paint.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data;
+    return [r, g, b, a / 255];
+  };
+  const { width, height } = shown;
+  const found = [];
+  for (const item of texts) {
+    const [r, g, b, a] = parse(item.color);
+    const alpha = a * item.alpha;
+    const ratios = [];
+    let letters = 0;
+    for (const rect of item.rects) {
+      const x0 = Math.max(2, Math.round(rect.left * scale));
+      const x1 = Math.min(width - 2, Math.round(rect.right * scale));
+      const y0 = Math.max(2, Math.round(rect.top * scale));
+      const y1 = Math.min(height - 2, Math.round(rect.bottom * scale));
+      const wide = x1 - x0;
+      const mask = new Uint8Array(Math.max(0, wide * (y1 - y0)));
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+          const i = (y * width + x) * 4;
+          const change = Math.max(
+            Math.abs(shown.data[i] - bare.data[i]),
+            Math.abs(shown.data[i + 1] - bare.data[i + 1]),
+            Math.abs(shown.data[i + 2] - bare.data[i + 2]),
+          );
+          if (change > 20) {
+            mask[(y - y0) * wide + x - x0] = 1;
+            letters++;
+          }
+        }
+      // The letters and one pixel around them
+      for (let y = 1; y < y1 - y0 - 1; y++)
+        for (let x = 1; x < wide - 1; x++) {
+          const k = y * wide + x;
+          if (
+            !(
+              mask[k] ||
+              mask[k - 1] ||
+              mask[k + 1] ||
+              mask[k - wide] ||
+              mask[k + wide]
+            )
+          )
+            continue;
+          const i = ((y + y0) * width + x + x0) * 4;
+          const [R, G, B] = [bare.data[i], bare.data[i + 1], bare.data[i + 2]];
+          const back = light(R, G, B);
+          const front = item.painted
+            ? light(shown.data[i], shown.data[i + 1], shown.data[i + 2])
+            : light(
+                r * alpha + R * (1 - alpha),
+                g * alpha + G * (1 - alpha),
+                b * alpha + B * (1 - alpha),
+              );
+          if (item.painted && !mask[k]) continue;
+          ratios.push(
+            (Math.max(front, back) + 0.05) / (Math.min(front, back) + 0.05),
+          );
+        }
+    }
+    const area = item.rects.reduce(
+      (sum, q) => sum + (q.right - q.left) * (q.bottom - q.top) * scale ** 2,
+      0,
+    );
+    if (letters < area * 0.004) {
+      // Covered by something else, or it cannot be told from its background
+      found.push({ ...item, rects: item.rects[0], ratio: null });
+      continue;
+    }
+    ratios.sort((one, other) => one - other);
+    found.push({
+      ...item,
+      rects: item.rects[0],
+      // The worst twentieth is what counts; painted letters fade at their edge
+      ratio: ratios[Math.floor(ratios.length * (item.painted ? 0.5 : 0.05))],
+      middle: ratios[Math.floor(ratios.length / 2)],
+    });
+  }
+  return found;
+}
+
+// Nothing fixed lies over the rest of the page while that is read
+export const nothingOver = `.lp-header, .motion-toggle, .lang-landed, .lang-offer,
+  .lp-cursor { visibility: hidden !important }`;
+
+// Underlines go with the letters, whether they are drawn as one or as a border
+export const lettersOff = `*, *::before, *::after {
+  -webkit-text-fill-color: transparent !important;
+  -webkit-text-stroke-color: transparent !important;
+  text-decoration-color: transparent !important;
+  text-emphasis-color: transparent !important;
+}
+a { border-color: transparent !important }
+svg text { fill: transparent !important; stroke: transparent !important }`;

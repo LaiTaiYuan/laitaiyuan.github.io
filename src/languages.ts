@@ -11,24 +11,48 @@ export type Language = {
   // and Vietnamese letters too, does not do. Fonts for Chinese characters take
   // its place; the others load beside it, for Leonard's Chinese name.
   font?: string;
+  // The lettering of its theme (src/themes/<id>.css), a Google font: headings
+  // and the signs in its 3D world are set in it. After the name, the weight if
+  // there is a choice.
+  display: string;
+  // What the browser paints around the page: the theme's --bg
+  color: string;
 };
 
 export const languages: readonly Language[] = [
-  { id: "zh-Hant", path: "", name: "繁體中文", og: "zh_TW" },
+  {
+    id: "zh-Hant",
+    path: "",
+    name: "繁體中文",
+    og: "zh_TW",
+    display: "Huninn",
+    color: "#07113c",
+  },
   {
     id: "zh-Hans",
     path: "zh-hans/",
     name: "简体中文",
     og: "zh_CN",
     font: "Noto Sans SC",
+    display: "Ma Shan Zheng",
+    color: "#eee9dd",
   },
-  { id: "en", path: "en/", name: "English", og: "en_US" },
+  {
+    id: "en",
+    path: "en/",
+    name: "English",
+    og: "en_US",
+    display: "Bangers",
+    color: "#fff4ce",
+  },
   {
     id: "ja",
     path: "ja/",
     name: "日本語",
     og: "ja_JP",
     font: "Noto Sans JP",
+    display: "Zen Antique",
+    color: "#f5ecd8",
   },
   {
     id: "ko",
@@ -36,12 +60,49 @@ export const languages: readonly Language[] = [
     name: "한국어",
     og: "ko_KR",
     font: "Noto Sans KR",
+    display: "Black Han Sans",
+    color: "#0e082c",
   },
-  { id: "fr", path: "fr/", name: "Français", og: "fr_FR" },
-  { id: "de", path: "de/", name: "Deutsch", og: "de_DE" },
-  { id: "es", path: "es/", name: "Español", og: "es_ES" },
-  { id: "pt", path: "pt/", name: "Português", og: "pt_BR" },
-  { id: "ru", path: "ru/", name: "Русский", og: "ru_RU" },
+  {
+    id: "fr",
+    path: "fr/",
+    name: "Français",
+    og: "fr_FR",
+    display: "Limelight",
+    color: "#eee2f2",
+  },
+  {
+    id: "de",
+    path: "de/",
+    name: "Deutsch",
+    og: "de_DE",
+    display: "Jost:wght@800",
+    color: "#f4f0e6",
+  },
+  {
+    id: "es",
+    path: "es/",
+    name: "Español",
+    og: "es_ES",
+    display: "Berkshire Swash",
+    color: "#dbeaf5",
+  },
+  {
+    id: "pt",
+    path: "pt/",
+    name: "Português",
+    og: "pt_BR",
+    display: "Lilita One",
+    color: "#bff3ea",
+  },
+  {
+    id: "ru",
+    path: "ru/",
+    name: "Русский",
+    og: "ru_RU",
+    display: "Ruslan Display",
+    color: "#081234",
+  },
   {
     id: "ar",
     path: "ar/",
@@ -49,16 +110,34 @@ export const languages: readonly Language[] = [
     og: "ar_AR",
     dir: "rtl",
     font: "Noto Sans Arabic",
+    display: "Rakkas",
+    color: "#081a3a",
   },
-  { id: "vi", path: "vi/", name: "Tiếng Việt", og: "vi_VN" },
+  {
+    id: "vi",
+    path: "vi/",
+    name: "Tiếng Việt",
+    og: "vi_VN",
+    display: "Lobster",
+    color: "#1c0c0e",
+  },
   {
     id: "th",
     path: "th/",
     name: "ไทย",
     og: "th_TH",
     font: "Noto Sans Thai",
+    display: "Pattaya",
+    color: "#24093a",
   },
-  { id: "id", path: "id/", name: "Bahasa Indonesia", og: "id_ID" },
+  {
+    id: "id",
+    path: "id/",
+    name: "Bahasa Indonesia",
+    og: "id_ID",
+    display: "Merienda:wght@800",
+    color: "#f4eed4",
+  },
 ];
 
 // Runs first thing in every page's <head>, before anything is drawn. Works out
@@ -69,6 +148,11 @@ export const languages: readonly Language[] = [
 // language in the address is somebody's choice (a shared link, a search
 // result), so those pages stay and LanguageMenu.tsx offers the switch instead.
 // Crawlers are never moved: they read each language at its own address.
+//
+// Two more things have to be known before the first paint: whether the visitor
+// put motion on hold (still.ts), and whether they come from another city of
+// the lion's (travel.ts), which is when the new page lands on the old one like
+// a postcard (travel.css). Any other way in shows the page at once.
 export const languageStore = "language";
 
 declare global {
@@ -99,6 +183,18 @@ export function detectScript(base: string, page: string, here: string) {
   for (var i = 0; !best && i < wanted.length; i++) best = match(wanted[i]);
   best = best || "en";
   window.__bestLanguage = best;
+  var root = document.documentElement, from = "";
+  try {
+    if (localStorage.getItem("motion") === "off") root.dataset.motion = "off";
+    from = sessionStorage.getItem("travel");
+    sessionStorage.removeItem("travel");
+  } catch (e) {}
+  addEventListener("pagereveal", function (event) {
+    var way = event.viewTransition;
+    if (!way) return;
+    if (from && way.types && !root.dataset.motion) way.types.add("travel");
+    else way.skipTransition();
+  });
   if (${JSON.stringify(here)} === "zh-Hant" && best !== "zh-Hant" &&
     !/bot\\b|bot[\\/;_-]|crawl|spider|slurp|inspectiontool|googleother|facebookexternalhit|externalagent|lighthouse|page ?speed|preview|whatsapp|embedly|archiver/i.test(navigator.userAgent))
     location.replace(${JSON.stringify(base)} + paths[best] + ${JSON.stringify(page)} + location.search + location.hash);

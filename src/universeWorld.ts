@@ -30,10 +30,12 @@ import {
 import type { Face, Prop } from "./galleryModels";
 import type { LionMind } from "./lionMind";
 import { createSky } from "./sky";
+import { moves } from "./still";
 import { createStudio } from "./studioModel";
 import {
   clamp,
   Clay,
+  dress,
   ease,
   mix,
   plate,
@@ -41,8 +43,10 @@ import {
   starShape,
   TAU,
   toy,
+  wind,
 } from "./worldKit";
 import type { Depot, Frame, Hit, Model, Toy } from "./worldKit";
+import type { Country } from "./worlds/stage";
 
 // The 3D world behind the whole homepage (src/Universe.tsx): one WebGL canvas
 // under one page that scrolls natively. One world unit is one CSS pixel at
@@ -63,11 +67,11 @@ import type { Depot, Frame, Hit, Model, Toy } from "./worldKit";
 export type WorldOptions = {
   works: { id: WorkId; accent: string; image: string; url: string }[];
   mind: LionMind;
+  country: Country; // where in the world the page is (src/worlds)
   onLost(): void;
 };
 export type World = { run(on: boolean): void; destroy(): void };
 
-const NAVY = "#08163d";
 const FOV = 42;
 const OVER = 110; // how far the canvas reaches past either end of the screen
 
@@ -96,9 +100,12 @@ const breathe = () => new Promise<void>((done) => setTimeout(done));
 export async function createWorld(
   root: HTMLElement,
   canvas: HTMLCanvasElement,
-  { works, mind, onLost }: WorldOptions,
+  { works, mind, country, onLost }: WorldOptions,
 ): Promise<World | null> {
+  const { look } = country;
   const coarse = window.matchMedia("(pointer: coarse)").matches;
+  // scripts/worlds/shoot.mjs takes its pictures without a graphics card
+  const patient = import.meta.env.DEV && "__anyRenderer" in window;
   let renderer: WebGLRenderer;
   try {
     renderer = new WebGLRenderer({
@@ -106,7 +113,7 @@ export async function createWorld(
       antialias: true,
       alpha: false,
       powerPreference: "high-performance",
-      failIfMajorPerformanceCaveat: true,
+      failIfMajorPerformanceCaveat: !patient,
     });
   } catch {
     return null;
@@ -117,7 +124,10 @@ export async function createWorld(
   const gpu = `${gl.getParameter(gl.RENDERER)} ${
     debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : ""
   }`;
-  if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(gpu)) {
+  if (
+    !patient &&
+    /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gpu)
+  ) {
     renderer.dispose();
     return null;
   }
@@ -126,8 +136,9 @@ export async function createWorld(
   renderer.debug.checkShaderErrors = import.meta.env.DEV;
   let ratio = Math.min(window.devicePixelRatio || 1, coarse ? 1.75 : 2);
   renderer.setPixelRatio(ratio);
-  renderer.setClearColor(NAVY);
+  renderer.setClearColor(look.fog);
 
+  dress(look);
   let dead = false;
   // Everything created here is released together in destroy().
   const trash: { dispose(): void }[] = [];
@@ -176,7 +187,7 @@ export async function createWorld(
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(FOV, 1, 10, 9000);
-  const sky = createSky(shop);
+  const sky = createSky(shop, country.sky);
   scene.add(sky.group);
   const flare = createFlares(shop);
   const skin = keep(toy());
@@ -210,7 +221,8 @@ export async function createWorld(
     shows.push({ face, group, around, skin: own });
   }
 
-  // Outlines of the brand star, flown through between works
+  // Outlines of the brand star, flown through between works, or something of
+  // that shape from the country
   const outline = starShape(0.18)
     .getPoints(coarse ? 14 : 22)
     .slice(0, -1)
@@ -224,12 +236,18 @@ export async function createWorld(
       true,
     ),
   );
+  const gateSkin = keep(toy());
+  const gateModel = new Clay();
+  country.gate?.(gateModel);
+  const ownGate = country.gate && keep(gateModel.build());
   const gates = Array.from({ length: works.length + 1 }, (_, i) => {
     const material = plain(
       i === 0 ? "#ffb020" : faces[Math.min(i, faces.length - 1)].accent,
       0.9,
     );
-    const gate = new Mesh(gateGeometry, material);
+    const gate = ownGate
+      ? new Mesh(ownGate, gateSkin)
+      : new Mesh(gateGeometry, material);
     gate.visible = false;
     scene.add(gate);
     return { gate, material };
@@ -362,7 +380,7 @@ export async function createWorld(
       await breathe(); // not inside a frame
       const model =
         stand === desk
-          ? await createStudio(shop, mind)
+          ? await createStudio(shop, mind, country)
           : await exhibits[stand.name as ExhibitName](shop, stand.element);
       if (dead) return;
       stand.holder.add(model.group);
@@ -604,8 +622,17 @@ export async function createWorld(
     const touch = (event.target as Element | null)?.closest?.(".w3-touch");
     const stand = touch && standOf(touch);
     if (!stand?.model) return;
-    stand.model.tap?.(null);
-    say(stand, null);
+    const hit = stand.model.next?.() ?? null;
+    stand.model.tap?.(hit);
+    say(stand, hit);
+  };
+  // A push from the buttons beside it, for those who do not drag
+  const onTurn = (event: Event) => {
+    const box = (event.target as Element | null)?.closest?.("[data-w3]");
+    const stand = stands.find((item) => item.element === box);
+    if (!stand) return;
+    stand.speed = (event as CustomEvent<number>).detail * 3.4;
+    stand.since = 0;
   };
   // "Again, please": from the page's own buttons
   const onPlay = (event: Event) => {
@@ -657,6 +684,7 @@ export async function createWorld(
   window.addEventListener("pointercancel", release);
   root.addEventListener("click", onClick, true);
   root.addEventListener("w3play", onPlay, true);
+  root.addEventListener("w3turn", onTurn, true);
   if (coarse) window.addEventListener("deviceorientation", onTilt);
 
   // --- Drawing ----------------------------------------------------------------------
@@ -712,12 +740,15 @@ export async function createWorld(
     screen: onScreen,
   };
 
+  // `dt` is 0 while motion is on hold (still.ts): only the scroll moves things
+  // then, and what would take its time is there at once.
   function draw(dt: number) {
     time += dt;
     const scroll = window.scrollY;
     const velocity = Math.abs(scroll - lastScroll) / Math.max(dt, 0.008);
     lastScroll = scroll;
-    speed += (clamp(velocity, 0, 5200) - speed) * Math.min(1, dt * 6);
+    if (dt) speed += (clamp(velocity, 0, 5200) - speed) * Math.min(1, dt * 6);
+    else speed = 0;
     lean.x += (lean.tx - lean.x) * Math.min(1, dt * 4);
     lean.y += (lean.ty - lean.y) * Math.min(1, dt * 4);
 
@@ -738,8 +769,9 @@ export async function createWorld(
     const middle = inside + view / 2;
     const here = skies.find(({ from, to }) => middle >= from && middle < to);
     if (here) {
-      sky.tints[0].lerp(here.a, Math.min(1, dt * 1.6));
-      sky.tints[1].lerp(here.b, Math.min(1, dt * 1.6));
+      const k = dt ? Math.min(1, dt * 1.6) : 1;
+      sky.tints[0].lerp(here.a, k);
+      sky.tints[1].lerp(here.b, k);
     }
     sky.tick({
       time,
@@ -752,7 +784,9 @@ export async function createWorld(
       width,
       height,
       offset: -canvasTop * 0.6,
+      depth,
     });
+    wind(time, ratio);
 
     drawHero(q);
     drawGallery(inside, dt);
@@ -785,7 +819,7 @@ export async function createWorld(
     const size = spot.w * (narrow ? 0.46 : 0.42);
     mark.scale.setScalar(size * mix(k, 1.5, go));
     mark.rotation.set(lean.y * 0.12, bob(0, 0.35) * 0.3 + lean.x * 0.2, 0);
-    markSkin.uniforms.uDim.value = 0.42 * (1 - go);
+    markSkin.uniforms.uDim.value = (country.haze ?? 0.42) * (1 - go);
     const part = go * 1.7;
     letterL.position.set(-part, bob(1) * 0.02, 0);
     letterA.position.set(0, bob(2) * 0.02 + part * 0.9, 0);
@@ -904,6 +938,13 @@ export async function createWorld(
       gate.visible = p > -0.02 && p < 0.52;
       if (!gate.visible) return;
       gate.position.set(0, 0, mix(depth * 1.02, -depth * 2.8, clamp(p / 0.52)));
+      if (ownGate) {
+        // Upright, a little to one side, and out of the haze
+        gate.scale.setScalar(Math.max(width * 0.5, height * 0.62));
+        gate.rotation.set(0, p * (i % 2 ? 0.9 : -0.9), 0);
+        gateSkin.uniforms.uDim.value = 1 - ease(clamp((0.52 - p) * 3.4));
+        return;
+      }
       gate.scale.setScalar(Math.max(width, height) * 0.62);
       gate.rotation.z = p * 1.2 + i * 0.4;
       material.opacity = 0.6 * ease(clamp((0.52 - p) * 5)) * clamp(p * 5 + 0.1);
@@ -969,7 +1010,8 @@ export async function createWorld(
         delete stand.element.dataset.cursor;
         stand.element.classList.remove("is-hot");
       }
-      stand.away = clamp(stand.away + (flat ? dt : -dt) / 0.32);
+      const step = dt || 1;
+      stand.away = clamp(stand.away + (flat ? step : -step) / 0.32);
       const gone = flat && stand.away === 1;
       if (gone) stand.met = false; // it makes its entrance again
       const near = Math.abs(p) < 0.62 + tall;
@@ -981,8 +1023,9 @@ export async function createWorld(
       const seen =
         Math.min(y + spot.h / 2, inside + view) -
         Math.max(y - spot.h / 2, inside);
+      let entering = false;
       if (!stand.here && seen > Math.min(spot.h, view) * 0.3) {
-        stand.here = true;
+        stand.here = entering = true;
         if (!stand.met || model.again) model.enter?.();
         if (!stand.met) stand.away = 0;
         stand.met = true;
@@ -1016,6 +1059,14 @@ export async function createWorld(
             ? rayAt(hand.x, hand.y)
             : null;
       model.tick(frame);
+      // On hold it does not make an entrance, it has made one
+      if (entering && !dt) {
+        for (let i = 0; i < 160; i++) {
+          time += 0.05;
+          model.tick(Object.assign(frame, { time, dt: 0.05 }));
+        }
+        frame.dt = 0;
+      }
     }
   }
 
@@ -1055,6 +1106,10 @@ export async function createWorld(
     const gap = last ? now - last : 16;
     if (window.scrollY === lastScroll && !hand.stand) rest += gap;
     else rest = 0;
+    // On hold, with nobody scrolling or turning anything, the picture stands;
+    // now and then it is drawn again, in case the page around it has changed
+    const still = !moves(now);
+    if (still && rest && gap < 250 && !fresh.length) return;
     // Next to the islands, which draw a world of their own, at once
     const inside = lastScroll - rootTop;
     const guest = guests.some(
@@ -1073,7 +1128,7 @@ export async function createWorld(
     }
     skipped = false;
     last = now;
-    draw(Math.min(gap, 50) / 1000);
+    draw(still ? 0 : Math.min(gap, 50) / 1000);
   }
   function wake() {
     if (running && !raf && !document.hidden && !dead) {
@@ -1108,6 +1163,7 @@ export async function createWorld(
       window.removeEventListener("pointercancel", release);
       root.removeEventListener("click", onClick, true);
       root.removeEventListener("w3play", onPlay, true);
+      root.removeEventListener("w3turn", onTurn, true);
       window.removeEventListener("deviceorientation", onTilt);
       document.removeEventListener("visibilitychange", wake);
       canvas.removeEventListener("webglcontextlost", lost);

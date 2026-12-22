@@ -1,0 +1,90 @@
+/* What changes from country to country: every language of the site has a theme
+   of its own (src/themes/<language>.css, loaded after everything else) that
+   gives these names other values. As they stand here they are the night over
+   the original page, which is also what is left should a theme not load. The
+   paper colours of the tools page (--tb-…) are in toolbox.css. */
+:root {
+  /* The sky of the homepage and the card, and what is written on it. The
+     first two are channels, for rgb(var(--fg) / 0.8). */
+  --fg: 255 255 255;
+  --bg: 6 16 52;
+  --lead: #7db8ff; /* the half of a heading that leads, links, small titles */
+  --pop: #ffb020; /* a warm note here and there, and the focus ring */
+  --glow-1: 24 84 230;
+  --glow-2: 96 48 214;
+  --grain: radial-gradient(rgb(var(--fg) / 0.07) 1px, transparent 1.4px) 0 0 /
+    28px 28px;
+
+  /* Slabs carry what is to be read at length */
+  --ink: #f4f7ff;
+  --muted: #bccaea;
+  --key: var(--lead);
+  --key-over: #b4d6ff;
+  --panel: #10245f;
+  --panel-low: #0b1a48;
+  --edge: 148 196 255;
+  --cast: 0 0 10; /* the colour of shadows */
+  --slab:
+    linear-gradient(168deg, rgb(255 255 255 / 0.09), transparent 38%),
+    linear-gradient(162deg, #16327f, #0b1c50 60%, #0a1745);
+  --slab-line: 1px solid rgb(var(--edge) / 0.3);
+  --slab-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24), 0 1px 0 #3c6ce0, 0 10px 0 #0c2468,
+    0 11px 0 #2450b8, 0 48px 56px -30px rgb(var(--cast) / 0.9);
+  /* The same, thinner: rows of links, small cards */
+  --tile: linear-gradient(162deg, #1a3a92, #0d2160);
+  --tile-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24), 0 5px 0 #0a1c55, 0 6px 0 #2450b8,
+    0 20px 24px -14px rgb(var(--cast) / 0.9);
+  --tile-down:
+    inset 0 1px 0 rgb(255 255 255 / 0.2), 0 1px 0 #0a1c55, 0 2px 0 #2450b8;
+
+  /* Buttons: their sides, and how round they are */
+  --key-side: #3a70c2;
+  --cta-side: #93abdf;
+  --pill: 999px;
+
+  /* Headings */
+  --title: var(--tb-display); /* and --title-space, its letter spacing */
+  --rule: linear-gradient(rgb(46 139 255 / 0.45), rgb(46 139 255 / 0.45)) 0
+    92% / 100% 0.07em no-repeat;
+}
+
+/* The paper colours, by names that stay when a section repaints them: for
+   bright things that stand on the sky, whatever the sky is */
+:root {
+  --day-ink: var(--tb-ink);
+  --day-muted: var(--tb-muted);
+  --day-white: var(--tb-white);
+  --day-paper: var(--tb-paper);
+  --day-line: var(--tb-line);
+  --day-hairline: var(--tb-hairline);
+  --day-hairline-strong: var(--tb-hairline-strong);
+  --day-blue: var(--tb-blue);
+  --day-blue-hover: var(--tb-blue-hover);
+  --day-blue-light: var(--tb-blue-light);
+  --day-sky: var(--tb-sky);
+  --day-yellow: var(--tb-yellow);
+  --day-yellow-light: var(--tb-yellow-light);
+}
+
+/* Lettering may come in a single weight; nothing is gained by faking more */
+:is(h1, h2, h3, .lp-hero-statement) {
+  font-family: var(--title);
+  font-synthesis-weight: none;
+}
+/* Small ones are read, not looked at: they keep the plain letters */
+:is(
+    .lp-faq,
+    .lp-timeline,
+    .lp-record,
+    .lp-press,
+    .lp-current-work,
+    .isl-entry,
+    .toolbox-start
+  )
+  h3 {
+  font-family: var(--tb-body);
+  letter-spacing: 0;
+  text-transform: none;
+}

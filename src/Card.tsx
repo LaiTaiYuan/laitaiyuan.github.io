@@ -6,6 +6,8 @@ import { track } from "./analytics";
 import { BrandLogo } from "./BrandLogo";
 import { Card3D, CardQr } from "./Card3D";
 import { businessCard, profile } from "./data/profile";
+import { MotionToggle } from "./MotionToggle";
+import { worldImage } from "./travel";
 import { useReveal } from "./motion";
 
 // /card/: Leonard's business card on his own site. The LynkYou e-card is the
@@ -185,19 +187,17 @@ export default function Card() {
       <a className="toolbox-skip" href="#main">
         {t("跳至主要內容")}
       </a>
+      <MotionToggle />
       <header className="lp-header cd-header">
         <div className="lp-container lp-header-inner">
-          <a
-            className="lp-brand"
-            href={pageBase}
-            aria-label={t("賴泰元 Leonard Lai 個人網站首頁")}
-          >
+          <a className="lp-brand" href={pageBase}>
             <span className="lp-monogram" aria-hidden="true">
               <BrandLogo />
             </span>
             <span>
               LEONARD LAI<small>{t("賴泰元的創作基地")}</small>
             </span>
+            <span className="toolbox-sr-only">{t("首頁")}</span>
           </a>
           <nav aria-label={t("主要導覽")}>
             <a className="cd-back" href={pageBase}>
@@ -346,6 +346,14 @@ export default function Card() {
 
             <div className="cd-visual">
               <div className="cd-card">
+                <img
+                  className="cd-lion"
+                  src={worldImage(language.id)}
+                  alt=""
+                  width="560"
+                  height="560"
+                  decoding="async"
+                />
                 <Card3D />
               </div>
               <figure className="cd-qr">

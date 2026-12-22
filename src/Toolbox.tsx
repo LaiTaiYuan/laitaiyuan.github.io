@@ -2,6 +2,9 @@ import { LanguageMenu } from "./LanguageMenu";
 import { gap, language, pageBase, source, t, tAll } from "./i18n";
 import { useSyncExternalStore } from "react";
 import { useHeroParallax, useReveal } from "./motion";
+import { place } from "./data/places";
+import { MotionToggle } from "./MotionToggle";
+import { worldImage } from "./travel";
 import type { CSSProperties, ReactNode } from "react";
 import tools from "./data/toolbox.json";
 import snapshot from "./data/toolboxReleases.json";
@@ -808,13 +811,10 @@ export default function Toolbox() {
       <a className="toolbox-skip" href="#collection">
         {t("跳至工具收藏")}
       </a>
+      <MotionToggle />
       <header className="toolbox-header">
         <div className="toolbox-container toolbox-header-inner">
-          <a
-            className="toolbox-brand"
-            href={`${pageBase}tools/`}
-            aria-label={t("Leonard 的工具小舖首頁")}
-          >
+          <a className="toolbox-brand" href={`${pageBase}tools/`}>
             <span className="toolbox-brand-icon">
               <Icon name="box" />
             </span>
@@ -822,11 +822,10 @@ export default function Toolbox() {
               <small>LEONARD’S</small>
               <strong>{t("工具小舖")}</strong>
             </span>
+            <span className="toolbox-sr-only">{t("首頁")}</span>
           </a>
           <nav aria-label={t("工具小舖導覽")}>
-            <a href={pageBase} aria-label={t("賴泰元 Leonard Lai 個人首頁")}>
-              {t("個人首頁")}
-            </a>
+            <a href={pageBase}>{t("個人首頁")}</a>
             <a href="#collection">{t("工具收藏")}</a>
             <a href="#updates">{t("更新小報")}</a>
             <a href="#about">{t("關於這裡")}</a>
@@ -876,6 +875,17 @@ export default function Toolbox() {
             </div>
           </div>
           <div className="toolbox-hero-visual" aria-hidden="true">
+            {/* The owner looks over the roofs, dressed for where he is */}
+            <div className="toolbox-owner">
+              <span lang={language.id}>{place.hello}</span>
+              <img
+                src={worldImage(language.id)}
+                alt=""
+                width="560"
+                height="560"
+                decoding="async"
+              />
+            </div>
             <ToolboxScene />
           </div>
         </section>
@@ -1073,7 +1083,10 @@ export default function Toolbox() {
             <Icon name="box" />
             {t("Leonard 的工具小舖")}
           </a>
-          <p>{t("保持好奇，也記得動手玩。")}</p>
+          <p>
+            © {new Date().getUTCFullYear()}
+            {t(" 賴泰元 Leonard Lai")} · {t("保持好奇，也記得動手玩。")}
+          </p>
           <a href="#top" className="toolbox-to-top">
             {t("回到頂端")}
             <Icon name="arrow" />

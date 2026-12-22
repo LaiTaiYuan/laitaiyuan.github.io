@@ -1,11 +1,12 @@
 import { LanguageMenu } from "./LanguageMenu";
 import { FaqSection } from "./Faq";
-import { gap, pageBase, source, t } from "./i18n";
+import { gap, language, pageBase, source, t } from "./i18n";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { track } from "./analytics";
 import lion from "./data/lionScene.json";
 import { mileRests, mileSongs, mileStops, mileSubtitle } from "./data/lastMile";
+import { freshlyLanded, place } from "./data/places";
 import { lionMotto } from "./data/lionQuips";
 import { businessCard, profile, tracks } from "./data/profile";
 import { useLionHead } from "./lionHead";
@@ -29,6 +30,9 @@ import { BrandStorySection } from "./BrandMark";
 import { Card3D } from "./Card3D";
 import { CardIcon } from "./CardIcon";
 import { IslandsSection } from "./Islands";
+import { MotionToggle } from "./MotionToggle";
+import { PostcardsSection, Whereabouts } from "./World";
+import { worldImage } from "./travel";
 import taiwanHexes from "./data/taiwanHexes.json";
 import { Exhibit, Gallery, Universe } from "./Universe";
 import { useWorld } from "./universeState";
@@ -228,12 +232,49 @@ function Sparkle({
 // over the lion lets anyone, keyboard included, poke it for a line.
 function LionScene({
   head,
+  drawing,
 }: {
   head: Pick<
     ReturnType<typeof useLionHead>,
     "sceneRef" | "canvasRef" | "live" | "poke" | "greet"
   >;
+  drawing: boolean; // the illustration, even where the lion is abroad
 }) {
+  const poke = (style?: CSSProperties) => (
+    <button
+      type="button"
+      className="lp-lion-poke"
+      style={style}
+      aria-label={t("戳一下獅子，聽牠說句話")}
+      data-cursor={t("戳一下 ✦")}
+      data-track="lion/poke"
+      onClick={head.poke}
+      onPointerEnter={head.greet}
+    />
+  );
+  // Abroad: a picture of the 3D desk there (scripts/worlds/shoot.mjs), in the
+  // very place the desk itself will take
+  if (language.path && !drawing)
+    return (
+      <div
+        className="lp-hero-scene is-abroad"
+        ref={head.sceneRef}
+        style={{ aspectRatio: `${lion.width} / ${lion.height}` }}
+      >
+        <div className="lp-hero-abroad">
+          <img
+            src={worldImage(language.id, "-desk-1200")}
+            srcSet={`${worldImage(language.id, "-desk-640")} 640w, ${worldImage(language.id, "-desk-1200")} 1200w`}
+            sizes="(max-width: 760px) 160vw, 1062px"
+            alt={t("戴眼鏡與耳機的獅子 Leonard，在程式與音樂工作桌前創作")}
+            width="1200"
+            height="904"
+            fetchPriority="high"
+          />
+          {poke()}
+        </div>
+      </div>
+    );
   return (
     <div
       className={head.live ? "lp-hero-scene is-gl" : "lp-hero-scene"}
@@ -279,16 +320,7 @@ function LionScene({
         <Sparkle x={982} y={252} size={22} delay={0.9} />
         <Sparkle x={1132} y={262} size={18} delay={1.7} />
       </div>
-      <button
-        type="button"
-        className="lp-lion-poke"
-        style={sceneRect(605, 30, 985, 405)}
-        aria-label={t("戳一下獅子，聽牠說句話")}
-        data-cursor={t("戳一下 ✦")}
-        data-track="lion/poke"
-        onClick={head.poke}
-        onPointerEnter={head.greet}
-      />
+      {poke(sceneRect(605, 30, 985, 405))}
     </div>
   );
 }
@@ -326,14 +358,21 @@ const lionViews = [
 function HeroArt({ daypart }: { daypart: Daypart }) {
   const [flat, choose] = useLionView();
   const head = useLionHead(daypart, flat);
-  const { poke, greet } = head;
+  const { poke, greet, tell } = head;
   const { status } = useWorld();
   const onTap = useCallback(
     (hit: Hit | null) => {
-      if (!hit || hit.part === "lion") poke();
+      if (hit?.say) tell(hit.say, true);
+      else if (!hit || hit.part === "lion") poke();
     },
-    [poke],
+    [poke, tell],
   );
+  // Somewhere new, it says hello in the local way, once
+  useEffect(() => {
+    if (status === "pending" || !freshlyLanded()) return;
+    const timer = window.setTimeout(() => tell(place.hello, false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [status, tell]);
   return (
     <div className="lp-hero-art">
       <span className="lp-art-note" ref={head.bubbleRef}>
@@ -351,7 +390,7 @@ function HeroArt({ daypart }: { daypart: Daypart }) {
         onGreet={greet}
         data-flat={flat ? "" : undefined}
       >
-        <LionScene head={head} />
+        <LionScene head={head} drawing={flat} />
       </Exhibit>
       <div className="lp-art-foot">
         {status === "live" && (
@@ -580,12 +619,14 @@ function StorySection() {
                 <button
                   type="button"
                   key={item.glyph}
-                  aria-label={t("第 {0} 章：{1}", index + 1, item.title)}
                   aria-current={index === chapter ? "step" : undefined}
                   onClick={() => goTo(index)}
                 >
                   <span>0{index + 1}</span>
-                  {item.glyph}
+                  <b lang="zh-Hant">{item.glyph}</b>
+                  <span className="toolbox-sr-only">
+                    {t("第 {0} 章：{1}", index + 1, item.title)}
+                  </span>
                 </button>
               ))}
             </div>
@@ -931,17 +972,14 @@ function SiteHeader() {
   return (
     <header className={scrolled ? "lp-header is-scrolled" : "lp-header"}>
       <div className="lp-container lp-header-inner">
-        <a
-          className="lp-brand"
-          href={pageBase}
-          aria-label={t("Leonard Lai 個人網站首頁")}
-        >
+        <a className="lp-brand" href={pageBase}>
           <span className="lp-monogram" aria-hidden="true">
             <BrandLogo />
           </span>
           <span>
             LEONARD LAI<small>{t("賴泰元的創作基地")}</small>
           </span>
+          <span className="toolbox-sr-only">{t("首頁")}</span>
         </a>
         <nav aria-label={t("主要導覽")}>
           <a
@@ -998,6 +1036,7 @@ export default function Home() {
       <a className="toolbox-skip" href="#main">
         {t("跳至主要內容")}
       </a>
+      <MotionToggle />
       <SiteHeader />
 
       <Universe>
@@ -1055,6 +1094,7 @@ export default function Home() {
                       {t("交換名片")}
                     </a>
                   </div>
+                  <Whereabouts />
                 </div>
                 <HeroArt daypart={daypart} />
               </div>
@@ -1774,6 +1814,8 @@ export default function Home() {
           </section>
 
           <IslandsSection />
+
+          <PostcardsSection />
 
           <FaqSection />
 

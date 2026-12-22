@@ -23,6 +23,15 @@ const dayparts: readonly { id: Daypart; short: string; label: string }[] = [
   { id: "evening", short: t("昏"), label: t("黃昏") },
   { id: "night", short: t("夜"), label: t("夜晚") },
 ];
+// Two letters fit a round button; where the words are longer, the sky itself
+// is on them
+const drawn = dayparts.some(({ short }) => [...short].length > 2);
+const skies: Record<Daypart, string> = {
+  morning: "M3 19h18M7 19a5 5 0 0 1 10 0M12 10V3.5M9.2 6.2 12 3.5l2.8 2.7",
+  day: "M12 7.6a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 0 0 0-8.8M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7",
+  evening: "M3 19h18M7 19a5 5 0 0 1 10 0M12 3.5V10M9.2 7.3 12 10l2.8-2.7",
+  night: "M20 14.6A8.4 8.4 0 1 1 9.4 4a6.7 6.7 0 0 0 10.6 10.6Z",
+};
 const konami = [
   "ArrowUp",
   "ArrowUp",
@@ -570,13 +579,31 @@ export function IslandsSection() {
                       type="button"
                       key={part.id}
                       aria-pressed={time === part.id}
-                      aria-label={part.label}
+                      aria-label={
+                        drawn || part.label.includes(part.short)
+                          ? part.label
+                          : `${part.short} (${part.label})`
+                      }
                       title={part.label}
                       onClick={() =>
                         setChosenTime(part.id === taipei ? null : part.id)
                       }
                     >
-                      {part.short}
+                      {drawn ? (
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d={skies[part.id]} />
+                        </svg>
+                      ) : (
+                        part.short
+                      )}
                     </button>
                   ))}
                 </div>

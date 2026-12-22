@@ -1,0 +1,106 @@
+/* 臺灣：天燈升起的夜市。茄芷袋的條紋、老房子的花磚、海棠花玻璃與霓虹招牌。 */
+:root {
+  --bg: 7 17 60;
+  --lead: #ffc861;
+  --pop: #ff9d8f;
+  --glow-1: 24 84 230;
+  --glow-2: 214 60 92;
+
+  --panel: #12276b;
+  --panel-low: #0c1c52;
+  --edge: 255 214 140;
+  --key-over: #ffe0a3;
+  --key-side: #b9772a;
+  --cta-side: #e0a24a;
+  --slab:
+    linear-gradient(165deg, rgb(18 39 107 / 0.55), rgb(12 28 82 / 0.93) 46%),
+    url("./art/zh-Hant-glass.svg"), #0f2160;
+  --slab-line: 1px solid rgb(255 214 140 / 0.42);
+  --slab-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24), 0 1px 0 #ffd68a, 0 10px 0 #0c2468,
+    0 11px 0 #c98a3c, 0 48px 56px -30px rgb(0 0 10 / 0.9);
+  --tile:
+    linear-gradient(162deg, rgb(26 58 146 / 0.5), rgb(13 33 96 / 0.95)),
+    url("./art/zh-Hant-glass.svg"), #0f2160;
+  --tile-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24), 0 5px 0 #0a1c55, 0 6px 0 #c98a3c,
+    0 20px 24px -14px rgb(0 0 10 / 0.9);
+  --tile-down:
+    inset 0 1px 0 rgb(255 255 255 / 0.2), 0 1px 0 #0a1c55, 0 2px 0 #c98a3c;
+
+  --title: "Huninn", var(--tb-body);
+  --title-space: 0.04em;
+  /* 茄芷袋: the three stripes of the market bag, under what matters */
+  --rule: linear-gradient(90deg, #e23b4c 0 33%, #17a673 33% 66%, #3f8ff0 66%) 0
+    100% / 100% 0.08em no-repeat;
+
+  --awning: url("./art/zh-Hant-bag.svg");
+  --awning-h: 26px;
+  --frieze: url("./art/zh-Hant-tile.svg") 50% 0 / 52px 52px;
+  --frieze-h: 52px;
+
+  --tb-blue: #0a3a9e;
+  --tb-navy: #08163d;
+  --tb-yellow: #ffb72e;
+}
+
+/* Rounded lettering comes in one weight: a stroke of its own colour fills it
+   out to that of a shop sign */
+:is(h1, h2, .lp-hero-statement, .uv-copy h3) {
+  -webkit-text-stroke: 0.028em currentColor;
+}
+.lp-hero h1 {
+  text-shadow: 0 0 34px rgb(255 120 80 / 0.55);
+}
+
+/* The awning of a night market stall is scalloped */
+:is(.lp-header, .toolbox-header, .mile-header)::before {
+  -webkit-mask:
+    linear-gradient(#000 0 0) 0 0 / 100% 15px no-repeat,
+    radial-gradient(circle at 50% 0, #000 11px, transparent 11.6px) 0 14px /
+      23px 12px repeat-x;
+  mask:
+    linear-gradient(#000 0 0) 0 0 / 100% 15px no-repeat,
+    radial-gradient(circle at 50% 0, #000 11px, transparent 11.6px) 0 14px /
+      23px 12px repeat-x;
+}
+
+/* Small titles are neon signs */
+:is(.uv, .cd-page) .lp-eyebrow {
+  width: fit-content;
+  padding: 7px 16px 7px 12px;
+  border: 2px solid #ff8fa3;
+  border-radius: 12px;
+  background: rgb(var(--bg) / 0.82);
+  color: #ffe7ea;
+  text-shadow: 0 0 12px #ff5f7d;
+  box-shadow:
+    0 0 16px rgb(255 95 125 / 0.55),
+    inset 0 0 12px rgb(255 95 125 / 0.4);
+}
+.uv-intro .lp-eyebrow {
+  margin-inline: auto;
+}
+
+/* 工具小鋪: old window glass behind the street */
+.toolbox-page,
+.toolbox-hero {
+  background:
+    linear-gradient(rgb(10 58 158 / 0.62), rgb(10 58 158 / 0.62)),
+    url("./art/zh-Hant-glass.svg"), #0a3a9e;
+}
+.toolbox-hero {
+  background: none;
+}
+
+/* The last mile, by night and into this country's morning */
+.mile-page {
+  --mile-night: #090b26;
+  --mile-deep: #101a4c;
+  --mile-low: #2c3b8e;
+  --mile-side: #c0683c;
+  --mile-hours:
+    #070b28 #14235f #3f5fb4 #a9c4ff, #120f3e #33307f #8a69c0 #c5b8ff,
+    #2a1a58 #8a4584 #f08a78 #ffb79a, #3a5aa6 #e08f8f #ffcf80 #ffdca2;
+  --mile-sun: #ff9a4d;
+}

@@ -96,6 +96,7 @@ import {
 import type { Air, Outline, Point } from "./islandLand";
 import type { Kit, Model, Pet, Tokens } from "./islandModels";
 import type { Daypart } from "./motion";
+import { moves } from "./still";
 
 // 「LAI 群島」 in WebGL (three.js, loaded only when the section comes near).
 // The three letter islands are the brand mark raised out of a turquoise sea,
@@ -3804,6 +3805,19 @@ export function createIslandWorld(
     raf = 0;
     if (!running || document.hidden) return;
     const start = performance.now();
+    // On hold (still.ts) the picture stands, once the islands are up
+    if (!moves(start)) {
+      if (!revealed) introStart = revealStart = -10;
+      else if (start - pace.last < 250) {
+        raf = requestAnimationFrame(loop);
+        return;
+      }
+      pace.sum = pace.count = 0;
+      pace.last = start;
+      draw();
+      raf = requestAnimationFrame(loop);
+      return;
+    }
     if (small && start - scrolled < 180) {
       pace.last = 0;
       pace.skip = !pace.skip;

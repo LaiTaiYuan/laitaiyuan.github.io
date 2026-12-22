@@ -1,0 +1,156 @@
+/* Deutschland als Bauhaus-Plakat: Kreis, Quadrat, Dreieck in Rot, Blau und
+   Gelb, schwarze Balken und Überschriften, die alles klein schreiben. */
+:root {
+  --fg: 22 22 22;
+  --bg: 244 240 230;
+  --lead: #bf1f1c;
+  --pop: #1c4f9c;
+  --glow-1: 245 196 0;
+  --glow-2: 90 140 210;
+  --grain:
+    linear-gradient(rgb(22 22 22 / 0.05) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgb(22 22 22 / 0.05) 1px, transparent 1px) 0 0 / 40px
+      40px;
+
+  --ink: #161616;
+  --muted: #4d4a44;
+  --key: #1c4f9c;
+  --key-over: #163f7e;
+  --panel: #ffffff;
+  --panel-low: #efe9da;
+  --edge: 22 22 22;
+  --cast: 22 22 22;
+  --slab:
+    radial-gradient(circle at 100% 0, #cf2a27 0 54px, transparent 54.6px), #fff;
+  --slab-line: 3px solid #161616;
+  --slab-shadow: 14px 14px 0 #f5c400;
+  --tile: #fff;
+  --tile-shadow: inset 0 0 0 2px #161616, inset 10px 0 0 #1c4f9c;
+  --tile-down: inset 0 0 0 2px #161616, inset 16px 0 0 #cf2a27;
+  --key-side: #0d2a56;
+  --cta-side: #cf2a27;
+  --pill: 0px;
+  --tb-radius: 0px;
+
+  --title: "Jost", var(--tb-body);
+  --title-space: -0.025em;
+  --rule: linear-gradient(#f5c400, #f5c400) 0 90% / 100% 0.26em no-repeat;
+
+  --awning: url("./art/de-shapes.svg") 50% 0;
+  --awning-h: 40px;
+  --frieze: url("./art/de-shapes.svg") 0 0 / auto 56px;
+  --frieze-h: 56px;
+
+  --tb-ink: #161616;
+  --tb-muted: #5a564e;
+  --tb-paper: #f7f3ea;
+  --tb-navy: #161616;
+  --tb-blue: #1c4f9c;
+  --tb-blue-hover: #bf1f1c;
+  --tb-blue-light: #e8eef7;
+  --tb-sky: #9cc0ec;
+  --tb-yellow: #f5c400;
+  --tb-yellow-light: #fdf3c4;
+  --tb-coral: #f0785e;
+  --tb-green: #7fb38a;
+  --tb-hairline: rgb(22 22 22 / 0.3);
+  --tb-hairline-strong: #161616;
+  --tb-focus: #bf1f1c;
+}
+
+/* „wir schreiben alles klein, denn wir sparen damit zeit.“ */
+:is(h1, h2, h3, .lp-hero-statement) {
+  text-transform: lowercase;
+}
+:is(h1, h2, h3, .lp-hero-statement) {
+  font-weight: 800;
+}
+.uv .lp-section h2 {
+  line-height: 1.05;
+}
+
+.uv-slab {
+  margin-inline-end: 14px;
+}
+.uv .lp-faq-list.uv-slab,
+.uv .lp-evaluation.uv-slab {
+  --slab-shadow: 14px 14px 0 #1c4f9c;
+}
+.uv .lp-certificate.uv-slab,
+.uv .lp-medical-copy.uv-slab {
+  --slab-shadow: 14px 14px 0 #cf2a27;
+  --slab:
+    linear-gradient(135deg, transparent calc(100% - 60px), #f5c400 0), #fff;
+}
+
+:is(.uv, .cd-page) .lp-button:not(.lp-button-ghost) {
+  box-shadow: 0 6px 0 var(--side);
+}
+.uv .lp-button-ghost {
+  border-width: 3px;
+}
+
+/* Small titles: a disc, a bar */
+:is(.uv, .cd-page) .lp-eyebrow {
+  width: fit-content;
+  padding: 0 0 8px;
+  border-bottom: 6px solid #161616;
+  color: #161616;
+  font-family: var(--title);
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  text-transform: lowercase;
+}
+:is(.uv, .cd-page) .lp-eyebrow::before {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background:
+    url("./art/paw-white.svg") center / 19px no-repeat,
+    #cf2a27;
+  -webkit-mask: none;
+  mask: none;
+}
+.uv-intro .lp-eyebrow {
+  margin-inline: auto;
+}
+
+.uv :is(.lp-game-stage, .isl-stage, .lp-browser-card, .lp-mark-stage),
+.uv-screen img {
+  border: 5px solid #161616;
+  border-radius: 0;
+}
+
+/* The tools page is the black sheet of the same series */
+.toolbox-page {
+  background:
+    radial-gradient(circle at 96% 470px, #cf2a27 0 130px, transparent 131px),
+    linear-gradient(#f5c400, #f5c400) 62% 330px / 18px 400px no-repeat,
+    #161616;
+}
+@media (max-width: 1000px) {
+  .toolbox-page {
+    background: #161616;
+  }
+}
+.toolbox-hero,
+.toolbox-header {
+  background: none;
+}
+.toolbox-page :is(.toolbox-card, .toolbox-update-list, .toolbox-about-note),
+.toolbox-page :is(.toolbox-button, .toolbox-filters button) {
+  border-radius: 0;
+}
+
+/* The last mile, by night and into this country's morning */
+.mile-page {
+  --mile-night: #101010;
+  --mile-deep: #1b2233;
+  --mile-low: #2d4a86;
+  --mile-side: #b01f1c;
+  --mile-hours:
+    #0a0c12 #1a2a4a #3f68a8 #b4ccf0, #14161f #3a3f5c #8a8a98 #d4d4dc,
+    #2a1c1c #8a3a30 #e8704a #ffc0a0, #2f62ac #e09a78 #ffd23a #fff0b0;
+  --mile-sun: #f5c400;
+}

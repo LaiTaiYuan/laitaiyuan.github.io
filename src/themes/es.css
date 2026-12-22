@@ -1,0 +1,138 @@
+/* España al sol: cerámica rota de Gaudí, azulejos de patio y placas de calle. */
+:root {
+  --fg: 22 38 74;
+  --bg: 219 234 245;
+  --lead: #a3301b;
+  --pop: #7c4300;
+  --glow-1: 255 196 90;
+  --glow-2: 120 190 235;
+  --grain: none;
+
+  --ink: #16264a;
+  --muted: #4c5a7c;
+  --key: #a3301b;
+  --key-over: #7f210f;
+  --panel: #fffdf7;
+  --panel-low: #f5eddc;
+  --edge: 28 95 168;
+  --cast: 30 50 90;
+  /* White ceramic with a rim of broken tiles */
+  --slab:
+    linear-gradient(#fffdf7, #fffdf7) padding-box,
+    url("./art/es-shards.svg") 0 0 / 208px border-box;
+  --slab-line: 14px solid transparent;
+  --slab-shadow:
+    inset 0 0 0 2px #fff, 0 0 0 2px #fff, 0 30px 44px -24px rgb(30 50 90 / 0.6);
+  --tile: #fffdf7;
+  --tile-shadow:
+    inset 0 0 0 2px #1c5fa8, 0 4px 0 #1c5fa8,
+    0 16px 20px -14px rgb(30 50 90 / 0.5);
+  --tile-down: inset 0 0 0 2px #1c5fa8, 0 1px 0 #1c5fa8;
+  --key-side: #5e1608;
+  --cta-side: #5e1608;
+  --tb-radius: 30px;
+
+  --title: "Berkshire Swash", var(--tb-body);
+  --title-space: 0;
+  --rule: linear-gradient(#f0b429, #f0b429) 0 94% / 100% 0.13em no-repeat;
+
+  --awning: url("./art/es-shards.svg") 50% 0 / auto 34px;
+  --awning-h: 30px;
+  --frieze: url("./art/es-tile.svg") 50% 0 / 52px;
+  --frieze-h: 52px;
+
+  --tb-ink: #16264a;
+  --tb-muted: #56638a;
+  --tb-paper: #faf5e9;
+  --tb-white: #fffefb;
+  --tb-navy: #3b1409;
+  --tb-blue: #9c3517;
+  --tb-blue-hover: #7b260d;
+  --tb-blue-light: #fbece3;
+  --tb-sky: #a8d4ee;
+  --tb-yellow: #f4bd3a;
+  --tb-yellow-light: #fdf3d4;
+  --tb-coral: #ee8a62;
+  --tb-green: #72bd9a;
+  --tb-hairline: rgb(28 95 168 / 0.25);
+  --tb-hairline-strong: rgb(28 95 168 / 0.55);
+  --tb-focus: #9c3517;
+}
+
+/* Nothing in the Park Güell is straight */
+.uv-slab {
+  border-radius: 46px 30px 52px 28px / 30px 48px 28px 50px;
+}
+.uv-slab:nth-of-type(even),
+.uv-slab.lp-medical-copy {
+  border-radius: 30px 50px 28px 46px / 46px 30px 52px 28px;
+}
+
+.uv
+  :is(
+    .lp-button-white,
+    .lp-hero .lp-button,
+    .lp-contact .lp-button,
+    .lp-music .lp-button,
+    .uv-visit
+  ):not(.lp-button-ghost) {
+  background: #a3301b;
+  color: #fff8ea;
+}
+.uv
+  :is(
+    .lp-button-white,
+    .lp-hero .lp-button,
+    .lp-contact .lp-button,
+    .lp-music .lp-button,
+    .uv-visit
+  ):not(.lp-button-ghost):hover {
+  background: #7f210f;
+}
+
+/* Small titles are the tiles that name the streets */
+:is(.uv, .cd-page) .lp-eyebrow {
+  width: fit-content;
+  padding: 11px 20px 11px 16px;
+  border: 3px solid #1c5fa8;
+  border-radius: 4px;
+  outline: 1.5px solid #f0b429;
+  outline-offset: -7px;
+  background: #fffdf6;
+  box-shadow: 0 6px 12px -6px rgb(30 50 90 / 0.6);
+  color: #174f8f;
+  text-shadow: none;
+}
+.uv-intro .lp-eyebrow {
+  margin-inline: auto;
+}
+
+.uv :is(.lp-game-stage, .isl-stage, .lp-browser-card, .lp-mark-stage),
+.uv-screen img {
+  border: 9px solid #fffdf7;
+  outline: 2px solid #1c5fa8;
+}
+
+/* The tools page: a patio in terracotta */
+.toolbox-page {
+  background:
+    linear-gradient(rgb(156 53 23 / 0.93), rgb(156 53 23 / 0.93)),
+    url("./art/es-tile.svg") 0 0 / 96px,
+    #9c3517;
+}
+.toolbox-hero,
+.toolbox-header {
+  background: none;
+}
+
+/* The last mile, by night and into this country's morning */
+.mile-page {
+  --mile-night: #1a0d2c;
+  --mile-deep: #371748;
+  --mile-low: #7a2f5e;
+  --mile-side: #a33a18;
+  --mile-hours:
+    #0e1034 #26387c #4a80b8 #b0d4f0, #25104a #6a2a74 #c0587a #f0b4c0,
+    #50164a #b8443a #ff9048 #ffcf98, #2a86c0 #f0a070 #ffd84a #fff0b0;
+  --mile-sun: #ff8a2a;
+}

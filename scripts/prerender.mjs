@@ -3,9 +3,10 @@
 //   dist/index.html, dist/tools/…           Traditional Chinese, the original
 //   dist/en/index.html, dist/en/tools/…     and so on for src/languages.ts
 //   dist/i18n/<language>-<page>.<hash>.js   the texts that page needs
+//   dist/assets/theme-<language>.<hash>.css the look of the country (by Vite)
 //   dist/sitemap.xml                        all of them, tied by hreflang
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import process from "node:process";
 import { createServer } from "vite";
@@ -19,6 +20,9 @@ const alsoFor = { "zh-Hant": ["zh-TW", "zh-HK"], "zh-Hans": ["zh-CN"] };
 // These have their own shapes for the characters Chinese also uses, so their
 // font replaces Noto Sans TC instead of joining it.
 const ownCharacters = new Set(["zh-Hans", "ja", "ko"]);
+// The lettering of these has thousands of characters: a page asks for just
+// the ones it uses. The others are small enough to come whole.
+const bigDisplay = new Set(["zh-Hant", ...ownCharacters]);
 
 const escapeHtml = (text) =>
   text
@@ -28,6 +32,8 @@ const escapeHtml = (text) =>
     .replace(/"/g, "&quot;");
 const inScript = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
 const addressOf = (file) => file.replace(/index\.html$/, "");
+const family = (name) => `family=${name.replaceAll(" ", "+")}`;
+const googleFonts = "https://fonts.googleapis.com/css2?";
 
 function alternates(languages, address) {
   return [
@@ -66,17 +72,72 @@ function localizeHead(html, language, languages, address, messages) {
         ),
       ].join("\n    "),
     );
-  if (language.font)
-    head = head.replace(
-      /family=Noto\+Sans\+TC(:wght@[\d;]+)/g,
-      (chinese, weights) => {
-        const own = `family=${language.font.replaceAll(" ", "+")}${weights}`;
-        return ownCharacters.has(language.id) ? own : `${own}&${chinese}`;
-      },
-    );
+  head = head.replace(
+    /family=Noto\+Sans\+TC(:wght@[\d;]+)/g,
+    (chinese, weights) =>
+      [
+        language.font && `${family(language.font)}${weights}`,
+        !ownCharacters.has(language.id) && chinese,
+        !bigDisplay.has(language.id) && family(language.display),
+      ]
+        .filter(Boolean)
+        .join("&"),
+  );
   return messages
     ? translateHead(head, (text) => escapeHtml(messages[text] ?? text))
     : head;
+}
+
+// What a page looks like depends on the country: its theme after all other
+// styles, its lettering, the colour the browser takes on, and the pictures.
+async function dress(html, body, page, language, city) {
+  const { id, path, display, color } = language;
+  const source = await readFile(`src/themes/${id}.css`, "utf8");
+  const theme = manifest[`src/themes/${id}.css`].file;
+  const rule = (selector) =>
+    source.match(new RegExp(`^\\${selector} \\{([^}]*)`, "m"))?.[1] ?? "";
+  const last = (text) => text.match(/#[\da-f]{6}/g)?.at(-1);
+  const bar = {
+    tools: last(rule(".toolbox-page")) ?? source.match(/--tb-blue: (#.*);/)[1],
+    lastMile: source.match(/--mile-night: (#.*);/)[1],
+  };
+  const links = [`<link rel="stylesheet" href="${base}${theme}">`];
+  if (bigDisplay.has(id)) {
+    const signs =
+      page === "home" ? await readFile(`src/worlds/${id}.ts`, "utf8") : "";
+    const letters = [
+      ...body.matchAll(/<(h[1-3])\b.*?<\/\1>/gs),
+      ...body.matchAll(
+        /class="(?:lp-hero-statement|lang-title)".*?<\/p>|class="toolbox-signature".*?<\/span>/gs,
+      ),
+      ...signs.matchAll(/"[^"\n]*"/g),
+    ].map(([text]) => text.replace(/<[^>]*>/g, ""));
+    const used = new Set(
+      `${letters.join("")}${city}`.replace(/[\0-\x7f]/g, ""),
+    );
+    for (let code = 32; code < 127; code++) used.add(String.fromCharCode(code));
+    links.unshift(
+      `<link rel="stylesheet" href="${googleFonts}${family(display)}&text=${encodeURIComponent([...used].sort().join(""))}&display=swap">`,
+    );
+  }
+  let head = html
+    .replace(
+      /(<meta name="theme-color" content=")[^"]*/,
+      `$1${bar[page] ?? color}`,
+    )
+    .replace("</head>", () => `  ${links.join("\n    ")}\n  </head>`);
+  // The first thing to see is the desk in this city (Home.tsx)
+  if (path && page === "home")
+    head = head.replace(
+      /<link\s+rel="preload"\s+as="image"[^>]*>/,
+      `<link rel="preload" as="image" type="image/webp" imagesrcset="${base}images/world/${id}-desk-640.webp 640w, ${base}images/world/${id}-desk-1200.webp 1200w" imagesizes="(max-width: 760px) 160vw, 1062px" fetchpriority="high" />`,
+    );
+  if (page !== "card")
+    head = head.replaceAll(
+      `${site}og-image.png`,
+      `${site}images/world/${id}-share.jpg`,
+    );
+  return head;
 }
 
 function sitemap(languages) {
@@ -112,6 +173,10 @@ async function write(file, content) {
   await writeFile(path, content);
 }
 
+// What Vite made of the themes; only needed here
+const manifest = JSON.parse(await readFile("dist/.vite/manifest.json", "utf8"));
+await rm("dist/.vite", { recursive: true });
+
 const server = await createServer({
   server: { middlewareMode: true },
   appType: "custom",
@@ -132,6 +197,7 @@ try {
     const { render, structuredData } = await server.ssrLoadModule(
       "/src/entry-server.tsx",
     );
+    const { place } = await server.ssrLoadModule("/src/data/places.ts");
     for (const { page, file, entry } of pages) {
       const address = addressOf(file);
       let html = localizeHead(
@@ -165,9 +231,10 @@ try {
           `<script defer src="${base}${name}"></script>\n    <script type="module"`,
         );
       }
-      html = html.replace(
+      const body = render(page);
+      html = (await dress(html, body, page, language, place.city)).replace(
         '<div id="root"></div>',
-        () => `<div id="root">${render(page)}</div>`,
+        () => `<div id="root">${body}</div>`,
       );
       await write(`${language.path}${file}`, html);
     }

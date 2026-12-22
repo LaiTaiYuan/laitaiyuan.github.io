@@ -12,6 +12,7 @@ import {
   InstancedMesh,
   LatheGeometry,
   Matrix4,
+  NormalBlending,
   Quaternion,
   ShaderMaterial,
   Shape,
@@ -63,7 +64,8 @@ export type Frame = {
   // and how many of those one unit of the model takes there
   screen(point: Vector3): { x: number; y: number; scale: number };
 };
-export type Hit = { part: string; key: number };
+// `say`: what the lion on the homepage has to say about it
+export type Hit = { part: string; key: number; say?: string };
 // A 3D thing standing on a box of the page (src/universeWorld.ts places it,
 // turns it and passes on the taps).
 export type Model = {
@@ -83,8 +85,10 @@ export type Model = {
   glide?(turn: number, speed: number, dt: number, held: boolean): number | null;
   // What a ray hits, in world space; without it the whole box is the model
   find?(ray: Ray): Hit | null;
-  // null: pressed with the keyboard
+  // null: pressed with the keyboard, without a place to press
   tap?(hit: Hit | null): void;
+  // What the keyboard presses this time, where there is more than one thing
+  next?(): Hit | null;
   // Comes on: the first time it is on screen, or with `again` every time
   enter?(): void;
   again?: boolean;
@@ -126,6 +130,81 @@ const light = {
   uRim: { value: new Vector3(0.12, 0.5, 1.25) },
 };
 
+// A country's own way of drawing (src/worlds): the colour everything fades
+// into, the light, paints that take the place of the brand's, and `finish`,
+// the last word on every surface (a woodcut, a mosaic, a comic…).
+export type Look = {
+  bright?: boolean; // a page of daylight: light is painted over it, not added
+  fog: string;
+  key?: Triple; // the softbox, the sky, what the floor sends back, the edge
+  sky?: Triple;
+  ground?: Triple;
+  rim?: Triple;
+  dye?: Readonly<Record<string, string>>;
+  // GLSL: vec3 finish(vec3 color, vec3 tint, float key, float edge, float box,
+  // vec3 n, vec3 v), with vP and vO, the point and the normal in the model's
+  // own space, and everything in NOISE
+  finish?: string;
+};
+type Triple = readonly [number, number, number];
+const NIGHT = "#08163d";
+let look: Look = { fog: NIGHT };
+const clock = { value: 0 };
+const dot = { value: 1 }; // device pixels per CSS pixel, for what is printed
+// Before anything is built; it lasts as long as the page
+export function dress(next: Look) {
+  look = next;
+  for (const [name, value] of [
+    ["uKey", next.key],
+    ["uSky", next.sky],
+    ["uGround", next.ground],
+    ["uRim", next.rim],
+  ] as const)
+    if (value) light[name].value.set(...value);
+}
+export const dressed = () => look;
+export function wind(time: number, ratio: number) {
+  clock.value = time;
+  dot.value = ratio;
+}
+
+export const NOISE = /* glsl */ `
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+vec2 hash2(vec2 p) { float n = hash(p); return vec2(n, hash(p + n + 7.1)); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) { s += a * noise(p); p = p * 2.03 + 17.0; a *= 0.5; }
+  return s;
+}
+// Distance to the nearest edge between tiles, and which tile it is
+vec3 tiles(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  float a = 9.0, b = 9.0; vec2 id = i;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y));
+    vec2 r = g + 0.1 + hash2(i + g) * 0.8 - f;
+    float d = dot(r, r);
+    if (d < a) { b = a; a = d; id = i + g; } else if (d < b) b = d;
+  }
+  return vec3(sqrt(b) - sqrt(a), id);
+}
+// A pen line where a surface turns away: round things have one, a flat one seen
+// from low down does not
+float outline(float edge, vec3 n, float from, float to) {
+  return smoothstep(from, to, edge) * smoothstep(0.0, 0.006, length(fwidth(n)));
+}
+// The side of a box that a point would be printed on
+vec2 flatten(vec3 p, vec3 n) {
+  vec3 a = abs(n);
+  return a.y > a.x && a.y > a.z ? p.xz : a.x > a.z ? p.zy : p.xy;
+}
+`;
+
 const VERTEX = /* glsl */ `
 attribute vec4 tint;
 attribute float glow;
@@ -141,11 +220,18 @@ uniform float uTide;
 #ifdef PICTURE
 varying vec2 vUv;
 #endif
+#ifdef FINISH
+varying vec3 vP, vO;
+#endif
 varying vec3 vTint, vN, vView;
 varying vec2 vCoat;
 void main() {
   vec3 p = position;
   vec3 n = normal;
+  #ifdef FINISH
+  vP = p;
+  vO = n;
+  #endif
   #ifdef POPS
   float t = max(uPop - pop.w, 0.0);
   p = pop.xyz + (p - pop.xyz) * (1.0 - exp(-7.0 * t) * cos(11.0 * t));
@@ -186,6 +272,10 @@ void main() {
 const FRAGMENT = /* glsl */ `
 uniform vec3 uKeyDir, uKey, uSky, uGround, uRimDir, uRim, uFog;
 uniform float uDim, uFlash;
+#ifdef FINISH
+uniform float uClock, uDot;
+varying vec3 vP, vO;
+#endif
 #ifdef LAMPS
 uniform vec4 uLamps[LAMPS];
 uniform vec3 uLampTint[LAMPS];
@@ -196,6 +286,9 @@ varying vec2 vUv;
 #endif
 varying vec3 vTint, vN, vView;
 varying vec2 vCoat;
+#ifdef FINISH
+/* finish */
+#endif
 void main() {
   vec3 n = normalize(vN);
   #ifdef TWO_SIDED
@@ -223,6 +316,13 @@ void main() {
   float box = smoothstep(0.88, 0.95, dot(r, uKeyDir));
   color += vCoat.x * (box * 0.62 + edge * edge * edge * 0.3 * uSky);
   color += uRim * edge * edge * smoothstep(0.0, 0.9, dot(n, uRimDir));
+  #ifdef FINISH
+  vec3 done = finish(color, tint, key, edge, box, n, v);
+  #ifdef PICTURE
+  done = mix(color, done, 0.35);
+  #endif
+  color = done;
+  #endif
   color = mix(color, tint * 1.3, vCoat.y);
   color += uFlash * tint;
   color = mix(color, uFog, uDim);
@@ -237,27 +337,32 @@ export type ToyOptions = {
   lamps?: number; // point lights that belong to the model
   twoSided?: boolean;
   picture?: Texture;
+  face?: boolean; // the lion's: a country's `finish` can leave it clean (FACE)
 };
 export type Toy = ShaderMaterial & {
   uniforms: Record<string, IUniform>;
 };
-const FOG = new Color("#08163d");
 export function toy(options: ToyOptions = {}): Toy {
-  const { pops, wave, lamps = 0, twoSided, picture } = options;
+  const { pops, wave, lamps = 0, twoSided, picture, face } = options;
   return new ShaderMaterial({
     vertexShader: VERTEX,
-    fragmentShader: FRAGMENT,
+    fragmentShader: look.finish
+      ? FRAGMENT.replace("/* finish */", NOISE + look.finish)
+      : FRAGMENT,
     side: twoSided ? DoubleSide : FrontSide,
     defines: {
+      ...(look.finish ? { FINISH: 1 } : {}),
       ...(pops ? { POPS: 1 } : {}),
       ...(wave ? { WAVE: 1 } : {}),
       ...(lamps ? { LAMPS: lamps } : {}),
       ...(twoSided ? { TWO_SIDED: 1 } : {}),
       ...(picture ? { PICTURE: 1 } : {}),
+      ...(face && look.finish ? { FACE: 1 } : {}),
     },
     uniforms: {
       ...light,
-      uFog: { value: FOG },
+      ...(look.finish ? { uClock: clock, uDot: dot } : {}),
+      uFog: { value: new Color(look.fog) },
       uDim: { value: 0 },
       uFlash: { value: 0 },
       ...(pops
@@ -301,7 +406,7 @@ export function beam(
     transparent: true,
     depthWrite: false,
     side: DoubleSide,
-    blending: AdditiveBlending,
+    blending: look.bright ? NormalBlending : AdditiveBlending,
     uniforms: {
       uColor: { value: new Color(color).convertLinearToSRGB() },
       uPower: { value: 1 },
@@ -349,8 +454,9 @@ export const at = (
   );
 export const v3 = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
+export const dye = (hex: string) => look.dye?.[hex] ?? hex;
 const byte = (hex: string) => {
-  const n = parseInt(hex.slice(1), 16);
+  const n = parseInt(dye(hex).slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 

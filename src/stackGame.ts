@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isHeld } from "./still";
 import { createSynth } from "./synth";
 
 // Full Stack: an isometric stacking game drawn in the site's comic style.
@@ -372,7 +373,10 @@ export function createStackGame(
   }
 
   function update(dt: number, now: number) {
-    if (mover && (status === "playing" || (status === "idle" && !calm)))
+    if (
+      mover &&
+      (status === "playing" || (status === "idle" && !calm && !isHeld()))
+    )
       slide((status === "idle" ? 0.9 : mover.speed) * dt);
     const ease = (rate: number) => Math.min(1, rate * dt);
     camY += (camTarget() - camY) * ease(0.12);

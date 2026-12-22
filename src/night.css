@@ -1,21 +1,39 @@
 /* The night that the homepage and /card/ share: a painted sky, its palette, and
-   what stands in it, solid enough to touch. Each light lies whole inside its
-   tile, so that repeating it down the page shows no edge. */
+   what stands in it, solid enough to touch. A country's theme can turn it into
+   a day (palette.css). Each light lies whole inside its tile, so that repeating
+   it down the page shows no edge. */
 .uv,
 .portfolio-page.cd-page {
   background:
-    radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.4px) 0 0 / 28px
-      28px,
-    radial-gradient(70vw 620px at 88% 640px, rgb(24 84 230 / 0.34), transparent)
+    var(--grain),
+    radial-gradient(
+        70vw 620px at 88% 640px,
+        rgb(var(--glow-1) / 0.34),
+        transparent
+      )
       0 -208px / 100% 2400px,
-    radial-gradient(70vw 620px at 6% 1536px, rgb(96 48 214 / 0.26), transparent)
+    radial-gradient(
+        70vw 620px at 6% 1536px,
+        rgb(var(--glow-2) / 0.26),
+        transparent
+      )
       0 0 / 100% 2400px,
-    #061034;
+    rgb(var(--bg));
 }
 
 /* The pages were drawn on paper first. Here the same tokens name the same
-   roles: ink is the text, white is the surface of a panel, blue is the
-   accent. */
+   roles: on the sky, white is what is written and ink is what shows through;
+   on a slab, ink is the text, white is the surface, blue is the accent. */
+.uv,
+.is-home .lp-header,
+.cd-page {
+  --tb-white: rgb(var(--fg));
+  --tb-ink: rgb(var(--bg));
+  --tb-sky: var(--lead);
+  --tb-yellow: var(--pop);
+  --tb-focus: var(--pop);
+  --tb-hairline-dark: rgb(var(--fg) / 0.16);
+}
 .cd-page,
 .uv
   :is(
@@ -27,23 +45,23 @@
     .lp-toolbox,
     .lp-press,
     .lp-islands,
+    .lp-faq,
     .lp-footer
   ) {
-  --tb-ink: #f4f7ff;
-  --tb-muted: #bccaea;
-  --tb-white: #10245f;
-  --tb-paper: #0b1a48;
-  --tb-line: rgb(148 196 255 / 0.22);
-  --tb-hairline: rgb(148 196 255 / 0.22);
-  --tb-hairline-strong: rgb(148 196 255 / 0.4);
-  --tb-blue: var(--tb-sky);
-  --tb-blue-hover: #b4d6ff;
-  --tb-blue-light: rgb(46 139 255 / 0.18);
-  --tb-yellow-light: rgb(255 176 32 / 0.16);
-  --tb-shadow-sm: 0 2px 10px -4px rgb(0 0 10 / 0.6);
-  --tb-shadow: 0 12px 28px -12px rgb(0 0 10 / 0.7);
-  --tb-shadow-lg: 0 30px 60px -28px rgb(0 0 10 / 0.85);
-  --tb-focus: var(--tb-yellow);
+  --tb-ink: var(--ink);
+  --tb-muted: var(--muted);
+  --tb-white: var(--panel);
+  --tb-paper: var(--panel-low);
+  --tb-line: rgb(var(--edge) / 0.22);
+  --tb-hairline: rgb(var(--edge) / 0.22);
+  --tb-hairline-strong: rgb(var(--edge) / 0.4);
+  --tb-blue: var(--key);
+  --tb-blue-hover: var(--key-over);
+  --tb-blue-light: color-mix(in srgb, var(--key) 18%, transparent);
+  --tb-yellow-light: color-mix(in srgb, var(--pop) 16%, transparent);
+  --tb-shadow-sm: 0 2px 10px -4px rgb(var(--cast) / 0.6);
+  --tb-shadow: 0 12px 28px -12px rgb(var(--cast) / 0.7);
+  --tb-shadow-lg: 0 30px 60px -28px rgb(var(--cast) / 0.85);
   color: var(--tb-ink);
 }
 
@@ -51,26 +69,19 @@
 .uv-slab,
 .cd-qr {
   position: relative;
-  border: 1px solid rgb(148 196 255 / 0.3);
+  border: var(--slab-line);
   border-radius: var(--tb-radius);
-  background:
-    linear-gradient(168deg, rgb(255 255 255 / 0.09), transparent 38%),
-    linear-gradient(162deg, #16327f, #0b1c50 60%, #0a1745);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.24),
-    0 1px 0 #3c6ce0,
-    0 10px 0 #0c2468,
-    0 11px 0 #2450b8,
-    0 48px 56px -30px rgb(0 0 10 / 0.9);
+  background: var(--slab);
+  box-shadow: var(--slab-shadow);
 }
 
 /* Buttons are keys: they have a side, and go down when pressed */
 :is(.uv, .cd-page) .lp-button:not(.lp-button-ghost) {
-  --side: #3a70c2;
+  --side: var(--key-side);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.7),
     0 5px 0 var(--side),
-    0 18px 22px -12px rgb(0 0 10 / 0.8);
+    0 18px 22px -12px rgb(var(--cast) / 0.8);
 }
 .uv
   :is(
@@ -80,15 +91,15 @@
     .lp-music .lp-button,
     .uv-visit
   ):not(.lp-button-ghost) {
-  --side: #93abdf;
+  --side: var(--cta-side);
 }
 .uv .lp-game-stage .lp-button {
-  --side: #06205f;
+  --side: color-mix(in srgb, var(--tb-blue) 60%, #000);
 }
 :is(.uv, .cd-page) .lp-button:not(.lp-button-ghost):active {
   transform: translate3d(var(--lp-mx, 0px), calc(var(--lp-my, 0px) + 4px), 0);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.5),
     0 1px 0 var(--side),
-    0 6px 10px -6px rgb(0 0 10 / 0.8);
+    0 6px 10px -6px rgb(var(--cast) / 0.8);
 }

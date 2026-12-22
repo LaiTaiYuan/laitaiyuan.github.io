@@ -43,6 +43,7 @@ import {
   createWater,
   smooth,
 } from "./mileScenery";
+import { moves } from "./still";
 import { clamp, mix, TAU } from "./worldKit";
 import type { Shop } from "./worldKit";
 
@@ -254,7 +255,7 @@ export async function createMileWorld(
   const background = new Color();
 
   function update(dt: number) {
-    time += dt;
+    if (moves()) time += dt; // see still.ts
     where += (target - where) * (1 - Math.exp(-dt * 3.6));
     if (Math.abs(target - where) < 1e-4) where = target;
     const at = clamp(where, 0, sunrise);
@@ -394,6 +395,7 @@ export async function createMileWorld(
   let raf = 0;
   let running = false;
   let then = 0;
+  let drawn = 0;
   const pace = { sum: 0, count: 0, first: 0, full: 0, settled: false };
   function judge(mean: number) {
     if (mean < 21 || (pace.settled && mean < 40)) return;
@@ -425,6 +427,10 @@ export async function createMileWorld(
         pace.sum = pace.count = 0;
       }
     }
+    // On hold and arrived: the picture stands
+    const still = !moves(now) && where === target;
+    if (still && now - drawn < 250) return;
+    drawn = now;
     update(Math.min(gap, 50) / 1000);
     render();
   }

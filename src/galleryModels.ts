@@ -5,6 +5,7 @@ import {
   Group,
   IcosahedronGeometry,
   Mesh,
+  NormalBlending,
   PlaneGeometry,
   Shape,
   ShaderMaterial,
@@ -22,7 +23,9 @@ import {
   ball,
   box,
   Clay,
+  dressed,
   drum,
+  dye,
   limb,
   plate,
   polygon,
@@ -99,7 +102,7 @@ export function createFaces(
           uSheen: { value: -1 },
           uDim: { value: 0 },
           uReady: { value: 0 },
-          uFog: { value: new Color("#08163d") },
+          uFog: { value: new Color(dressed().fog) },
         },
         vertexShader: /* glsl */ `
           varying vec2 vUv;
@@ -189,9 +192,9 @@ export function createFlares({ keep }: Shop) {
       new ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        blending: AdditiveBlending,
+        blending: dressed().bright ? NormalBlending : AdditiveBlending,
         uniforms: {
-          uColor: { value: new Color(color).convertLinearToSRGB() },
+          uColor: { value: new Color(dye(color)).convertLinearToSRGB() },
           uPower: { value: power },
         },
         vertexShader: `varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,

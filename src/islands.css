@@ -7,7 +7,7 @@
 .lp-islands {
   background: linear-gradient(
     transparent,
-    var(--tb-blue-light) 220px calc(100% - 220px),
+    rgb(46 139 255 / 0.18) 220px calc(100% - 220px),
     transparent
   );
 }
@@ -144,10 +144,12 @@
 }
 .isl-tag b {
   display: grid;
+  flex: none;
   place-items: center;
-  width: 22px;
+  min-width: 22px;
   height: 22px;
-  border-radius: 50%;
+  padding-inline: 4px;
+  border-radius: 11px;
   background: var(--tb-brand-deep);
   color: var(--tb-white);
   font-size: 12px;
@@ -158,6 +160,7 @@
     var(--tb-brand-bright) 50%,
     var(--tb-brand-light) 50%
   );
+  color: #08122e;
 }
 .isl-tag[data-island="you"] b {
   background: var(--tb-paper);
@@ -385,11 +388,18 @@
   font-weight: 700;
   cursor: pointer;
 }
+.isl-time svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: auto;
+}
 .isl-time button:hover {
   background: var(--tb-yellow-light);
 }
 .isl-time button[aria-pressed="true"] {
   background: var(--tb-yellow);
+  box-shadow: inset 0 0 0 2px var(--tb-ink);
 }
 /* The easter egg counter; a click gives a hint for the next egg */
 .isl-eggs {
@@ -511,7 +521,7 @@
   align-items: baseline;
   gap: 10px;
   margin: 0;
-  color: var(--tb-muted);
+  color: color-mix(in srgb, var(--tb-ink) 86%, transparent);
   font: 700 12px var(--tb-mono);
   letter-spacing: 0.08em;
 }
@@ -564,12 +574,18 @@
 .isl-entry.is-open h3 button {
   background: var(--tb-yellow);
 }
+/* Inside the entry, which cuts off what is around it */
+.isl-entry h3 button:focus-visible {
+  outline: 3px solid var(--tb-ink);
+  outline-offset: -5px;
+}
 .isl-letter {
   display: grid;
   flex: none;
   place-items: center;
-  width: 34px;
+  min-width: 34px;
   height: 34px;
+  padding-inline: 5px;
   background: var(--tb-brand-deep);
   color: #fff;
   border-radius: 9px;
@@ -581,6 +597,7 @@
     var(--tb-brand-bright) 50%,
     var(--tb-brand-light) 50%
   );
+  color: #08122e;
 }
 .isl-entry[data-island="you"] .isl-letter {
   background: var(--tb-paper);
@@ -791,8 +808,17 @@
     padding: 3px 8px 3px 3px;
     font-size: 11px;
   }
+  /* Three of these stand side by side: longer names take a second line */
+  :root:not(:lang(zh), :lang(ja), :lang(ko)) .isl-tag > span {
+    width: max-content;
+    max-width: 104px;
+    border-radius: 13px;
+    line-height: 1.15;
+    text-align: start;
+    white-space: normal;
+  }
   .isl-tag b {
-    width: 18px;
+    min-width: 18px;
     height: 18px;
     font-size: 10px;
   }

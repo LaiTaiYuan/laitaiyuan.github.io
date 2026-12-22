@@ -1,0 +1,202 @@
+/* New York as a comic book: halftone skies, ink outlines, taxi checks, the
+   bulbs of Broadway and signs from the subway. */
+:root {
+  --fg: 21 17 32;
+  --bg: 255 244 206;
+  --lead: #c00030;
+  --pop: #0a49b8;
+  --glow-1: 0 174 239;
+  --glow-2: 255 80 150;
+  --grain: radial-gradient(rgb(0 150 220 / 0.34) 2.2px, transparent 2.6px) 0 0 /
+    14px 14px;
+
+  --ink: #151120;
+  --muted: #48435a;
+  --key: #c00030;
+  --key-over: #920024;
+  --panel: #ffffff;
+  --panel-low: #fff1c2;
+  --edge: 21 17 32;
+  --cast: 21 17 32;
+  --slab:
+    radial-gradient(circle, rgb(0 174 239 / 0.2) 1.5px, transparent 1.9px) 0 0 /
+      9px 9px,
+    #fff;
+  --slab-line: 3px solid #151120;
+  --slab-shadow: 9px 9px 0 #151120;
+  --tile: #fff;
+  --tile-shadow: inset 0 0 0 2px #151120, 5px 5px 0 #151120;
+  --tile-down: inset 0 0 0 2px #151120, 1px 1px 0 #151120;
+  --key-side: #151120;
+  --cta-side: #151120;
+  --pill: 10px;
+  --tb-radius: 6px;
+
+  --title: "Bangers", var(--tb-body);
+  --title-space: 0.035em;
+  --rule: linear-gradient(#ffd500, #ffd500) 0 84% / 100% 0.32em no-repeat;
+
+  /* A cab's checks */
+  --awning: repeating-conic-gradient(#151120 0 25%, #ffd500 0 50%) 0 0 / 24px
+    24px;
+  --awning-h: 24px;
+  /* A theatre's bulbs */
+  --frieze:
+    radial-gradient(
+        circle,
+        #fffbe6 0 3px,
+        #ffc400 3.6px 5.4px,
+        transparent 6.2px
+      )
+      50% 50% / 24px 24px,
+    linear-gradient(#a30028, #a30028);
+  --frieze-h: 24px;
+
+  --tb-ink: #151120;
+  --tb-muted: #565068;
+  --tb-paper: #fff8e2;
+  --tb-navy: #151120;
+  --tb-blue: #0a49b8;
+  --tb-blue-hover: #c00030;
+  --tb-blue-light: #dff3ff;
+  --tb-sky: #7fd8ff;
+  --tb-yellow: #ffd500;
+  --tb-yellow-light: #fff6c4;
+  --tb-coral: #ff7a59;
+  --tb-green: #52c46b;
+  --tb-hairline: rgb(21 17 32 / 0.5);
+  --tb-hairline-strong: #151120;
+  --tb-focus: #c00030;
+}
+
+/* Lettering has a white rim, so that it stands on any sky */
+.uv
+  :is(
+    .lp-hero h1,
+    .lp-hero-statement,
+    .uv-intro h2,
+    .uv-finale h3,
+    .uv-copy h3,
+    .lp-story h2,
+    .lp-music h2,
+    .lp-contact h2,
+    .lp-section-heading h2
+  ) {
+  -webkit-text-stroke: 0.16em #fff;
+  paint-order: stroke fill;
+}
+.lp-hero h1 {
+  font-size: clamp(56px, 6.4vw, 100px);
+  line-height: 0.95;
+  text-shadow: 0.06em 0.06em 0 #ffd500;
+}
+.lp-hero-statement {
+  margin-block: 14px;
+  font-size: clamp(32px, 3.5vw, 54px);
+  line-height: 1.12;
+}
+.lp-line {
+  padding-inline: 0.14em;
+  margin-inline: -0.14em;
+}
+.uv .lp-section h2 {
+  line-height: 1.1;
+}
+
+/* Everything drawn has an outline */
+:is(.uv, .cd-page) .lp-button {
+  border: 3px solid #151120;
+}
+:is(.uv, .cd-page) .lp-button:not(.lp-button-ghost) {
+  background: #ffd500;
+  color: #151120;
+  box-shadow: 5px 5px 0 #151120;
+}
+:is(.uv, .cd-page) .lp-button:not(.lp-button-ghost):hover {
+  background: #fff;
+}
+.cd-page .cd-vcard:is(.lp-button-white, :hover) {
+  background: #fff;
+}
+:is(.uv, .cd-page) .lp-button:not(.lp-button-ghost):active {
+  box-shadow: 1px 1px 0 #151120;
+}
+.uv .lp-button-ghost {
+  background: #fff;
+  box-shadow: 5px 5px 0 rgb(21 17 32 / 0.25);
+  text-shadow: none;
+}
+.uv .lp-button-ghost:hover {
+  background: #7fd8ff;
+}
+.uv :is(.lp-game-stage, .isl-stage, .lp-browser-card, .lp-mark-stage),
+.uv-screen img {
+  border: 4px solid #151120;
+}
+
+/* Small titles are signs from the subway */
+:is(.uv, .cd-page) .lp-eyebrow {
+  width: fit-content;
+  padding: 9px 16px 8px 9px;
+  border-top: 2px solid #fff;
+  background: #151120;
+  box-shadow: 0 -4px 0 #151120;
+  color: #fff;
+  letter-spacing: 0.08em;
+  text-shadow: none;
+}
+:is(.uv, .cd-page) .lp-eyebrow::before {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background:
+    url("./art/paw-white.svg") center / 17px no-repeat,
+    #c00030;
+  -webkit-mask: none;
+  mask: none;
+}
+.uv section:nth-of-type(3n + 1) .lp-eyebrow::before {
+  background-color: #0a49b8;
+}
+.uv section:nth-of-type(3n + 2) .lp-eyebrow::before {
+  background-color: #00713d;
+}
+.uv-intro .lp-eyebrow {
+  margin-inline: auto;
+}
+
+/* The tools page: a wall of dots */
+.toolbox-page {
+  background:
+    radial-gradient(circle, rgb(127 216 255 / 0.28) 3px, transparent 3.4px) 0
+      0 / 18px 18px,
+    #0a49b8;
+}
+.toolbox-hero {
+  background: none;
+}
+.toolbox-hero h1 {
+  letter-spacing: 0.03em;
+  text-shadow: 0.055em 0.055em 0 #151120;
+}
+.toolbox-page :is(.toolbox-card, .toolbox-update-list, .toolbox-about-note),
+.toolbox-page :is(.toolbox-button, .toolbox-filters button) {
+  border: 3px solid #151120;
+  box-shadow: 7px 7px 0 #151120;
+}
+.toolbox-page :is(.toolbox-button, .toolbox-filters button) {
+  border-radius: 10px;
+  box-shadow: 4px 4px 0 #151120;
+}
+
+/* The last mile, by night and into this country's morning */
+.mile-page {
+  --mile-night: #0d0b2a;
+  --mile-deep: #1b1560;
+  --mile-low: #5a2aa8;
+  --mile-side: #c00030;
+  --mile-hours:
+    #0a0a30 #1b1f7a #3f62d8 #9cc4ff, #1a0d4c #4a2aa6 #b04ad0 #d9b0ff,
+    #3a1370 #b03aa0 #ff7a7a #ffb8a8, #2a78d0 #ff9a8a #ffe04a #fff0a0;
+  --mile-sun: #ffb13a;
+}
