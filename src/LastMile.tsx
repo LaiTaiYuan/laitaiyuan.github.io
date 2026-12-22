@@ -76,7 +76,9 @@ export default function LastMile() {
 
       <main id="main">
         <section
-          className={film.live ? "mile-film is-live" : "mile-film"}
+          className={
+            film.live ? `mile-film is-live is-${film.view}` : "mile-film"
+          }
           ref={film.sectionRef}
           aria-labelledby="mile-title"
           style={{ "--mile-stops": mileStops.length } as CSSProperties}
@@ -88,6 +90,11 @@ export default function LastMile() {
             <canvas
               className="mile-canvas"
               ref={film.canvasRef}
+              aria-hidden="true"
+            />
+            <canvas
+              className="mile-world"
+              ref={film.worldRef}
               aria-hidden="true"
             />
             <div className="mile-vignette" aria-hidden="true" />
