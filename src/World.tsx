@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { place, placeOf, readStamps, timeAt } from "./data/places";
+import { english } from "./foreign";
 import { gap, language, t } from "./i18n";
 import { NextStop } from "./LanguageMenu";
 import { Rows } from "./Rows";
@@ -51,7 +52,9 @@ export function PostcardsSection() {
       <div className="lp-container">
         <div className="lp-section-heading">
           <div data-reveal="flip">
-            <p className="lp-eyebrow">AROUND THE WORLD</p>
+            <p className="lp-eyebrow" lang={english}>
+              AROUND THE WORLD
+            </p>
             <h2 id="world-title">
               <Rows>
                 {t("換一座城市，")}

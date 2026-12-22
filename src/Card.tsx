@@ -1,4 +1,5 @@
 import { LanguageMenu } from "./LanguageMenu";
+import { english, langOf, withEnglish, withNames } from "./foreign";
 import { gap, language, pageBase, t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -7,6 +8,7 @@ import { BrandLogo } from "./BrandLogo";
 import { Card3D, CardQr } from "./Card3D";
 import { businessCard, profile } from "./data/profile";
 import { MotionToggle } from "./MotionToggle";
+import { SiteLinks } from "./SiteLinks";
 import { worldImage } from "./travel";
 import { useReveal } from "./motion";
 
@@ -195,7 +197,7 @@ export default function Card() {
               <BrandLogo />
             </span>
             <span>
-              LEONARD LAI<small>{t("賴泰元的創作基地")}</small>
+              LEONARD LAI<small>{withNames(t("賴泰元的創作基地"))}</small>
             </span>
             <span className="toolbox-sr-only">{t("首頁")}</span>
           </a>
@@ -213,15 +215,19 @@ export default function Card() {
         <section className="cd-hero" aria-labelledby="card-title">
           <div className="lp-container cd-hero-grid">
             <div className="cd-intro">
-              <p className="lp-eyebrow">{t("BUSINESS CARD · 電子名片")}</p>
-              <h1 id="card-title">
+              <p className="lp-eyebrow">
+                <span>
+                  {withEnglish(t("BUSINESS CARD · 電子名片"), "BUSINESS CARD")}
+                </span>
+              </p>
+              <h1 id="card-title" lang={langOf(profile.chineseName)}>
                 {profile.chineseName}
-                <span>{profile.name}</span>
+                <span lang="en">{profile.name}</span>
               </h1>
               <p className="cd-role">
-                <strong>{businessCard.title}</strong>
+                <strong lang={english}>{businessCard.title}</strong>
                 <span>
-                  {businessCard.company} {businessCard.companyZh}
+                  {businessCard.company} {withNames(businessCard.companyZh)}
                 </span>
               </p>
               <p className="cd-greeting">{businessCard.greeting}</p>
@@ -289,7 +295,10 @@ export default function Card() {
                     >
                       {icons.work}
                       <span>
-                        LinkedIn<small>{profile.chineseName}</small>
+                        LinkedIn
+                        <small lang={langOf(profile.chineseName)}>
+                          {profile.chineseName}
+                        </small>
                       </span>
                     </Out>
                   </li>
@@ -385,7 +394,10 @@ export default function Card() {
                       href={businessCard.companyAbout}
                       trackAs={["card/company", "認識 eGroupAI"]}
                     >
-                      {businessCard.company}・{businessCard.companyLegal}
+                      <span>
+                        {businessCard.company}・
+                        {withNames(businessCard.companyLegal)}
+                      </span>
                       {icons.out}
                     </Out>
                   </dd>
@@ -423,7 +435,7 @@ export default function Card() {
             </div>
             <div data-reveal="">
               <h2 className="cd-subhead">
-                {t("也認識一下{0}", profile.chineseName)}
+                {withNames(t("也認識一下{0}", profile.chineseName))}
               </h2>
               <p className="cd-more-copy">
                 {t(
@@ -459,11 +471,12 @@ export default function Card() {
       </main>
       <footer className="lp-footer">
         <div className="lp-container">
+          <SiteLinks here="card/" />
           <p>
             © {new Date().getUTCFullYear()}
-            {t(" 賴泰元 Leonard Lai")}
+            {withNames(t(" 賴泰元 Leonard Lai"))}
           </p>
-          <span>KEEP CURIOUS. KEEP CREATING.</span>
+          <span lang={english}>KEEP CURIOUS. KEEP CREATING.</span>
           <a href="#top">{t("回到頂端 ↑")}</a>
         </div>
       </footer>

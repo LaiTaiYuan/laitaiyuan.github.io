@@ -96,7 +96,7 @@ import {
 import type { Air, Outline, Point } from "./islandLand";
 import type { Kit, Model, Pet, Tokens } from "./islandModels";
 import type { Daypart } from "./motion";
-import { moves } from "./still";
+import { clock, moves } from "./still";
 
 // 「LAI 群島」 in WebGL (three.js, loaded only when the section comes near).
 // The three letter islands are the brand mark raised out of a turquoise sea,
@@ -2818,7 +2818,6 @@ export function createIslandWorld(
   let introStart = still ? -10 : Infinity;
   let lit = false;
   let shadowsDirty = true;
-  const clock = () => performance.now() / 1000;
 
   // The climb starts once most of the stage is on screen (and the islands
   // are up), so the low shot and the swoop are seen whole.
@@ -3584,6 +3583,9 @@ export function createIslandWorld(
     const t = clock();
     const dt = clamp(t - lastFrame, 0, 0.05);
     lastFrame = t;
+    // On hold (still.ts) time stands, and what would take its time is there
+    // at once
+    const atOnce = still || !moves();
     // Islands rise out of the sea one after another the first time.
     let moving = false;
     islandIds.forEach((id, k) => {
@@ -3594,27 +3596,31 @@ export function createIslandWorld(
         local === 1 ? 1 : 1 + 2.2 * (local - 1) ** 3 + 1.2 * (local - 1) ** 2;
       const lift = id === hovered ? 0.14 : 0;
       const before = root.userData.lift ?? 0;
-      root.userData.lift = before + (lift - before) * (still ? 1 : 0.15);
+      root.userData.lift = before + (lift - before) * (atOnce ? 1 : 0.15);
       root.position.y = (back - 1) * 1.6 + root.userData.lift;
       if (local < 1 || Math.abs(root.userData.lift - lift) > 0.002)
         moving = true;
     });
     if (fade.start >= 0) {
-      const k = still ? 1 : clamp((t - fade.start) / 1.4, 0, 1);
+      const k = atOnce ? 1 : clamp((t - fade.start) / 1.4, 0, 1);
       blend(fade.from, fade.to, smooth(k), now);
       if (k === 1) fade.start = -1;
       shadowsDirty = true;
     }
     if (moving) shadowsDirty = true;
     applyLight(now);
-    pointer.x += (pointer.tx - pointer.x) * 0.06;
-    pointer.y += (pointer.ty - pointer.y) * 0.06;
+    if (!atOnce) {
+      pointer.x += (pointer.tx - pointer.x) * 0.06;
+      pointer.y += (pointer.ty - pointer.y) * 0.06;
+    }
     const base = focused
       ? (looked !== null && closeUp(focused, looked)) ||
         (focusPoses.get(focused) ?? overview)
       : revealPose(t);
     const k =
-      still && flight.start < t ? 1 : clamp((t - flight.start) / FLIGHT, 0, 1);
+      atOnce && flight.start <= t
+        ? 1
+        : clamp((t - flight.start) / FLIGHT, 0, 1);
     current = k < 1 ? lerpPose(flight.from, base, easeInOut(k)) : base;
     // A flicked view spins on and slows down.
     if (press?.mode !== "turn" && orbit.spin) {

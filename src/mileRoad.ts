@@ -400,16 +400,18 @@ export function createMileRoad(
     ctx.globalAlpha = 1;
   }
 
-  // `flow` is the time that has gone by for what moves by itself
-  function draw(dt: number, flow = dt) {
+  // On hold (still.ts) time stands: only the scroll moves things then, and what
+  // would take its time is there at once
+  function draw(dt: number, still = false) {
     const t = clock;
+    const share = (rate: number) => (still ? 1 : 1 - Math.exp(-dt * rate));
     // The camera eases after the scroll, glides towards the side of the
     // nearest stop and banks a touch while it does.
-    scene += (target - scene) * (1 - Math.exp(-dt * 5));
+    scene += (target - scene) * share(5);
     const reading = Math.round(scene) - 1; // the stop whose card is up
     const toX =
       reading >= 1 && reading <= stops.length ? side(reading) * drift : 0;
-    const nextGlide = glide + (toX - glide) * (1 - Math.exp(-dt * 2.2));
+    const nextGlide = glide + (toX - glide) * share(2.2);
     camVX = dt > 0 ? (nextGlide - glide) / dt : 0;
     glide = nextGlide;
     camX = glide + Math.sin(t * 0.6) * 0.04;
@@ -423,7 +425,7 @@ export function createMileRoad(
     drawStars(t);
     drawStaff();
     drawStops(t, active, reading);
-    drawMotes(t, flow);
+    drawMotes(t, dt);
     ctx.restore();
     // The sky behind the canvas brightens into the sunrise near the end.
     const glow = Math.round(ramp(sunrise - 1.4, sunrise, scene) * 200) / 200;
@@ -437,9 +439,10 @@ export function createMileRoad(
     frame = 0;
     const dt = then ? clamp((now - then) / 1000, 0, 1 / 20) : 0;
     then = now;
-    const flow = moves(now) ? dt : 0; // see still.ts
-    clock += flow;
-    draw(dt, flow);
+    if (moves(now)) {
+      clock += dt;
+      draw(dt);
+    } else draw(0, true);
     frame = requestAnimationFrame(tick);
   }
   function wake() {
@@ -475,7 +478,7 @@ export function createMileRoad(
       target = scenePosition(progress, stops.length);
     },
     sing(stop) {
-      singing.set(stop, clock);
+      if (moves()) singing.set(stop, clock);
     },
     destroy() {
       sleep();

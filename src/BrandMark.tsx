@@ -1,3 +1,4 @@
+import { english, withNames } from "./foreign";
 import { t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent } from "react";
@@ -154,7 +155,9 @@ export function BrandStorySection() {
       <div className="lp-container lp-mark-grid">
         <div className="lp-mark-copy">
           <div data-reveal="flip">
-            <p className="lp-eyebrow">BRAND MARK · L + A + I</p>
+            <p className="lp-eyebrow" lang={english}>
+              BRAND MARK · L + A + I
+            </p>
             <h2 id="mark-title">
               <Rows>
                 {t("L、A、I，")}
@@ -175,7 +178,7 @@ export function BrandStorySection() {
                   <PartIcon part={item.part} />
                   {item.name}
                 </dt>
-                <dd>{item.text}</dd>
+                <dd>{withNames(item.text)}</dd>
               </div>
             ))}
           </dl>

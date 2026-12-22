@@ -255,9 +255,14 @@ export async function createMileWorld(
   const sideways = new Vector3();
   const background = new Color();
 
+  // On hold (still.ts) time stands: only the scroll moves things then, and what
+  // would take its time is there at once
   function update(dt: number) {
-    if (moves()) time += dt; // see still.ts
-    where += (target - where) * (1 - Math.exp(-dt * 3.6));
+    const still = !moves();
+    if (still) dt = 0;
+    time += dt;
+    const share = (rate: number) => (still ? 1 : 1 - Math.exp(-dt * rate));
+    where += (target - where) * share(3.6);
     if (Math.abs(target - where) < 1e-4) where = target;
     const at = clamp(where, 0, sunrise);
     const i = Math.min(Math.floor(at), sunrise - 1);
@@ -281,8 +286,10 @@ export async function createMileWorld(
 
     // Camera
     const s = mix(a.s, b.s, f);
-    lean.x += (lean.tx - lean.x) * (1 - Math.exp(-dt * 2.5));
-    lean.y += (lean.ty - lean.y) * (1 - Math.exp(-dt * 2.5));
+    if (!still) {
+      lean.x += (lean.tx - lean.x) * share(2.5);
+      lean.y += (lean.ty - lean.y) * share(2.5);
+    }
     camera.position.set(
       route.x(s) + mix(a.x, b.x, f),
       mix(a.y, b.y, f) + between * 0.55 + Math.sin(time * 0.5) * 0.05,
@@ -320,7 +327,7 @@ export async function createMileWorld(
     stands.forEach((stand, k) => {
       const scene = sceneOfStop(k + 1);
       const near = 1 - smooth(0.12, 0.55, Math.abs(at - scene));
-      stand.near += (near - stand.near) * (1 - Math.exp(-dt * 4));
+      stand.near += (near - stand.near) * share(4);
       if (near > 0.5) nearest = k;
       if (!held || near < 0.5) {
         stand.turn += stand.speed * dt;
@@ -328,7 +335,7 @@ export async function createMileWorld(
         // Then it settles facing the road again
         const front = Math.round(stand.turn / TAU) * TAU;
         if (Math.abs(stand.speed) < 1.2)
-          stand.turn += (front - stand.turn) * (1 - Math.exp(-dt * 1.6));
+          stand.turn += (front - stand.turn) * share(1.6);
       }
       const ahead = -stand.at.z - s;
       const shown = ahead > -4 && ahead < 150;
@@ -367,7 +374,7 @@ export async function createMileWorld(
       aimed.set(0, 6, -(route.end + 60));
       goal.lerp(aimed, leave);
     }
-    guideAt.lerp(goal, 1 - Math.exp(-dt * 3.2));
+    guideAt.lerp(goal, share(3.2));
     guide.tick(guideAt, camera.position, dt, 1 - leave, time);
     lamp.position.copy(guideAt);
     lamp.intensity = 16 * (1 - leave);
@@ -396,7 +403,6 @@ export async function createMileWorld(
   let raf = 0;
   let running = false;
   let then = 0;
-  let drawn = 0;
   const pace = { sum: 0, count: 0, first: 0, full: 0, settled: false };
   function judge(mean: number) {
     if (mean < 21 || (pace.settled && mean < 40)) return;
@@ -420,6 +426,9 @@ export async function createMileWorld(
     if (!running || dead || document.hidden) return;
     raf = requestAnimationFrame(loop);
     const gap = then ? now - then : 16;
+    // On hold and arrived: the picture stands. Now and then it is drawn again,
+    // in case the page around it has changed
+    if (!moves(now) && where === target && gap < 250) return;
     then = now;
     if (gap < 200) {
       pace.sum += gap;
@@ -428,10 +437,6 @@ export async function createMileWorld(
         pace.sum = pace.count = 0;
       }
     }
-    // On hold and arrived: the picture stands
-    const still = !moves(now) && where === target;
-    if (still && now - drawn < 250) return;
-    drawn = now;
     update(Math.min(gap, 50) / 1000);
     render();
   }
@@ -514,7 +519,7 @@ export async function createMileWorld(
       );
     },
     sing(stop) {
-      if (where > PROLOGUE - 0.5) ring(stop, false);
+      if (where > PROLOGUE - 0.5 && moves()) ring(stop, false);
     },
     point(x, y) {
       const rect = canvas.getBoundingClientRect();

@@ -351,8 +351,8 @@ export function createLionHead(
       h: rect.height * 0.55,
     };
   };
-  function update(t: number, dt: number) {
-    mind.update(t, dt, face);
+  function update(dt: number) {
+    mind.update(dt, face);
     const { yaw, pitch, roll, jaw, lift } = mind.pose;
     pose.yaw = yaw;
     pose.pitch = pitch;
@@ -391,7 +391,7 @@ export function createLionHead(
     const t = ms / 1000;
     // It holds still when asked to (still.ts)
     if (moves(ms)) {
-      update(t, clamp(t - last, 0, 1 / 20));
+      update(clamp(t - last, 0, 1 / 20));
       draw();
     }
     last = t;
@@ -409,7 +409,7 @@ export function createLionHead(
   function settle() {
     if (ready || !fit()) return;
     ready = true;
-    update(now(), 0);
+    update(0);
     draw();
     events.ready();
     wake();

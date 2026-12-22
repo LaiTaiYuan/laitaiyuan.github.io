@@ -352,7 +352,7 @@ html:has(.is-home) {
 
 /* --- Story ------------------------------------------------------------------ */
 .uv .lp-story-num {
-  color: color-mix(in srgb, var(--dot) 40%, rgb(var(--fg)));
+  color: color-mix(in srgb, var(--dot) 36%, rgb(var(--fg)));
 }
 .uv .lp-story-chapter p:last-child {
   color: rgb(var(--fg) / 0.86);

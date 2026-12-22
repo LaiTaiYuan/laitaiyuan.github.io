@@ -2060,7 +2060,7 @@ export async function createStudio(
   function tick(frame: Frame) {
     const { time, dt, camera, screen: onScreen } = frame;
     narrow = frame.narrow;
-    mind.update(performance.now() / 1000, dt, () => {
+    mind.update(dt, () => {
       const { x, y, scale } = onScreen(head.getWorldPosition(faceAt));
       return { x, y, w: 4.9 * scale, h: 5.6 * scale };
     });

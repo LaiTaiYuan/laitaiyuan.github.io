@@ -413,6 +413,40 @@
   }
 }
 
+/* --- Every page, at the foot of every page (SiteLinks.tsx) ------------------ */
+.site-links {
+  display: flex;
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 26px;
+  font-size: 14px;
+}
+.site-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  font-weight: 700;
+}
+.site-links a:hover,
+.site-links [aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.toolbox-footer .toolbox-container {
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding-block: 16px 20px;
+}
+@media (max-width: 760px) {
+  .site-links {
+    gap: 0 14px;
+    font-size: 13px;
+  }
+}
+
 /* --- Questions (Faq.tsx) --------------------------------------------------- */
 .lp-faq-grid {
   display: grid;

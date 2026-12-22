@@ -444,13 +444,25 @@ async function reflow(language, page) {
   return "";
 }
 
-// Pictures of each place, a second and a half apart, until two are the same
+// Pictures of each place, some frames apart, until two are the same
 async function pause(language, page, screen) {
   const { tab, desk, close } = await open(language, page, screen, live, true);
   const where = `${language.id} ${page} ${screen}`;
   const told = new Set();
   const shot = async () =>
     (await tab.screenshot({ type: "png", timeout: 60000 })).toString("base64");
+  // A machine without a graphics card needs its time for a dozen frames
+  const wait = async () => {
+    await tab.evaluate(
+      (left) =>
+        new Promise((done) => {
+          const next = () => (left-- ? requestAnimationFrame(next) : done());
+          next();
+        }),
+      12,
+    );
+    await tab.waitForTimeout(1000);
+  };
   await tab.click(".motion-toggle");
   const places = await placesOn(tab, live ? "world" : "contrast");
   for (const y of places) {
@@ -459,7 +471,7 @@ async function pause(language, page, screen) {
     let last = await shot();
     let moved;
     for (let time = 0; time < 5; time++) {
-      await tab.waitForTimeout(1500);
+      await wait();
       const next = await shot();
       moved = await desk.evaluate(differ, [last, next]);
       if (moved.count <= 40) break;
@@ -471,12 +483,14 @@ async function pause(language, page, screen) {
         where,
         `${moved.count} pixels moved between ${moved.box.slice(0, 2)} and ${moved.box.slice(2)} at y ${y}`,
       );
+    // A short one that is on its way to its end may finish
     const running = await tab.evaluate(() =>
       document
         .getAnimations()
         .filter(
           (one) =>
             one.playState === "running" &&
+            one.effect.getComputedTiming().endTime > 5000 &&
             !(one.timeline instanceof (window.ViewTimeline ?? Array)) &&
             !(one.timeline instanceof (window.ScrollTimeline ?? Array)),
         )

@@ -1,3 +1,4 @@
+import { english, withNames } from "./foreign";
 import { gap, source, t } from "./i18n";
 import { Rows } from "./Rows";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -481,7 +482,9 @@ export function IslandsSection() {
       <div className="lp-container">
         <div className="lp-section-heading">
           <div data-reveal="flip">
-            <p className="lp-eyebrow">LAI ISLANDS</p>
+            <p className="lp-eyebrow" lang={english}>
+              LAI ISLANDS
+            </p>
             <h2 id="islands-title">
               <Rows>
                 {t("這片群島，")}
@@ -792,7 +795,7 @@ export function IslandsSection() {
                           <span>
                             {island.id === "you"
                               ? island.name
-                              : `${island.letter}・${island.name}`}
+                              : withNames(`${island.letter}・${island.name}`)}
                             {island.pun && (
                               <span className="isl-pun">({island.pun})</span>
                             )}
@@ -802,7 +805,7 @@ export function IslandsSection() {
                       </button>
                     </h3>
                     <div className="isl-detail" id={`isl-${island.id}`}>
-                      <p className="isl-line">{island.line}</p>
+                      <p className="isl-line">{withNames(island.line)}</p>
                       <ol className="isl-spots">
                         {island.spots.map((item, index) => (
                           <li
@@ -835,7 +838,7 @@ export function IslandsSection() {
                                   </span>
                                 </button>
                               </h4>
-                              <p>{item.text}</p>
+                              <p>{withNames(item.text)}</p>
                               <a
                                 href={item.link.href}
                                 {...(item.link.external
@@ -870,7 +873,7 @@ export function IslandsSection() {
                     <b aria-hidden="true">{route.verb}</b>
                     <span>
                       <strong>{route.animal}</strong>
-                      {route.text}
+                      {withNames(route.text)}
                     </span>
                   </li>
                 ))}

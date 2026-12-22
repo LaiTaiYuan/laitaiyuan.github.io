@@ -3,7 +3,7 @@
 :root {
   --fg: 21 17 32;
   --bg: 255 244 206;
-  --lead: #c00030;
+  --lead: #b8002e;
   --pop: #0a49b8;
   --glow-1: 0 174 239;
   --glow-2: 255 80 150;
@@ -12,7 +12,7 @@
 
   --ink: #151120;
   --muted: #48435a;
-  --key: #c00030;
+  --key: #b8002e;
   --key-over: #920024;
   --panel: #ffffff;
   --panel-low: #fff1c2;
@@ -34,7 +34,7 @@
 
   --title: "Bangers", var(--tb-body);
   --title-space: 0.035em;
-  --rule: linear-gradient(#ffd500, #ffd500) 0 84% / 100% 0.32em no-repeat;
+  --rule: linear-gradient(#ffd500, #ffd500) 0 100% / 100% 0.15em no-repeat;
 
   /* A cab's checks */
   --awning: repeating-conic-gradient(#151120 0 25%, #ffd500 0 50%) 0 0 / 24px
@@ -57,7 +57,7 @@
   --tb-paper: #fff8e2;
   --tb-navy: #151120;
   --tb-blue: #0a49b8;
-  --tb-blue-hover: #c00030;
+  --tb-blue-hover: #b8002e;
   --tb-blue-light: #dff3ff;
   --tb-sky: #7fd8ff;
   --tb-yellow: #ffd500;
@@ -66,7 +66,7 @@
   --tb-green: #52c46b;
   --tb-hairline: rgb(21 17 32 / 0.5);
   --tb-hairline-strong: #151120;
-  --tb-focus: #c00030;
+  --tb-focus: #b8002e;
 }
 
 /* Lettering has a white rim, so that it stands on any sky */
@@ -159,7 +159,7 @@
   border-radius: 50%;
   background:
     url("./art/paw-white.svg") center / 17px no-repeat,
-    #c00030;
+    #b8002e;
   -webkit-mask: none;
   mask: none;
 }
@@ -202,7 +202,7 @@
   --mile-night: #0d0b2a;
   --mile-deep: #1b1560;
   --mile-low: #5a2aa8;
-  --mile-side: #c00030;
+  --mile-side: #b8002e;
   --mile-hours:
     #0a0a30 #1b1f7a #3f62d8 #9cc4ff, #1a0d4c #4a2aa6 #b04ad0 #d9b0ff,
     #3a1370 #b03aa0 #ff7a7a #ffb8a8, #2a78d0 #ff9a8a #ffe04a #fff0a0;

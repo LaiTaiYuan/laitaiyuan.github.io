@@ -1,3 +1,4 @@
+import { english } from "./foreign";
 import { gap, language, source, t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import type {
@@ -323,7 +324,9 @@ export function Gallery() {
   return (
     <section className="uv-works" id="work" aria-labelledby="work-title">
       <div className="lp-container uv-intro" data-sky="#3a2bd0 #0a47d8">
-        <p className="lp-eyebrow">BUILT WITH MY TEAM AT eGroupAI</p>
+        <p className="lp-eyebrow" lang={english}>
+          BUILT WITH MY TEAM AT eGroupAI
+        </p>
         <h2 id="work-title">
           {t("讓想法，")}
           {gap}

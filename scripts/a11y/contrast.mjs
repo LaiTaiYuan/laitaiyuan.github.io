@@ -2,7 +2,8 @@
 // patterns, photos and the 3D world count as they are on the screen. Every text
 // is photographed twice, as it is and with its letters made transparent; what
 // shows through then, under the letters and right beside them, is its
-// background (a halo around the letters is part of that).
+// background (a halo around the letters is part of that). The icon of a
+// control without words counts as well, for which 3:1 is enough.
 
 // In the page: every run of text in the window, with the colour it is set in.
 // What is fixed over the page (header, buttons) is read by itself, `over`;
@@ -21,6 +22,25 @@ export function readTexts({ over, within }) {
     }
     return names.join(" ");
   };
+  // How much of an element shows, and whether it is fixed over the page
+  const look = (element) => {
+    let alpha = 1;
+    let fixed = false;
+    let moving = false; // still on its way in, or already out of the window
+    for (let at = element; at; at = at.parentElement) {
+      const { opacity, position } = getComputedStyle(at);
+      alpha *= Number(opacity);
+      if (position === "fixed") fixed = true;
+      if (at.dataset.reveal !== undefined && opacity < 0.97) moving = true;
+    }
+    return { alpha, there: alpha >= 0.05 && fixed === over && !moving };
+  };
+  const inWindow = (r) => ({
+    left: Math.max(0, Math.floor(r.left)),
+    top: Math.max(0, Math.floor(r.top)),
+    right: Math.min(width, Math.ceil(r.right)),
+    bottom: Math.min(height, Math.ceil(r.bottom)),
+  });
   while (walker.nextNode()) {
     const node = walker.currentNode;
     const text = node.data.trim();
@@ -31,25 +51,13 @@ export function readTexts({ over, within }) {
     if (within && !element.closest(within)) continue;
     if (!element.checkVisibility({ visibilityProperty: true })) continue;
     if (element.closest(".toolbox-sr-only, :disabled")) continue;
+    if (element.getBoundingClientRect().width < 3) continue; // read out only
     const style = getComputedStyle(element);
-    let alpha = 1;
-    let fixed = false;
-    let moving = false; // still on its way in, or already out of the window
-    for (let at = element; at; at = at.parentElement) {
-      const { opacity, position } = getComputedStyle(at);
-      alpha *= Number(opacity);
-      if (position === "fixed") fixed = true;
-      if (at.dataset.reveal !== undefined && opacity < 0.97) moving = true;
-    }
-    if (alpha < 0.05 || fixed !== over || moving) continue;
+    const { alpha, there } = look(element);
+    if (!there) continue;
     range.selectNodeContents(node);
     const rects = [...range.getClientRects()]
-      .map((r) => ({
-        left: Math.max(0, Math.floor(r.left)),
-        top: Math.max(0, Math.floor(r.top)),
-        right: Math.min(width, Math.ceil(r.right)),
-        bottom: Math.min(height, Math.ceil(r.bottom)),
-      }))
+      .map(inWindow)
       .filter((r) => r.right - r.left > 2 && r.bottom - r.top > 4);
     if (!rects.length) continue;
     // The sides of thick letters are part of the letters, not their background
@@ -74,6 +82,44 @@ export function readTexts({ over, within }) {
         style.webkitTextFillColor !== style.color ||
         /^rgba\(.*, 0\)$|\/ 0\)$/.test(style.color),
       rects,
+    });
+  }
+  // A control that shows neither words nor a picture is known by its icon
+  for (const control of document.querySelectorAll("a[href], button, summary")) {
+    if (within && !control.closest(within)) continue;
+    if (!control.checkVisibility({ visibilityProperty: true })) continue;
+    if (control.closest(":disabled, [aria-hidden=true]")) continue;
+    if (!look(control).there) continue;
+    if (control.querySelector("img")) continue;
+    const icons = control.querySelectorAll("svg");
+    const inside = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+    let words = false;
+    let signs = false; // an arrow or a cross, set as a letter
+    while (inside.nextNode()) {
+      const { data, parentElement } = inside.currentNode;
+      if (!data.trim() || parentElement.closest(".toolbox-sr-only, svg"))
+        continue;
+      range.selectNodeContents(inside.currentNode);
+      if (range.getBoundingClientRect().width < 3) continue;
+      if (parentElement.getBoundingClientRect().width < 3) continue;
+      if (/[\p{L}\p{N}]/u.test(data)) words = true;
+      else signs = true;
+    }
+    const rect = inWindow(control.getBoundingClientRect());
+    const [wide, high] = [rect.right - rect.left, rect.bottom - rect.top];
+    if (words || (!icons.length && !signs) || wide < 12 || high < 12) continue;
+    for (const icon of icons) icon.dataset.icon = "";
+    texts.push({
+      text: (control.getAttribute("aria-label") ?? control.textContent)
+        .trim()
+        .slice(0, 40),
+      name: `${name(control)} (icon)`,
+      color: "#000",
+      alpha: 1,
+      large: true,
+      size: wide,
+      painted: true,
+      rects: [rect],
     });
   }
   return texts;
@@ -177,8 +223,9 @@ export async function compare([before, after, texts, scale]) {
       (sum, q) => sum + (q.right - q.left) * (q.bottom - q.top) * scale ** 2,
       0,
     );
-    if (letters < area * 0.004) {
-      // Covered by something else, or it cannot be told from its background
+    if (letters < area * 0.004 || !ratios.length) {
+      // Covered by something else, cut off by the edge of the window, or it
+      // cannot be told from its background
       found.push({ ...item, rects: item.rects[0], ratio: null });
       continue;
     }
@@ -214,4 +261,5 @@ export const lettersOff = `*, *::before, *::after {
   text-emphasis-color: transparent !important;
 }
 a { border-color: transparent !important }
+svg[data-icon] { visibility: hidden !important }
 svg text { fill: transparent !important; stroke: transparent !important }`;

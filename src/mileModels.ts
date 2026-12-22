@@ -489,7 +489,8 @@ export function createGuide(shop: Shop, halo: ReturnType<typeof createHalo>) {
     group,
     at: orb.position,
     tick(to: Vector3, eye: Vector3, dt: number, power: number, time: number) {
-      if (first) past.forEach((point) => point.copy(to));
+      // While time stands (still.ts) nothing trails behind it
+      if (first || !dt) past.forEach((point) => point.copy(to));
       first = false;
       orb.position.copy(to);
       // A point of the ribbon every 60th of a second, whatever the screen does
