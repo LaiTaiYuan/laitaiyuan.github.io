@@ -2,7 +2,7 @@
 // every language, each of which has its own colours, lettering and pictures.
 //
 //   npm run build
-//   node scripts/a11y/check.mjs [check…] [language…] [page…] [phone|desktop]
+//   node scripts/a11y/check.mjs [check…] [language…] [page…] [screen…]
 //
 // The checks, all of them unless some are named:
 //
@@ -22,6 +22,9 @@
 //             text spacing of 1.4.12: nothing scrolls sideways or is cut off
 //   pause     with the button in the corner pressed nothing moves by itself
 //             any more, from the top of the page to its end
+//
+// The screens are a desktop and a phone; a tablet, where the layouts change
+// over, only when it is named.
 //
 // With the word 3d, axe, keys and pause go through the 3D version of the
 // homepage and the last mile instead of the flat one; it has controls of its
@@ -55,6 +58,7 @@ const checks = [
 const screens = {
   desktop: { width: 1366, height: 768 },
   phone: { width: 390, height: 844 },
+  tablet: { width: 820, height: 1180 },
 };
 
 const asked = process.argv.slice(2);
@@ -86,10 +90,11 @@ const browser = await chromium.launch({
 const everywhere = JSON.stringify(languages.map(({ id }) => id));
 async function open(language, page, screen, world = false, lively = false) {
   const { width, height } = screens[screen] ?? screen;
+  const touched = screen === "phone" || screen === "tablet";
   const context = await browser.newContext({
     viewport: { width, height },
-    hasTouch: screen === "phone",
-    isMobile: screen === "phone",
+    hasTouch: touched,
+    isMobile: touched,
     deviceScaleFactor: 1,
     reducedMotion: world || lively ? "no-preference" : "reduce",
   });
@@ -406,7 +411,7 @@ async function axe(language, page, screen) {
 
 async function states(language, page, screen) {
   // Nothing hovers over a phone
-  const all = screen === "phone" ? ["on"] : ["hover", "on"];
+  const all = screen === "desktop" ? ["hover", "on"] : ["on"];
   const notes = [];
   for (const state of all)
     notes.push(await contrast(language, page, screen, state));
@@ -495,12 +500,15 @@ const chosen = languages.filter(
   ({ id }) =>
     !languages.some((l) => asked.includes(l.id)) || asked.includes(id),
 );
+const sizes = Object.keys(screens).filter((name) =>
+  asked.some((word) => word in screens)
+    ? asked.includes(name)
+    : name !== "tablet",
+);
 for (const check of pick(checks))
   for (const language of chosen)
     for (const page of pick(Object.keys(pages)))
-      for (const screen of check === "reflow"
-        ? ["narrow"]
-        : pick(Object.keys(screens))) {
+      for (const screen of check === "reflow" ? ["narrow"] : sizes) {
         if ((check === "world" || live) && !["home", "mile"].includes(page))
           continue;
         if (check === "sky" && page !== "home") continue;

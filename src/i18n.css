@@ -25,6 +25,17 @@
 :is(.lp-header, .mile-header, .toolbox-header) nav {
   margin-inline-start: auto;
 }
+/* Words stay whole; where the row is too short, something else gives way */
+:is(.lp-header, .mile-header, .toolbox-header) nav a {
+  white-space: nowrap;
+}
+@media (min-width: 761px) {
+  :is(.lp-header, .mile-header, .toolbox-header) nav a,
+  :is(.lp-brand, .mile-brand, .toolbox-brand, .toolbox-open-sign) {
+    flex: none;
+    white-space: nowrap;
+  }
+}
 .lang summary {
   display: flex;
   align-items: center;
@@ -259,6 +270,51 @@
     clip-path: inset(50%);
   }
 }
+/* Where words run long, icons stand for them and the shop sign rests */
+@media (max-width: 1280px) {
+  :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(en)) .toolbox-open-sign {
+    display: none;
+  }
+}
+@media (max-width: 1140px) {
+  :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(en)) .lp-nav-card {
+    width: 44px;
+    height: 44px;
+    padding: 0 !important;
+    justify-content: center;
+  }
+  :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(en)) .lp-nav-card span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (min-width: 761px) and (max-width: 940px) {
+  :is(.lp-header-inner, .mile-header-inner) {
+    gap: 16px;
+  }
+  .lp-header nav {
+    gap: 12px;
+  }
+  .mile-header nav {
+    gap: 18px;
+  }
+  .toolbox-header-inner {
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    padding-block: 14px 6px;
+  }
+  .toolbox-header nav {
+    order: 3;
+    justify-content: center;
+    width: 100%;
+  }
+  .toolbox-open-sign {
+    margin-inline-start: auto;
+  }
+}
 /* On phones the navigation has a row of its own, below the brand and menu */
 @media (max-width: 760px) {
   :is(.lp-header, .toolbox-header) nav {
@@ -266,9 +322,6 @@
   }
   .toolbox-open-sign {
     margin-inline-start: auto;
-  }
-  :is(.lp-header, .toolbox-header, .mile-header) nav a {
-    white-space: nowrap;
   }
   .lp-header nav,
   .toolbox-header nav {
@@ -286,21 +339,10 @@
     order: 0;
     width: auto;
   }
-  /* Where words run long, icons stand for them and the shop sign rests */
-  :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(en)) .toolbox-open-sign {
-    display: none;
-  }
-  :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(en)) .lp-nav-card {
-    width: 44px;
-    height: 44px;
-    padding: 0 !important;
-    justify-content: center;
-  }
   :root:not(:lang(zh), :lang(ko)) .cd-back {
     width: 44px;
     justify-content: center;
   }
-  :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(en)) .lp-nav-card span,
   :root:not(:lang(zh), :lang(ko)) .cd-back span {
     position: absolute;
     width: 1px;
@@ -331,10 +373,28 @@
 }
 /* A desktop window zoomed to 400% is 320 px wide (WCAG 1.4.10) */
 @media (max-width: 360px) {
-  .lp-nav-tools .lp-arrow {
+  .lp-nav-tools .lp-arrow,
+  .toolbox-open-sign {
     display: none;
   }
+  /* The menu keeps the brand company; the brand's words give way */
+  :is(.lp-brand, .toolbox-brand) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  :is(.lp-brand, .toolbox-brand) :is(small, strong) {
+    letter-spacing: 0;
+  }
+  :is(.lp-header, .toolbox-header) nav {
+    width: calc(100% + 24px);
+    margin-inline: -12px;
+    gap: 6px;
+  }
+  .toolbox-header nav {
+    gap: 0;
+  }
   .lp-header nav .lp-nav-card {
+    flex: none;
     padding-inline: 10px;
   }
   .mile-header-inner {
