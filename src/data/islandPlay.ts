@@ -35,6 +35,7 @@ export type PlayId =
   | "magpie"
   | "dolphin"
   | "cloud"
+  | "balloon"
   | "view"
   | "konami";
 
@@ -176,10 +177,7 @@ export const playLines: Record<
       "鍵盤是我的，窩也是我的",
       "貓咪慢慢眨眼，是在說喜歡你 😊",
     ],
-    lift: [
-      "放我下來！我是液體，不是玩具 😾",
-      "抱起來就越拉越長，貓就是這樣",
-    ],
+    lift: ["放我下來！我是液體，不是玩具 😾", "抱起來就越拉越長，貓就是這樣"],
     land: ["四腳著地，滿分 10 分 🐾", "落地完美，回窩繼續睡"],
     wet: ["喵嗚！最討厭水了 💦", "濕答答的，要吹乾才能睡"],
     mad: ["哈！摸夠了啦 😾", "尾巴甩成這樣，是在生氣喔"],
@@ -250,6 +248,14 @@ export const playLines: Record<
     name: "雲",
     poke: ["雲端也會下雨，記得帶傘 ☂️", "這朵雲沒在運算，只是想哭一下"],
   },
+  balloon: {
+    name: "氣球禮物",
+    poke: [
+      "叮咚，天上掉下來的禮物，免運費 🎁",
+      "打開一看：是一份還沒寫完的規格書 📄",
+      "氣球破了，禮物是你的，手感也是你的 🎈",
+    ],
+  },
   view: {
     name: "群島",
     poke: ["轉回正面，才讀得到 LAI 喔"],
@@ -273,6 +279,7 @@ export type EggId =
   | "tower-fall"
   | "director-take"
   | "cloud-rain"
+  | "balloon"
   | "turtle-land"
   | "cub-air"
   | "dolphin"
@@ -359,6 +366,12 @@ export const islandEggs: readonly {
     name: "雲端下雨",
     line: "雲端下雨了，先 git push 再收衣服 ☂️",
     hint: "把鏡頭往下拖到看見地平線，點一朵雲看看",
+  },
+  {
+    id: "balloon",
+    name: "天上的禮物",
+    line: "打中了！上線前的好消息，都是這樣從天而降的 🎁",
+    hint: "抬頭看看，偶爾有禮物綁著氣球飄過去",
   },
   {
     id: "turtle-land",
