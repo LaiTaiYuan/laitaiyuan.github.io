@@ -180,7 +180,8 @@
   opacity: var(--mile-dawn, 0);
   clip-path: inset(0 0 50% 0);
 }
-.mile-canvas {
+.mile-canvas,
+.mile-world {
   display: none;
 }
 .mile-vignette,
@@ -203,14 +204,22 @@
 }
 .mile-intro h1 {
   margin: 18px 0 16px;
-  font-size: clamp(46px, 7.4vw, 108px);
+  font-size: clamp(46px, 6.8vw, 104px);
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: 0.04em;
   color: var(--tb-paper);
+  /* Cut out of something thick, lit from the upper left */
   text-shadow:
-    0 0 48px rgb(255 190 35 / 0.35),
-    5px 5px 0 var(--tb-blue);
+    0 1px 0 #dfe6fb,
+    0 2px 0 #b9c6ee,
+    0 3px 0 #92a5dd,
+    0 4px 0 #6d83c8,
+    0 5px 0 #4c62ad,
+    0 6px 0 #34478c,
+    0 9px 14px rgb(2 5 26 / 0.65),
+    0 22px 44px rgb(2 5 26 / 0.5),
+    0 0 70px rgb(255 190 35 / 0.28);
 }
 /* The subtitle under the title, between two short rules like a film's */
 .mile-subtitle {
@@ -270,12 +279,13 @@
   font-size: 20px;
 }
 .mile-cue {
+  background: rgb(8 14 48 / 0.55);
   display: inline-flex;
   gap: 10px;
   align-items: center;
   margin-top: 28px;
   padding: 12px 20px;
-  border: 2px solid var(--tb-paper);
+  border: 1px solid rgb(255 249 235 / 0.55);
   border-radius: 999px;
   font-size: 14px;
   font-weight: 700;
@@ -334,25 +344,35 @@
 .mile-stop {
   position: relative;
   padding: 22px 24px 24px;
-  background: var(--tb-paper);
-  color: var(--tb-ink);
-  /* amber is the night page's ring; on the paper card it needs blue */
-  --tb-focus: var(--tb-blue);
-  border: 1px solid var(--tb-hairline);
-  border-radius: 16px;
-  box-shadow: var(--tb-shadow-lg);
+  /* A pane of smoked glass, its upper edge catching the light: gold beside a
+     finished song, ice blue beside a rest */
+  --mile-edge: 255 196 92;
+  background: linear-gradient(
+    155deg,
+    rgb(36 48 108 / 0.93),
+    rgb(13 19 58 / 0.95) 46%,
+    rgb(8 12 40 / 0.96)
+  );
+  color: var(--tb-paper);
+  border: 1px solid rgb(var(--mile-edge) / 0.26);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    0 2px 6px rgb(2 4 20 / 0.35),
+    0 26px 60px rgb(2 4 20 / 0.5);
 }
 .mile-stop.is-waiting {
-  box-shadow: var(--tb-shadow-lg);
+  --mile-edge: 139 200 244;
 }
 .mile-stop-mark {
   margin: 0;
   font: 700 11px var(--tb-mono);
   letter-spacing: 0.16em;
-  color: var(--tb-blue);
+  color: rgb(var(--mile-edge, 255 196 92));
 }
 .mile-stop h2 {
   margin: 8px 0 12px;
+  text-wrap: balance;
   font-size: clamp(26px, 2.6vw, 40px);
   font-weight: 700;
   line-height: 1.2;
@@ -371,7 +391,7 @@
 }
 .mile-stop.is-waiting .mile-glyph.is-rest {
   fill: rgb(139 200 244 / 0.25);
-  stroke: var(--tb-blue);
+  stroke: var(--mile-rest);
 }
 .mile-stop-story {
   margin: 12px 0 0;
@@ -392,8 +412,9 @@
   align-items: center;
   gap: 7px;
   padding: 6px 12px 6px 8px;
-  background: var(--tb-ink);
+  background: rgb(255 249 235 / 0.1);
   color: var(--tb-paper);
+  border: 1px solid rgb(255 249 235 / 0.2);
   border-radius: 999px;
   font-size: 13px;
   font-weight: 700;
@@ -496,6 +517,36 @@
   height: 100%;
   z-index: -1;
 }
+/* The 3D world (mileWorld.ts) brings its own sky and fades in when it is ready;
+   until then the page shows the sky below it, and the 2D road only when 3D is
+   not to be had (.is-flat). */
+.mile-film.is-live .mile-world {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+.mile-film.is-solid .mile-world {
+  opacity: 1;
+}
+.mile-film.is-flat .mile-world,
+.mile-film.is-loading .mile-canvas,
+.mile-film.is-solid .mile-canvas {
+  display: none;
+}
+.mile-film.is-live .mile-stage {
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mile-film.is-live .mile-stop {
+  user-select: text;
+  -webkit-user-select: text;
+}
 .mile-film.is-live .mile-vignette {
   display: block;
   position: absolute;
@@ -504,8 +555,8 @@
   pointer-events: none;
   background: radial-gradient(
     ellipse 75% 70% at 50% 46%,
-    transparent 55%,
-    rgb(0 0 0 / 0.55)
+    transparent 58%,
+    rgb(2 4 20 / 0.42)
   );
 }
 .mile-film.is-live .mile-intro,
@@ -526,6 +577,17 @@
 .mile-film.is-live .mile-finale {
   top: calc(var(--mile-horizon, 44%) - 30vh);
 }
+/* Dark words on the morning sky of the 3D world */
+.mile-film.is-solid .mile-finale {
+  --mile-dusk: #1d1445;
+  top: calc(var(--mile-bar) + 4vh);
+  color: var(--mile-dusk);
+}
+.mile-film.is-solid .mile-finale .mile-wish,
+.mile-film.is-solid .mile-finale .mile-stop-mark {
+  color: var(--mile-dusk);
+  text-shadow: none;
+}
 /* Keeps the title and the narration readable over the stars and the road */
 .mile-film.is-live .mile-intro::before,
 .mile-film.is-live .mile-prologue::before {
@@ -535,7 +597,7 @@
   z-index: -1;
   background: radial-gradient(
     ellipse at 50% 45%,
-    rgb(4 6 26 / 0.72),
+    rgb(4 6 26 / 0.5),
     transparent 70%
   );
   pointer-events: none;
@@ -562,14 +624,17 @@
 }
 .mile-film.is-live .mile-stop {
   position: absolute;
-  top: calc(var(--mile-horizon, 44%) + 2vh);
+  top: 50%;
   width: min(430px, 36vw);
+  translate: 0 -50%;
   opacity: 0;
   visibility: hidden;
-  transform: translate3d(0, 26px, 0) rotate(-1.5deg);
+  /* Swings in from the side of the road like a door of glass */
+  transform: perspective(1100px) translate3d(-46px, 12px, -90px) rotateY(24deg);
+  transform-origin: 0 50%;
   transition:
-    opacity 0.45s var(--tb-ease-out),
-    transform 0.6s var(--tb-ease-quint),
+    opacity 0.4s var(--tb-ease-out),
+    transform 0.7s var(--tb-ease-out),
     visibility 0s linear 0.45s;
 }
 .mile-film.is-live .mile-stop.on-left {
@@ -577,27 +642,29 @@
 }
 .mile-film.is-live .mile-stop.on-right {
   right: clamp(24px, 7vw, 120px);
-  transform: translate3d(0, 26px, 0) rotate(1.5deg);
+  transform: perspective(1100px) translate3d(46px, 12px, -90px) rotateY(-24deg);
+  transform-origin: 100% 50%;
 }
 .mile-film.is-live .mile-stop.is-active {
   pointer-events: auto;
   opacity: 1;
   visibility: visible;
-  transform: rotate(-1.5deg);
+  transform: perspective(1100px) translate3d(0, 0, 0) rotateY(5deg);
   transition:
-    opacity 0.6s var(--tb-ease-out),
-    transform 0.8s var(--tb-ease-spring),
+    opacity 0.7s var(--tb-ease-out) 0.08s,
+    transform 1.2s var(--tb-ease-quint) 0.08s,
     visibility 0s;
 }
 .mile-film.is-live .mile-stop.on-right.is-active {
-  transform: rotate(1.5deg);
+  transform: perspective(1100px) translate3d(0, 0, 0) rotateY(-5deg);
 }
 .mile-film.is-live .mile-stop h2 {
   font-size: clamp(30px, 3.4vw, 50px);
 }
 
-/* Film grain, letterbox bars and the HUD that lives inside them */
-.mile-film.is-live .mile-grain {
+/* Film grain (the 3D world dithers its own), letterbox bars and the HUD that
+   lives inside them */
+.mile-film.is-flat .mile-grain {
   display: block;
   position: absolute;
   inset: -50%;
@@ -718,7 +785,29 @@
    End credits
    --------------------------------------------------------------------------- */
 .mile-credits {
-  background: #000;
+  /* The next night falls after the sunrise */
+  background:
+    radial-gradient(
+      1.5px 1.5px at 12% 18%,
+      rgb(255 255 255 / 0.7),
+      transparent
+    ),
+    radial-gradient(1px 1px at 27% 62%, rgb(255 255 255 / 0.5), transparent),
+    radial-gradient(
+      1.5px 1.5px at 71% 34%,
+      rgb(255 255 255 / 0.6),
+      transparent
+    ),
+    radial-gradient(1px 1px at 88% 76%, rgb(255 255 255 / 0.6), transparent),
+    radial-gradient(1px 1px at 46% 90%, rgb(255 255 255 / 0.45), transparent),
+    linear-gradient(180deg, #000, #0a1036 34%, #060a26 78%, #000);
+  background-size:
+    420px 380px,
+    310px 290px,
+    530px 460px,
+    370px 410px,
+    260px 330px,
+    auto;
   padding: 120px 0 140px;
   text-align: center;
 }
@@ -901,6 +990,14 @@
     top: auto;
     bottom: calc(var(--mile-bar) + 18px);
     width: auto;
+    padding: 18px 20px 20px;
+    translate: none;
+    transform: perspective(900px) translate3d(0, 34px, -60px) rotateX(-14deg);
+    transform-origin: 50% 100%;
+  }
+  .mile-film.is-live .mile-stop.is-active,
+  .mile-film.is-live .mile-stop.on-right.is-active {
+    transform: perspective(900px) translate3d(0, 0, 0) rotateX(0deg);
   }
   .mile-film.is-live .mile-stop h2 {
     font-size: clamp(26px, 7.4vw, 36px);
@@ -912,7 +1009,7 @@
   .mile-film.is-live .mile-intro {
     top: calc(var(--mile-bar) + 3vh);
   }
-  .mile-film.is-live .mile-finale {
+  .mile-film.is-flat .mile-finale {
     top: auto;
     bottom: calc(var(--mile-bar) + 5vh);
   }
@@ -979,7 +1076,7 @@
   .mile-film.is-live .mile-bars::after {
     animation: mile-bars-in 1.4s var(--tb-ease-quint) both;
   }
-  .mile-film.is-live .mile-grain {
+  .mile-film.is-flat .mile-grain {
     animation: mile-grain 0.9s steps(4) infinite;
   }
   .mile-film.is-live .mile-intro.is-active > * {

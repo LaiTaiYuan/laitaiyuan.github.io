@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MileStop } from "./data/lastMile";
+import type { MileWorld } from "./mileWorld";
 
 // 「我的人生最後一哩路」: the last mile is a road made of a music staff, five
 // lines running to the horizon. Everyone on Leonard's list stands beside it:
@@ -7,6 +8,8 @@ import type { MileStop } from "./data/lastMile";
 // song; people still waiting for theirs are a rest. Scrolling drives the camera
 // in from the title, holds while the prologue is read, then stops at each
 // person long enough to read their card, and the road ends in a sunrise.
+// In 3D this film is mileWorld.ts; the road drawn here on a 2D canvas is what
+// a browser without a graphics chip gets.
 // Canvas decoration only: the words are HTML, and without JavaScript or under
 // reduced motion the page lays them out as cards with the same glyphs drawn
 // in SVG (MileGlyph.tsx).
@@ -546,74 +549,16 @@ function createChime() {
 export function useLastMile(stops: readonly MileStop[]) {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const worldRef = useRef<HTMLCanvasElement>(null);
   const odometerRef = useRef<HTMLElement>(null);
   const roadRef = useRef<MileRoad | null>(null);
   const chimeRef = useRef<ReturnType<typeof createChime> | null>(null);
   const soundRef = useRef(false);
   const [scene, setScene] = useState(TITLE);
   const [live, setLive] = useState(false);
+  // "loading" shows the sky alone; "flat" is the 2D road
+  const [view, setView] = useState<"loading" | "solid" | "flat">("loading");
   const [sound, setSound] = useState(false);
-
-  useEffect(() => {
-    const section = sectionRef.current;
-    const canvas = canvasRef.current;
-    if (
-      !section ||
-      !canvas ||
-      !("IntersectionObserver" in window) ||
-      !("ResizeObserver" in window) ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
-      return;
-    const road = createMileRoad(canvas, stops);
-    if (!road) return;
-    roadRef.current = road;
-    chimeRef.current = createChime();
-    setLive(true);
-    let current = 0;
-    let frame = 0;
-    const update = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const rect = section.getBoundingClientRect();
-        const travel = rect.height - window.innerHeight;
-        const progress = travel > 0 ? clamp(-rect.top / travel, 0, 1) : 0;
-        road.aim(progress);
-        if (odometerRef.current)
-          odometerRef.current.textContent = progress.toFixed(2);
-        const next = Math.round(scenePosition(progress, stops.length));
-        if (next === current) return;
-        current = next;
-        setScene(next);
-        const stop = next - 1;
-        if (stop >= 1 && stop <= stops.length) {
-          road.sing(stop);
-          if (soundRef.current && stops[stop - 1].songs)
-            chimeRef.current?.play(motif(stop, stops[stop - 1].songs));
-        } else if (next === sunriseScene(stops.length) && soundRef.current) {
-          chimeRef.current?.play([60, 64, 67, 72, 76], 0.12, 0.09);
-        }
-      });
-    };
-    const observer = new IntersectionObserver((entries) =>
-      road.run(entries[entries.length - 1].isIntersecting),
-    );
-    observer.observe(section);
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-      road.destroy();
-      roadRef.current = null;
-      chimeRef.current?.close();
-      chimeRef.current = null;
-      setLive(false);
-    };
-  }, [stops]);
 
   // Scroll to where the camera holds at a scene.
   const goTo = useCallback(
@@ -633,6 +578,163 @@ export function useLastMile(stops: readonly MileStop[]) {
     },
     [stops.length],
   );
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    const canvas = canvasRef.current;
+    const solid = worldRef.current;
+    const stage = solid?.parentElement;
+    if (
+      !section ||
+      !canvas ||
+      !solid ||
+      !stage ||
+      !("IntersectionObserver" in window) ||
+      !("ResizeObserver" in window) ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    let gone = false;
+    let visible = true;
+    let progress = 0;
+    let world: MileWorld | null = null;
+    // Whichever road is there, it picks up where the page is
+    const use = (road: MileRoad) => {
+      roadRef.current = road;
+      road.aim(progress);
+      road.run(visible);
+    };
+    const flat = () => {
+      if (gone) return;
+      world?.destroy();
+      world = null;
+      roadRef.current = null;
+      setView("flat");
+      // Its canvas has a size once the class is on
+      requestAnimationFrame(() => {
+        const road = gone ? null : createMileRoad(canvas, stops);
+        if (road) use(road);
+      });
+    };
+    void import("./mileWorld")
+      .then(({ createMileWorld }) => createMileWorld(solid, stops, flat))
+      .then((made) => {
+        if (gone) return made?.destroy();
+        if (!made) return flat();
+        world = made;
+        use(made);
+        setView("solid");
+      })
+      .catch(flat);
+    chimeRef.current = createChime();
+    setLive(true);
+
+    // Hands: the mouse leans the view, a sideways drag turns the statue being
+    // read about (a vertical swipe still scrolls), a tap rings it, and a tap on
+    // one further down the road goes there.
+    const hand = { id: -1, x: 0, fromX: 0, fromY: 0, moved: false };
+    const onControl = (event: Event) =>
+      event.target instanceof Element &&
+      event.target.closest("a, button, .mile-stop");
+    const down = (event: PointerEvent) => {
+      if (!world || event.button || onControl(event)) return;
+      Object.assign(hand, {
+        id: event.pointerId,
+        x: event.clientX,
+        fromX: event.clientX,
+        fromY: event.clientY,
+        moved: false,
+      });
+    };
+    const move = (event: PointerEvent) => {
+      if (!world) return;
+      if (event.pointerType === "mouse") {
+        world.point(event.clientX, event.clientY);
+        if (hand.id < 0)
+          stage.style.cursor =
+            !onControl(event) && world.press(event.clientX, event.clientY)
+              ? "pointer"
+              : "";
+      }
+      if (event.pointerId !== hand.id) return;
+      if (
+        !hand.moved &&
+        Math.hypot(event.clientX - hand.fromX, event.clientY - hand.fromY) < 7
+      )
+        return;
+      if (!hand.moved && event.pointerType === "mouse")
+        stage.setPointerCapture(event.pointerId);
+      hand.moved = true;
+      world.turn(event.clientX - hand.x);
+      hand.x = event.clientX;
+    };
+    const up = (event: PointerEvent) => {
+      if (event.pointerId !== hand.id) return;
+      hand.id = -1;
+      world?.release();
+      if (!world || hand.moved || event.type !== "pointerup") return;
+      const stop = world.press(event.clientX, event.clientY);
+      if (!stop) return;
+      if (sceneOfStop(stop) !== current) return goTo(sceneOfStop(stop));
+      world.touch(stop);
+      if (soundRef.current && stops[stop - 1].songs)
+        chimeRef.current?.play(motif(stop, stops[stop - 1].songs));
+    };
+    stage.addEventListener("pointerdown", down);
+    stage.addEventListener("pointermove", move, { passive: true });
+    stage.addEventListener("pointerup", up);
+    stage.addEventListener("pointercancel", up);
+    let current = 0;
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const rect = section.getBoundingClientRect();
+        const travel = rect.height - window.innerHeight;
+        progress = travel > 0 ? clamp(-rect.top / travel, 0, 1) : 0;
+        const road = roadRef.current;
+        road?.aim(progress);
+        if (odometerRef.current)
+          odometerRef.current.textContent = progress.toFixed(2);
+        const next = Math.round(scenePosition(progress, stops.length));
+        if (next === current) return;
+        current = next;
+        setScene(next);
+        const stop = next - 1;
+        if (stop >= 1 && stop <= stops.length) {
+          road?.sing(stop);
+          if (soundRef.current && stops[stop - 1].songs)
+            chimeRef.current?.play(motif(stop, stops[stop - 1].songs));
+        } else if (next === sunriseScene(stops.length) && soundRef.current) {
+          chimeRef.current?.play([60, 64, 67, 72, 76], 0.12, 0.09);
+        }
+      });
+    };
+    const observer = new IntersectionObserver((entries) => {
+      visible = entries[entries.length - 1].isIntersecting;
+      roadRef.current?.run(visible);
+    });
+    observer.observe(section);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      gone = true;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      stage.removeEventListener("pointerdown", down);
+      stage.removeEventListener("pointermove", move);
+      stage.removeEventListener("pointerup", up);
+      stage.removeEventListener("pointercancel", up);
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      roadRef.current?.destroy();
+      roadRef.current = null;
+      chimeRef.current?.close();
+      chimeRef.current = null;
+      setLive(false);
+    };
+  }, [stops, goTo]);
 
   const toggleSound = useCallback(() => {
     const on = !soundRef.current;
@@ -654,6 +756,8 @@ export function useLastMile(stops: readonly MileStop[]) {
   return {
     sectionRef,
     canvasRef,
+    worldRef,
+    view,
     odometerRef,
     scene,
     live,
