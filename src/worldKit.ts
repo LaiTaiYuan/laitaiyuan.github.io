@@ -41,6 +41,13 @@ export type Shop = {
   keep<T extends { dispose(): void }>(item: T): T;
   breathe(): Promise<void>;
 };
+// And to a model that is downloaded: `wait` while its files arrive, so that
+// others get built meanwhile, and `upload` for a large picture that should
+// reach the graphics chip in between, not inside the first frame that shows it.
+export type Depot = Shop & {
+  wait<T>(arrival: Promise<T>): Promise<T>;
+  upload(texture: Texture): Promise<void>;
+};
 export type Frame = {
   time: number;
   dt: number;
@@ -71,6 +78,9 @@ export type Model = {
   reach?: number;
   // Larger than its box on a phone, where it may run off the edges
   zoom?: number;
+  // Takes a drag for itself instead of being turned by it: gets how far and
+  // how fast it went, as angles, and returns where it holds it (null: turn me)
+  glide?(turn: number, speed: number, dt: number, held: boolean): number | null;
   // What a ray hits, in world space; without it the whole box is the model
   find?(ray: Ray): Hit | null;
   // null: pressed with the keyboard
@@ -82,6 +92,11 @@ export type Model = {
 };
 
 export const TAU = Math.PI * 2;
+// For pictures whose colours are numbers to a shader: to be read as they are
+export const RAW = {
+  colorSpaceConversion: "none",
+  premultiplyAlpha: "none",
+} as const;
 export const clamp = (v: number, lo = 0, hi = 1) =>
   Math.max(lo, Math.min(hi, v));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -619,7 +634,7 @@ export type Flock = {
   tick(dt: number, pull: number): void;
 };
 export function flock(
-  { keep }: Shop,
+  { keep }: Pick<Shop, "keep">,
   geometry: BufferGeometry,
   material: ShaderMaterial,
   count: number,

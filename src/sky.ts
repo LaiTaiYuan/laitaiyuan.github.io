@@ -85,6 +85,14 @@ export function createSky({ coarse, keep }: Shop): Sky {
     uniform float uTravel, uStretch, uSize, uSpread, uTime;
     float wrapZ(float z) { return mod(z + uTravel, ${FIELD.toFixed(1)}) - ${(FIELD - 700).toFixed(1)}; }
     float near(float z) { return smoothstep(${(-FIELD + 700).toFixed(1)}, -1800.0, z); }
+    // Stars fly past the reader, but what stands on the page hides them: a
+    // speck of light on somebody's face looks like dust
+    vec4 behind(vec3 p) {
+      mat4 lens = projectionMatrix * modelViewMatrix;
+      vec4 at = lens * vec4(p, 1.0);
+      vec4 back = lens * vec4(p.xy, min(p.z, -900.0), 1.0);
+      return vec4(at.xy, back.z / back.w * at.w, at.w);
+    }
   `;
   const palette = ["#ffffff", "#cfe2ff", "#7db8ff", "#2e8bff", "#ffb020"].map(
     (hex) => new Color(hex).convertLinearToSRGB(),
@@ -147,10 +155,9 @@ export function createSky({ coarse, keep }: Shop): Sky {
         ${wrap}
         void main() {
           vec3 p = position; p.xy *= uSpread; p.z = wrapZ(p.z);
-          vec4 view = modelViewMatrix * vec4(p, 1.0);
-          gl_Position = projectionMatrix * view;
+          gl_Position = behind(p);
           float twinkle = 0.7 + 0.3 * sin(uTime * (0.6 + seed.x * 2.0) + seed.x * 40.0);
-          gl_PointSize = clamp(uSize * (1.4 + seed.x * 3.4) * 1100.0 / -view.z, 1.0, 9.0 * uSize);
+          gl_PointSize = clamp(uSize * (1.4 + seed.x * 3.4) * 1100.0 / gl_Position.w, 1.0, 9.0 * uSize);
           vTint = tint; vAlpha = near(p.z) * twinkle;
         }`,
       /* glsl */ `
@@ -172,7 +179,7 @@ export function createSky({ coarse, keep }: Shop): Sky {
           vec3 p = position; p.xy *= uSpread; p.z = wrapZ(p.z);
           float shine = near(p.z);
           p.z -= seed.y * uStretch;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          gl_Position = behind(p);
           vTint = tint;
           vAlpha = shine * (1.0 - seed.y) * clamp(uStretch / 420.0, 0.0, 0.9);
         }`,

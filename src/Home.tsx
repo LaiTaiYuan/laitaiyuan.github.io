@@ -27,7 +27,6 @@ import { Card3D } from "./Card3D";
 import { CardIcon } from "./CardIcon";
 import { IslandsSection } from "./Islands";
 import taiwanHexes from "./data/taiwanHexes.json";
-import toolStreet from "./data/toolboxScene.json";
 import { Exhibit, Gallery, Universe } from "./Universe";
 import { useWorld } from "./universeState";
 import type { Hit } from "./worldKit";
@@ -106,7 +105,6 @@ const heroSkies: Record<Daypart, string> = {
   evening: "#b8401a #5b2bd0",
   night: "#2a2bd0 #0a47d8",
 };
-const streetSizes = "(max-width: 760px) 100vw, (max-width: 1400px) 60vw, 800px";
 
 // Responsive encodes produced by scripts/build-images.py and
 // scripts/build-lion-scene.py; the original file stays as the <img> fallback.
@@ -631,54 +629,77 @@ function CertBadge() {
   );
 }
 
-// The toolbox street as a pop-up book: its characters, already cut out for
-// /tools/ (scripts/build-toolbox-scene.py), stand in front of the shops.
-const streetDepths: Record<keyof typeof toolStreet.layers, number> = {
-  reel: 26,
-  beaver: 34,
-  laptop: 56,
-  bird: 62,
-  cat: 78,
-  raccoon: 84,
-};
-function ToolStreet() {
+// The street as a still picture (scripts/street/still.mjs): until the 3D
+// version is ready, and instead of it where there is no WebGL.
+function StreetStill() {
+  const file = (width: number) => `${base}images/tool-street-${width}.webp`;
   return (
-    <div className="lp-street" data-tilt="">
-      <div className="lp-street-stage">
-        <span className="lp-street-floor" aria-hidden="true" />
-        <Picture
-          stem="tools/maker-street"
-          widths={[1086, 2172]}
-          sizes={streetSizes}
-        >
-          <img
-            className="lp-street-base"
-            src={`${base}tools/maker-street.png`}
-            alt="Leonard 工具小舖的漫畫創作街景"
-            width="2172"
-            height="724"
-            loading="lazy"
-          />
-        </Picture>
-        {Object.entries(toolStreet.layers).map(([name, box]) => (
-          <img
-            key={name}
-            className="lp-street-actor"
-            src={`${base}tools/scene/${name}.webp`}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            style={
-              {
-                left: `${box.x}%`,
-                top: `${box.y}%`,
-                width: `${box.w}%`,
-                "--z": `${streetDepths[name as keyof typeof streetDepths]}px`,
-              } as CSSProperties
-            }
-          />
+    <a
+      className="lp-street"
+      href={`${base}tools/`}
+      aria-label="前往工具小舖"
+      data-cursor="逛逛 ↗"
+    >
+      <img
+        src={file(1920)}
+        srcSet={`${file(960)} 960w, ${file(1920)} 1920w`}
+        sizes="(max-width: 1520px) 100vw, 1520px"
+        alt="傍晚的工具街：橘貓導演舉著攝影機、海狸工程師敲筆電、鸚鵡老師指著白板、浣熊嚮導攤開地圖，四間店並排亮著燈"
+        width="1920"
+        height="719"
+        loading="lazy"
+        decoding="async"
+      />
+    </a>
+  );
+}
+
+// From left to right, as the shops stand on the 3D street (streetModel.ts)
+const toolShops = [
+  { category: "video", owner: "貓導演的片場", name: "影片與動畫" },
+  { category: "code", owner: "海狸工程師的工坊", name: "程式與 AI" },
+  { category: "slides", owner: "鸚鵡老師的教室", name: "簡報與表達" },
+  { category: "map", owner: "浣熊嚮導的小屋", name: "地圖與資料" },
+];
+function ToolStreet() {
+  const streetRef = useRef<HTMLDivElement>(null);
+  // The one whose sign the visitor points at gets to work
+  const call = (index: number) =>
+    streetRef.current?.dispatchEvent(
+      new CustomEvent("w3call", { detail: index }),
+    );
+  return (
+    <div className="lp-toolbox-scene">
+      <Exhibit
+        name="street"
+        className="lp-toolbox-street"
+        label="點一下 3D 工具街，看動物店長上工"
+        hot="看牠上工 ✦"
+        ref={streetRef}
+        extra={
+          <p className="lp-toolbox-hint" aria-hidden="true">
+            ← 左右滑動，逛四間店 →
+          </p>
+        }
+      >
+        <StreetStill />
+      </Exhibit>
+      <ul className="lp-tool-signs">
+        {toolShops.map(({ category, owner, name }, index) => (
+          <li key={category}>
+            <a
+              href={`${base}tools/?category=${category}#collection`}
+              onPointerEnter={() => call(index)}
+              onFocus={() => call(index)}
+            >
+              <small>{owner}</small>
+              <span>
+                {name} <Arrow />
+              </span>
+            </a>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }
@@ -1565,67 +1586,25 @@ export default function Home() {
             aria-labelledby="tools-title"
             data-sky="#b0561a #5b2bd0"
           >
-            <div className="lp-container lp-toolbox-grid">
-              <div>
-                <div data-reveal="flip">
-                  <p className="lp-eyebrow">LEONARD’S TOOLBOX</p>
-                  <h2 id="tools-title">
-                    好工具，
-                    <br />
-                    <span className="lp-underline">一起玩！</span>
-                  </h2>
-                </div>
-                <p data-reveal="">
+            <div className="lp-container lp-section-heading">
+              <div data-reveal="flip">
+                <p className="lp-eyebrow">LEONARD’S TOOLBOX</p>
+                <h2 id="tools-title">
+                  好工具，<span className="lp-underline">一起玩！</span>
+                </h2>
+              </div>
+              <div className="lp-toolbox-copy" data-reveal="">
+                <p>
                   做影片、玩簡報、探索程式碼與地圖。
                   <br />
                   把用過的好工具，放進你的創作口袋。
                 </p>
-                <a
-                  className="lp-button"
-                  href={`${base}tools/`}
-                  data-reveal=""
-                  data-magnet=""
-                >
+                <a className="lp-button" href={`${base}tools/`} data-magnet="">
                   逛逛工具小舖 <Arrow />
                 </a>
               </div>
-              <div className="lp-toolbox-preview">
-                <a
-                  className="lp-toolbox-preview-link"
-                  href={`${base}tools/`}
-                  aria-label="前往工具小舖"
-                  data-cursor="逛逛 ↗"
-                >
-                  <ToolStreet />
-                </a>
-                <div className="lp-tool-tags">
-                  <a
-                    href={`${base}tools/?category=video#collection`}
-                    data-reveal=""
-                  >
-                    影片與動畫
-                  </a>
-                  <a
-                    href={`${base}tools/?category=slides#collection`}
-                    data-reveal=""
-                  >
-                    簡報與表達
-                  </a>
-                  <a
-                    href={`${base}tools/?category=code#collection`}
-                    data-reveal=""
-                  >
-                    程式與 AI
-                  </a>
-                  <a
-                    href={`${base}tools/?category=map#collection`}
-                    data-reveal=""
-                  >
-                    地圖與資料
-                  </a>
-                </div>
-              </div>
             </div>
+            <ToolStreet />
           </section>
 
           <section

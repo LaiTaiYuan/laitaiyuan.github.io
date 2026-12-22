@@ -7,6 +7,7 @@ import {
   PerspectiveCamera,
   Raycaster,
   Scene,
+  Texture,
   TorusGeometry,
   TubeGeometry,
   Vector2,
@@ -30,8 +31,18 @@ import type { Face, Prop } from "./galleryModels";
 import type { LionMind } from "./lionMind";
 import { createSky } from "./sky";
 import { createStudio } from "./studioModel";
-import { clamp, Clay, ease, mix, plate, starShape, TAU, toy } from "./worldKit";
-import type { Frame, Hit, Model, Shop, Toy } from "./worldKit";
+import {
+  clamp,
+  Clay,
+  ease,
+  mix,
+  plate,
+  RAW,
+  starShape,
+  TAU,
+  toy,
+} from "./worldKit";
+import type { Depot, Frame, Hit, Model, Toy } from "./worldKit";
 
 // The 3D world behind the whole homepage (src/Universe.tsx): one WebGL canvas
 // under one page that scrolls natively. One world unit is one CSS pixel at
@@ -111,6 +122,8 @@ export async function createWorld(
     return null;
   }
 
+  // Asking how a shader turned out makes the page wait for the answer
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   let ratio = Math.min(window.devicePixelRatio || 1, coarse ? 1.75 : 2);
   renderer.setPixelRatio(ratio);
   renderer.setClearColor(NAVY);
@@ -118,12 +131,45 @@ export async function createWorld(
   let dead = false;
   // Everything created here is released together in destroy().
   const trash: { dispose(): void }[] = [];
-  const shop: Shop = {
+  const shop: Depot = {
     coarse,
     breathe,
     keep(item) {
       trash.push(item);
       return item;
+    },
+    async wait(arrival) {
+      building = false;
+      try {
+        return await arrival;
+      } finally {
+        while (building) await breathe();
+        building = true;
+      }
+    },
+    // In strips: everything would wait for a large picture in one piece
+    async upload(texture) {
+      const { image, source } = texture;
+      const { width, height } = image as { width: number; height: number };
+      const rows = 256;
+      const large = height > rows && "ImageBitmap" in window;
+      if (!large || !(image instanceof ImageBitmap)) {
+        renderer.initTexture(texture);
+        return;
+      }
+      source.dataReady = false; // room for it first, …
+      renderer.initTexture(texture);
+      for (let y = 0; y < height; y += rows) {
+        await breathe();
+        const tall = Math.min(rows, height - y);
+        const strip = await createImageBitmap(image, 0, y, width, tall, RAW);
+        if (dead) return;
+        const part = new Texture(strip);
+        texture.generateMipmaps = y + rows >= height; // … small sizes last
+        renderer.copyTextureToTexture(part, texture, null, new Vector2(0, y));
+        strip.close();
+      }
+      source.dataReady = true;
     },
   };
   const { keep } = shop;
@@ -292,6 +338,21 @@ export async function createWorld(
   );
   const hero = desk?.element.closest<HTMLElement>("section") ?? null;
 
+  // What was just built meets the graphics chip piece by piece, one in each
+  // frame, before anybody sees it: all at once would hold up the scrolling
+  const fresh: Mesh[] = [];
+  function introduce(piece: Mesh) {
+    const { visible, frustumCulled, geometry } = piece;
+    const { start, count } = geometry.drawRange;
+    piece.visible = true;
+    piece.frustumCulled = false;
+    geometry.setDrawRange(start, 3);
+    renderer.render(piece, camera); // the frame itself is drawn over it
+    geometry.setDrawRange(start, count);
+    piece.visible = visible;
+    piece.frustumCulled = frustumCulled;
+  }
+
   // A model is built when its box comes near, one at a time
   let building = false;
   async function build(stand: Stand) {
@@ -306,6 +367,10 @@ export async function createWorld(
       if (dead) return;
       stand.holder.add(model.group);
       await renderer.compileAsync(stand.holder, camera, scene);
+      model.group.traverse((node) => {
+        if ((node as Mesh).geometry) fresh.push(node as Mesh);
+      });
+      while (fresh.length && raf && !dead) await breathe();
       if (dead) return;
       stand.model = model;
       stand.element.classList.add("is-3d");
@@ -610,7 +675,14 @@ export async function createWorld(
   // Turned by hand: it keeps some of the swing, then comes back to face out
   function coast(stand: Stand, dt: number, reach: number) {
     stand.since += dt;
-    if (hand.stand === stand && hand.moved) return;
+    const held = hand.stand === stand && hand.moved;
+    const slid = stand.model?.glide?.(stand.turn, stand.speed, dt, held);
+    if (typeof slid === "number") {
+      stand.turn = slid;
+      if (!held) stand.speed = 0;
+      return;
+    }
+    if (held) return;
     stand.turn += stand.speed * dt;
     stand.speed *= Math.exp(-dt * 2.4);
     const over = Math.abs(stand.turn) - reach;
@@ -685,6 +757,8 @@ export async function createWorld(
     drawHero(q);
     drawGallery(inside, dt);
     drawStands(inside, dt);
+    const piece = fresh.shift();
+    if (piece) introduce(piece);
     renderer.render(scene, camera);
   }
 

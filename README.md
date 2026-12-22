@@ -33,6 +33,7 @@ npm run preview
   - `src/universeWorld.ts`：畫布、鏡頭、捲動、拖曳與點擊、效能調節；檔頭寫了整個做法。
   - `src/worldKit.ts`：共用的亮漆材質、造型工具與展品介面（`Model`）；`src/sky.ts`：星空。
   - `src/studioModel.ts`：獅子工作桌；`src/galleryModels.ts`：產品螢幕、旁邊的小物與 LAI 字母；`src/exhibitModels.ts`：獎章、機器人、程式視窗、AI 核心星、音符、台灣地圖、標誌、等化器；`src/storyCloud.ts`：故事光點。
+  - `src/streetModel.ts`：工具街的四間店與動物店長；`src/streetShaders.ts` 是毛、眼睛與燈光的 shader，`src/streetParts.ts` 讀取 `src/street/` 裡烘好的模型與貼圖（由 `scripts/street/` 產生，做法見 `docs/toolbox-art.md`）。
   - `src/synth.ts`：小遊戲與 3D 物件共用的 Web Audio 音色。
 - `src/Card3D.tsx`、`src/card3d.css`：3D 名片，首頁聯繫區與名片頁共用。
 - `scripts/build-taiwan-hexes.mjs`：把台灣輪廓轉成 3D 地圖的六角柱（`src/data/taiwanHexes.json`），用法寫在檔頭。
@@ -77,6 +78,6 @@ GitHub Pages 的 Source 使用 **GitHub Actions**。Push 至 `main` 後，`.gith
 - `src/data/toolboxReleaseNotes.json`：對應版本的繁中摘要。
 - `npm run sync:tools`：從 GitHub API 更新版本；本機可選擇提供 `GITHUB_TOKEN`，不會送到瀏覽器。
 - `scripts/build-toolbox-scene.py`：重新產生街景動畫圖層，需要 Pillow 與 NumPy。
-- `docs/toolbox-art.md`：原創插畫來源與產製方式。
+- `docs/toolbox-art.md`：原創插畫來源與產製方式，以及首頁 3D 工具街怎麼重新產生。
 
 不把工具的授權混為一談：Remotion 與 GitNexus 屬原始碼公開，各自依官方授權；Open Slide 與 MapLibre GL JS 的授權在頁面上分別標示。

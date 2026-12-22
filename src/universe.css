@@ -82,6 +82,19 @@
   cursor: grabbing;
 }
 
+/* The tools street brings a whole block of houses: room for it from the start,
+   so that nothing moves when it arrives */
+.uv.is-live .lp-toolbox-street {
+  display: grid;
+  align-items: center;
+  aspect-ratio: 10.95 / 4.1;
+}
+@media (max-width: 760px) {
+  .uv.is-live .lp-toolbox-street {
+    aspect-ratio: 2.74 / 3.95;
+  }
+}
+
 /* Scenes with their own daylight keep the original palette */
 .uv :is(.lp-game-stage, .isl-stage, .lp-browser-card, .lp-mark-stage) {
   --tb-ink: #0d1733;
@@ -181,18 +194,9 @@
         exit calc(100% - 260px) exit 100%;
     }
     @media (hover: none) {
-      .uv
-        :is(
-          .lp-portrait-scene,
-          .lp-badge-coin,
-          .lp-street-stage,
-          .lp-record-box
-        ) {
+      .uv :is(.lp-portrait-scene, .lp-badge-coin, .lp-record-box) {
         animation: uv-turn linear both;
         animation-timeline: view();
-      }
-      .uv .lp-street-stage {
-        --turn: 15deg;
       }
       .uv .lp-badge-coin {
         --turn: 50deg;
