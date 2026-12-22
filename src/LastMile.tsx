@@ -13,6 +13,7 @@ import {
 import type { MileStop } from "./data/lastMile";
 import { MileGlyph } from "./MileGlyph";
 import { MotionToggle } from "./MotionToggle";
+import { Rows } from "./Rows";
 import { worldImage } from "./travel";
 import {
   PROLOGUE,
@@ -208,9 +209,10 @@ export default function LastMile() {
             >
               <p className="mile-stop-mark">MILE 1.00 · SUNRISE</p>
               <h2>
-                {t("目前寫好 {0} 首，", mileSongs)}
-                <br />
-                {t("還有 {0} 個休止符在路上。", mileRests)}
+                <Rows>
+                  {t("目前寫好 {0} 首，", mileSongs)}
+                  {t("還有 {0} 個休止符在路上。", mileRests)}
+                </Rows>
               </h2>
               <p>{t("這一哩路，我想一首一首寫完。")}</p>
               <p className="mile-wish">

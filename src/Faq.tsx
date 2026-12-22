@@ -1,5 +1,6 @@
 import { faqs } from "./data/faq";
-import { gap, t } from "./i18n";
+import { t } from "./i18n";
+import { Rows } from "./Rows";
 
 // Questions and answers in native <details>: all of it is in the HTML, opens
 // without JavaScript and can be found with the browser's own page search.
@@ -15,10 +16,10 @@ export function FaqSection() {
         <div data-reveal="flip">
           <p className="lp-eyebrow">FAQ</p>
           <h2 id="faq-title">
-            {t("關於賴泰元，")}
-            {gap}
-            <br />
-            {t("大家常問的事")}
+            <Rows>
+              {t("關於賴泰元，")}
+              {t("大家常問的事")}
+            </Rows>
           </h2>
         </div>
         <div className="lp-faq-list uv-slab" data-reveal="scale">

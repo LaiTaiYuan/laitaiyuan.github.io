@@ -50,7 +50,9 @@
   -webkit-text-stroke: 0.028em currentColor;
 }
 .lp-hero h1 {
-  text-shadow: 0 0 34px rgb(255 120 80 / 0.55);
+  text-shadow:
+    0 0 34px rgb(255 120 80 / 0.5),
+    var(--halo);
 }
 
 /* The awning of a night market stall is scalloped */

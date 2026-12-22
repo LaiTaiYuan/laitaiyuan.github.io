@@ -73,9 +73,14 @@
 .lp-story h2 {
   font-size: clamp(40px, 5.4vw, 80px);
 }
+.uv .lp-faq h2 {
+  font-size: clamp(38px, 4vw, 58px);
+}
 .lp-hero h1,
 .uv-intro h2 {
-  text-shadow: 0 3px 22px rgb(232 189 98 / 0.4);
+  text-shadow:
+    0 3px 22px rgb(232 189 98 / 0.4),
+    var(--halo);
 }
 
 /* Small titles sit between two stars */

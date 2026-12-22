@@ -88,7 +88,9 @@
 .lp-hero h1 {
   font-size: clamp(56px, 6.4vw, 100px);
   line-height: 0.95;
-  text-shadow: 0.06em 0.06em 0 #ffd500;
+  text-shadow:
+    0.06em 0.06em 0 #ffd500,
+    var(--halo);
 }
 .lp-hero-statement {
   margin-block: 14px;

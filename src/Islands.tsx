@@ -1,4 +1,5 @@
 import { gap, source, t } from "./i18n";
+import { Rows } from "./Rows";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { track } from "./analytics";
@@ -450,11 +451,13 @@ export function IslandsSection() {
           <div data-reveal="flip">
             <p className="lp-eyebrow">LAI ISLANDS</p>
             <h2 id="islands-title">
-              {t("這片群島，")}
-              {gap}
-              <br />
-              {t("藏著一個")}
-              <span className="lp-underline">{t("名字。")}</span>
+              <Rows>
+                {t("這片群島，")}
+                <>
+                  {t("藏著一個")}
+                  <span className="lp-underline">{t("名字。")}</span>
+                </>
+              </Rows>
             </h2>
           </div>
           <p data-reveal="">
@@ -462,6 +465,7 @@ export function IslandsSection() {
             {gap}
             <br />
             {t("還有一座留給你。等鏡頭從海面飛上天空，")}
+            {gap}
             <br />
             {t("再點一座島，走進它的風景。拖曳可以轉動群島、")}
             {gap}

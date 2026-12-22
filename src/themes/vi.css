@@ -72,7 +72,9 @@
 
 .lp-hero h1,
 .uv-intro h2 {
-  text-shadow: 0 2px 26px rgb(255 150 60 / 0.55);
+  text-shadow:
+    0 2px 26px rgb(255 150 60 / 0.5),
+    var(--halo);
 }
 
 /* Small titles are lacquered shop boards */

@@ -400,7 +400,8 @@ export function createMileRoad(
     ctx.globalAlpha = 1;
   }
 
-  function draw(dt: number) {
+  // `flow` is the time that has gone by for what moves by itself
+  function draw(dt: number, flow = dt) {
     const t = clock;
     // The camera eases after the scroll, glides towards the side of the
     // nearest stop and banks a touch while it does.
@@ -422,7 +423,7 @@ export function createMileRoad(
     drawStars(t);
     drawStaff();
     drawStops(t, active, reading);
-    drawMotes(t, dt);
+    drawMotes(t, flow);
     ctx.restore();
     // The sky behind the canvas brightens into the sunrise near the end.
     const glow = Math.round(ramp(sunrise - 1.4, sunrise, scene) * 200) / 200;
@@ -436,8 +437,9 @@ export function createMileRoad(
     frame = 0;
     const dt = then ? clamp((now - then) / 1000, 0, 1 / 20) : 0;
     then = now;
-    if (moves(now)) clock += dt; // see still.ts
-    draw(dt);
+    const flow = moves(now) ? dt : 0; // see still.ts
+    clock += flow;
+    draw(dt, flow);
     frame = requestAnimationFrame(tick);
   }
   function wake() {

@@ -7,7 +7,7 @@ Leonard 的個人網站，託管於自己的 GitHub 帳號。
 - 我的人生最後一哩路：https://laitaiyuan.github.io/last-mile/
 - 原始碼：https://github.com/LaiTaiYuan/laitaiyuan.github.io
 
-首頁是一個可以飛進去的 3D 空間：獅子工作桌、和 eGroupAI 團隊一起做的五個上線產品、軟體工程、AI 應用、音樂創作、實作經歷與 AWS 認證，頁面上的元素大多可以轉、可以點；`/card/` 是電子名片；`/tools/` 保留完整的漫畫工具小舖；`/last-mile/` 是「我的人生最後一哩路」：把身邊遇到的人、事、物都寫成歌的夢想。此 repo 獨立部署，與工作日誌的 Vercel 專案沒有連動。
+獅子環遊世界：網站有 14 種語言，每種語言是一座城市，同一隻獅子換上當地的服裝、天色與畫風。首頁是一個可以飛進去的 3D 空間：獅子工作桌、和 eGroupAI 團隊一起做的五個上線產品、軟體工程、AI 應用、音樂創作、實作經歷與 AWS 認證，頁面上的元素大多可以轉、可以點；`/card/` 是電子名片；`/tools/` 保留完整的漫畫工具小舖；`/last-mile/` 是「我的人生最後一哩路」：把身邊遇到的人、事、物都寫成歌的夢想。此 repo 獨立部署，與工作日誌的 Vercel 專案沒有連動。
 
 ## 開發
 
@@ -35,6 +35,9 @@ npm run preview
   - `src/studioModel.ts`：獅子工作桌；`src/galleryModels.ts`：產品螢幕、旁邊的小物與 LAI 字母；`src/exhibitModels.ts`：獎章、機器人、程式視窗、AI 核心星、音符、台灣地圖、標誌、等化器；`src/storyCloud.ts`：故事光點。
   - `src/streetModel.ts`：工具街的四間店與動物店長；`src/streetShaders.ts` 是毛、眼睛與燈光的 shader，`src/streetParts.ts` 讀取 `src/street/` 裡烘好的模型與貼圖（由 `scripts/street/` 產生，做法見 `docs/toolbox-art.md`）。
   - `src/synth.ts`：小遊戲與 3D 物件共用的 Web Audio 音色。
+- `src/worlds/`、`src/themes/`、`src/palette.css`：每種語言的 3D 世界與頁面主題，做法見 `DESIGN.md` 的「獅子環遊世界」；圖片在 `public/images/world/`，由 `scripts/worlds/shoot.mjs` 拍下來。
+- `src/World.tsx`、`src/travel.ts`、`src/travel.css`：首頁的明信片牆、「環遊世界護照」語言選單與換城市的轉場；城市名與歡迎詞在 `src/data/places.ts`。
+- `src/access.css`、`src/still.ts`、`src/MotionToggle.tsx`：暫停動態效果的按鈕，以及不必拖曳就能轉動 3D 物件的按鈕。
 - `src/Card3D.tsx`、`src/card3d.css`：3D 名片，首頁聯繫區與名片頁共用。
 - `scripts/build-taiwan-hexes.mjs`：把台灣輪廓轉成 3D 地圖的六角柱（`src/data/taiwanHexes.json`），用法寫在檔頭。
 - `src/motion.ts`：各頁共用的動態 hooks（捲動揭示、指標視差、捲動進度後備、導覽定位、3D 傾斜）。
@@ -70,7 +73,21 @@ SEO 提供搜尋引擎所需的基礎內容與標記，不代表已被收錄或�
 - 自動切換：第一次打開繁體中文網址時，依瀏覽器語言轉到對應的頁面，沒有對應語言時轉到英文；在語言選單選過之後以選擇為準（記在 localStorage）。直接打開其他語言的網址時不轉走，只在畫面下方提供切換。搜尋引擎的爬蟲不會被轉走。
 - 原始碼裡的繁體中文就是原文：畫面文字寫成 `t("中文")`，翻譯放在 `src/locales/<語言>.json`。新增或修改文字後，每個語言檔都要有同一句，`npm run check:i18n` 會列出缺少或多餘的句子，建置時也會檢查。
 - 新增語言：在 `src/languages.ts` 加一筆，再建立對應的語言檔（`node scripts/i18n-keys.mjs --list` 會印出所有原文）。字型與長字排版在 `src/i18n.css`。
+- 新增語言時也要有它的城市：`src/worlds/<語言>.ts`、`src/themes/<語言>.css`、`src/data/places.ts` 的一筆，再執行 `NODE_PATH=<Playwright 所在的 node_modules> node scripts/worlds/shoot.mjs <語言>` 拍圖片。只想先看造型，開發伺服器的 `/scripts/worlds/stage.html?lang=<語言>` 會單獨畫出那張桌子。
 - 翻譯由 AI 產生，尚未經母語者校對；歌名、平台名稱與本人姓名保留原文。
+
+## 無障礙
+
+目標是 WCAG 2.2 AA，14 種語言、四個頁面、3D 與平面版都算在內。規則寫在 `DESIGN.md` 的「無障礙」。
+
+- `npm test` 會算出每套主題配色的對比，不合格就失敗。
+- `scripts/a11y/check.mjs` 用真的瀏覽器檢查建置好的網站：axe-core 的規則、文字與背後畫面的實際對比（含 3D）、只用鍵盤走完整頁、400% 放大與加大字距、暫停鈕按下後是否全部停住。需要 Playwright 與 axe-core（用 `NODE_PATH` 指過去），用法寫在檔頭：
+
+```sh
+npm run build
+NODE_PATH=<node_modules> node scripts/a11y/check.mjs            # 全部，很久
+NODE_PATH=<node_modules> node scripts/a11y/check.mjs contrast ja home phone
+```
 
 ## 部署
 

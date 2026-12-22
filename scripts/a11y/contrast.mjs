@@ -51,8 +51,14 @@ export function readTexts(over) {
       .filter((r) => r.right - r.left > 2 && r.bottom - r.top > 4);
     if (!rects.length) continue;
     // The sides of thick letters are part of the letters, not their background
-    if (/\) -?[\d.]+px -?[\d.]+px 0px/.test(style.textShadow))
-      element.style.setProperty("text-shadow", "none", "important");
+    const shades = style.textShadow.split(/,\s*(?=[a-z])/);
+    const soft = shades.filter((one) => !/ 0px$/.test(one));
+    if (soft.length < shades.length)
+      element.style.setProperty(
+        "text-shadow",
+        soft.join(", ") || "none",
+        "important",
+      );
     const size = parseFloat(style.fontSize);
     texts.push({
       text: text.slice(0, 40),

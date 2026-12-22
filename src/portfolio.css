@@ -429,8 +429,12 @@
   border-radius: 48%;
   background: none;
 }
+/* White between two dark lines: the ring lies on a picture, any of fourteen */
 .lp-lion-poke:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
   border-radius: 48%;
+  box-shadow: 0 0 0 7px #17130f;
 }
 /* Without JavaScript the lion has nothing to say */
 html:not(.tb-js) .lp-lion-poke {
@@ -675,7 +679,7 @@ html:not(.tb-js) .lp-lion-poke {
   font-weight: 700;
   letter-spacing: var(--title-space, 0.01em);
 }
-.lp-story h2 span {
+.lp-story h2 .lp-row > span {
   color: var(--tb-sky);
 }
 .lp-story-chapters {
@@ -1794,7 +1798,7 @@ html:not(.tb-js) .lp-lion-poke {
 .lp-music .lp-eyebrow {
   color: var(--tb-sky);
 }
-.lp-music h2 span {
+.lp-music h2 .lp-row > span {
   color: var(--tb-sky);
 }
 .lp-music .lp-section-heading > p {
@@ -1932,6 +1936,8 @@ html:not(.tb-js) .lp-lion-poke {
   margin-top: 8px;
   font-size: 18px;
   font-weight: 700;
+  word-break: keep-all; /* titles part where they pause */
+  overflow-wrap: anywhere;
 }
 .lp-record p {
   font-size: 14px;
@@ -2147,6 +2153,10 @@ html:not(.tb-js) .lp-lion-poke {
   width: 15px;
   height: 15px;
 }
+/* A long name takes two lines of its own, not one for the arrow */
+.lp-tool-signs span {
+  text-wrap: balance;
+}
 .lp-toolbox-scene:has([data-shop="0"]) li:nth-child(1) a,
 .lp-toolbox-scene:has([data-shop="1"]) li:nth-child(2) a,
 .lp-toolbox-scene:has([data-shop="2"]) li:nth-child(3) a,
@@ -2299,10 +2309,10 @@ html:not(.tb-js) .lp-lion-poke {
 .lp-footer a:hover {
   color: var(--tb-blue);
 }
-.lp-mobile-break {
-  display: none;
-}
 @media (min-width: 761px) {
+  .lp-music .lp-row {
+    display: inline;
+  }
   :root {
     scroll-padding-top: 85px;
   }
@@ -2775,9 +2785,6 @@ html:not(.tb-js) .lp-lion-poke {
     order: 3;
     width: 100%;
     font-size: 12px;
-  }
-  .lp-mobile-break {
-    display: block;
   }
 }
 @media (max-width: 370px) {

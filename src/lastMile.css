@@ -363,7 +363,7 @@
     155deg,
     color-mix(
       in srgb,
-      color-mix(in srgb, var(--mile-low) 78%, var(--mile-night)) 94%,
+      color-mix(in srgb, var(--mile-low) 68%, var(--mile-night)) 95%,
       transparent
     ),
     color-mix(in srgb, var(--mile-deep) 95%, transparent) 46%,
@@ -617,6 +617,16 @@
     transparent 70%
   );
   pointer-events: none;
+}
+/* and each line has a halo of the night around it, for the stars, the notes and
+   the road that pass right behind */
+.mile-film.is-live :is(.mile-intro, .mile-prologue) > :not(h1, .mile-cue) {
+  text-shadow:
+    0 0 3px var(--mile-night),
+    0 0 3px var(--mile-night),
+    0 0 6px var(--mile-night),
+    0 0 12px var(--mile-night),
+    0 0 24px var(--mile-night);
 }
 .mile-film.is-live .mile-prologue {
   top: calc(var(--mile-bar) + 3vh);

@@ -4,7 +4,10 @@
 /* --- Motion on hold ---------------------------------------------------------- */
 /* Loops go to where they rest, entrances to their end; what follows the
    scroll bar keeps following it. */
-:root[data-motion="off"] :is(*, ::before, ::after) {
+:root[data-motion="off"],
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
   animation-duration: 0.01ms !important;
   animation-delay: 0s !important;
   animation-iteration-count: 1 !important;

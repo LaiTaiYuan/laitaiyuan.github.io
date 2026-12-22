@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { place, placeOf, readStamps, timeAt } from "./data/places";
 import { gap, language, t } from "./i18n";
 import { NextStop } from "./LanguageMenu";
+import { Rows } from "./Rows";
 import { languages } from "./languages";
 import { trip, worldImage } from "./travel";
 
@@ -52,10 +53,10 @@ export function PostcardsSection() {
           <div data-reveal="flip">
             <p className="lp-eyebrow">AROUND THE WORLD</p>
             <h2 id="world-title">
-              {t("換一座城市，")}
-              {gap}
-              <br />
-              <span>{t("整個網站跟著搬家。")}</span>
+              <Rows>
+                {t("換一座城市，")}
+                {t("整個網站跟著搬家。")}
+              </Rows>
             </h2>
           </div>
           <p data-reveal="">

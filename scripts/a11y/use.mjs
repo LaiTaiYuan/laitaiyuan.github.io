@@ -13,6 +13,16 @@ export async function tabThrough(tab, desk) {
   });
   for (let i = 0; i < 400; i++) {
     await tab.keyboard.press("Tab");
+    // The 3D world follows the page for two frames, then stands still
+    await tab.evaluate(async () => {
+      if (!window.__go) return;
+      window.__go();
+      const from = window.__frames;
+      const began = performance.now();
+      while (window.__frames < from + 2 && performance.now() - began < 2000)
+        await new Promise((done) => setTimeout(done, 40));
+      window.__still = true;
+    });
     const stop = await tab.evaluate(() => {
       const at = document.activeElement;
       if (!at || at === document.body) return null;
@@ -127,6 +137,37 @@ async function strength([one, two]) {
     if ((Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05) >= 3) count++;
   }
   return count;
+}
+
+// In a page of our own: how many pixels are not the same, and where they are
+export async function differ([one, two]) {
+  const load = async (data) => {
+    const bitmap = await createImageBitmap(
+      await (await fetch(`data:image/png;base64,${data}`)).blob(),
+    );
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d");
+    context.drawImage(bitmap, 0, 0);
+    return context.getImageData(0, 0, bitmap.width, bitmap.height);
+  };
+  const [a, b] = await Promise.all([load(one), load(two)]);
+  let count = 0;
+  const box = [a.width, a.height, 0, 0];
+  for (let i = 0; i < a.data.length; i += 4) {
+    if (
+      Math.abs(a.data[i] - b.data[i]) < 12 &&
+      Math.abs(a.data[i + 1] - b.data[i + 1]) < 12 &&
+      Math.abs(a.data[i + 2] - b.data[i + 2]) < 12
+    )
+      continue;
+    count++;
+    const [x, y] = [(i / 4) % a.width, Math.floor(i / 4 / a.width)];
+    box[0] = Math.min(box[0], x);
+    box[1] = Math.min(box[1], y);
+    box[2] = Math.max(box[2], x);
+    box[3] = Math.max(box[3], y);
+  }
+  return { count, box };
 }
 
 // What does not fit: the page scrolling sideways, or text that its box cuts

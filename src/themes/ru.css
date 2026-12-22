@@ -119,7 +119,7 @@
 }
 
 /* The names of the products are long in this lettering */
-.uv-copy h3 {
+:root .uv-copy h3 {
   font-size: clamp(30px, 3.6vw, 52px);
   letter-spacing: 0;
 }

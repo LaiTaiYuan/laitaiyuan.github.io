@@ -31,6 +31,7 @@ import { Card3D } from "./Card3D";
 import { CardIcon } from "./CardIcon";
 import { IslandsSection } from "./Islands";
 import { MotionToggle } from "./MotionToggle";
+import { Rows } from "./Rows";
 import { PostcardsSection, Whereabouts } from "./World";
 import { worldImage } from "./travel";
 import taiwanHexes from "./data/taiwanHexes.json";
@@ -550,12 +551,14 @@ function StorySection() {
           <div className="lp-story-head" data-reveal="flip">
             <p className="lp-eyebrow">DOT BY DOT, STORY BY STORY</p>
             <h2 id="story-title">
-              {t("故事，是")}
-              {gap}
-              <span>{t("一點一點")}</span>
-              {gap}
-              <br />
-              {t("拼起來的。")}
+              <Rows>
+                <>
+                  {t("故事，是")}
+                  {gap}
+                  <span>{t("一點一點")}</span>
+                </>
+                {t("拼起來的。")}
+              </Rows>
             </h2>
           </div>
           <ol className="lp-story-chapters">
@@ -816,11 +819,13 @@ function StackGameSection() {
           <div data-reveal="flip">
             <p className="lp-eyebrow">MINI GAME · FULL STACK</p>
             <h2 id="game-title">
-              {t("休息一下，")}
-              {gap}
-              <br />
-              {t("來疊一座 ")}
-              <span className="lp-underline">{t("Full Stack。")}</span>
+              <Rows>
+                {t("休息一下，")}
+                <>
+                  {t("來疊一座 ")}
+                  <span className="lp-underline">{t("Full Stack。")}</span>
+                </>
+              </Rows>
             </h2>
           </div>
           <p data-reveal="">
@@ -1308,10 +1313,10 @@ export default function Home() {
                     ABOUT ME
                   </p>
                   <h2 id="about-title" data-reveal="flip">
-                    {t("先聽懂一個人，")}
-                    {gap}
-                    <br />
-                    {t("再一起寫下一段。")}
+                    <Rows>
+                      {t("先聽懂一個人，")}
+                      {t("再一起寫下一段。")}
+                    </Rows>
                   </h2>
                   <p data-reveal="">
                     {t(
@@ -1400,10 +1405,10 @@ export default function Home() {
                 >
                   <p className="lp-eyebrow">ROOTED IN TAIWAN</p>
                   <h3 id="values-title">
-                    {t("立足台灣，")}
-                    {gap}
-                    <br />
-                    {t("讓每個故事都有自己的聲音。")}
+                    <Rows>
+                      {t("立足台灣，")}
+                      {t("讓每個故事都有自己的聲音。")}
+                    </Rows>
                   </h3>
                   <p>
                     {t(
@@ -1437,10 +1442,10 @@ export default function Home() {
                 >
                   <p className="lp-eyebrow">{t("TRUSTWORTHY AI · 實務經驗")}</p>
                   <h3 id="evaluation-title">
-                    {t("AIEC 大型語言模型")}
-                    {gap}
-                    <br />
-                    {t("送測經驗")}
+                    <Rows>
+                      {t("AIEC 大型語言模型")}
+                      {t("送測經驗")}
+                    </Rows>
                   </h3>
                   <p>
                     {t(
@@ -1478,10 +1483,10 @@ export default function Home() {
                 <div data-reveal="flip">
                   <p className="lp-eyebrow">MILESTONES & CREDENTIAL</p>
                   <h2 id="journey-title">
-                    {t("沿路累積的")}
-                    {gap}
-                    <br />
-                    <span className="lp-underline">{t("實作與經歷。")}</span>
+                    <Rows>
+                      {t("沿路累積的")}
+                      <span className="lp-underline">{t("實作與經歷。")}</span>
+                    </Rows>
                   </h2>
                 </div>
                 <ol className="lp-timeline">
@@ -1583,11 +1588,13 @@ export default function Home() {
                 <div data-reveal="flip">
                   <p className="lp-eyebrow">ON A DIFFERENT FREQUENCY</p>
                   <h2 id="music-title">
-                    {t("程式之外，")}
-                    {gap}
-                    <br className="lp-mobile-break" />
-                    {t("還有我的")}
-                    <span>{t("播放清單。")}</span>
+                    <Rows>
+                      {t("程式之外，")}
+                      <>
+                        {t("還有我的")}
+                        <span>{t("播放清單。")}</span>
+                      </>
+                    </Rows>
                   </h2>
                 </div>
                 <p data-reveal="">
@@ -1830,10 +1837,10 @@ export default function Home() {
                 <div data-reveal="flip">
                   <p className="lp-eyebrow">EVERY STORY STARTS WITH A HELLO</p>
                   <h2 id="contact-title">
-                    {t("你的故事，")}
-                    {gap}
-                    <br />
-                    {t("我也想聽。")}
+                    <Rows>
+                      {t("你的故事，")}
+                      {t("我也想聽。")}
+                    </Rows>
                   </h2>
                 </div>
                 <p data-reveal="">

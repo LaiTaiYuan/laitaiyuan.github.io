@@ -1812,6 +1812,7 @@ article {
     rgba(255, 255, 255, 0.5) 50%,
     rgba(255, 255, 255, 0) 58%
   );
+  transform: translateX(-70%);
   animation: tb-shine 7s ease-in-out infinite;
 }
 @keyframes tb-shine {

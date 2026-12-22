@@ -15,6 +15,11 @@
 //             none is hidden under something fixed, the order follows the page
 //   reflow    320 px wide, which is 400% on a 1280 px screen, and with the
 //             text spacing of 1.4.12: nothing scrolls sideways or is cut off
+//   pause     with the button in the corner pressed nothing moves by itself
+//             any more, from the top of the page to its end
+//
+// With the word 3d, axe, keys and pause go through the 3D version of the homepage and
+// the last mile instead of the flat one; it has controls of its own.
 //
 // Needs Playwright and axe-core, which the site itself does not (NODE_PATH).
 // DIST=<folder> checks a copy, so that the next build can go on meanwhile.
@@ -24,19 +29,20 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { createServer, preview } from "vite";
 import { compare, lettersOff, nothingOver, readTexts } from "./contrast.mjs";
-import { cutOff, tabThrough } from "./use.mjs";
+import { cutOff, differ, tabThrough } from "./use.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const pages = { home: "", tools: "tools/", card: "card/", mile: "last-mile/" };
-const checks = ["axe", "contrast", "world", "keys", "reflow"];
+const checks = ["axe", "contrast", "world", "keys", "reflow", "pause"];
 const screens = {
   desktop: { width: 1366, height: 768 },
   phone: { width: 390, height: 844 },
 };
 
 const asked = process.argv.slice(2);
+const live = asked.includes("3d");
 const pick = (all) => {
   const named = all.filter((name) => asked.includes(name));
   return named.length ? named : all;
@@ -62,14 +68,14 @@ const browser = await chromium.launch({
 
 // A visitor who has been everywhere, so that nothing on offer covers the page
 const everywhere = JSON.stringify(languages.map(({ id }) => id));
-async function open(language, page, screen, world = false) {
+async function open(language, page, screen, world = false, lively = false) {
   const { width, height } = screens[screen] ?? screen;
   const context = await browser.newContext({
     viewport: { width, height },
     hasTouch: screen === "phone",
     isMobile: screen === "phone",
     deviceScaleFactor: 1,
-    reducedMotion: world ? "no-preference" : "reduce",
+    reducedMotion: world || lively ? "no-preference" : "reduce",
   });
   await context.addInitScript(
     ([passport, id, world]) => {
@@ -126,13 +132,15 @@ async function open(language, page, screen, world = false) {
     ]),
   );
   if (world) {
-    if (page === "home")
-      await tab.waitForSelector(".uv.is-live", { timeout: 60000 });
+    await tab.waitForSelector(".uv.is-live, .mile-film.is-solid", {
+      timeout: 60000,
+    });
     await tab.waitForTimeout(6000);
     // Entrances are over at once from here on (still.ts)
-    await tab.evaluate(() => {
-      document.documentElement.dataset.motion = "off";
-    });
+    if (!lively)
+      await tab.evaluate(() => {
+        document.documentElement.dataset.motion = "off";
+      });
   }
   await tab.waitForTimeout(300);
   return { tab, close: () => context.close() };
@@ -143,6 +151,35 @@ let done = 0;
 const report = (check, where, what) => problems.push({ check, where, what });
 
 const desk = await browser.newPage(); // where pictures are compared
+// From top to bottom; in 3D from one section to the next, for the time it takes.
+// The last mile is one tall section: a stop for each of its scenes.
+const placesOn = (tab, world) =>
+  tab.evaluate((world) => {
+    const high = innerHeight;
+    const end = document.documentElement.scrollHeight - high;
+    const list = [0];
+    const add = (y) => y - list.at(-1) > high * 0.4 && list.push(y);
+    if (!world)
+      for (let y = high * 0.88; y < end; y += high * 0.88) list.push(y);
+    else {
+      const film = document.querySelector(".mile-film");
+      if (film) {
+        const { top, height } = film.getBoundingClientRect();
+        const scenes = film.querySelectorAll(".mile-stop").length + 2;
+        for (let i = 0; i <= scenes; i++)
+          add(top + scrollY + ((height - high) * i) / scenes);
+      }
+      for (const part of document.querySelectorAll(
+        "main section:not(.mile-film), .uv-work, .lp-story-chapter, footer",
+      )) {
+        const { top, height } = part.getBoundingClientRect();
+        add(top + scrollY - Math.max(90, (high - height) / 2));
+      }
+    }
+    if (end - list.at(-1) > 40) list.push(end);
+    return list.map((y) => Math.round(Math.min(y, end)));
+  }, world);
+
 async function contrast(language, page, screen, world) {
   const { tab, close } = await open(language, page, screen, world);
   const worst = new Map();
@@ -185,23 +222,7 @@ async function contrast(language, page, screen, world) {
       else known.count++;
     }
   };
-  // From top to bottom; in 3D from one section to the next, for the time it takes
-  const places = await tab.evaluate((world) => {
-    const high = innerHeight;
-    const end = document.documentElement.scrollHeight - high;
-    const list = [0];
-    if (world)
-      for (const part of document.querySelectorAll(
-        "main section, .uv-work, .lp-story-chapter, .mile-stop, footer",
-      )) {
-        const { top, height } = part.getBoundingClientRect();
-        const y = top + scrollY - Math.max(90, (high - height) / 2);
-        if (y - list.at(-1) > high * 0.4) list.push(y);
-      }
-    else for (let y = high * 0.88; y < end; y += high * 0.88) list.push(y);
-    if (end - list.at(-1) > 40) list.push(end);
-    return list.map((y) => Math.round(Math.min(y, end)));
-  }, world);
+  const places = await placesOn(tab, world);
   for (const [step, y] of places.entries()) {
     await tab.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), y);
     if (world) {
@@ -232,7 +253,7 @@ async function contrast(language, page, screen, world) {
 const axeSource = () =>
   readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 async function axe(language, page, screen) {
-  const { tab, close } = await open(language, page, screen);
+  const { tab, close } = await open(language, page, screen, live);
   await tab.evaluate(axeSource());
   const run = async (state) => {
     const { violations } = await tab.evaluate(() =>
@@ -265,7 +286,7 @@ async function axe(language, page, screen) {
 }
 
 async function keys(language, page, screen) {
-  const { tab, close } = await open(language, page, screen);
+  const { tab, close } = await open(language, page, screen, live);
   const { stops, faults } = await tabThrough(tab, desk);
   await close();
   for (const fault of faults)
@@ -290,6 +311,57 @@ async function reflow(language, page) {
   return "";
 }
 
+// Pictures of each place, a second and a half apart, until two are the same
+async function pause(language, page, screen) {
+  const { tab, close } = await open(language, page, screen, live, true);
+  const where = `${language.id} ${page} ${screen}`;
+  const told = new Set();
+  const shot = async () =>
+    (await tab.screenshot({ type: "png", timeout: 60000 })).toString("base64");
+  await tab.click(".motion-toggle");
+  const places = await placesOn(tab, live);
+  for (const y of places) {
+    await tab.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), y);
+    // Whatever follows the scroll bar arrives, at its own pace
+    let last = await shot();
+    let moved;
+    for (let time = 0; time < 5; time++) {
+      await tab.waitForTimeout(1500);
+      const next = await shot();
+      moved = await desk.evaluate(differ, [last, next]);
+      if (moved.count <= 40) break;
+      last = next;
+    }
+    if (moved.count > 40)
+      report(
+        "pause",
+        where,
+        `${moved.count} pixels moved between ${moved.box.slice(0, 2)} and ${moved.box.slice(2)} at y ${y}`,
+      );
+    const running = await tab.evaluate(() =>
+      document
+        .getAnimations()
+        .filter(
+          (one) =>
+            one.playState === "running" &&
+            !(one.timeline instanceof (window.ViewTimeline ?? Array)) &&
+            !(one.timeline instanceof (window.ScrollTimeline ?? Array)),
+        )
+        .map(({ effect, animationName, transitionProperty }) => {
+          const { target, pseudoElement } = effect;
+          return `${animationName ?? transitionProperty} on ${target.localName}.${target.getAttribute("class") ?? ""}${pseudoElement ?? ""}`;
+        }),
+    );
+    for (const one of running)
+      if (!told.has(one)) {
+        told.add(one);
+        report("pause", where, `still running: ${one}`);
+      }
+  }
+  await close();
+  return `${places.length} places`;
+}
+
 const jobs = [];
 const chosen = languages.filter(
   ({ id }) =>
@@ -301,8 +373,9 @@ for (const check of pick(checks))
       for (const screen of check === "reflow"
         ? ["narrow"]
         : pick(Object.keys(screens))) {
-        if (check === "world" && !["home", "mile"].includes(page)) continue;
-        const task = { axe, contrast, keys, reflow }[check];
+        if ((check === "world" || live) && !["home", "mile"].includes(page))
+          continue;
+        const task = { axe, contrast, keys, reflow, pause }[check];
         jobs.push({
           label: `${check} ${language.id} ${page} ${screen}`,
           run: () =>

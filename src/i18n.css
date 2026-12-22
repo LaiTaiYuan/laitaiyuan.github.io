@@ -481,16 +481,62 @@
   hyphens: auto;
   hyphenate-limit-chars: 11 5 5;
 }
+/* The big words of a heading only where they would not fit otherwise */
+@media (min-width: 361px) {
+  :root:lang(ru) :is(h1, h2) {
+    hyphens: manual;
+  }
+}
 /* Arabic letters join: spacing would pull words apart */
 :root:lang(ar) * {
   letter-spacing: 0 !important;
 }
 
-/* 好理家在 is four characters in Chinese and fifteen letters elsewhere */
-:root:not(:lang(zh), :lang(ja)) .uv-copy h3 {
+/* --- Lines ----------------------------------------------------------------- */
+/* Headings of several rows (Rows.tsx) */
+.lp-row {
+  display: block;
+}
+/* Without spaces between the words, what stands out stays in one piece */
+:root:is(:lang(zh), :lang(ja), :lang(th))
+  h2
+  :is(.lp-underline, .lp-row > span) {
+  display: inline-block;
+}
+:root:is(:lang(zh), :lang(ja), :lang(th)) h2 .lp-row:has(> span) {
+  text-wrap: wrap;
+}
+/* and a word of two characters is not torn apart over it */
+:root:lang(zh) .lp-medical-project h3 {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* The clauses of the original have a line each; elsewhere they are longer than
+   the lines of a phone */
+@media (max-width: 760px) {
+  :root:not(:lang(zh)) :is(.lp-section-heading, .lp-toolbox-copy) p br {
+    display: none;
+  }
+}
+
+/* A heading beside something has half the page or less for its long words */
+@media (min-width: 761px) {
+  :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(ar))
+    :is(.lp-about-copy, .lp-game-copy, .lp-mark-copy)
+    h2 {
+    font-size: clamp(34px, 3.7vw, 54px);
+  }
+  :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(ar)) .lp-faq h2 {
+    font-size: clamp(34px, 3vw, 44px);
+  }
+}
+
+/* 好理家在 is four characters in Chinese and fifteen letters elsewhere; the
+   themes of ja, ko and ru have sizes of their own */
+:root:where(:not(:lang(zh))) .uv-copy h3 {
   font-size: clamp(34px, 4.1vw, 60px);
 }
-:root:not(:lang(zh), :lang(ja)) .lp-project-copy h3 {
+:root:not(:lang(zh)) .lp-project-copy h3 {
   font-size: clamp(29px, 2.7vw, 38px);
 }
 /* The award's ribbon is one line in Chinese */

@@ -158,8 +158,11 @@
   line-height: 1.25;
   letter-spacing: var(--title-space, 0.02em);
 }
-.uv :is(h2, h3) {
+.uv :is(h2, h3, .uv-headline) {
   text-wrap: balance;
+}
+.uv p {
+  text-wrap: pretty;
 }
 .uv #game-title .lp-underline {
   white-space: nowrap;

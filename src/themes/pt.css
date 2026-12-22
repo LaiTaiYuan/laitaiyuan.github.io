@@ -60,7 +60,9 @@
 .lp-hero h1,
 .uv-intro h2,
 .uv-finale h3 {
-  text-shadow: 0.045em 0.045em 0 #ffd100;
+  text-shadow:
+    0.045em 0.045em 0 #ffd100,
+    var(--halo);
 }
 .lp-underline {
   padding-bottom: 0.12em;
