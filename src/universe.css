@@ -53,11 +53,6 @@
   opacity: 0;
   visibility: hidden;
 }
-/* Something in it has the focus just then: it stays until the focus moves on */
-.w3.is-3d:not([data-flat]) > .w3-flat:has(:focus-visible) {
-  opacity: 1;
-  visibility: visible;
-}
 .w3.is-3d:not([data-flat]) > .w3-flat *,
 .w3.is-3d:not([data-flat]) > .w3-flat *::before,
 .w3.is-3d:not([data-flat]) > .w3-flat *::after {
@@ -81,6 +76,15 @@
 }
 .w3.is-3d:not([data-flat]) > .w3-touch {
   display: block;
+}
+/* Something in the flat one has the focus just then: it stays, in front, until
+   the focus moves on */
+.w3.is-3d:not([data-flat]) > .w3-flat:has(:focus-visible) {
+  opacity: 1;
+  visibility: visible;
+}
+.w3.is-3d:not([data-flat]):has(> .w3-flat :focus-visible) > .w3-touch {
+  display: none;
 }
 .w3.is-hot > .w3-touch {
   cursor: pointer;

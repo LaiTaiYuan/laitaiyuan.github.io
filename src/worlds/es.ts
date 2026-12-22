@@ -206,7 +206,7 @@ const spain: Country = {
         float one = hash(tile.yz), two = hash(tile.yz + 19.0);
         vec3 c = mix(vec3(0.985, 0.95, 0.85), vec3(0.74, 0.89, 0.97), smoothstep(-0.3, 0.12, mid.y + (one - 0.5) * 0.1));
         c = mix(c, vec3(0.6, 0.82, 0.96), smoothstep(0.1, 0.34, mid.y + (two - 0.5) * 0.12));
-        vec2 s = mid - vec2(-0.02, 0.235);
+        vec2 s = mid - hang(vec2(-0.02, 0.235), vec2(0.38, 0.2));
         float r = length(s), turn = atan(s.y, s.x);
         float arm = 0.074 + 0.03 * sin(turn * 11.0 + sin(r * 60.0 - t * 14.0) * 0.8);
         c = mix(c, vec3(1.0, 0.86, 0.45), smoothstep(arm + 0.03, arm + 0.02, r) * 0.7);

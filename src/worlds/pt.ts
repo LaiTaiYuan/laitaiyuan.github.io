@@ -151,7 +151,7 @@ const brazil: Country = {
       vec3 paint(vec2 p, vec2 g, float t, vec3 a, vec3 b) {
         vec3 c = mix(vec3(1.0, 0.95, 0.74), vec3(0.66, 0.93, 0.93), smoothstep(-0.3, 0.02, p.y));
         c = mix(c, vec3(0.42, 0.83, 0.93), smoothstep(0.0, 0.34, p.y));
-        vec2 o = p - vec2(-0.08, 0.24);
+        vec2 o = p - hang(vec2(-0.08, 0.24), vec2(0.38, 0.2));
         float r = length(o);
         float ray = 0.5 + 0.5 * sin(atan(o.y, o.x) * 18.0 + t * 2.0);
         c = mix(c, vec3(1.0, 0.97, 0.76), (0.18 * ray + 0.26) * smoothstep(0.6, 0.05, r));

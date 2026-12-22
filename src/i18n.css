@@ -195,6 +195,11 @@
   outline-offset: 2px;
 }
 
+/* The open passport says it all, and needs the room */
+:root:has(.lang[open]) :is(.lang-offer, .lang-landed) {
+  display: none;
+}
+
 /* A line at the foot of the window for visitors who read another language */
 .lang-offer {
   position: fixed;

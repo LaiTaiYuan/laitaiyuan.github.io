@@ -259,7 +259,7 @@ const arabia: Country = {
         line = max(line, smoothstep(w, w * 0.3, abs(square - turned) * 0.7) * step(0.27, min(square, turned)));
         c += vec3(0.5, 0.36, 0.14) * line * (0.1 + 0.12 * smoothstep(0.1, 0.5, length(p)));
         // A thin moon
-        vec2 m = p - vec2(-0.06, 0.225);
+        vec2 m = p - hang(vec2(-0.06, 0.225), vec2(-0.37, 0.19));
         float moon = smoothstep(0.0015, -0.0015, length(m) - 0.03) * smoothstep(-0.0015, 0.0015, length(m - vec2(0.013, 0.007)) - 0.026);
         c = mix(c, vec3(1.0, 0.93, 0.74), moon * uShine);
         c += vec3(0.5, 0.42, 0.26) * exp(-length(m) * 26.0) * 0.32;

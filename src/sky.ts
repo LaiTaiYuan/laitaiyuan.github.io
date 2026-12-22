@@ -28,7 +28,9 @@ export type SkyLook = {
   // across the longer side of the screen, g: CSS pixels that travel with the
   // page, a and b: the two lights of the section being read. A sun or a moon
   // is multiplied by `uShine`: 1 on the first screen, a third below that,
-  // where every line of text comes past it
+  // where every line of text comes past it. It is at hang(wide, tall): `tall`
+  // on a phone, across counted in widths of the screen from its middle, where
+  // the gap beside the name keeps it clear of the words
   paint: string;
   stars?: readonly string[]; // five colours, from many to few
   specks?: Specks;
@@ -94,6 +96,7 @@ export function createSky({ coarse, keep }: Shop, look?: SkyLook): Sky {
         float cloud(vec2 p, vec2 at, float r) { vec2 d = (p - at) / r; return exp(-dot(d, d)); }
         // A dot screen: one of radius r in every cell of w pixels
         float dots(vec2 g, float w, float r) { return smoothstep(r + 0.35, r - 0.45, length((fract(g / w) - 0.5) * w)); }
+        vec2 hang(vec2 wide, vec2 tall) { return uSize.x < uSize.y ? vec2(tall.x * uSize.x / uSize.y, tall.y) : wide; }
         ${look?.paint ?? NIGHT}
         void main() {
           vec2 px = gl_FragCoord.xy / uRatio;

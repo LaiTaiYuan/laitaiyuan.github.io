@@ -91,17 +91,17 @@
 }
 
 /* --- Focus over a picture ----------------------------------------------------- */
-/* Sea or sand, day or night, or the blue panel of the logo may lie around
-   these: a ring of two colours stands out from all of them */
+/* Whatever may lie around these (the lion's desk, sea or sand, day or night,
+   the blue panel of the logo), a ring of two colours stands out from it */
+.lp-art-views :focus-visible,
 .isl-hud :focus-visible,
+.w3-touch:focus-visible,
+.w3-turns :focus-visible,
 .lp-mark-box .lp-mark-replay.lp-button:focus-visible {
   z-index: 1;
   outline: 3px solid var(--day-ink);
   outline-offset: 2px;
   box-shadow: 0 0 0 7px #fff;
-}
-.isl-hud :focus-visible {
-  position: relative;
 }
 
 /* --- Turning a 3D thing without dragging it ----------------------------------- */
