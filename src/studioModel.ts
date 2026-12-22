@@ -1942,16 +1942,25 @@ export async function createStudio(
   bulbTone.value.copy(hues[0]);
   const world = v3(0, 0, 0);
 
-  // The keyboard has no place to point at: it gets the lion and the jokes of
-  // the country in turns
+  // The keyboard has no place to point at: its presses go round the desk. The
+  // lion comes first and every third time, between the jokes of the country
+  // and what lies on every desk.
+  const jokes = (show.taps ?? []).map(
+    (_, index): StudioPart => `local-${index}`,
+  );
+  const things = [
+    ...new Set(targets.map(({ part }) => part).concat("keys")),
+  ].filter((part) => part !== "lion" && !jokes.includes(part));
+  const round = things
+    .flatMap((part, index) => (jokes[index] ? [jokes[index], part] : part))
+    .concat(jokes.slice(things.length));
   let presses = 0;
+  let note = 0;
   function next(): Hit | null {
-    const jokes = show.taps?.filter(({ say }) => say).length ?? 0;
     const turn = presses++;
-    if (!jokes || turn % 2 === 0) return null;
-    let left = ((turn - 1) / 2) % jokes;
-    const index = show.taps!.findIndex(({ say }) => say && left-- === 0);
-    return { part: `local-${index}`, key: -1 };
+    if (turn % 3 === 0) return null;
+    const part = round[(turn - Math.ceil(turn / 3)) % round.length];
+    return { part, key: part === "keys" ? note++ % keyNotes.length : -1 };
   }
 
   function tap(hit: Hit | null) {

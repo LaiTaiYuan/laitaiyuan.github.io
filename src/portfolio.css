@@ -764,7 +764,7 @@ html:not(.tb-js) .lp-lion-poke {
   padding-block: 6px;
 }
 .lp-story-skip:hover {
-  color: var(--tb-sky);
+  color: var(--key-over);
 }
 .lp-story-hint {
   font: 700 12px var(--tb-mono);
@@ -968,7 +968,7 @@ html:not(.tb-js) .lp-lion-poke {
   text-underline-offset: 5px;
 }
 .lp-text-link:hover {
-  color: var(--tb-blue);
+  color: var(--tb-blue-hover);
 }
 .lp-text-link .lp-arrow {
   width: 16px;
@@ -2093,7 +2093,7 @@ html:not(.tb-js) .lp-lion-poke {
   margin-inline-end: auto;
 }
 .lp-music .lp-text-link:hover {
-  color: var(--tb-sky);
+  color: var(--key-over);
 }
 .lp-player-area {
   margin-top: 30px;

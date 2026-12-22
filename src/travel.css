@@ -198,7 +198,7 @@
   text-underline-offset: 6px;
 }
 .lp-where a:hover {
-  color: var(--lead);
+  color: var(--key-over);
 }
 .lp-where a svg {
   transition: translate 0.3s ease;
@@ -238,7 +238,6 @@
 /* --- The wall of postcards ----------------------------------------------------- */
 .lp-world .lp-section-heading > p {
   flex: 0 1 34em;
-  color: rgb(var(--fg) / 0.86);
 }
 .lp-postcards {
   display: grid;

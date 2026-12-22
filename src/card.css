@@ -23,7 +23,7 @@ html:has(.cd-page) {
   font-weight: 700;
 }
 .cd-back:hover {
-  color: var(--tb-blue);
+  color: var(--tb-blue-hover);
 }
 .cd-hero {
   padding-block: 80px 104px;
@@ -325,7 +325,7 @@ html:has(.cd-page) {
   gap: 6px;
 }
 .cd-company dd a:hover {
-  color: var(--tb-blue);
+  color: var(--tb-blue-hover);
 }
 .cd-company dd .cd-icon {
   width: 16px;
@@ -369,7 +369,7 @@ html:has(.cd-page) {
 }
 .cd-links a:hover {
   border-color: var(--tb-hairline-strong);
-  color: var(--tb-blue);
+  color: var(--tb-blue-hover);
   transform: translateY(-2px);
 }
 /* First screen: a CSS entrance that starts with the first paint, like the

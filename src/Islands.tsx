@@ -16,6 +16,7 @@ import type { IslandId } from "./data/islands";
 import type { IslandEvents, IslandWorld } from "./islandWorld";
 import { useDaypart } from "./motion";
 import type { Daypart } from "./motion";
+import { Chevron } from "./Universe";
 
 const base = import.meta.env.BASE_URL;
 const dayparts: readonly { id: Daypart; short: string; label: string }[] = [
@@ -33,6 +34,7 @@ const skies: Record<Daypart, string> = {
   evening: "M3 19h18M7 19a5 5 0 0 1 10 0M12 3.5V10M9.2 7.3 12 10l2.8-2.7",
   night: "M20 14.6A8.4 8.4 0 1 1 9.4 4a6.7 6.7 0 0 0 10.6 10.6Z",
 };
+const carryLine = t("要放哪裡？點一下那個地方，或用方向鍵帶著走。");
 const konami = [
   "ArrowUp",
   "ArrowUp",
@@ -46,7 +48,10 @@ const konami = [
   "a",
 ];
 
-type Handlers = Pick<IslandEvents, "pick" | "look" | "play" | "turned">;
+type Handlers = Pick<
+  IslandEvents,
+  "pick" | "look" | "play" | "turned" | "hand"
+>;
 
 // Loads the three.js world (src/islandWorld.ts) once the section is near, and
 // runs it only while the section is on screen. Until then, and wherever WebGL
@@ -95,6 +100,7 @@ function useIslandWorld(handlers: Handlers) {
               look: (index) => handlersRef.current.look(index),
               play: (id, act, eggs) => handlersRef.current.play(id, act, eggs),
               turned: (on) => handlersRef.current.turned(on),
+              hand: (pet) => handlersRef.current.hand(pet),
               reveal: () => setRevealed(true),
               lost: drop,
             },
@@ -241,9 +247,10 @@ function useIslandPlay() {
   const told = useRef(new Map<string, number>());
   const count = useRef(0);
   const hints = useRef(0);
-  // Set while a button speaks for the islands, so screen readers hear the
-  // answer too (the bubble itself is decoration).
-  const aloud = useRef(false);
+  // Until when a button speaks for the islands, so that screen readers hear
+  // the answer too (the bubble itself is decoration), and what comes of it a
+  // moment later: an animal lands.
+  const aloud = useRef(0);
 
   useEffect(() => {
     const saved = storage.get();
@@ -274,7 +281,7 @@ function useIslandPlay() {
   const speak = useCallback((name: string, line: string) => {
     count.current += 1;
     setSay({ key: count.current, name, line });
-    if (aloud.current)
+    if (performance.now() < aloud.current)
       setHeard(t("{0}：{1}{2}", name, line, count.current % 2 ? " " : ""));
   }, []);
   const play = useCallback(
@@ -325,9 +332,8 @@ function useIslandPlay() {
     hints.current += 1;
   }, [speak]);
   const out = useCallback((act: () => void) => {
-    aloud.current = true;
+    aloud.current = performance.now() + 2500;
     act();
-    aloud.current = false;
   }, []);
   return { say, toast, found, heard, play, hint, out };
 }
@@ -337,8 +343,10 @@ export function IslandsSection() {
   const [spot, setSpot] = useState<number | null>(null);
   // The landmark the camera has flown up to, within the focused island.
   const [look, setLook] = useState<number | null>(null);
-  // The visitor has dragged the view away from its framing.
+  // The visitor has turned the view away from its framing.
   const [turned, setTurned] = useState(false);
+  // The animal last touched: the hand button picks it up and puts it down.
+  const [pet, setPet] = useState<Parameters<IslandEvents["hand"]>[0]>(null);
   const [chosenTime, setChosenTime] = useState<Daypart | null>(null);
   const taipei = useDaypart();
   const time = chosenTime ?? taipei;
@@ -365,6 +373,7 @@ export function IslandsSection() {
       play(id, act, eggs);
     },
     turned: setTurned,
+    hand: setPet,
   });
   const { worldRef, live, stageRef } = world;
 
@@ -415,6 +424,17 @@ export function IslandsSection() {
     if (current && looking)
       track(`island/look/${current.id}${look}`, `看：${source(looking.name)}`);
   }, [current, look, looking]);
+  const carry = (event: KeyboardEvent) => {
+    const step = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    }[event.key];
+    if (!step || !pet?.held) return;
+    event.preventDefault();
+    worldRef.current?.carry(step[0] * 0.04, step[1] * 0.04);
+  };
   const toggleLook = (index: number) =>
     setLook((value) => (value === index ? null : index));
   const onKeyDown = (event: KeyboardEvent) => {
@@ -551,7 +571,7 @@ export function IslandsSection() {
                       : t("回到群島")}
                   </button>
                 )}
-                {looking && (
+                {live && (
                   <button
                     type="button"
                     className="isl-back isl-poke"
@@ -560,6 +580,45 @@ export function IslandsSection() {
                     <span aria-hidden="true">👆</span>
                     {t(" 戳一下")}
                   </button>
+                )}
+                {/* What dragging does, for those who do not drag */}
+                {pet && (
+                  <button
+                    type="button"
+                    className="isl-back"
+                    aria-describedby="isl-carry"
+                    aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+                    onClick={() => fun.out(() => worldRef.current?.hold())}
+                    onKeyDown={carry}
+                  >
+                    <span aria-hidden="true">🤲</span>{" "}
+                    {pet.held
+                      ? t("放下")
+                      : t("抱起{0}", playLines[pet.id].name)}
+                  </button>
+                )}
+                <span id="isl-carry" hidden>
+                  {carryLine}
+                </span>
+                {live && (
+                  <span className="isl-turns">
+                    <button
+                      type="button"
+                      className="isl-back"
+                      aria-label={t("向左轉")}
+                      onClick={() => worldRef.current?.turn(-1)}
+                    >
+                      <Chevron />
+                    </button>
+                    <button
+                      type="button"
+                      className="isl-back"
+                      aria-label={t("向右轉")}
+                      onClick={() => worldRef.current?.turn(1)}
+                    >
+                      <Chevron />
+                    </button>
+                  </span>
                 )}
                 {turned && (
                   <button
@@ -655,9 +714,11 @@ export function IslandsSection() {
                 key={
                   fun.say
                     ? `say-${fun.say.key}`
-                    : (looking?.name ??
-                      current?.id ??
-                      (world.revealed ? "up" : "low"))
+                    : pet?.held
+                      ? "held"
+                      : (looking?.name ??
+                        current?.id ??
+                        (world.revealed ? "up" : "low"))
                 }
               >
                 {fun.say ? (
@@ -665,6 +726,8 @@ export function IslandsSection() {
                     <strong>{fun.say.name}</strong>
                     {fun.say.line}
                   </>
+                ) : pet?.held ? (
+                  carryLine
                 ) : looking ? (
                   <>
                     <strong>{looking.name}</strong>

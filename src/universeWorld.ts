@@ -777,6 +777,7 @@ export async function createWorld(
     }
     sky.tick({
       time,
+      shine: 1 - ease(q),
       travel: inside * 1.05 + time * 26,
       stretch: Math.min(
         1500,

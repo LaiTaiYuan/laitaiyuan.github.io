@@ -430,7 +430,7 @@ article {
   height: 17px;
 }
 .toolbox-hero-note:hover {
-  color: var(--tb-sky);
+  text-decoration-thickness: 3px;
 }
 .toolbox-hero-visual {
   position: relative;

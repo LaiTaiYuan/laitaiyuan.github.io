@@ -9,8 +9,13 @@
 //   axe       axe-core's rules for WCAG 2.2 A and AA, with the language menu
 //             closed and open, and its advice on headings and landmarks
 //   contrast  text against what is behind it on the screen (contrast.mjs)
+//   states    the same again with the mouse over everything, and the text of
+//             the controls with everything switched on and unfolded
 //   world     the same over the 3D world of the homepage and the last mile,
 //             drawn in software here: slow
+//   sky       every line of the homepage at every height of the screen, over a
+//             photo of its 3D sky: what hangs there (a moon, clouds, lanterns)
+//             comes past behind each of them as the page scrolls
 //   keys      Tab from the first to the last control: each shows its focus,
 //             none is hidden under something fixed, the order follows the page
 //   reflow    320 px wide, which is 400% on a 1280 px screen, and with the
@@ -18,8 +23,9 @@
 //   pause     with the button in the corner pressed nothing moves by itself
 //             any more, from the top of the page to its end
 //
-// With the word 3d, axe, keys and pause go through the 3D version of the homepage and
-// the last mile instead of the flat one; it has controls of its own.
+// With the word 3d, axe, keys and pause go through the 3D version of the
+// homepage and the last mile instead of the flat one; it has controls of its
+// own.
 //
 // Needs Playwright and axe-core, which the site itself does not (NODE_PATH).
 // DIST=<folder> checks a copy, so that the next build can go on meanwhile.
@@ -36,7 +42,16 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const pages = { home: "", tools: "tools/", card: "card/", mile: "last-mile/" };
-const checks = ["axe", "contrast", "world", "keys", "reflow", "pause"];
+const checks = [
+  "axe",
+  "contrast",
+  "states",
+  "sky",
+  "world",
+  "keys",
+  "reflow",
+  "pause",
+];
 const screens = {
   desktop: { width: 1366, height: 768 },
   phone: { width: 390, height: 844 },
@@ -152,17 +167,19 @@ let done = 0;
 const report = (check, where, what) => problems.push({ check, where, what });
 
 const desk = await browser.newPage(); // where pictures are compared
-// From top to bottom; in 3D from one section to the next, for the time it takes.
-// The last mile is one tall section: a stop for each of its scenes.
-const placesOn = (tab, world) =>
-  tab.evaluate((world) => {
+// From top to bottom, before the sky in small steps; in 3D from one section to
+// the next, for the time it takes. The last mile is one tall section: a stop
+// for each of its scenes.
+const placesOn = (tab, way) =>
+  tab.evaluate((way) => {
     const high = innerHeight;
     const end = document.documentElement.scrollHeight - high;
     const list = [0];
     const add = (y) => y - list.at(-1) > high * 0.4 && list.push(y);
-    if (!world)
-      for (let y = high * 0.88; y < end; y += high * 0.88) list.push(y);
-    else {
+    if (way !== "world") {
+      const step = way === "sky" ? 140 : high * 0.88;
+      for (let y = step; y < end; y += step) list.push(y);
+    } else {
       const film = document.querySelector(".mile-film");
       if (film) {
         const { top, height } = film.getBoundingClientRect();
@@ -179,15 +196,96 @@ const placesOn = (tab, world) =>
     }
     if (end - list.at(-1) > 40) list.push(end);
     return list.map((y) => Math.round(Math.min(y, end)));
-  }, world);
+  }, way);
 
-async function contrast(language, page, screen, world) {
+const controls = "a, button, summary, label";
+async function pose(tab, state) {
+  // The buttons on the islands' stage are there with the 3D only
+  await tab.evaluate(() => {
+    for (const part of document.querySelectorAll(".isl-board, .isl-stage"))
+      part.dataset.live = "";
+  });
+  if (state === "hover") {
+    const devtools = await tab.context().newCDPSession(tab);
+    await devtools.send("DOM.enable");
+    await devtools.send("CSS.enable");
+    const { root } = await devtools.send("DOM.getDocument", { depth: 0 });
+    const { nodeIds } = await devtools.send("DOM.querySelectorAll", {
+      nodeId: root.nodeId,
+      selector: "body :not(svg *)",
+    });
+    await Promise.all(
+      nodeIds.map((nodeId) =>
+        devtools.send("CSS.forcePseudoState", {
+          nodeId,
+          forcedPseudoClasses: ["hover"],
+        }),
+      ),
+    );
+    return;
+  }
+  await tab.evaluate(async () => {
+    const press = async (name) => {
+      document.querySelector(name)?.click();
+      await new Promise((done) => setTimeout(done, 150));
+    };
+    await press('.isl-entry[data-island="i"] h3 button');
+    await press('.isl-entry[data-island="i"] .isl-zoom');
+    for (const fold of document.querySelectorAll("details:not(.lang)"))
+      fold.open = true;
+    for (const toggle of document.querySelectorAll("[aria-pressed]"))
+      toggle.setAttribute("aria-pressed", "true");
+    for (const link of document.querySelectorAll('header nav a[href^="#"]'))
+      link.setAttribute("aria-current", "true");
+  });
+}
+
+// The sky of a country by itself, without what stands in it
+async function photo(language, screen) {
+  const { tab, close } = await open(language, "home", screen, true);
+  await tab.addStyleTag({
+    content: `.uv-content, .uv-content *, .lp-header, .motion-toggle
+      { visibility: hidden !important }`,
+  });
+  await tab.evaluate(() => {
+    const { top } = document
+      .querySelector(".lp-islands")
+      .getBoundingClientRect();
+    scrollTo({ top: top + scrollY - 60, behavior: "instant" });
+  });
+  await tab.waitForTimeout(1600);
+  const shot = await tab.screenshot({ type: "png", timeout: 60000 });
+  await close();
+  return shot.toString("base64");
+}
+
+// `way`: how the page is looked at. "contrast" flat, "world" in 3D, "sky"
+// before the photo of a sky, "hover" or "on" in a state of its controls.
+async function contrast(language, page, screen, way) {
+  const state = way === "hover" || way === "on";
+  const sky = way === "sky" && (await photo(language, screen));
+  const world = way === "world";
   const { tab, close } = await open(language, page, screen, world);
+  if (state) await pose(tab, way);
+  if (sky) {
+    // As it is in 3D, with the photo in the place of the canvas
+    await tab.evaluate(() =>
+      document.querySelector(".uv").classList.add("is-live"),
+    );
+    await tab.addStyleTag({
+      content: `html, body, .is-home, .uv { background: none !important }
+        body::before { content: ""; position: fixed; inset: 0; z-index: -1;
+          background: url(data:image/png;base64,${sky}) 0 0 / 100% 100% }`,
+    });
+  }
   const worst = new Map();
   let texts = 0;
   let seen = 0;
   const read = async (y, over) => {
-    const list = await tab.evaluate(readTexts, over);
+    const list = await tab.evaluate(readTexts, {
+      over,
+      within: way === "on" ? controls : null,
+    });
     if (!list.length) return;
     const shot = () =>
       tab.screenshot({ type: "png", timeout: 60000, animations: "disabled" });
@@ -223,7 +321,7 @@ async function contrast(language, page, screen, world) {
       else known.count++;
     }
   };
-  const places = await placesOn(tab, world);
+  const places = await placesOn(tab, way);
   for (const [step, y] of places
     .slice(0, Number(process.env.STEPS) || undefined)
     .entries()) {
@@ -238,16 +336,16 @@ async function contrast(language, page, screen, world) {
         window.__still = true;
       });
     }
-    await tab.waitForTimeout(180);
+    await tab.waitForTimeout(sky ? 30 : 180);
     await read(y, false);
     // The header at the top, and as it is further down the page
-    if (step < 2) await read(y, true);
+    if (step < 2 && !sky) await read(y, true);
   }
   await close();
   for (const [name, item] of worst)
     report(
-      world ? "world" : "contrast",
-      `${language.id} ${page} ${screen}`,
+      state ? "states" : way,
+      `${language.id} ${page} ${screen}${state ? ` (${way})` : ""}`,
       `${item.ratio.toFixed(2)} (middle ${item.middle.toFixed(1)}, needs ${item.large ? 3 : 4.5}) ×${item.count}  ${name}  “${item.text}”  y ${item.y}  ${item.color}`,
     );
   return `${seen}/${texts} texts`;
@@ -305,6 +403,15 @@ async function axe(language, page, screen) {
   return "";
 }
 
+async function states(language, page, screen) {
+  // Nothing hovers over a phone
+  const all = screen === "phone" ? ["on"] : ["hover", "on"];
+  const notes = [];
+  for (const state of all)
+    notes.push(await contrast(language, page, screen, state));
+  return notes.join(", ");
+}
+
 async function keys(language, page, screen) {
   const { tab, close } = await open(language, page, screen, live);
   const { stops, faults } = await tabThrough(tab, desk);
@@ -339,7 +446,7 @@ async function pause(language, page, screen) {
   const shot = async () =>
     (await tab.screenshot({ type: "png", timeout: 60000 })).toString("base64");
   await tab.click(".motion-toggle");
-  const places = await placesOn(tab, live);
+  const places = await placesOn(tab, live ? "world" : "contrast");
   for (const y of places) {
     await tab.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), y);
     // Whatever follows the scroll bar arrives, at its own pace
@@ -395,13 +502,14 @@ for (const check of pick(checks))
         : pick(Object.keys(screens))) {
         if ((check === "world" || live) && !["home", "mile"].includes(page))
           continue;
-        const task = { axe, contrast, keys, reflow, pause }[check];
+        if (check === "sky" && page !== "home") continue;
+        const task = { axe, states, keys, reflow, pause }[check];
         jobs.push({
           label: `${check} ${language.id} ${page} ${screen}`,
           run: () =>
-            check === "world"
-              ? contrast(language, page, screen, true)
-              : task(language, page, screen),
+            task
+              ? task(language, page, screen)
+              : contrast(language, page, screen, check),
         });
       }
 const began = Date.now();

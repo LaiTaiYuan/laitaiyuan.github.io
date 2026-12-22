@@ -444,6 +444,9 @@
   background: var(--tb-yellow);
   color: var(--tb-ink);
 }
+.mile-listen a:hover small {
+  opacity: 1;
+}
 .mile-listen-play {
   display: grid;
   place-items: center;

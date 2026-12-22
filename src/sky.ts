@@ -26,7 +26,9 @@ const FIELD = 5200;
 export type SkyLook = {
   // GLSL: vec3 paint(vec2 p, vec2 g, float t, vec3 a, vec3 b). p: −0.5…0.5
   // across the longer side of the screen, g: CSS pixels that travel with the
-  // page, a and b: the two lights of the section being read
+  // page, a and b: the two lights of the section being read. A sun or a moon
+  // is multiplied by `uShine`: 1 on the first screen, a third below that,
+  // where every line of text comes past it
   paint: string;
   stars?: readonly string[]; // five colours, from many to few
   specks?: Specks;
@@ -50,6 +52,7 @@ export type Sky = {
   tints: [Color, Color];
   tick(state: {
     time: number;
+    shine: number; // 1 on the first screen, 0 from there on
     travel: number; // how far the page has flown, px
     stretch: number; // length of the streaks, px
     ratio: number; // device pixels per CSS pixel
@@ -82,10 +85,11 @@ export function createSky({ coarse, keep }: Shop, look?: SkyLook): Sky {
         uRatio: { value: 1 },
         uOffset: { value: 0 },
         uTime: { value: 0 },
+        uShine: { value: 1 },
       },
       vertexShader: `void main() { gl_Position = vec4(position.xy, 1.0, 1.0); }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 uA, uB; uniform vec2 uSize; uniform float uRatio, uOffset, uTime;
+        uniform vec3 uA, uB; uniform vec2 uSize; uniform float uRatio, uOffset, uTime, uShine;
         ${look ? NOISE : ""}
         float cloud(vec2 p, vec2 at, float r) { vec2 d = (p - at) / r; return exp(-dot(d, d)); }
         // A dot screen: one of radius r in every cell of w pixels
@@ -303,7 +307,17 @@ export function createSky({ coarse, keep }: Shop, look?: SkyLook): Sky {
       backdrop.uniforms.uA.value as Color,
       backdrop.uniforms.uB.value as Color,
     ],
-    tick({ time, travel, stretch, ratio, width, height, offset, depth }) {
+    tick({
+      time,
+      shine,
+      travel,
+      stretch,
+      ratio,
+      width,
+      height,
+      offset,
+      depth,
+    }) {
       uniforms.uTravel.value = travel;
       uniforms.uStretch.value = stretch;
       uniforms.uSize.value = ratio;
@@ -313,7 +327,8 @@ export function createSky({ coarse, keep }: Shop, look?: SkyLook): Sky {
       air.uScroll.value = -offset / 0.6;
       air.uDepth.value = depth;
       air.uView.value.set(width, height);
-      const { uSize, uRatio, uOffset, uTime } = backdrop.uniforms;
+      const { uSize, uRatio, uOffset, uTime, uShine } = backdrop.uniforms;
+      uShine.value = 0.33 + 0.67 * shine;
       uSize.value.set(width, height);
       uRatio.value = ratio;
       // The dots of the plain sky repeat every 30; a country's own may not

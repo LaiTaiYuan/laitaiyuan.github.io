@@ -5,8 +5,9 @@
 // background (a halo around the letters is part of that).
 
 // In the page: every run of text in the window, with the colour it is set in.
-// What is fixed over the page (header, buttons) is read by itself, `over`.
-export function readTexts(over) {
+// What is fixed over the page (header, buttons) is read by itself, `over`;
+// `within` narrows it down to the text in some elements.
+export function readTexts({ over, within }) {
   const texts = [];
   const { innerWidth: width, innerHeight: height } = window;
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -27,6 +28,7 @@ export function readTexts(over) {
     // Stars and arrows between the words say nothing
     if (!/[\p{L}\p{N}]/u.test(text)) continue;
     if (element.closest("script, style, noscript, title, option")) continue;
+    if (within && !element.closest(within)) continue;
     if (!element.checkVisibility({ visibilityProperty: true })) continue;
     if (element.closest(".toolbox-sr-only, :disabled")) continue;
     const style = getComputedStyle(element);
@@ -83,10 +85,12 @@ export async function compare([before, after, texts, scale]) {
     const bitmap = await createImageBitmap(
       await (await fetch(`data:image/png;base64,${data}`)).blob(),
     );
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const { width, height } = bitmap;
+    const canvas = new OffscreenCanvas(width, height);
     const context = canvas.getContext("2d", { willReadFrequently: true });
     context.drawImage(bitmap, 0, 0);
-    return context.getImageData(0, 0, bitmap.width, bitmap.height);
+    bitmap.close();
+    return context.getImageData(0, 0, width, height);
   };
   const [shown, bare] = await Promise.all([load(before), load(after)]);
   const line = new Float64Array(256).map((_, i) => {
@@ -111,6 +115,9 @@ export async function compare([before, after, texts, scale]) {
     const [r, g, b, a] = parse(item.color);
     const alpha = a * item.alpha;
     const ratios = [];
+    // The same word by word: a moon behind one of them is lost in the whole
+    const words = [];
+    const long = Math.max(24, item.size * 3 * scale);
     let letters = 0;
     for (const rect of item.rects) {
       const x0 = Math.max(2, Math.round(rect.left * scale));
@@ -118,6 +125,8 @@ export async function compare([before, after, texts, scale]) {
       const y0 = Math.max(2, Math.round(rect.top * scale));
       const y1 = Math.min(height - 2, Math.round(rect.bottom * scale));
       const wide = x1 - x0;
+      const parts = Math.max(1, Math.round(wide / long));
+      const pieces = Array.from({ length: parts }, () => []);
       const mask = new Uint8Array(Math.max(0, wide * (y1 - y0)));
       for (let y = y0; y < y1; y++)
         for (let x = x0; x < x1; x++) {
@@ -157,10 +166,12 @@ export async function compare([before, after, texts, scale]) {
                 b * alpha + B * (1 - alpha),
               );
           if (item.painted && !mask[k]) continue;
-          ratios.push(
-            (Math.max(front, back) + 0.05) / (Math.min(front, back) + 0.05),
-          );
+          const ratio =
+            (Math.max(front, back) + 0.05) / (Math.min(front, back) + 0.05);
+          ratios.push(ratio);
+          pieces[Math.floor((x / wide) * parts)].push(ratio);
         }
+      words.push(...pieces.filter((word) => word.length > 40));
     }
     const area = item.rects.reduce(
       (sum, q) => sum + (q.right - q.left) * (q.bottom - q.top) * scale ** 2,
@@ -171,12 +182,20 @@ export async function compare([before, after, texts, scale]) {
       found.push({ ...item, rects: item.rects[0], ratio: null });
       continue;
     }
-    ratios.sort((one, other) => one - other);
+    // The worst twentieth is what counts (of a letter or two that is a pixel of
+    // chance), and the worst quarter of each word; painted letters fade at
+    // their edge
+    const least = (list, share) =>
+      list.sort((one, other) => one - other)[
+        Math.floor(list.length * (item.painted ? 0.5 : share))
+      ];
     found.push({
       ...item,
       rects: item.rects[0],
-      // The worst twentieth is what counts; painted letters fade at their edge
-      ratio: ratios[Math.floor(ratios.length * (item.painted ? 0.5 : 0.05))],
+      ratio: Math.min(
+        least(ratios, ratios.length < 240 ? 0.15 : 0.05),
+        ...words.map((word) => least(word, 0.25)),
+      ),
       middle: ratios[Math.floor(ratios.length / 2)],
     });
   }

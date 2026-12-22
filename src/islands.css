@@ -367,6 +367,24 @@
 .isl-poke:hover {
   background: var(--tb-coral);
 }
+.isl-turns {
+  display: flex;
+  gap: 8px;
+  direction: ltr;
+}
+.isl-turns .isl-back {
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+.isl-turns svg {
+  width: 14px;
+  height: 14px;
+}
+.isl-turns :first-child svg {
+  rotate: 180deg;
+}
 .isl-time {
   display: flex;
   gap: 2px;
@@ -690,9 +708,11 @@
 .isl-board:not([data-live]) .isl-zoom {
   display: none;
 }
+/* Lit up, it is a bright thing: dark ink, whatever the slab under it */
 .isl-spots h4 button:hover .isl-zoom,
 .isl-spots li.is-looking .isl-zoom {
-  background: var(--tb-yellow);
+  background: var(--day-yellow);
+  color: var(--day-ink);
 }
 .isl-spots li.is-looking {
   background: var(--tb-yellow-light);

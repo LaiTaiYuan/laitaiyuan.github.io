@@ -131,7 +131,7 @@ export function Universe({ children }: { children: ReactNode }) {
 const push = (from: Element, way: number) =>
   from.dispatchEvent(new CustomEvent("w3turn", { detail: way, bubbles: true }));
 
-const Chevron = () => (
+export const Chevron = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
     <path
       d="m9 5 7 7-7 7"

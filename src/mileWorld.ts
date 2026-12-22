@@ -63,7 +63,8 @@ export type MileWorld = MileRoad & {
   press(x: number, y: number): number | null;
   turn(dx: number): void;
   release(): void;
-  // Tapped: rings, sparks and circles on the water, for a rest too
+  // Tapped: rings, sparks and circles on the water, for a rest too, and one
+  // turn for those who do not drag
   touch(stop: number): void;
 };
 
@@ -554,6 +555,8 @@ export async function createMileWorld(
     },
     touch(stop) {
       ring(stop, true);
+      const stand = stands[stop - 1];
+      if (stand) stand.speed = 9;
     },
     destroy() {
       cancelAnimationFrame(raf);

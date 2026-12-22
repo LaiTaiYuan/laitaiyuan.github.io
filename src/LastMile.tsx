@@ -250,7 +250,7 @@ export default function LastMile() {
                       film.scene === sceneOfStop(index + 1) ? "step" : undefined
                     }
                     data-track={`mile/stop/${index + 1}`}
-                    onClick={() => film.goTo(sceneOfStop(index + 1))}
+                    onClick={() => film.visit(index + 1)}
                   >
                     <span />
                   </button>
