@@ -32,7 +32,7 @@ import type { PlayId } from "./data/islandPlay";
 
 // The models of 「LAI 群島」: landmarks for each of Leonard's stories and the
 // animals that live on the islands (he asked for animals, not people). Built
-// from rounded primitives in the site's toon style; islandWorld.ts places
+// from rounded primitives and painted like clay; islandWorld.ts places
 // them, lights them and merges whatever does not move. Each model faces +z
 // and stands on y = 0. Parts that animate are marked `live` so they stay
 // separate when the rest is merged.
@@ -102,15 +102,10 @@ export type Tones = ReturnType<typeof tones>;
 export type Kit = {
   c: Tones;
   hex: Record<keyof Tokens, string>;
-  // A toon material, shared by colour; `glow` adds a little self-light.
+  // A soft, clay-like material, shared by colour; `glow` adds a little self-light.
   paint(color: Color, glow?: number): MeshToonMaterial;
   textured(map: Texture, color?: Color): MeshToonMaterial;
-  // A solid with an ink outline `line` pixels wide (null: no outline).
-  solid(
-    geometry: BufferGeometry,
-    material: Material | Material[],
-    line?: number | null,
-  ): Mesh;
+  solid(geometry: BufferGeometry, material: Material | Material[]): Mesh;
   // Unlit colour that fades from `day` to `night` (windows, screens).
   lamp(day: Color, night: Color): MeshBasicMaterial;
   halo(color: Color, size: number, day?: number, night?: number): Sprite;
@@ -191,7 +186,7 @@ export const live = <T extends Object3D>(object: T) => {
   return object;
 };
 export const rounded = (w: number, h: number, d: number, r = 0.04) =>
-  new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2));
+  new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2, h / 2, d / 2));
 export const ball = (r: number, w = 18, h = 14) => new SphereGeometry(r, w, h);
 export const pill = (r: number, length: number) =>
   new CapsuleGeometry(r, length, 6, 14);
@@ -331,6 +326,397 @@ const bubbleShape = (w: number, h: number) => {
   return shape;
 };
 
+// --- Carpentry --------------------------------------------------------------
+
+// Small parts by the dozen (shingles, cobbles, planks) get one bevel each.
+const chip = (w: number, h: number, d: number, r = 0.012) =>
+  new RoundedBoxGeometry(w, h, d, 1, Math.min(r, w / 2, h / 2, d / 2));
+
+// Walls of stacked boards on a stone footing, with posts at the corners.
+function boardWalls(
+  kit: Kit,
+  group: Group,
+  size: { w: number; h: number; d: number; boards: number; z?: number },
+  wall: Color,
+  post: Color,
+) {
+  const { w, h, d, boards, z = 0 } = size;
+  const { c } = kit;
+  const step = h / boards;
+  for (let k = 0; k < boards; k++)
+    put(
+      group,
+      kit.solid(
+        chip(w, step * 1.02, d, 0.016),
+        kit.paint(k % 2 ? wall : mix(wall, c.earth, 0.055)),
+      ),
+      0,
+      step * (k + 0.5),
+      z,
+    );
+  for (const x of [-1, 1])
+    for (const side of [-1, 1])
+      put(
+        group,
+        kit.solid(chip(0.055, h, 0.055, 0.014), kit.paint(post)),
+        x * (w / 2),
+        h / 2,
+        z + side * (d / 2),
+      );
+  // Footing stones, each a little different.
+  const stones = (length: number, along: "x" | "z", at: number) => {
+    const count = Math.round(length / 0.115);
+    for (let k = 0; k < count; k++) {
+      const wide = (length / count) * 0.96;
+      const tall = 0.075 + ((k * 7) % 3) * 0.008;
+      const stone = chip(wide, tall, 0.07, 0.024);
+      if (along === "z") stone.rotateY(Math.PI / 2);
+      const u = -length / 2 + (length / count) * (k + 0.5);
+      put(
+        group,
+        kit.solid(
+          stone,
+          kit.paint(
+            mix(c.rock, k % 3 ? c.paper : c.muted, 0.16 * (k % 3) + 0.1),
+          ),
+        ),
+        along === "x" ? u : at,
+        tall / 2,
+        along === "x" ? z + at : z + u,
+      );
+    }
+  };
+  for (const side of [-1, 1]) {
+    stones(w + 0.06, "x", side * (d / 2 + 0.012));
+    stones(d, "z", side * (w / 2 + 0.012));
+  }
+}
+
+// Overlapping shingles on one slope of a roof. The slope runs from its eave
+// at +x down to its ridge at x = 0; rows start at the eave.
+function shingles(
+  kit: Kit,
+  slope: Group,
+  size: { length: number; depth: number; rows: number; cols: number },
+  color: Color,
+) {
+  const { length, depth, rows, cols } = size;
+  const { c } = kit;
+  const tints = [
+    color,
+    mix(color, c.ink, 0.07),
+    mix(color, c.yellowLight, 0.14),
+    mix(color, c.ink, 0.13),
+  ];
+  const wide = depth / cols;
+  for (let row = 0; row < rows; row++) {
+    const shift = row % 2 ? wide / 2 : 0;
+    for (let col = 0; col < cols + (row % 2 ? -1 : 0); col++) {
+      const tile = chip((length / rows) * 1.45, 0.024, wide * 0.95, 0.011);
+      tile.rotateZ(-0.1);
+      put(
+        slope,
+        kit.solid(
+          tile,
+          kit.paint(tints[(row * 5 + col * 3 + ((row * col) % 3)) % 4]),
+        ),
+        length - (row + 0.55) * (length / rows),
+        0.03,
+        -depth / 2 + wide * (col + 0.5) + shift,
+      );
+    }
+  }
+}
+
+// A pair of shingled slopes meeting at a ridge that runs along z.
+function gableRoof(
+  kit: Kit,
+  group: Group,
+  size: {
+    y: number;
+    length: number;
+    depth: number;
+    pitch: number;
+    rows: number;
+    cols: number;
+    z?: number;
+  },
+  color: Color,
+) {
+  const { y, length, depth, pitch, z = 0 } = size;
+  for (const side of [0, 1]) {
+    const turned = put(group, new Group(), 0, y, z);
+    turned.rotation.y = side * Math.PI;
+    const slope = put(turned, new Group(), 0, 0, 0);
+    slope.rotation.z = -pitch;
+    put(
+      slope,
+      kit.solid(
+        chip(length, 0.04, depth * 0.985),
+        kit.paint(mix(color, kit.c.ink, 0.3)),
+      ),
+      length / 2,
+      0,
+      0,
+    );
+    shingles(kit, slope, size, color);
+    // White barge boards along the gable ends.
+    for (const end of [-1, 1])
+      put(
+        slope,
+        kit.solid(chip(length * 1.01, 0.07, 0.03), kit.paint(kit.c.paper)),
+        length / 2,
+        -0.004,
+        end * (depth / 2 + 0.006),
+      );
+  }
+  const cap = disc(0.034, depth + 0.05, 10);
+  cap.rotateX(Math.PI / 2);
+  put(
+    group,
+    kit.solid(cap, kit.paint(mix(color, kit.c.ink, 0.2))),
+    0,
+    y + 0.03,
+    z,
+  );
+}
+
+// A lit window with a frame, glazing bars, a sill and, if asked, a box of
+// flowers under it.
+function casement(
+  kit: Kit,
+  w: number,
+  h: number,
+  frame: Color,
+  flowers = false,
+) {
+  const { c } = kit;
+  const group = new Group();
+  put(
+    group,
+    kit.solid(chip(w + 0.05, h + 0.05, 0.03), kit.paint(frame)),
+    0,
+    0,
+    0,
+  );
+  put(
+    group,
+    new Mesh(chip(w, h, 0.03), kit.lamp(c.glass, c.yellow)),
+    0,
+    0,
+    0.006,
+  );
+  const bar = kit.paint(frame);
+  put(group, kit.solid(chip(0.014, h, 0.03, 0.005), bar), 0, 0, 0.012);
+  put(group, kit.solid(chip(w, 0.014, 0.03, 0.005), bar), 0, h * 0.08, 0.012);
+  put(
+    group,
+    kit.solid(chip(w + 0.09, 0.022, 0.06, 0.008), bar),
+    0,
+    -h / 2 - 0.03,
+    0.018,
+  );
+  if (flowers) {
+    put(
+      group,
+      kit.solid(chip(w + 0.05, 0.05, 0.06), kit.paint(c.woodDark)),
+      0,
+      -h / 2 - 0.06,
+      0.04,
+    );
+    const petals = [c.coral, c.yellow, c.white, c.catNose];
+    for (let k = 0; k < 5; k++) {
+      const x = -w / 2 + (w / 4) * k;
+      put(
+        group,
+        kit.solid(ball(0.03, 8, 6), kit.paint(k % 2 ? c.leaf : c.leafLight)),
+        x,
+        -h / 2 - 0.028,
+        0.045,
+      );
+      put(
+        group,
+        kit.solid(ball(0.017, 7, 5), kit.paint(petals[k % 4])),
+        x,
+        -h / 2 - 0.004,
+        0.062,
+      );
+    }
+  }
+  return group;
+}
+
+// An arched door of planks with a frame, a round pane and a brass knob.
+function archDoor(kit: Kit, w: number, h: number, color: Color, frame: Color) {
+  const { c } = kit;
+  const group = new Group();
+  const arch = (width: number, height: number) => {
+    const r = width / 2;
+    const shape = new Shape();
+    shape.moveTo(-r, 0);
+    shape.lineTo(r, 0);
+    shape.lineTo(r, height - r);
+    shape.absarc(0, height - r, r, 0, Math.PI, false);
+    shape.lineTo(-r, 0);
+    return shape;
+  };
+  put(
+    group,
+    kit.solid(plate(arch(w + 0.05, h + 0.025), 0.026, 0.006), kit.paint(frame)),
+    0,
+    0,
+    0,
+  );
+  put(
+    group,
+    kit.solid(plate(arch(w, h), 0.026, 0.006), kit.paint(color)),
+    0,
+    0,
+    0.012,
+  );
+  const seam = kit.paint(mix(color, c.ink, 0.28));
+  for (const x of [-w / 4, w / 4])
+    put(
+      group,
+      kit.solid(chip(0.007, h * 0.62, 0.01, 0.003), seam),
+      x,
+      h * 0.34,
+      0.03,
+    );
+  const pane = disc(w * 0.19, 0.012, 16);
+  pane.rotateX(Math.PI / 2);
+  put(group, new Mesh(pane, kit.lamp(c.glass, c.yellow)), 0, h * 0.7, 0.032);
+  put(
+    group,
+    kit.solid(new TorusGeometry(w * 0.19, 0.009, 6, 18), kit.paint(frame)),
+    0,
+    h * 0.7,
+    0.034,
+  );
+  put(
+    group,
+    kit.solid(ball(0.015, 8, 6), kit.paint(c.yellow)),
+    w * 0.34,
+    h * 0.42,
+    0.042,
+  );
+  return group;
+}
+
+// A paved yard: a round of flagstones with a kerb of cobbles.
+function pavedYard(kit: Kit, group: Group, radius: number) {
+  const { c } = kit;
+  put(
+    group,
+    kit.solid(
+      disc(radius - 0.03, 0.03, 40),
+      kit.paint(mix(c.path, c.rock, 0.42)),
+    ),
+    0,
+    0.015,
+    0,
+  );
+  const around = Math.round(radius * 34);
+  for (let k = 0; k < around; k++) {
+    const a = (k / around) * Math.PI * 2;
+    const stone = chip(
+      ((Math.PI * 2 * radius) / around) * 0.9,
+      0.055 + (k % 3) * 0.007,
+      0.085,
+      0.025,
+    );
+    stone.rotateY(-a + Math.PI / 2);
+    put(
+      group,
+      kit.solid(
+        stone,
+        kit.paint(mix(c.rock, k % 2 ? c.white : c.sand, 0.22 + (k % 3) * 0.12)),
+      ),
+      Math.cos(a) * radius,
+      0.024,
+      Math.sin(a) * radius,
+    );
+  }
+  for (const [ring, count] of [
+    [radius * 0.8, Math.round(radius * 20)],
+    [radius * 0.58, Math.round(radius * 15)],
+  ] as const)
+    for (let k = 0; k < count; k++) {
+      const a = (k / count) * Math.PI * 2 + ring * 3;
+      const flag = chip(
+        ((Math.PI * 2 * ring) / count) * 0.88,
+        0.02,
+        radius * 0.19,
+        0.01,
+      );
+      flag.rotateY(-a + Math.PI / 2);
+      put(
+        group,
+        kit.solid(
+          flag,
+          kit.paint(mix(c.path, k % 2 ? c.rock : c.sand, 0.2 + (k % 3) * 0.16)),
+        ),
+        Math.cos(a) * ring,
+        0.028,
+        Math.sin(a) * ring,
+      );
+    }
+}
+
+// A clay pot with a round, flowering plant in it.
+function potted(kit: Kit, size: number, bloom: Color) {
+  const { c } = kit;
+  const group = new Group();
+  put(
+    group,
+    kit.solid(
+      lathe(
+        [
+          [0, 0],
+          [0.05, 0],
+          [0.066, 0.075],
+          [0.075, 0.078],
+          [0.075, 0.1],
+          [0.06, 0.1],
+          [0, 0.09],
+        ],
+        16,
+      ),
+      kit.paint(c.woodDark),
+    ),
+    0,
+    0,
+    0,
+  );
+  for (const [x, y, z, r] of [
+    [0, 0.17, 0, 0.075],
+    [-0.05, 0.14, 0.025, 0.05],
+    [0.05, 0.145, 0.02, 0.052],
+    [0.01, 0.22, -0.01, 0.05],
+  ] as const)
+    put(
+      group,
+      kit.solid(ball(r, 12, 9), kit.paint(x > 0 ? c.leafLight : c.leaf)),
+      x,
+      y,
+      z,
+    );
+  for (let k = 0; k < 7; k++) {
+    const a = k * 2.4;
+    const y = 0.13 + k * 0.017;
+    const reach = 0.082 - k * 0.006;
+    put(
+      group,
+      kit.solid(ball(0.019, 7, 5), kit.paint(k % 3 ? bloom : c.white)),
+      Math.cos(a) * reach,
+      y,
+      Math.abs(Math.sin(a)) * reach + 0.01,
+    );
+  }
+  group.scale.setScalar(size);
+  return group;
+}
+
 const blink = (t: number, seed: number) => ((t + seed) % 3.9 < 0.13 ? 0.12 : 1);
 // A cat's slow blink, `s` seconds after it starts: the cat's way of saying
 // it trusts you.
@@ -358,7 +744,7 @@ function lionHead(kit: Kit, options: { glasses?: boolean; phones?: boolean }) {
   const group = new Group();
   const back = put(
     group,
-    kit.solid(ball(0.29), kit.paint(c.mane), 1.3),
+    kit.solid(ball(0.29), kit.paint(c.mane)),
     0,
     0.01,
     -0.08,
@@ -369,7 +755,7 @@ function lionHead(kit: Kit, options: { glasses?: boolean; phones?: boolean }) {
     const a = (k / 12) * Math.PI * 2 + 0.13;
     const cone = put(
       group,
-      kit.solid(spike, kit.paint(k % 2 ? c.mane : c.maneDark), 1.2),
+      kit.solid(spike, kit.paint(k % 2 ? c.mane : c.maneDark)),
       Math.cos(a) * 0.29,
       Math.sin(a) * 0.29 + 0.01,
       -0.07,
@@ -378,20 +764,20 @@ function lionHead(kit: Kit, options: { glasses?: boolean; phones?: boolean }) {
     cone.rotation.x = -0.18;
   }
   const fur = kit.paint(c.fur);
-  put(group, kit.solid(ball(0.245), fur, 1.4), 0, 0, 0.03);
+  put(group, kit.solid(ball(0.245), fur), 0, 0, 0.03);
   for (const side of [-1, 1]) {
-    put(group, kit.solid(ball(0.105), fur, null), side * 0.12, -0.08, 0.12);
-    put(group, kit.solid(ball(0.07), fur, 1.2), side * 0.17, 0.18, -0.02);
+    put(group, kit.solid(ball(0.105), fur), side * 0.12, -0.08, 0.12);
+    put(group, kit.solid(ball(0.07), fur), side * 0.17, 0.18, -0.02);
     put(
       group,
-      kit.solid(ball(0.04), kit.paint(c.blush), null),
+      kit.solid(ball(0.04), kit.paint(c.blush)),
       side * 0.17,
       0.18,
       0.02,
     );
     const brow = put(
       group,
-      kit.solid(rounded(0.08, 0.022, 0.03, 0.01), kit.paint(c.maneDark), null),
+      kit.solid(rounded(0.08, 0.022, 0.03, 0.01), kit.paint(c.maneDark)),
       side * 0.09,
       0.155,
       0.245,
@@ -400,7 +786,7 @@ function lionHead(kit: Kit, options: { glasses?: boolean; phones?: boolean }) {
   }
   const muzzle = put(
     group,
-    kit.solid(ball(0.11), kit.paint(c.cream), 1.1),
+    kit.solid(ball(0.11), kit.paint(c.cream)),
     0,
     -0.075,
     0.19,
@@ -408,7 +794,7 @@ function lionHead(kit: Kit, options: { glasses?: boolean; phones?: boolean }) {
   muzzle.scale.set(1.28, 0.82, 0.74);
   const nose = put(
     group,
-    kit.solid(ball(0.045), kit.paint(c.nose), null),
+    kit.solid(ball(0.045), kit.paint(c.nose)),
     0,
     -0.025,
     0.282,
@@ -426,28 +812,22 @@ function lionHead(kit: Kit, options: { glasses?: boolean; phones?: boolean }) {
   );
   mouth.rotateX(Math.PI / 2);
   mouth.rotateZ(Math.PI);
-  put(group, kit.solid(mouth, kit.paint(c.nose), null), 0, -0.098, 0.276);
-  put(group, kit.solid(ball(0.026), kit.paint(c.coral), null), 0, -0.13, 0.282);
+  put(group, kit.solid(mouth, kit.paint(c.nose)), 0, -0.098, 0.276);
+  put(group, kit.solid(ball(0.026), kit.paint(c.coral)), 0, -0.13, 0.282);
   const pair = live(put(group, new Group(), 0, 0.055, 0.236));
   pair.scale.z = 0.75;
   for (const side of [-1, 1]) {
+    put(pair, kit.solid(ball(0.05), kit.paint(c.white)), side * 0.088, 0, 0);
     put(
       pair,
-      kit.solid(ball(0.05), kit.paint(c.white), 1.1),
-      side * 0.088,
-      0,
-      0,
-    );
-    put(
-      pair,
-      kit.solid(ball(0.03), kit.paint(c.ink), null),
+      kit.solid(ball(0.03), kit.paint(c.ink)),
       side * 0.088,
       -0.003,
       0.034,
     );
     put(
       pair,
-      kit.solid(ball(0.011, 8, 6), kit.paint(c.white, 0.6), null),
+      kit.solid(ball(0.011, 8, 6), kit.paint(c.white, 0.6)),
       side * 0.088 - 0.012,
       0.014,
       0.058,
@@ -457,35 +837,23 @@ function lionHead(kit: Kit, options: { glasses?: boolean; phones?: boolean }) {
   if (options.glasses) {
     const rim = new TorusGeometry(0.072, 0.012, 8, 28);
     for (const side of [-1, 1])
-      put(
-        group,
-        kit.solid(rim, kit.paint(c.ink), null),
-        side * 0.088,
-        0.055,
-        0.29,
-      );
+      put(group, kit.solid(rim, kit.paint(c.ink)), side * 0.088, 0.055, 0.29);
     const bridge = new CylinderGeometry(0.009, 0.009, 0.035, 6);
     bridge.rotateZ(Math.PI / 2);
-    put(group, kit.solid(bridge, kit.paint(c.ink), null), 0, 0.06, 0.294);
+    put(group, kit.solid(bridge, kit.paint(c.ink)), 0, 0.06, 0.294);
   }
   if (options.phones) {
     const band = new TorusGeometry(0.3, 0.032, 10, 30, Math.PI);
-    put(group, kit.solid(band, kit.paint(c.blue), 1.2), 0, 0.03, -0.03);
+    put(group, kit.solid(band, kit.paint(c.blue)), 0, 0.03, -0.03);
     const cup = disc(0.088, 0.075, 20);
     cup.rotateZ(Math.PI / 2);
     const cap = disc(0.06, 0.08, 18);
     cap.rotateZ(Math.PI / 2);
     for (const side of [-1, 1]) {
+      put(group, kit.solid(cup, kit.paint(c.blue)), side * 0.29, 0.02, -0.02);
       put(
         group,
-        kit.solid(cup, kit.paint(c.blue), 1.2),
-        side * 0.29,
-        0.02,
-        -0.02,
-      );
-      put(
-        group,
-        kit.solid(cap, kit.paint(c.yellow), null),
+        kit.solid(cap, kit.paint(c.yellow)),
         side * 0.302,
         0.02,
         -0.02,
@@ -511,17 +879,11 @@ export function lionDesk(kit: Kit): Model {
     [-0.49, 0.5],
     [0.49, 0.5],
   ] as const)
-    put(
-      group,
-      kit.solid(rounded(0.06, 0.53, 0.06, 0.02), dark, 1),
-      x,
-      0.265,
-      z,
-    );
+    put(group, kit.solid(rounded(0.06, 0.53, 0.06, 0.02), dark), x, 0.265, z);
   // Laptop: keyboard towards the lion, lid towards the viewer with the star.
   put(
     group,
-    kit.solid(rounded(0.46, 0.03, 0.3, 0.012), kit.paint(c.metal), 1),
+    kit.solid(rounded(0.46, 0.03, 0.3, 0.012), kit.paint(c.metal)),
     0,
     0.61,
     0.3,
@@ -530,7 +892,7 @@ export function lionDesk(kit: Kit): Model {
   lid.rotation.x = 0.26;
   put(
     lid,
-    kit.solid(rounded(0.46, 0.31, 0.022, 0.012), kit.paint(c.metal), 1),
+    kit.solid(rounded(0.46, 0.31, 0.022, 0.012), kit.paint(c.metal)),
     0,
     0.155,
     0,
@@ -543,7 +905,7 @@ export function lionDesk(kit: Kit): Model {
   screen.rotation.y = Math.PI;
   put(lid, screen, 0, 0.155, -0.013);
   const badge = plate(starShape(0.05), 0.01, 0.003);
-  put(lid, kit.solid(badge, kit.paint(c.amber, 0.3), null), 0, 0.17, 0.016);
+  put(lid, kit.solid(badge, kit.paint(c.amber, 0.3)), 0, 0.17, 0.016);
   put(group, kit.halo(c.sky, 0.9, 0, 0.55), 0, 0.82, 0.3);
   // Mug, plant and lamp.
   const mug = lathe([
@@ -554,10 +916,10 @@ export function lionDesk(kit: Kit): Model {
     [0.04, 0.02],
     [0, 0.02],
   ]);
-  put(group, kit.solid(mug, kit.paint(c.coral), 1), 0.4, 0.595, 0.32);
+  put(group, kit.solid(mug, kit.paint(c.coral)), 0.4, 0.595, 0.32);
   put(
     group,
-    kit.solid(new TorusGeometry(0.03, 0.01, 6, 12), kit.paint(c.coral), null),
+    kit.solid(new TorusGeometry(0.03, 0.01, 6, 12), kit.paint(c.coral)),
     0.455,
     0.645,
     0.32,
@@ -572,7 +934,6 @@ export function lionDesk(kit: Kit): Model {
         [0, 0.09],
       ]),
       kit.paint(c.woodDark),
-      1,
     ),
     -0.44,
     0.595,
@@ -583,17 +944,11 @@ export function lionDesk(kit: Kit): Model {
     [-0.48, 0.79, 0.36, 0.05],
     [-0.4, 0.8, 0.4, 0.045],
   ] as const)
-    put(group, kit.solid(ball(r, 12, 10), kit.paint(c.leaf), 1), x, y, z);
-  put(
-    group,
-    kit.solid(disc(0.07, 0.025), kit.paint(c.ink), null),
-    0.44,
-    0.605,
-    0.1,
-  );
+    put(group, kit.solid(ball(r, 12, 10), kit.paint(c.leaf)), x, y, z);
+  put(group, kit.solid(disc(0.07, 0.025), kit.paint(c.ink)), 0.44, 0.605, 0.1);
   const arm = put(
     group,
-    kit.solid(disc(0.012, 0.36, 8), kit.paint(c.ink), null),
+    kit.solid(disc(0.012, 0.36, 8), kit.paint(c.ink)),
     0.44,
     0.78,
     0.1,
@@ -601,18 +956,14 @@ export function lionDesk(kit: Kit): Model {
   arm.rotation.z = 0.22;
   put(
     group,
-    kit.solid(
-      new ConeGeometry(0.11, 0.12, 18, 1, true),
-      kit.paint(c.yellow),
-      1,
-    ),
+    kit.solid(new ConeGeometry(0.11, 0.12, 18, 1, true), kit.paint(c.yellow)),
     0.38,
     0.97,
     0.14,
   );
   put(
     group,
-    kit.solid(ball(0.035, 10, 8), kit.lamp(c.yellowLight, c.yellow), null),
+    kit.solid(ball(0.035, 10, 8), kit.lamp(c.yellowLight, c.yellow)),
     0.38,
     0.92,
     0.14,
@@ -622,23 +973,17 @@ export function lionDesk(kit: Kit): Model {
   put(group, kit.solid(rounded(0.38, 0.06, 0.32, 0.025), wood), 0, 0.34, -0.14);
   for (const x of [-0.14, 0.14])
     for (const z of [-0.26, -0.02])
-      put(group, kit.solid(disc(0.022, 0.31, 8), dark, null), x, 0.155, z);
+      put(group, kit.solid(disc(0.022, 0.31, 8), dark), x, 0.155, z);
   // The cat's round bed by the front corner of the desk: a plump rim with
   // pink piping round a pale cushion.
   const bed = put(group, new Group(), 0.56, 0, 0.86);
   const rim = new TorusGeometry(0.2, 0.062, 12, 32);
   rim.rotateX(Math.PI / 2);
-  put(bed, kit.solid(rim, kit.paint(c.cream), 1.3), 0, 0.055, 0).scale.y = 0.8;
+  put(bed, kit.solid(rim, kit.paint(c.cream)), 0, 0.055, 0).scale.y = 0.8;
   const piping = new TorusGeometry(0.2, 0.011, 6, 40);
   piping.rotateX(Math.PI / 2);
-  put(bed, kit.solid(piping, kit.paint(c.catNose), null), 0, 0.103, 0);
-  put(
-    bed,
-    kit.solid(disc(0.19, 0.05, 28), kit.paint(c.cushion), 1),
-    0,
-    0.04,
-    0,
-  );
+  put(bed, kit.solid(piping, kit.paint(c.catNose)), 0, 0.103, 0);
+  put(bed, kit.solid(disc(0.19, 0.05, 28), kit.paint(c.cushion)), 0, 0.04, 0);
   const cat = gingerCat(kit);
   put(bed, cat.pet.group, 0, 0.065, 0).rotation.y = 0.15;
   // The rabbit, turned a little towards the usual view, and its carrot
@@ -649,13 +994,13 @@ export function lionDesk(kit: Kit): Model {
   carrot.rotation.set(0, -0.7, 0.12);
   const root = new ConeGeometry(0.03, 0.17, 12);
   root.rotateZ(Math.PI / 2);
-  put(carrot, kit.solid(root, kit.paint(c.ginger), 1.1), 0, 0, 0);
+  put(carrot, kit.solid(root, kit.paint(c.ginger)), 0, 0, 0);
   for (let k = 0; k < 3; k++) {
     const leaf = new ConeGeometry(0.013, 0.08, 6);
     leaf.translate(0, 0.04, 0);
     const blade = put(
       carrot,
-      kit.solid(leaf, kit.paint(c.leaf), 1),
+      kit.solid(leaf, kit.paint(c.leaf)),
       0.085,
       0,
       (k - 1) * 0.012,
@@ -666,11 +1011,11 @@ export function lionDesk(kit: Kit): Model {
   // The lion.
   const body = put(group, new Group(), 0, 0.37, -0.14);
   const fur = kit.paint(c.fur);
-  const torso = put(body, kit.solid(pill(0.19, 0.14), fur, 1.4), 0, 0.27, 0);
+  const torso = put(body, kit.solid(pill(0.19, 0.14), fur), 0, 0.27, 0);
   torso.rotation.x = 0.12;
   const belly = put(
     body,
-    kit.solid(ball(0.14), kit.paint(c.cream), null),
+    kit.solid(ball(0.14), kit.paint(c.cream)),
     0,
     0.23,
     0.11,
@@ -679,19 +1024,13 @@ export function lionDesk(kit: Kit): Model {
   const thigh = pill(0.07, 0.12);
   thigh.rotateX(Math.PI / 2);
   for (const side of [-1, 1])
-    put(body, kit.solid(thigh, fur, 1.2), side * 0.1, 0.07, 0.12);
+    put(body, kit.solid(thigh, fur), side * 0.1, 0.07, 0.12);
   const arms = [-1, 1].map((side) => {
     const pivot = live(put(body, new Group(), side * 0.18, 0.38, 0.04));
     const limb = pill(0.058, 0.18);
     limb.translate(0, -0.12, 0);
-    put(pivot, kit.solid(limb, fur, 1.2), 0, 0, 0);
-    put(
-      pivot,
-      kit.solid(ball(0.065, 12, 10), kit.paint(c.cream), 1.1),
-      0,
-      -0.25,
-      0,
-    );
+    put(pivot, kit.solid(limb, fur), 0, 0, 0);
+    put(pivot, kit.solid(ball(0.065, 12, 10), kit.paint(c.cream)), 0, -0.25, 0);
     pivot.rotation.x = -1.2;
     pivot.rotation.z = side * 0.32;
     return pivot;
@@ -710,31 +1049,24 @@ export function lionDesk(kit: Kit): Model {
         0.022,
       ),
       fur,
-      1,
     ),
     0,
     0,
     0,
   );
-  put(
-    tail,
-    kit.solid(ball(0.06, 12, 10), kit.paint(c.mane), 1.1),
-    0.08,
-    0.3,
-    -0.3,
-  );
+  put(tail, kit.solid(ball(0.06, 12, 10), kit.paint(c.mane)), 0.08, 0.3, -0.3);
   const head = lionHead(kit, { glasses: true, phones: true });
   live(put(body, head.group, 0, 0.68, 0.03));
   // The idea bulb.
   const idea = live(put(group, new Group(), 0.34, 1.46, -0.1));
   put(
     idea,
-    kit.solid(ball(0.085, 16, 12), kit.lamp(c.yellowLight, c.yellow), 1.2),
+    kit.solid(ball(0.085, 16, 12), kit.lamp(c.yellowLight, c.yellow)),
     0,
     0,
     0,
   );
-  put(idea, kit.solid(disc(0.04, 0.06, 12), kit.paint(c.metal), 1), 0, -0.1, 0);
+  put(idea, kit.solid(disc(0.04, 0.06, 12), kit.paint(c.metal)), 0, -0.1, 0);
   const ideaGlow = put(idea, kit.halo(c.yellow, 1.1, 0.7, 1), 0, 0, 0);
   const notes = [0, 1].map(() =>
     live(put(group, kit.icon("note", 0.22), 0, 0, 0)),
@@ -838,22 +1170,16 @@ export function gingerCat(kit: Kit): Cat {
   const curl = live(put(group, new Group(), 0, 0, 0));
   const loaf = put(curl, new Group(), 0, 0.095, -0.01);
   loaf.scale.set(1.2, 0.66, 1.02);
-  put(loaf, kit.solid(ball(0.15, 24, 16), ginger, 1.4), 0, 0, 0);
+  put(loaf, kit.solid(ball(0.15, 24, 16), ginger), 0, 0, 0);
   for (let k = 0; k < 8; k++) {
     const arc = k % 2 ? 0.95 : 1.15;
     const band = new TorusGeometry(0.151, 0.011, 5, 14, arc);
     band.rotateZ(1.32 - arc);
     band.rotateY(0.05 + k * 0.44);
-    put(loaf, kit.solid(band, stripe, null), 0, 0, 0);
+    put(loaf, kit.solid(band, stripe), 0, 0, 0);
   }
-  put(curl, kit.solid(ball(0.085, 16, 12), ginger, 1.2), -0.115, 0.11, -0.075);
-  const bib = put(
-    curl,
-    kit.solid(ball(0.09, 16, 12), white, 1),
-    0.03,
-    0.115,
-    0.1,
-  );
+  put(curl, kit.solid(ball(0.085, 16, 12), ginger), -0.115, 0.11, -0.075);
+  const bib = put(curl, kit.solid(ball(0.09, 16, 12), white), 0.03, 0.115, 0.1);
   bib.scale.set(1.05, 0.95, 0.62);
   const paw = pill(0.026, 0.05);
   paw.rotateX(Math.PI / 2);
@@ -861,45 +1187,45 @@ export function gingerCat(kit: Kit): Cat {
     [-0.005, 0.17],
     [0.07, 0.16],
   ] as const)
-    put(curl, kit.solid(paw, white, 1), x, 0.03, z);
+    put(curl, kit.solid(paw, white), x, 0.03, z);
   const wrap = [
     [-0.16, 0.07, -0.1],
     [-0.215, 0.055, 0.02],
     [-0.185, 0.045, 0.135],
     [-0.1, 0.04, 0.195],
   ] as const;
-  put(curl, kit.solid(tube(wrap, 0.03), ginger, 1.2), 0, 0, 0);
+  put(curl, kit.solid(tube(wrap, 0.03), ginger), 0, 0, 0);
   for (const ring of rings(wrap, 0.031, [0.3, 0.62]))
-    put(curl, kit.solid(ring, stripe, null), 0, 0, 0);
-  put(curl, kit.solid(ball(0.03, 10, 8), ginger, null), -0.1, 0.04, 0.195);
+    put(curl, kit.solid(ring, stripe), 0, 0, 0);
+  put(curl, kit.solid(ball(0.03, 10, 8), ginger), -0.1, 0.04, 0.195);
   const tip = live(put(curl, new Group(), -0.1, 0.04, 0.195));
   const flick = [
     [0, 0, 0],
     [0.03, 0.006, 0.035],
     [0.045, 0.016, 0.07],
   ] as const;
-  put(tip, kit.solid(tube(flick, 0.028), ginger, 1.2), 0, 0, 0);
+  put(tip, kit.solid(tube(flick, 0.028), ginger), 0, 0, 0);
   for (const ring of rings(flick, 0.029, [0.5]))
-    put(tip, kit.solid(ring, stripe, null), 0, 0, 0);
-  put(tip, kit.solid(ball(0.028, 10, 8), ginger, 1), 0.045, 0.016, 0.07);
+    put(tip, kit.solid(ring, stripe), 0, 0, 0);
+  put(tip, kit.solid(ball(0.028, 10, 8), ginger), 0.045, 0.016, 0.07);
 
   // The head: ginger with tabby marks on the brow, a white blaze up the
   // face, white muzzle and chin, a pink nose and big round eyes.
   const head = live(put(group, new Group(), 0.035, 0.235, 0.115));
   const rest = head.position.clone();
-  const skull = put(head, kit.solid(ball(0.1, 20, 16), ginger, 1.3), 0, 0, 0);
+  const skull = put(head, kit.solid(ball(0.1, 20, 16), ginger), 0, 0, 0);
   skull.scale.set(1.14, 0.95, 0.98);
   for (const x of [-0.026, 0, 0.026])
     put(
       head,
-      kit.solid(pill(0.007, 0.04), stripe, null),
+      kit.solid(pill(0.007, 0.04), stripe),
       x,
       0.082,
       0.047,
     ).rotation.x = -1.07;
   const blaze = put(
     head,
-    kit.solid(ball(0.05, 12, 10), white, null),
+    kit.solid(ball(0.05, 12, 10), white),
     0,
     0.012,
     0.085,
@@ -908,44 +1234,36 @@ export function gingerCat(kit: Kit): Cat {
   for (const side of [-1, 1])
     put(
       head,
-      kit.solid(ball(0.045, 14, 10), white, 1),
+      kit.solid(ball(0.045, 14, 10), white),
       side * 0.036,
       -0.038,
       0.066,
     ).scale.set(1.1, 0.85, 0.9);
-  put(head, kit.solid(ball(0.03, 10, 8), white, null), 0, -0.068, 0.05);
-  put(
-    head,
-    kit.solid(ball(0.017, 10, 8), pink, null),
-    0,
-    -0.016,
-    0.107,
-  ).scale.set(1.4, 0.85, 0.9);
+  put(head, kit.solid(ball(0.03, 10, 8), white), 0, -0.068, 0.05);
+  put(head, kit.solid(ball(0.017, 10, 8), pink), 0, -0.016, 0.107).scale.set(
+    1.4,
+    0.85,
+    0.9,
+  );
   const smile = new TorusGeometry(0.013, 0.0035, 4, 10, Math.PI);
   smile.rotateZ(Math.PI);
   for (const side of [-1, 1])
-    put(
-      head,
-      kit.solid(smile, kit.paint(c.ink), null),
-      side * 0.013,
-      -0.04,
-      0.103,
-    );
+    put(head, kit.solid(smile, kit.paint(c.ink)), side * 0.013, -0.04, 0.103);
   const eyes = live(put(head, new Group(), 0, 0.014, 0.08));
   eyes.scale.z = 0.85;
   const iris = kit.lamp(c.catEye, c.catEyeGlow);
   for (const side of [-1, 1]) {
-    put(eyes, kit.solid(ball(0.031, 16, 12), iris, 1), side * 0.044, 0, 0);
+    put(eyes, kit.solid(ball(0.031, 16, 12), iris), side * 0.044, 0, 0);
     put(
       eyes,
-      kit.solid(ball(0.02, 12, 10), kit.paint(c.ink), null),
+      kit.solid(ball(0.02, 12, 10), kit.paint(c.ink)),
       side * 0.044,
       0,
       0.017,
     );
     put(
       eyes,
-      kit.solid(ball(0.0075, 6, 5), kit.paint(c.white, 0.6), null),
+      kit.solid(ball(0.0075, 6, 5), kit.paint(c.white, 0.6)),
       side * 0.044 - 0.009,
       0.011,
       0.031,
@@ -957,14 +1275,14 @@ export function gingerCat(kit: Kit): Cat {
     const ear = live(put(head, new Group(), side * 0.058, 0.072, -0.004));
     put(
       ear,
-      kit.solid(new ConeGeometry(0.045, 0.092, 14), ginger, 1.1),
+      kit.solid(new ConeGeometry(0.045, 0.092, 14), ginger),
       0,
       0.04,
       0,
     ).scale.z = 0.55;
     put(
       ear,
-      kit.solid(new ConeGeometry(0.029, 0.064, 12), pink, null),
+      kit.solid(new ConeGeometry(0.029, 0.064, 12), pink),
       0,
       0.034,
       0.014,
@@ -975,27 +1293,25 @@ export function gingerCat(kit: Kit): Cat {
   // Picked up: hung from the scruff, long body, legs dangling, tail down.
   const dangle = live(put(group, new Group(), 0, 0, 0));
   dangle.visible = false;
-  put(dangle, kit.solid(pill(0.088, 0.3), ginger, 1.4), 0, -0.35, -0.01);
-  put(
-    dangle,
-    kit.solid(ball(0.075, 16, 12), white, 1),
-    0,
-    -0.36,
-    0.052,
-  ).scale.set(0.9, 2.15, 0.55);
+  put(dangle, kit.solid(pill(0.088, 0.3), ginger), 0, -0.35, -0.01);
+  put(dangle, kit.solid(ball(0.075, 16, 12), white), 0, -0.36, 0.052).scale.set(
+    0.9,
+    2.15,
+    0.55,
+  );
   const band = new TorusGeometry(0.09, 0.011, 5, 16, Math.PI);
   band.rotateX(-Math.PI / 2);
   for (const y of [-0.2, -0.29, -0.38, -0.47])
-    put(dangle, kit.solid(band, stripe, null), 0, y, -0.01);
+    put(dangle, kit.solid(band, stripe), 0, y, -0.01);
   for (const side of [-1, 1]) {
     const arm = put(dangle, new Group(), side * 0.05, -0.17, 0.045);
     arm.rotation.set(-0.3, 0, side * 0.12);
-    put(arm, kit.solid(pill(0.03, 0.1), white, 1), 0, -0.06, 0);
-    put(arm, kit.solid(ball(0.035, 12, 10), white, 1), 0, -0.13, 0.008);
+    put(arm, kit.solid(pill(0.03, 0.1), white), 0, -0.06, 0);
+    put(arm, kit.solid(ball(0.035, 12, 10), white), 0, -0.13, 0.008);
     const leg = put(dangle, new Group(), side * 0.052, -0.55, 0);
     leg.rotation.z = side * 0.1;
-    put(leg, kit.solid(pill(0.034, 0.09), ginger, 1.1), 0, -0.06, 0);
-    put(leg, kit.solid(ball(0.038, 12, 10), white, 1), 0, -0.125, 0.012);
+    put(leg, kit.solid(pill(0.034, 0.09), ginger), 0, -0.06, 0);
+    put(leg, kit.solid(ball(0.038, 12, 10), white), 0, -0.125, 0.012);
   }
   const hang = [
     [0, -0.55, -0.075],
@@ -1003,10 +1319,10 @@ export function gingerCat(kit: Kit): Cat {
     [0.04, -0.77, -0.1],
     [0.085, -0.81, -0.03],
   ] as const;
-  put(dangle, kit.solid(tube(hang, 0.028), ginger, 1.2), 0, 0, 0);
+  put(dangle, kit.solid(tube(hang, 0.028), ginger), 0, 0, 0);
   for (const ring of rings(hang, 0.029, [0.35, 0.7]))
-    put(dangle, kit.solid(ring, stripe, null), 0, 0, 0);
-  put(dangle, kit.solid(ball(0.028, 10, 8), ginger, 1), 0.085, -0.81, -0.03);
+    put(dangle, kit.solid(ring, stripe), 0, 0, 0);
+  put(dangle, kit.solid(ball(0.028, 10, 8), ginger), 0.085, -0.81, -0.03);
   const hangHead = new Vector3(0, -0.085, 0.035);
 
   const hearts = [0, 1, 2].map(() => {
@@ -1084,7 +1400,9 @@ export function gingerCat(kit: Kit): Cat {
       tip.rotation.y = cross
         ? Math.sin(t * 15) * 0.6
         : Math.sin(t * 1.3 + seed) * 0.25;
-      tip.rotation.z = cross ? 0.3 : Math.max(0, Math.sin(t * 0.9 + seed)) * 0.4;
+      tip.rotation.z = cross
+        ? 0.3
+        : Math.max(0, Math.sin(t * 0.9 + seed)) * 0.4;
       hearts.forEach((heart, k) => {
         const life = (since - 0.3 - k * 0.32) / 1.3;
         heart.visible = life > 0 && life < 1;
@@ -1095,7 +1413,10 @@ export function gingerCat(kit: Kit): Cat {
           head.position.z,
         );
         heart.scale.setScalar(0.13 * Math.min(1, life * 5) * (1 - life * 0.4));
-        (heart.material as SpriteMaterial).opacity = Math.min(1, (1 - life) * 3);
+        (heart.material as SpriteMaterial).opacity = Math.min(
+          1,
+          (1 - life) * 3,
+        );
       });
     },
   };
@@ -1148,38 +1469,38 @@ export function whiteRabbit(kit: Kit): Bunny {
     [0.058, 0.232],
     [0, 0.242],
   ]);
-  put(sit, kit.solid(torso, fur, 1.4), 0, 0, -0.01).scale.z = 0.94;
+  put(sit, kit.solid(torso, fur), 0, 0, -0.01).scale.z = 0.94;
   for (const side of [-1, 1]) {
     put(
       sit,
-      kit.solid(ball(0.078, 16, 12), fur, 1.2),
+      kit.solid(ball(0.078, 16, 12), fur),
       side * 0.088,
       0.072,
       -0.035,
     ).scale.set(0.82, 0.92, 1.12);
     put(
       sit,
-      kit.solid(ball(0.05, 14, 10), fur, 1.1),
+      kit.solid(ball(0.05, 14, 10), fur),
       side * 0.085,
       0.022,
       0.07,
     ).scale.set(0.72, 0.42, 1.55);
     put(
       sit,
-      kit.solid(ball(0.028, 12, 10), fur, 1),
+      kit.solid(ball(0.028, 12, 10), fur),
       side * 0.052,
       0.03,
       0.116,
     ).scale.set(0.95, 0.85, 1.2);
   }
-  put(sit, kit.solid(belly, tummy, 1), 0, 0.13, 0.07).scale.set(1, 1.08, 0.6);
-  put(sit, kit.solid(ball(0.048, 12, 10), fur, 1.2), 0, 0.075, -0.135);
+  put(sit, kit.solid(belly, tummy), 0, 0.13, 0.07).scale.set(1, 1.08, 0.6);
+  put(sit, kit.solid(ball(0.048, 12, 10), fur), 0, 0.075, -0.135);
 
   // The head: round and soft, with a twitching pink nose, blush, shiny dark
   // eyes and two buck teeth.
   const head = live(put(body, new Group(), 0, 0.3, 0.018));
   const rest = head.position.clone();
-  put(head, kit.solid(ball(0.105, 22, 16), fur, 1.3), 0, 0, 0).scale.set(
+  put(head, kit.solid(ball(0.105, 22, 16), fur), 0, 0, 0).scale.set(
     1.12,
     0.96,
     1,
@@ -1189,35 +1510,29 @@ export function whiteRabbit(kit: Kit): Bunny {
   for (const side of [-1, 1]) {
     put(
       head,
-      kit.solid(ball(0.045, 14, 10), fur, 1),
+      kit.solid(ball(0.045, 14, 10), fur),
       side * 0.033,
       -0.04,
       0.07,
     ).scale.set(1.1, 0.85, 0.9);
     put(
       head,
-      kit.solid(ball(0.024, 10, 8), kit.paint(c.blush), null),
+      kit.solid(ball(0.024, 10, 8), kit.paint(c.blush)),
       side * 0.074,
       -0.026,
       0.074,
     ).scale.set(1.2, 0.7, 0.5);
     put(
       head,
-      kit.solid(rounded(0.013, 0.018, 0.008, 0.003), fur, 1),
+      kit.solid(rounded(0.013, 0.018, 0.008, 0.003), fur),
       side * 0.0072,
       -0.071,
       0.088,
     );
-    put(
-      head,
-      kit.solid(smile, kit.paint(c.ink), null),
-      side * 0.012,
-      -0.034,
-      0.108,
-    );
+    put(head, kit.solid(smile, kit.paint(c.ink)), side * 0.012, -0.034, 0.108);
   }
   const nose = live(put(head, new Group(), 0, -0.012, 0.104));
-  put(nose, kit.solid(ball(0.016, 10, 8), pink, null), 0, 0, 0).scale.set(
+  put(nose, kit.solid(ball(0.016, 10, 8), pink), 0, 0, 0).scale.set(
     1.35,
     0.9,
     0.8,
@@ -1227,14 +1542,14 @@ export function whiteRabbit(kit: Kit): Bunny {
   for (const side of [-1, 1]) {
     put(
       eyes,
-      kit.solid(ball(0.026, 14, 10), kit.paint(c.ink), null),
+      kit.solid(ball(0.026, 14, 10), kit.paint(c.ink)),
       side * 0.048,
       0,
       0,
     );
     put(
       eyes,
-      kit.solid(ball(0.009, 6, 5), kit.paint(c.white, 0.6), null),
+      kit.solid(ball(0.009, 6, 5), kit.paint(c.white, 0.6)),
       side * 0.048 - 0.009,
       0.01,
       0.021,
@@ -1244,10 +1559,8 @@ export function whiteRabbit(kit: Kit): Bunny {
   const ears = [-1, 1].map((side) => {
     const ear = live(put(head, new Group(), side * 0.046, 0.068, -0.014));
     ear.rotation.order = "ZXY";
-    put(ear, kit.solid(pill(0.031, 0.13), fur, 1.2), 0, 0.094, 0).scale.z =
-      0.52;
-    put(ear, kit.solid(pill(0.018, 0.1), pink, null), 0, 0.09, 0.012).scale.z =
-      0.36;
+    put(ear, kit.solid(pill(0.031, 0.13), fur), 0, 0.094, 0).scale.z = 0.52;
+    put(ear, kit.solid(pill(0.018, 0.1), pink), 0, 0.09, 0.012).scale.z = 0.36;
     return { ear, side };
   });
 
@@ -1255,32 +1568,29 @@ export function whiteRabbit(kit: Kit): Bunny {
   // the hind feet dangling (and kicking at first).
   const dangle = live(put(body, new Group(), 0, 0, 0));
   dangle.visible = false;
-  put(dangle, kit.solid(pill(0.105, 0.1), fur, 1.4), 0, -0.12, -0.01).scale.z =
-    0.9;
-  put(dangle, kit.solid(belly, tummy, 1), 0, -0.1, 0.04).scale.set(
+  put(dangle, kit.solid(pill(0.105, 0.1), fur), 0, -0.12, -0.01).scale.z = 0.9;
+  put(dangle, kit.solid(belly, tummy), 0, -0.1, 0.04).scale.set(
     0.95,
     1.12,
     0.55,
   );
-  put(dangle, kit.solid(ball(0.046, 12, 10), fur, 1.2), 0, -0.2, -0.105);
+  put(dangle, kit.solid(ball(0.046, 12, 10), fur), 0, -0.2, -0.105);
   for (const side of [-1, 1])
     put(
       dangle,
-      kit.solid(pill(0.026, 0.06), fur, 1),
+      kit.solid(pill(0.026, 0.06), fur),
       side * 0.088,
       -0.02,
       0.04,
     ).rotation.z = side * 0.5;
   const legs = [-1, 1].map((side) => {
     const leg = live(put(dangle, new Group(), side * 0.06, -0.22, 0.01));
-    put(leg, kit.solid(pill(0.036, 0.07), fur, 1.1), 0, -0.05, 0);
-    put(
-      leg,
-      kit.solid(ball(0.04, 12, 10), fur, 1.1),
-      0,
-      -0.1,
-      0.03,
-    ).scale.set(0.75, 0.6, 1.5);
+    put(leg, kit.solid(pill(0.036, 0.07), fur), 0, -0.05, 0);
+    put(leg, kit.solid(ball(0.04, 12, 10), fur), 0, -0.1, 0.03).scale.set(
+      0.75,
+      0.6,
+      1.5,
+    );
     return leg;
   });
   const hangHead = new Vector3(0, 0.04, 0.02);
@@ -1365,7 +1675,11 @@ export function whiteRabbit(kit: Kit): Bunny {
       const sniffing = held || since < 2.5 || (t * 0.7 + seed) % 2.4 < 1.5;
       const twitch = sniffing ? Math.sin(t * (since < 2.5 ? 40 : 28)) : 0;
       nose.position.y = -0.012 + twitch * 0.0035;
-      nose.scale.set(1 + Math.abs(twitch) * 0.12, 1 - Math.abs(twitch) * 0.08, 1);
+      nose.scale.set(
+        1 + Math.abs(twitch) * 0.12,
+        1 - Math.abs(twitch) * 0.08,
+        1,
+      );
       for (const { ear, side } of ears) {
         const scan = Math.sin(t * 0.55 + seed * 1.3 + side * 2.1);
         const beat = (t + seed + (side > 0 ? 3.1 : 0)) % 6.3;
@@ -1376,7 +1690,8 @@ export function whiteRabbit(kit: Kit): Bunny {
           : cross
             ? -1.25
             : -0.06 - air * 0.55 + tall * 0.12 - flick * 0.25;
-        ear.rotation.z = -side * (held ? 0.35 : cross ? 0.15 : 0.14 + air * 0.25);
+        ear.rotation.z =
+          -side * (held ? 0.35 : cross ? 0.15 : 0.14 + air * 0.25);
       }
       if (held) {
         const s = t - lifted;
@@ -1391,7 +1706,10 @@ export function whiteRabbit(kit: Kit): Bunny {
         if (!heart.visible) return;
         heart.position.set((k - 1) * 0.08, 0.6 + life * 0.3, 0.02);
         heart.scale.setScalar(0.12 * Math.min(1, life * 5) * (1 - life * 0.4));
-        (heart.material as SpriteMaterial).opacity = Math.min(1, (1 - life) * 3);
+        (heart.material as SpriteMaterial).opacity = Math.min(
+          1,
+          (1 - life) * 3,
+        );
       });
       const puffed = cross ? sulk / 0.9 : 1;
       for (const { puff, side } of dust) {
@@ -1418,10 +1736,10 @@ export function lionCub(kit: Kit, carry?: "code"): Cub {
   const fur = kit.paint(c.fur);
   const torso = pill(0.115, 0.17);
   torso.rotateX(Math.PI / 2);
-  put(body, kit.solid(torso, fur, 1.3), 0, 0.21, -0.02);
+  put(body, kit.solid(torso, fur), 0, 0.21, -0.02);
   const belly = put(
     body,
-    kit.solid(ball(0.09), kit.paint(c.cream), null),
+    kit.solid(ball(0.09), kit.paint(c.cream)),
     0,
     0.17,
     0.04,
@@ -1439,10 +1757,10 @@ export function lionCub(kit: Kit, carry?: "code"): Cub {
     const pivot = live(put(body, new Group(), x, 0.16, z));
     const limb = pill(0.04, 0.08);
     limb.translate(0, -0.07, 0);
-    put(pivot, kit.solid(limb, fur, 1.1), 0, 0, 0);
+    put(pivot, kit.solid(limb, fur), 0, 0, 0);
     put(
       pivot,
-      kit.solid(ball(0.045, 10, 8), kit.paint(c.cream), null),
+      kit.solid(ball(0.045, 10, 8), kit.paint(c.cream)),
       0,
       -0.13,
       0.01,
@@ -1462,7 +1780,6 @@ export function lionCub(kit: Kit, carry?: "code"): Cub {
         0.018,
       ),
       fur,
-      1,
     ),
     0,
     0,
@@ -1470,7 +1787,7 @@ export function lionCub(kit: Kit, carry?: "code"): Cub {
   );
   put(
     tail,
-    kit.solid(ball(0.045, 10, 8), kit.paint(c.mane), 1),
+    kit.solid(ball(0.045, 10, 8), kit.paint(c.mane)),
     0.03,
     0.18,
     -0.16,
@@ -1479,14 +1796,14 @@ export function lionCub(kit: Kit, carry?: "code"): Cub {
   if (carry) {
     put(
       body,
-      kit.solid(rounded(0.17, 0.11, 0.14, 0.03), kit.paint(c.coral), 1.1),
+      kit.solid(rounded(0.17, 0.11, 0.14, 0.03), kit.paint(c.coral)),
       0,
       0.35,
       -0.06,
     );
     put(
       body,
-      kit.solid(disc(0.012, 0.28, 6), kit.paint(c.woodDark), null),
+      kit.solid(disc(0.012, 0.28, 6), kit.paint(c.woodDark)),
       0.06,
       0.5,
       -0.1,
@@ -1580,10 +1897,10 @@ export function magpie(kit: Kit): Flyer {
   const group = new Group();
   const body = live(put(group, new Group(), 0, 0, 0));
   const blue = kit.paint(c.blue);
-  put(body, kit.solid(birdBody(0.36, 0.085), blue, 1.2), 0, 0, 0);
+  put(body, kit.solid(birdBody(0.36, 0.085), blue), 0, 0, 0);
   const hood = put(
     body,
-    kit.solid(ball(0.074), kit.paint(c.ink), 1.1),
+    kit.solid(ball(0.074), kit.paint(c.ink)),
     0,
     0.03,
     0.15,
@@ -1591,7 +1908,7 @@ export function magpie(kit: Kit): Flyer {
   hood.scale.set(1, 1, 1.1);
   const belly = put(
     body,
-    kit.solid(ball(0.07), kit.paint(c.magpieBelly), null),
+    kit.solid(ball(0.07), kit.paint(c.magpieBelly)),
     0,
     -0.035,
     0.0,
@@ -1599,18 +1916,18 @@ export function magpie(kit: Kit): Flyer {
   belly.scale.set(0.9, 0.7, 1.6);
   const beak = new ConeGeometry(0.024, 0.085, 10);
   beak.rotateX(Math.PI / 2);
-  put(body, kit.solid(beak, kit.paint(c.coral), 1), 0, 0.02, 0.255);
+  put(body, kit.solid(beak, kit.paint(c.coral)), 0, 0.02, 0.255);
   for (const side of [-1, 1]) {
     put(
       body,
-      kit.solid(ball(0.016, 8, 6), kit.paint(c.yellow), null),
+      kit.solid(ball(0.016, 8, 6), kit.paint(c.yellow)),
       side * 0.05,
       0.055,
       0.19,
     );
     put(
       body,
-      kit.solid(ball(0.009, 6, 5), kit.paint(c.ink), null),
+      kit.solid(ball(0.009, 6, 5), kit.paint(c.ink)),
       side * 0.058,
       0.057,
       0.197,
@@ -1623,11 +1940,7 @@ export function magpie(kit: Kit): Flyer {
     );
     put(
       pivot,
-      kit.solid(
-        slab(side > 0 ? points : [...points].reverse(), 0.012),
-        blue,
-        1.1,
-      ),
+      kit.solid(slab(side > 0 ? points : [...points].reverse(), 0.012), blue),
       0,
       0,
       0,
@@ -1641,7 +1954,6 @@ export function magpie(kit: Kit): Flyer {
         kit.solid(
           slab(side > 0 ? tip : [...tip].reverse(), 0.014),
           kit.paint(c.white),
-          null,
         ),
         0,
         0.004,
@@ -1666,7 +1978,6 @@ export function magpie(kit: Kit): Flyer {
           0.01,
         ),
         blue,
-        1,
       ),
       0,
       0,
@@ -1685,7 +1996,6 @@ export function magpie(kit: Kit): Flyer {
           0.011,
         ),
         kit.paint(c.ink),
-        null,
       ),
       0,
       0,
@@ -1703,7 +2013,6 @@ export function magpie(kit: Kit): Flyer {
           0.011,
         ),
         kit.paint(c.white),
-        null,
       ),
       0,
       0,
@@ -1715,23 +2024,13 @@ export function magpie(kit: Kit): Flyer {
   story.rotation.x = -1.15;
   put(
     story,
-    kit.solid(
-      plate(bubbleShape(0.24, 0.15), 0.03),
-      kit.paint(c.yellow, 0.15),
-      1.2,
-    ),
+    kit.solid(plate(bubbleShape(0.24, 0.15), 0.03), kit.paint(c.yellow, 0.15)),
     0,
     0,
     0,
   );
   for (const x of [-0.06, 0, 0.06])
-    put(
-      story,
-      kit.solid(ball(0.017, 8, 6), kit.paint(c.ink), null),
-      x,
-      0.01,
-      0.03,
-    );
+    put(story, kit.solid(ball(0.017, 8, 6), kit.paint(c.ink)), x, 0.01, 0.03);
   const seed = Math.random() * 10;
   return {
     group,
@@ -1754,17 +2053,11 @@ export function seagull(kit: Kit): Flyer {
   const group = new Group();
   group.userData.flying = true;
   const body = live(put(group, new Group(), 0, 0, 0));
-  put(body, kit.solid(birdBody(0.3, 0.07), kit.paint(c.white), 1), 0, 0, 0);
-  put(
-    body,
-    kit.solid(ball(0.06, 12, 10), kit.paint(c.white), 1),
-    0,
-    0.03,
-    0.13,
-  );
+  put(body, kit.solid(birdBody(0.3, 0.07), kit.paint(c.white)), 0, 0, 0);
+  put(body, kit.solid(ball(0.06, 12, 10), kit.paint(c.white)), 0, 0.03, 0.13);
   const beak = new ConeGeometry(0.018, 0.07, 8);
   beak.rotateX(Math.PI / 2);
-  put(body, kit.solid(beak, kit.paint(c.yellow), null), 0, 0.02, 0.2);
+  put(body, kit.solid(beak, kit.paint(c.yellow)), 0, 0.02, 0.2);
   const wings = [-1, 1].map((side) => {
     const pivot = live(put(body, new Group(), side * 0.05, 0.03, 0));
     const points = wingShape(0.42, 0.13, 2).map(
@@ -1775,7 +2068,6 @@ export function seagull(kit: Kit): Flyer {
       kit.solid(
         slab(side > 0 ? points : [...points].reverse(), 0.01),
         kit.paint(c.gull),
-        1,
       ),
       0,
       0,
@@ -1809,7 +2101,7 @@ export function seaTurtle(kit: Kit): Swimmer {
   const dome = new SphereGeometry(0.27, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
   const shell = put(
     body,
-    kit.solid(dome, kit.textured(kit.scutes, c.white), 1.3),
+    kit.solid(dome, kit.textured(kit.scutes, c.white)),
     0,
     0.01,
     0,
@@ -1817,23 +2109,23 @@ export function seaTurtle(kit: Kit): Swimmer {
   shell.scale.set(1, 0.5, 1.3);
   const rim = new TorusGeometry(0.265, 0.035, 8, 32);
   rim.rotateX(Math.PI / 2);
-  const ring = put(body, kit.solid(rim, kit.paint(c.shell), 1), 0, 0.01, 0);
+  const ring = put(body, kit.solid(rim, kit.paint(c.shell)), 0, 0.01, 0);
   ring.scale.set(1, 1, 1.3);
   const skin = kit.paint(c.skin);
   const head = live(put(body, new Group(), 0, 0.03, 0.38));
-  const skull = put(head, kit.solid(ball(0.085, 16, 12), skin, 1.2), 0, 0, 0);
+  const skull = put(head, kit.solid(ball(0.085, 16, 12), skin), 0, 0, 0);
   skull.scale.set(0.95, 0.82, 1.15);
   for (const side of [-1, 1]) {
     put(
       head,
-      kit.solid(ball(0.016, 8, 6), kit.paint(c.ink), null),
+      kit.solid(ball(0.016, 8, 6), kit.paint(c.ink)),
       side * 0.05,
       0.03,
       0.06,
     );
     put(
       head,
-      kit.solid(ball(0.006, 6, 4), kit.paint(c.white, 0.5), null),
+      kit.solid(ball(0.006, 6, 4), kit.paint(c.white, 0.5)),
       side * 0.046,
       0.04,
       0.072,
@@ -1862,7 +2154,7 @@ export function seaTurtle(kit: Kit): Swimmer {
     const pivot = live(put(body, new Group(), x, 0, z));
     const fin = put(
       pivot,
-      kit.solid(paddle(length, length * 0.42), skin, 1),
+      kit.solid(paddle(length, length * 0.42), skin),
       0,
       0,
       0,
@@ -1875,21 +2167,21 @@ export function seaTurtle(kit: Kit): Swimmer {
   const gift = put(body, new Group(), 0, 0.2, -0.02);
   put(
     gift,
-    kit.solid(rounded(0.2, 0.16, 0.2, 0.025), kit.paint(c.green), 1.2),
+    kit.solid(rounded(0.2, 0.16, 0.2, 0.025), kit.paint(c.green)),
     0,
     0,
     0,
   );
   put(
     gift,
-    kit.solid(rounded(0.05, 0.166, 0.206, 0.01), kit.paint(c.yellow), null),
+    kit.solid(rounded(0.05, 0.166, 0.206, 0.01), kit.paint(c.yellow)),
     0,
     0,
     0,
   );
   put(
     gift,
-    kit.solid(rounded(0.206, 0.166, 0.05, 0.01), kit.paint(c.yellow), null),
+    kit.solid(rounded(0.206, 0.166, 0.05, 0.01), kit.paint(c.yellow)),
     0,
     0,
     0,
@@ -1898,7 +2190,7 @@ export function seaTurtle(kit: Kit): Swimmer {
   for (const side of [-1, 1]) {
     const bow = put(
       gift,
-      kit.solid(loop, kit.paint(c.yellow), 1),
+      kit.solid(loop, kit.paint(c.yellow)),
       side * 0.035,
       0.11,
       0,
@@ -1946,10 +2238,10 @@ export function dolphin(kit: Kit): Model {
     22,
   );
   body.rotateX(Math.PI / 2);
-  put(group, kit.solid(body, pink, 1.3), 0, 0, 0);
+  put(group, kit.solid(body, pink), 0, 0, 0);
   const belly = put(
     group,
-    kit.solid(ball(0.11), kit.paint(c.dolphinBelly), null),
+    kit.solid(ball(0.11), kit.paint(c.dolphinBelly)),
     0,
     -0.05,
     0.05,
@@ -1962,7 +2254,7 @@ export function dolphin(kit: Kit): Model {
   fin.lineTo(-0.08, 0);
   const dorsal = plate(fin, 0.02, 0.006);
   dorsal.rotateY(-Math.PI / 2);
-  put(group, kit.solid(dorsal, pink, 1), 0, 0.11, -0.05);
+  put(group, kit.solid(dorsal, pink), 0, 0.11, -0.05);
   const fluke = slab(
     [
       [0, 0.02],
@@ -1976,7 +2268,7 @@ export function dolphin(kit: Kit): Model {
     ],
     0.018,
   );
-  put(group, kit.solid(fluke, pink, 1), 0, 0, -length * 0.5);
+  put(group, kit.solid(fluke, pink), 0, 0, -length * 0.5);
   for (const side of [-1, 1]) {
     const flipper = put(
       group,
@@ -1990,7 +2282,6 @@ export function dolphin(kit: Kit): Model {
           0.016,
         ),
         pink,
-        1,
       ),
       side * 0.1,
       -0.05,
@@ -1999,7 +2290,7 @@ export function dolphin(kit: Kit): Model {
     flipper.rotation.z = side * -0.3;
     put(
       group,
-      kit.solid(ball(0.014, 8, 6), kit.paint(c.ink), null),
+      kit.solid(ball(0.014, 8, 6), kit.paint(c.ink)),
       side * 0.07,
       0.03,
       length * 0.3,
@@ -2017,10 +2308,10 @@ export function bearBarista(kit: Kit): Model {
   const group = new Group();
   const coat = kit.paint(c.bear);
   const body = live(put(group, new Group(), 0, 0, 0));
-  put(body, kit.solid(pill(0.17, 0.2), coat, 1.3), 0, 0.33, 0);
+  put(body, kit.solid(pill(0.17, 0.2), coat), 0, 0.33, 0);
   const apron = put(
     body,
-    kit.solid(rounded(0.24, 0.2, 0.04, 0.02), kit.paint(c.coral), null),
+    kit.solid(rounded(0.24, 0.2, 0.04, 0.02), kit.paint(c.coral)),
     0,
     0.27,
     0.15,
@@ -2036,40 +2327,34 @@ export function bearBarista(kit: Kit): Model {
   ]);
   put(
     body,
-    kit.solid(plate(v, 0.012, 0.004), kit.paint(c.cream), null),
+    kit.solid(plate(v, 0.012, 0.004), kit.paint(c.cream)),
     0,
     0.46,
     0.155,
   );
   for (const side of [-1, 1])
-    put(body, kit.solid(pill(0.065, 0.08), coat, 1.1), side * 0.09, 0.08, 0.02);
+    put(body, kit.solid(pill(0.065, 0.08), coat), side * 0.09, 0.08, 0.02);
   const head = live(put(body, new Group(), 0, 0.67, 0.02));
-  put(head, kit.solid(ball(0.16, 18, 14), coat, 1.3), 0, 0, 0);
+  put(head, kit.solid(ball(0.16, 18, 14), coat), 0, 0, 0);
   for (const side of [-1, 1]) {
+    put(head, kit.solid(ball(0.06, 12, 10), coat), side * 0.12, 0.12, -0.01);
     put(
       head,
-      kit.solid(ball(0.06, 12, 10), coat, 1.1),
-      side * 0.12,
-      0.12,
-      -0.01,
-    );
-    put(
-      head,
-      kit.solid(ball(0.032, 8, 6), kit.paint(c.snout), null),
+      kit.solid(ball(0.032, 8, 6), kit.paint(c.snout)),
       side * 0.12,
       0.12,
       0.025,
     );
     put(
       head,
-      kit.solid(ball(0.02, 8, 6), kit.paint(c.white, 0.4), null),
+      kit.solid(ball(0.02, 8, 6), kit.paint(c.white, 0.4)),
       side * 0.06,
       0.04,
       0.145,
     );
     put(
       head,
-      kit.solid(ball(0.012, 6, 5), kit.paint(c.ink), null),
+      kit.solid(ball(0.012, 6, 5), kit.paint(c.ink)),
       side * 0.06,
       0.04,
       0.16,
@@ -2077,23 +2362,17 @@ export function bearBarista(kit: Kit): Model {
   }
   const snout = put(
     head,
-    kit.solid(ball(0.075, 14, 10), kit.paint(c.snout), 1.1),
+    kit.solid(ball(0.075, 14, 10), kit.paint(c.snout)),
     0,
     -0.04,
     0.12,
   );
   snout.scale.set(1.1, 0.8, 0.9);
-  put(
-    head,
-    kit.solid(ball(0.028, 8, 6), kit.paint(c.ink), null),
-    0,
-    -0.01,
-    0.19,
-  );
+  put(head, kit.solid(ball(0.028, 8, 6), kit.paint(c.ink)), 0, -0.01, 0.19);
   const arm = live(put(body, new Group(), 0.16, 0.45, 0.02));
   const limb = pill(0.055, 0.16);
   limb.translate(0, -0.1, 0);
-  put(arm, kit.solid(limb, coat, 1.1), 0, 0, 0);
+  put(arm, kit.solid(limb, coat), 0, 0, 0);
   put(
     arm,
     kit.solid(
@@ -2107,19 +2386,13 @@ export function bearBarista(kit: Kit): Model {
         16,
       ),
       kit.paint(c.white),
-      1,
     ),
     0,
     -0.22,
     0.03,
   );
-  put(
-    body,
-    kit.solid(pill(0.055, 0.14), coat, 1.1),
-    -0.17,
-    0.36,
-    0.03,
-  ).rotation.z = -0.25;
+  put(body, kit.solid(pill(0.055, 0.14), coat), -0.17, 0.36, 0.03).rotation.z =
+    -0.25;
   let sipped = -10;
   return {
     group,
@@ -2147,7 +2420,7 @@ export function leopardCat(kit: Kit): Model {
   const { c } = kit;
   const group = new Group();
   const coat = kit.paint(c.cat);
-  const body = put(group, kit.solid(pill(0.085, 0.12), coat, 1.2), 0, 0.16, 0);
+  const body = put(group, kit.solid(pill(0.085, 0.12), coat), 0, 0.16, 0);
   body.rotation.x = -0.25;
   const spots = kit.paint(c.catSpot);
   for (const [x, y, z] of [
@@ -2157,13 +2430,13 @@ export function leopardCat(kit: Kit): Model {
     [0.065, 0.24, -0.03],
     [0, 0.26, -0.07],
   ] as const)
-    put(group, kit.solid(ball(0.016, 6, 5), spots, null), x, y, z);
+    put(group, kit.solid(ball(0.016, 6, 5), spots), x, y, z);
   const head = live(put(group, new Group(), 0, 0.33, 0.04));
-  put(head, kit.solid(ball(0.09, 16, 12), coat, 1.2), 0, 0, 0);
+  put(head, kit.solid(ball(0.09, 16, 12), coat), 0, 0, 0);
   for (const side of [-1, 1]) {
     const ear = put(
       head,
-      kit.solid(new ConeGeometry(0.035, 0.07, 8), coat, 1),
+      kit.solid(new ConeGeometry(0.035, 0.07, 8), coat),
       side * 0.055,
       0.08,
       -0.01,
@@ -2171,33 +2444,21 @@ export function leopardCat(kit: Kit): Model {
     ear.rotation.z = side * -0.3;
     put(
       head,
-      kit.solid(rounded(0.012, 0.06, 0.01, 0.004), kit.paint(c.white), null),
+      kit.solid(rounded(0.012, 0.06, 0.01, 0.004), kit.paint(c.white)),
       side * 0.018,
       0.05,
       0.078,
     ).rotation.z = side * 0.15;
     put(
       head,
-      kit.solid(ball(0.017, 8, 6), kit.paint(c.ink), null),
+      kit.solid(ball(0.017, 8, 6), kit.paint(c.ink)),
       side * 0.035,
       0.01,
       0.078,
     );
   }
-  put(
-    head,
-    kit.solid(ball(0.03, 10, 8), kit.paint(c.cream), null),
-    0,
-    -0.035,
-    0.07,
-  );
-  put(
-    head,
-    kit.solid(ball(0.01, 6, 5), kit.paint(c.nose), null),
-    0,
-    -0.02,
-    0.098,
-  );
+  put(head, kit.solid(ball(0.03, 10, 8), kit.paint(c.cream)), 0, -0.035, 0.07);
+  put(head, kit.solid(ball(0.01, 6, 5), kit.paint(c.nose)), 0, -0.02, 0.098);
   const tail = live(put(group, new Group(), 0, 0.07, -0.1));
   put(
     tail,
@@ -2212,13 +2473,12 @@ export function leopardCat(kit: Kit): Model {
         0.02,
       ),
       coat,
-      1,
     ),
     0,
     0,
     0,
   );
-  put(tail, kit.solid(ball(0.022, 8, 6), spots, null), 0.2, 0.14, -0.02);
+  put(tail, kit.solid(ball(0.022, 8, 6), spots), 0.2, 0.14, -0.02);
   let grooved = -10;
   return {
     group,
@@ -2243,13 +2503,9 @@ export function leopardCat(kit: Kit): Model {
 export function database(kit: Kit): Model {
   const { c } = kit;
   const group = new Group();
-  put(
-    group,
-    kit.solid(disc(0.58, 0.05, 32), kit.paint(c.path), 1),
-    0,
-    0.025,
-    0,
-  );
+  pavedYard(kit, group, 0.6);
+  put(group, potted(kit, 0.85, c.coral), -0.44, 0.03, 0.3);
+  put(group, potted(kit, 0.7, c.yellow), 0.46, 0.03, 0.26);
   const platter = lathe(
     [
       [0, 0],
@@ -2267,7 +2523,7 @@ export function database(kit: Kit): Model {
   colors.forEach((color, k) =>
     put(
       k === 2 ? lid : group,
-      kit.solid(platter, kit.paint(color), 1.3),
+      kit.solid(platter, kit.paint(color)),
       0,
       k === 2 ? 0 : 0.05 + k * 0.22,
       0,
@@ -2276,13 +2532,7 @@ export function database(kit: Kit): Model {
   const ring = new TorusGeometry(0.375, 0.02, 8, 36);
   ring.rotateX(Math.PI / 2);
   const leds = [0, 1].map((k) => {
-    put(
-      group,
-      kit.solid(ring, kit.lamp(c.sky, c.sky), null),
-      0,
-      0.245 + k * 0.22,
-      0,
-    );
+    put(group, kit.solid(ring, kit.lamp(c.sky, c.sky)), 0, 0.245 + k * 0.22, 0);
     return [-0.12, 0, 0.12].map((x) => {
       const material = new MeshBasicMaterial({ color: c.green.clone() });
       put(
@@ -2321,13 +2571,7 @@ export function database(kit: Kit): Model {
 export function javaCafe(kit: Kit): Model {
   const { c } = kit;
   const group = new Group();
-  put(
-    group,
-    kit.solid(disc(0.72, 0.05, 36), kit.paint(c.path), 1),
-    0,
-    0.025,
-    0,
-  );
+  pavedYard(kit, group, 0.76);
   const cupAt = new Vector3(-0.12, 0.05, 0);
   put(
     group,
@@ -2343,7 +2587,6 @@ export function javaCafe(kit: Kit): Model {
         36,
       ),
       kit.paint(c.white),
-      1.3,
     ),
     cupAt.x,
     cupAt.y,
@@ -2362,32 +2605,90 @@ export function javaCafe(kit: Kit): Model {
     ],
     36,
   );
-  put(group, kit.solid(cup, kit.paint(c.coral), 1.4), cupAt.x, 0.1, 0);
+  put(group, kit.solid(cup, kit.paint(c.coral)), cupAt.x, 0.1, 0);
   put(
     group,
-    kit.solid(disc(0.34, 0.03, 32), kit.paint(c.woodDark), null),
+    kit.solid(disc(0.34, 0.03, 32), kit.paint(c.woodDark)),
     cupAt.x,
     0.52,
     0,
   );
   const heart = plate(heartShape(0.09), 0.01, 0.004);
   heart.rotateX(-Math.PI / 2);
-  put(group, kit.solid(heart, kit.paint(c.cream), null), cupAt.x, 0.54, 0.02);
+  put(group, kit.solid(heart, kit.paint(c.cream)), cupAt.x, 0.54, 0.02);
   const handle = new TorusGeometry(0.13, 0.04, 10, 20, Math.PI * 1.25);
   handle.rotateZ(-Math.PI * 0.62);
+  put(group, kit.solid(handle, kit.paint(c.coral)), cupAt.x + 0.39, 0.33, 0);
+  // A cream band and a heart on the cup, a spoon and two beans on the saucer.
   put(
     group,
-    kit.solid(handle, kit.paint(c.coral), 1.2),
-    cupAt.x + 0.39,
-    0.33,
+    kit.solid(
+      lathe(
+        [
+          [0.348, 0.29],
+          [0.356, 0.3],
+          [0.371, 0.37],
+          [0.366, 0.38],
+        ],
+        40,
+      ),
+      kit.paint(c.cream),
+    ),
+    cupAt.x,
+    0.1,
     0,
   );
+  put(
+    group,
+    kit.solid(plate(heartShape(0.065), 0.02, 0.007), kit.paint(c.cream)),
+    cupAt.x + 0.02,
+    0.28,
+    0.335,
+  ).rotation.x = -0.13;
+  const spoon = put(group, new Group(), cupAt.x - 0.06, 0.125, 0.44);
+  spoon.rotation.y = 0.12;
+  put(
+    spoon,
+    kit.solid(ball(0.05, 12, 8).scale(1.3, 0.3, 0.85), kit.paint(c.metal)),
+    -0.14,
+    0,
+    0,
+  );
+  put(
+    spoon,
+    kit.solid(chip(0.24, 0.014, 0.022), kit.paint(c.metal)),
+    0.02,
+    0.004,
+    0,
+  );
+  for (const [x, z, turn] of [
+    [0.28, 0.33, 0.5],
+    [0.35, 0.25, -0.6],
+  ]) {
+    const bean = put(group, new Group(), cupAt.x + x, 0.13, z);
+    bean.rotation.y = turn;
+    put(
+      bean,
+      kit.solid(ball(0.036, 12, 8).scale(1.35, 0.72, 1), kit.paint(c.maneDark)),
+      0,
+      0,
+      0,
+    );
+    put(
+      bean,
+      kit.solid(chip(0.085, 0.01, 0.009, 0.003), kit.paint(c.nose)),
+      0,
+      0.024,
+      0,
+    );
+  }
+  put(group, potted(kit, 1, c.catNose), -0.62, 0.03, 0.28);
   // Menu board.
   const board = put(group, new Group(), 0.4, 0.05, 0.42);
   board.rotation.y = -0.5;
   put(
     board,
-    kit.solid(rounded(0.3, 0.36, 0.03, 0.02), kit.paint(c.woodDark), 1),
+    kit.solid(rounded(0.3, 0.36, 0.03, 0.02), kit.paint(c.woodDark)),
     0,
     0.2,
     0,
@@ -2448,7 +2749,22 @@ export function javaCafe(kit: Kit): Model {
 export function cloudTower(kit: Kit): Model {
   const { c } = kit;
   const group = new Group();
-  put(group, kit.solid(disc(0.42, 0.06, 28), kit.paint(c.rock), 1), 0, 0.03, 0);
+  pavedYard(kit, group, 0.46);
+  put(group, archDoor(kit, 0.13, 0.22, c.coral, c.paper), 0, 0.06, 0.238);
+  put(
+    group,
+    kit.solid(chip(0.2, 0.05, 0.12, 0.018), kit.paint(c.rock)),
+    0,
+    0.035,
+    0.3,
+  );
+  put(group, potted(kit, 0.7, c.yellow), 0.24, 0.03, 0.26);
+  // Iron hoops where the bands of colour meet.
+  for (let k = 1; k < 5; k++) {
+    const hoop = new TorusGeometry(0.243 - k * 0.022, 0.009, 6, 28);
+    hoop.rotateX(Math.PI / 2);
+    put(group, kit.solid(hoop, kit.paint(c.paper)), 0, 0.06 + k * 0.24, 0);
+  }
   const bands = [c.white, c.sky, c.white, c.sky, c.white];
   bands.forEach((color, k) => {
     const y0 = k * 0.24;
@@ -2467,7 +2783,6 @@ export function cloudTower(kit: Kit): Model {
           24,
         ),
         kit.paint(color),
-        1.3,
       ),
       0,
       0.06 + y0,
@@ -2477,28 +2792,50 @@ export function cloudTower(kit: Kit): Model {
   const deck = 0.06 + bands.length * 0.24;
   put(
     group,
-    kit.solid(disc(0.21, 0.04, 24), kit.paint(c.ink), 1),
+    kit.solid(disc(0.21, 0.04, 24), kit.paint(c.ink)),
     0,
     deck + 0.02,
     0,
   );
   const rail = new TorusGeometry(0.2, 0.012, 6, 28);
   rail.rotateX(Math.PI / 2);
-  put(group, kit.solid(rail, kit.paint(c.ink), null), 0, deck + 0.1, 0);
+  put(group, kit.solid(rail, kit.paint(c.ink)), 0, deck + 0.1, 0);
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2;
+    put(
+      group,
+      kit.solid(disc(0.008, 0.09, 6), kit.paint(c.ink)),
+      Math.cos(a) * 0.2,
+      deck + 0.06,
+      Math.sin(a) * 0.2,
+    );
+  }
   put(
     group,
-    kit.solid(disc(0.13, 0.16, 20), kit.lamp(c.glass, c.yellow), 1.2),
+    kit.solid(
+      lathe(
+        [
+          [0, 0.1],
+          [0.07, 0.07],
+          [0.17, 0],
+          [0, 0],
+        ],
+        24,
+      ),
+      kit.paint(c.coral),
+    ),
+    0,
+    deck + 0.2,
+    0,
+  );
+  put(
+    group,
+    kit.solid(disc(0.13, 0.16, 20), kit.lamp(c.glass, c.yellow)),
     0,
     deck + 0.12,
     0,
   );
-  const beacon = put(
-    group,
-    kit.halo(c.yellow, 1.1, 0.1, 1),
-    0,
-    deck + 0.13,
-    0,
-  );
+  const beacon = put(group, kit.halo(c.yellow, 1.1, 0.1, 1), 0, deck + 0.13, 0);
   const cloud = live(put(group, new Group(), 0, deck + 0.42, 0));
   for (const [x, y, z, r] of [
     [0, 0, 0, 0.24],
@@ -2508,9 +2845,9 @@ export function cloudTower(kit: Kit): Model {
     [-0.08, -0.03, 0.15, 0.14],
     [0.1, -0.05, -0.16, 0.15],
   ] as const)
-    put(cloud, kit.solid(ball(r, 16, 12), kit.paint(c.white), 1.2), x, y, z);
+    put(cloud, kit.solid(ball(r, 16, 12), kit.paint(c.white)), x, y, z);
   const windows = kit.lamp(c.ink, c.yellow);
-  for (const k of [1, 3])
+  for (const k of [2, 3])
     put(
       group,
       new Mesh(rounded(0.06, 0.09, 0.03, 0.01), windows),
@@ -2571,7 +2908,7 @@ export function stackTower(kit: Kit): Model {
   const group = new Group();
   put(
     group,
-    kit.solid(rounded(0.96, 0.16, 0.96, 0.04), kit.paint(c.ink), 1.3),
+    kit.solid(rounded(0.96, 0.16, 0.96, 0.04), kit.paint(c.ink)),
     0,
     0.08,
     0,
@@ -2597,7 +2934,7 @@ export function stackTower(kit: Kit): Model {
     const w = 0.78 - k * 0.04;
     put(
       tower,
-      kit.solid(rounded(w, 0.15, w, 0.035), kit.paint(color), 1.2),
+      kit.solid(rounded(w, 0.15, w, 0.035), kit.paint(color)),
       (k % 2 ? 1 : -1) * 0.03,
       0.075 + k * 0.155,
       ((k % 3) - 1) * 0.02,
@@ -2623,7 +2960,8 @@ export function stackTower(kit: Kit): Model {
           down < 0.7
             ? (down / 0.7) ** 2
             : down < 2.2
-              ? 1 - Math.sin(((down - 0.7) / 0.25) * Math.PI) *
+              ? 1 -
+                Math.sin(((down - 0.7) / 0.25) * Math.PI) *
                   Math.exp(-(down - 0.7) * 5) *
                   0.06
               : 1 - spring((down - 2.2) / 1.2);
@@ -2660,7 +2998,7 @@ export function aiStar(
     curveSegments: 18,
   });
   inlay.rotateX(-Math.PI / 2);
-  put(group, kit.solid(inlay, amber, 1.6), 0, 0.004, 0);
+  put(group, kit.solid(inlay, amber), 0, 0.004, 0);
   put(
     group,
     kit.solid(
@@ -2676,7 +3014,6 @@ export function aiStar(
         24,
       ),
       kit.paint(c.paper),
-      1.3,
     ),
     0,
     0.04,
@@ -2684,10 +3021,12 @@ export function aiStar(
   );
   const glowRing = new TorusGeometry(0.2, 0.025, 8, 28);
   glowRing.rotateX(Math.PI / 2);
-  put(group, kit.solid(glowRing, kit.lamp(c.amber, c.amber), null), 0, 0.52, 0);
+  put(group, kit.solid(glowRing, kit.lamp(c.amber, c.amber)), 0, 0.52, 0);
   const charm = plate(starShape(0.42), 0.12, 0.035);
-  const floating = live(put(group, kit.solid(charm, amber, 1.6), 0, 1.25, 0));
+  const floating = live(put(group, kit.solid(charm, amber), 0, 1.25, 0));
   const glow = put(group, kit.halo(c.amber, 2.4, 0.35, 1), 0, 1.25, 0);
+  // The lawn would cut the glow off in a straight line.
+  (glow.material as SpriteMaterial).depthTest = false;
   const sparks = [0, 1, 2].map(() =>
     live(put(group, kit.icon("spark", 0.2), 0, 1.2, 0)),
   );
@@ -2739,140 +3078,180 @@ export function aiStar(
 export function familyHome(kit: Kit): Model {
   const { c } = kit;
   const group = new Group();
-  put(
+  boardWalls(
+    kit,
     group,
-    kit.solid(rounded(0.7, 0.46, 0.56, 0.04), kit.paint(c.paper), 1.3),
-    0,
-    0.23,
-    0,
+    { w: 0.7, h: 0.48, d: 0.56, boards: 6 },
+    c.cream,
+    c.paper,
   );
-  const roof = kit.paint(c.coral);
-  for (const side of [-1, 1]) {
-    const half = put(
+  const gable = new Shape([
+    new Vector2(-0.36, 0),
+    new Vector2(0.36, 0),
+    new Vector2(0, 0.27),
+  ]);
+  for (const z of [-0.265, 0.265])
+    put(
       group,
-      kit.solid(rounded(0.46, 0.05, 0.68, 0.02), roof, 1.2),
-      side * 0.19,
-      0.58,
+      kit.solid(plate(gable, 0.02, 0.006), kit.paint(c.cream)),
       0,
+      0.47,
+      z,
     );
-    half.rotation.z = side * -0.62;
-  }
-  put(
+  gableRoof(
+    kit,
     group,
-    kit.solid(rounded(0.08, 0.06, 0.7, 0.02), kit.paint(c.woodDark), null),
-    0,
-    0.73,
-    0,
+    { y: 0.76, length: 0.52, depth: 0.74, pitch: 0.63, rows: 6, cols: 8 },
+    c.coral,
   );
+  // A brick chimney with a cap.
+  for (let k = 0; k < 5; k++)
+    put(
+      group,
+      kit.solid(
+        chip(0.115, 0.05, 0.115, 0.01),
+        kit.paint(mix(c.mane, c.paper, k % 2 ? 0.18 : 0.06)),
+      ),
+      0.2,
+      0.66 + k * 0.05,
+      -0.12,
+    );
   put(
     group,
-    kit.solid(rounded(0.1, 0.22, 0.1, 0.02), roof, 1.1),
+    kit.solid(chip(0.15, 0.03, 0.15), kit.paint(c.rock)),
     0.2,
-    0.74,
+    0.9,
     -0.12,
   );
+  // The front: a porch, the door, a window with flowers, a heart in the gable.
   put(
     group,
-    kit.solid(rounded(0.15, 0.26, 0.03, 0.02), kit.paint(c.woodDark), 1),
-    -0.14,
-    0.13,
-    0.285,
+    kit.solid(chip(0.3, 0.05, 0.16, 0.018), kit.paint(c.rock)),
+    -0.15,
+    0.025,
+    0.37,
   );
   put(
     group,
-    kit.solid(ball(0.015, 6, 5), kit.paint(c.yellow), null),
-    -0.09,
-    0.13,
-    0.305,
+    kit.solid(chip(0.24, 0.04, 0.1, 0.014), kit.paint(c.path)),
+    -0.15,
+    0.06,
+    0.34,
   );
-  const window = kit.lamp(c.sky, c.yellow);
-  for (const x of [0.14]) {
+  put(
+    group,
+    archDoor(kit, 0.17, 0.29, c.woodDark, c.paper),
+    -0.15,
+    0.075,
+    0.29,
+  );
+  const porch = put(group, new Group(), -0.15, 0.41, 0.35);
+  porch.rotation.x = 0.5;
+  for (let k = 0; k < 5; k++)
     put(
-      group,
-      kit.solid(rounded(0.18, 0.15, 0.03, 0.015), kit.paint(c.white), 1),
-      x,
-      0.27,
-      0.285,
+      porch,
+      kit.solid(
+        chip(0.06, 0.022, 0.17, 0.01),
+        kit.paint(k % 2 ? c.coral : mix(c.coral, c.ink, 0.1)),
+      ),
+      -0.124 + k * 0.062,
+      0,
+      0,
     );
-    put(
+  put(group, casement(kit, 0.17, 0.15, c.paper, true), 0.17, 0.3, 0.29);
+  for (const side of [-1, 1]) {
+    const window = put(
       group,
-      new Mesh(rounded(0.13, 0.1, 0.03, 0.01), window),
-      x,
-      0.27,
-      0.293,
+      casement(kit, 0.18, 0.16, c.paper),
+      side * 0.36,
+      0.28,
+      0,
     );
+    window.rotation.y = (side * Math.PI) / 2;
   }
-  put(group, kit.halo(c.yellow, 0.9, 0, 0.85), 0.14, 0.27, 0.36);
-  const heart = plate(heartShape(0.05), 0.02, 0.006);
-  put(group, kit.solid(heart, kit.paint(c.coral, 0.2), null), 0, 0.5, 0.29);
-  // Fence and garden.
+  put(group, kit.halo(c.yellow, 0.9, 0, 0.85), 0.14, 0.27, 0.38);
+  const pane = disc(0.075, 0.02, 24);
+  pane.rotateX(Math.PI / 2);
+  put(group, kit.solid(pane, kit.paint(c.paper)), 0, 0.57, 0.28);
+  const heart = plate(heartShape(0.045), 0.02, 0.006);
+  put(group, kit.solid(heart, kit.paint(c.coral, 0.2)), 0, 0.575, 0.295);
+  // Picket fence with a gap at the path, and a garden behind it.
   const fence = kit.paint(c.white);
-  for (let k = 0; k < 7; k++)
-    put(
-      group,
-      kit.solid(rounded(0.035, 0.16, 0.035, 0.01), fence, 0.9),
-      -0.45 + k * 0.15,
-      0.08,
-      0.5,
-    );
+  const picket = plate(
+    new Shape([
+      new Vector2(-0.022, 0),
+      new Vector2(0.022, 0),
+      new Vector2(0.022, 0.13),
+      new Vector2(0, 0.165),
+      new Vector2(-0.022, 0.13),
+    ]),
+    0.012,
+    0.005,
+  );
+  for (const x of [
+    -0.5, -0.43, -0.36, -0.29, 0.02, 0.09, 0.16, 0.23, 0.3, 0.37,
+  ])
+    put(group, kit.solid(picket, fence), x, 0, 0.53);
+  for (const [x, w] of [
+    [-0.395, 0.26],
+    [0.195, 0.4],
+  ])
+    for (const y of [0.045, 0.105])
+      put(group, kit.solid(chip(w, 0.022, 0.012, 0.005), fence), x, y, 0.518);
+  for (const [x, z, color] of [
+    [-0.42, 0.42, c.coral],
+    [-0.33, 0.45, c.yellow],
+    [0.05, 0.44, c.catNose],
+    [0.15, 0.42, c.yellow],
+    [0.26, 0.45, c.white],
+    [0.36, 0.42, c.coral],
+  ] as const) {
+    put(group, kit.solid(ball(0.055, 10, 8), kit.paint(c.leaf)), x, 0.03, z);
+    for (const [dx, dy, dz] of [
+      [-0.025, 0.07, 0.02],
+      [0.025, 0.075, 0.015],
+      [0, 0.06, 0.045],
+    ])
+      put(
+        group,
+        kit.solid(ball(0.019, 7, 5), kit.paint(color)),
+        x + dx,
+        dy,
+        z + dz,
+      );
+  }
+  // The letterbox, flag up: there is post.
   put(
     group,
-    kit.solid(rounded(0.95, 0.03, 0.025, 0.01), fence, null),
-    0,
+    kit.solid(chip(0.035, 0.24, 0.035), kit.paint(c.woodDark)),
+    0.5,
     0.12,
     0.5,
   );
-  for (const [x, color] of [
-    [-0.36, c.coral],
-    [-0.27, c.yellow],
-    [0.3, c.white],
-    [0.38, c.coral],
-  ] as const) {
-    put(
-      group,
-      kit.solid(ball(0.035, 8, 6), kit.paint(color), null),
-      x,
-      0.08,
-      0.4,
-    );
-    put(
-      group,
-      kit.solid(ball(0.05, 8, 6), kit.paint(c.leaf), null),
-      x,
-      0.03,
-      0.4,
-    );
-  }
   put(
     group,
-    kit.solid(disc(0.012, 0.22, 6), kit.paint(c.woodDark), null),
-    0.48,
-    0.11,
-    0.32,
+    kit.solid(chip(0.1, 0.05, 0.14), kit.paint(c.coral)),
+    0.5,
+    0.26,
+    0.5,
   );
   put(
     group,
-    kit.solid(rounded(0.1, 0.08, 0.14, 0.02), kit.paint(c.coral), 1),
-    0.48,
-    0.25,
+    kit.solid(ball(0.05, 14, 8).scale(1, 0.9, 1.4), kit.paint(c.coral)),
+    0.5,
+    0.285,
+    0.5,
+  );
+  put(
+    group,
+    kit.solid(chip(0.01, 0.07, 0.03, 0.004), kit.paint(c.yellow)),
+    0.555,
     0.32,
+    0.47,
   );
   const smoke = [0, 1, 2, 3].map(() =>
     live(put(group, kit.puff(0.2), 0.2, 0.9, -0.12)),
   );
-  const gable = new Shape([
-    new Vector2(-0.34, 0),
-    new Vector2(0.34, 0),
-    new Vector2(0, 0.25),
-  ]);
-  for (const z of [-0.27, 0.27])
-    put(
-      group,
-      kit.solid(plate(gable, 0.02, 0.006), kit.paint(c.paper), null),
-      0,
-      0.455,
-      z,
-    );
   const hearts = [0, 1, 2].map(() => {
     const heart = put(group, kit.icon("heart", 0.2), 0.2, 0.9, -0.12);
     heart.visible = false;
@@ -2881,7 +3260,7 @@ export function familyHome(kit: Kit): Model {
   let loved = -10;
   return {
     group,
-    height: 0.95,
+    height: 1.0,
     poke(t) {
       loved = t;
     },
@@ -2897,7 +3276,10 @@ export function familyHome(kit: Kit): Model {
           -0.12,
         );
         heart.scale.setScalar(0.2 * Math.min(1, life * 6));
-        (heart.material as SpriteMaterial).opacity = Math.min(1, (1 - life) * 3);
+        (heart.material as SpriteMaterial).opacity = Math.min(
+          1,
+          (1 - life) * 3,
+        );
       });
       smoke.forEach((cloud, k) => {
         const life = (t * 0.28 + k / 4) % 1;
@@ -2920,40 +3302,122 @@ export function careBot(kit: Kit): Model {
   const group = new Group();
   put(
     group,
-    kit.solid(rounded(0.66, 0.4, 0.5, 0.04), kit.paint(c.white), 1.3),
+    kit.solid(rounded(0.66, 0.4, 0.5, 0.04), kit.paint(c.white)),
     -0.12,
     0.2,
     -0.05,
   );
+  // Tiles along the foot, a rounded roof with a garden on it, a canopy over
+  // the door, windows and flower pots.
   put(
     group,
-    kit.solid(rounded(0.72, 0.07, 0.56, 0.03), kit.paint(c.sky), 1.2),
+    kit.solid(
+      rounded(0.69, 0.09, 0.53, 0.03),
+      kit.paint(mix(c.sky, c.white, 0.45)),
+    ),
+    -0.12,
+    0.045,
+    -0.05,
+  );
+  put(
+    group,
+    kit.solid(rounded(0.62, 0.08, 0.46, 0.035), kit.paint(c.white)),
+    -0.12,
+    0.49,
+    -0.05,
+  );
+  put(
+    group,
+    kit.solid(chip(0.54, 0.03, 0.38), kit.paint(c.leafLight)),
+    -0.12,
+    0.525,
+    -0.05,
+  );
+  for (const [x, z, k] of [
+    [-0.32, 0.05, 0],
+    [-0.22, -0.12, 1],
+    [0.06, 0.04, 1],
+    [0.02, -0.16, 0],
+  ] as const) {
+    put(
+      group,
+      kit.solid(ball(0.065, 12, 9), kit.paint(k ? c.leaf : c.leafLight)),
+      x,
+      0.56,
+      z,
+    );
+    for (const [dx, dz] of [
+      [-0.03, 0.03],
+      [0.035, 0.02],
+      [0, -0.04],
+    ])
+      put(
+        group,
+        kit.solid(ball(0.016, 7, 5), kit.paint(k ? c.white : c.catNose)),
+        x + dx,
+        0.61,
+        z + dz,
+      );
+  }
+  const canopy = put(group, new Group(), -0.24, 0.3, 0.27);
+  canopy.rotation.x = 0.42;
+  for (let k = 0; k < 6; k++)
+    put(
+      canopy,
+      kit.solid(
+        chip(0.044, 0.02, 0.15, 0.009),
+        kit.paint(k % 2 ? c.white : c.sky),
+      ),
+      -0.11 + k * 0.044,
+      0,
+      0,
+    );
+  put(
+    group,
+    casement(kit, 0.13, 0.11, mix(c.sky, c.white, 0.3)),
+    0.07,
+    0.2,
+    0.205,
+  );
+  const side = put(
+    group,
+    casement(kit, 0.24, 0.13, mix(c.sky, c.white, 0.3), true),
+    -0.455,
+    0.25,
+    -0.05,
+  );
+  side.rotation.y = -Math.PI / 2;
+  put(
+    group,
+    kit.solid(chip(0.24, 0.035, 0.14, 0.014), kit.paint(c.rock)),
+    -0.24,
+    0.018,
+    0.29,
+  );
+  put(group, potted(kit, 0.8, c.catNose), -0.42, 0, 0.3);
+  put(
+    group,
+    kit.solid(rounded(0.72, 0.07, 0.56, 0.03), kit.paint(c.sky)),
     -0.12,
     0.43,
     -0.05,
   );
   put(
     group,
-    kit.solid(rounded(0.16, 0.24, 0.03, 0.02), kit.paint(c.sky), 1),
+    kit.solid(rounded(0.16, 0.24, 0.03, 0.02), kit.paint(c.sky)),
     -0.24,
     0.12,
     0.21,
   );
   const heart = plate(heartShape(0.06), 0.02, 0.006);
-  put(
-    group,
-    kit.solid(heart, kit.paint(c.coral, 0.25), null),
-    -0.02,
-    0.3,
-    0.215,
-  );
+  put(group, kit.solid(heart, kit.paint(c.coral, 0.25)), 0.07, 0.34, 0.215);
   // The robot can be picked up: `holder` is what the world moves, `bot`
   // what the robot itself bobs.
-  const holder = live(put(group, new Group(), 0.32, 0, 0.12));
+  const holder = live(put(group, new Group(), 0.4, 0, 0.36));
   const bot = live(put(holder, new Group(), 0, 0, 0));
   put(
     bot,
-    kit.solid(rounded(0.2, 0.22, 0.16, 0.06), kit.paint(c.white), 1.2),
+    kit.solid(rounded(0.2, 0.22, 0.16, 0.06), kit.paint(c.white)),
     0,
     0.17,
     0,
@@ -2961,7 +3425,7 @@ export function careBot(kit: Kit): Model {
   for (const side of [-1, 1])
     put(
       bot,
-      kit.solid(disc(0.04, 0.05, 12), kit.paint(c.muted), null),
+      kit.solid(disc(0.04, 0.05, 12), kit.paint(c.muted)),
       side * 0.06,
       0.03,
       0,
@@ -2969,14 +3433,14 @@ export function careBot(kit: Kit): Model {
   const head = live(put(bot, new Group(), 0, 0.38, 0));
   put(
     head,
-    kit.solid(rounded(0.26, 0.19, 0.18, 0.06), kit.paint(c.sky), 1.2),
+    kit.solid(rounded(0.26, 0.19, 0.18, 0.06), kit.paint(c.sky)),
     0,
     0,
     0,
   );
   put(
     head,
-    kit.solid(rounded(0.2, 0.12, 0.02, 0.03), kit.paint(c.ink), null),
+    kit.solid(rounded(0.2, 0.12, 0.02, 0.03), kit.paint(c.ink)),
     0,
     0,
     0.09,
@@ -2987,10 +3451,10 @@ export function careBot(kit: Kit): Model {
   const smile = new TorusGeometry(0.03, 0.007, 4, 10, Math.PI);
   smile.rotateZ(Math.PI);
   put(head, new Mesh(smile, eyes), 0, -0.022, 0.102);
-  put(head, kit.solid(disc(0.01, 0.12, 6), kit.paint(c.ink), null), 0, 0.15, 0);
+  put(head, kit.solid(disc(0.01, 0.12, 6), kit.paint(c.ink)), 0, 0.15, 0);
   put(
     head,
-    kit.solid(ball(0.032, 10, 8), kit.lamp(c.yellow, c.yellow), 1),
+    kit.solid(ball(0.032, 10, 8), kit.lamp(c.yellow, c.yellow)),
     0,
     0.22,
     0,
@@ -2999,10 +3463,10 @@ export function careBot(kit: Kit): Model {
   const wave = live(put(bot, new Group(), 0.12, 0.23, 0));
   const limb = pill(0.03, 0.12);
   limb.translate(0, -0.08, 0);
-  put(wave, kit.solid(limb, kit.paint(c.white), 1), 0, 0, 0);
+  put(wave, kit.solid(limb, kit.paint(c.white)), 0, 0, 0);
   put(
     bot,
-    kit.solid(pill(0.03, 0.1), kit.paint(c.white), 1),
+    kit.solid(pill(0.03, 0.1), kit.paint(c.white)),
     -0.13,
     0.16,
     0,
@@ -3051,23 +3515,85 @@ export function testLab(kit: Kit): Model {
   const group = new Group();
   put(
     group,
-    kit.solid(rounded(0.86, 0.32, 0.46, 0.04), kit.paint(c.paper), 1.3),
+    kit.solid(rounded(0.86, 0.32, 0.46, 0.04), kit.paint(c.paper)),
     0,
     0.16,
     0,
   );
-  const dome = new SphereGeometry(0.22, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
-  put(group, kit.solid(dome, kit.paint(c.white), 1.2), -0.2, 0.32, 0);
   put(
     group,
-    kit.solid(rounded(0.05, 0.16, 0.2, 0.02), kit.paint(c.ink), null),
+    kit.solid(rounded(0.9, 0.08, 0.5, 0.03), kit.paint(c.rock)),
+    0,
+    0.04,
+    0,
+  );
+  put(
+    group,
+    kit.solid(
+      rounded(0.92, 0.05, 0.52, 0.022),
+      kit.paint(mix(c.sky, c.blue, 0.3)),
+    ),
+    0,
+    0.33,
+    0,
+  );
+  put(
+    group,
+    archDoor(kit, 0.14, 0.23, mix(c.sky, c.blue, 0.4), c.white),
+    -0.25,
+    0.03,
+    0.235,
+  );
+  put(
+    group,
+    kit.solid(chip(0.22, 0.04, 0.12, 0.016), kit.paint(c.rock)),
+    -0.25,
+    0.02,
+    0.31,
+  );
+  for (const side of [-1, 1]) {
+    const window = put(
+      group,
+      casement(kit, 0.2, 0.12, c.white),
+      side * 0.435,
+      0.2,
+      0,
+    );
+    window.rotation.y = (side * Math.PI) / 2;
+  }
+  // Ribs over the dome, a vent and a potted plant.
+  for (const turn of [0, 1, 2]) {
+    const rib = new TorusGeometry(0.222, 0.008, 6, 24, Math.PI);
+    rib.rotateY((turn / 3) * Math.PI + 0.5);
+    put(group, kit.solid(rib, kit.paint(c.metal)), -0.2, 0.33, 0);
+  }
+  put(
+    group,
+    kit.solid(disc(0.235, 0.03, 28), kit.paint(c.metal)),
+    -0.2,
+    0.36,
+    0,
+  );
+  put(
+    group,
+    kit.solid(chip(0.12, 0.07, 0.1), kit.paint(c.metal)),
+    0.36,
+    0.38,
+    0.1,
+  );
+  put(group, potted(kit, 0.8, c.yellow), 0.42, 0, 0.32);
+  const dome = new SphereGeometry(0.22, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  put(group, kit.solid(dome, kit.paint(c.white)), -0.2, 0.32, 0);
+  put(
+    group,
+    kit.solid(rounded(0.05, 0.16, 0.2, 0.02), kit.paint(c.ink)),
     -0.2,
     0.42,
     0.08,
   ).rotation.x = -0.7;
   const panel = put(
     group,
-    kit.solid(rounded(0.4, 0.14, 0.03, 0.02), kit.paint(c.ink), 1),
+    kit.solid(rounded(0.4, 0.14, 0.03, 0.02), kit.paint(c.ink)),
     0.18,
     0.2,
     0.24,
@@ -3086,7 +3612,7 @@ export function testLab(kit: Kit): Model {
   });
   put(
     group,
-    kit.solid(disc(0.015, 0.2, 6), kit.paint(c.ink), null),
+    kit.solid(disc(0.015, 0.2, 6), kit.paint(c.ink)),
     0.26,
     0.42,
     -0.08,
@@ -3102,7 +3628,7 @@ export function testLab(kit: Kit): Model {
     Math.PI / 2.6,
   );
   bowl.rotateX(Math.PI);
-  const tilt = put(dish, kit.solid(bowl, kit.paint(c.white), 1.1), 0, 0.06, 0);
+  const tilt = put(dish, kit.solid(bowl, kit.paint(c.white)), 0, 0.06, 0);
   tilt.rotation.x = -0.9;
   let tested = -10;
   let spun = 0;
@@ -3137,53 +3663,41 @@ export function recordPlayer(kit: Kit): Model {
   const group = new Group();
   put(
     group,
-    kit.solid(rounded(0.84, 0.18, 0.64, 0.05), kit.paint(c.wood), 1.3),
+    kit.solid(rounded(0.84, 0.18, 0.64, 0.05), kit.paint(c.wood)),
     0,
     0.09,
     0,
   );
   const platter = live(put(group, new Group(), -0.08, 0.19, 0));
-  put(
-    platter,
-    kit.solid(disc(0.27, 0.025, 36), kit.paint(c.metal), 1),
-    0,
-    0,
-    0,
-  );
-  put(
-    platter,
-    kit.solid(disc(0.25, 0.012, 36), kit.paint(c.ink), null),
-    0,
-    0.018,
-    0,
-  );
+  put(platter, kit.solid(disc(0.27, 0.025, 36), kit.paint(c.metal)), 0, 0, 0);
+  put(platter, kit.solid(disc(0.25, 0.012, 36), kit.paint(c.ink)), 0, 0.018, 0);
   const groove = new TorusGeometry(0.17, 0.004, 4, 36);
   groove.rotateX(Math.PI / 2);
   put(platter, new Mesh(groove, kit.paint(c.steel)), 0, 0.026, 0);
   put(
     platter,
-    kit.solid(disc(0.075, 0.016, 24), kit.paint(c.yellow), null),
+    kit.solid(disc(0.075, 0.016, 24), kit.paint(c.yellow)),
     0,
     0.026,
     0,
   );
   put(
     platter,
-    kit.solid(ball(0.016, 8, 6), kit.paint(c.coral), null),
+    kit.solid(ball(0.016, 8, 6), kit.paint(c.coral)),
     0.04,
     0.034,
     0.02,
   );
   put(
     group,
-    kit.solid(disc(0.04, 0.05, 12), kit.paint(c.metal), 1),
+    kit.solid(disc(0.04, 0.05, 12), kit.paint(c.metal)),
     0.3,
     0.21,
     -0.2,
   );
   const arm = put(
     group,
-    kit.solid(rounded(0.03, 0.025, 0.36, 0.01), kit.paint(c.metal), null),
+    kit.solid(rounded(0.03, 0.025, 0.36, 0.01), kit.paint(c.metal)),
     0.25,
     0.25,
     -0.05,
@@ -3193,7 +3707,7 @@ export function recordPlayer(kit: Kit): Model {
     const speaker = put(group, new Group(), side * 0.58, 0, -0.05);
     put(
       speaker,
-      kit.solid(rounded(0.26, 0.42, 0.24, 0.04), kit.paint(c.ink), 1.2),
+      kit.solid(rounded(0.26, 0.42, 0.24, 0.04), kit.paint(c.ink)),
       0,
       0.21,
       0,
@@ -3256,27 +3770,44 @@ export function recordPlayer(kit: Kit): Model {
 export function toolShop(kit: Kit): Model {
   const { c } = kit;
   const group = new Group();
-  put(
+  boardWalls(
+    kit,
     group,
-    kit.solid(rounded(0.86, 0.5, 0.56, 0.04), kit.paint(c.paper), 1.3),
-    0,
-    0.25,
-    -0.04,
+    { w: 0.86, h: 0.5, d: 0.52, boards: 6, z: -0.06 },
+    mix(c.wood, c.paper, 0.42),
+    c.woodDark,
   );
-  put(
-    group,
-    kit.solid(rounded(0.92, 0.06, 0.62, 0.03), kit.paint(c.woodDark), 1.2),
-    0,
-    0.53,
-    -0.04,
+  // The ridge runs along the front, so the shingles face the visitor.
+  const roof = put(group, new Group(), 0, 0, -0.06);
+  roof.rotation.y = Math.PI / 2;
+  gableRoof(
+    kit,
+    roof,
+    { y: 0.75, length: 0.44, depth: 0.98, pitch: 0.6, rows: 5, cols: 10 },
+    mix(c.blue, c.sky, 0.36),
   );
+  const gable = new Shape([
+    new Vector2(-0.3, 0),
+    new Vector2(0.3, 0),
+    new Vector2(0, 0.24),
+  ]);
+  for (const x of [-0.41, 0.41])
+    put(
+      group,
+      kit.solid(
+        plate(gable, 0.02, 0.006),
+        kit.paint(mix(c.wood, c.paper, 0.42)),
+      ),
+      x,
+      0.49,
+      -0.06,
+    ).rotation.y = Math.PI / 2;
   for (let k = 0; k < 6; k++) {
     const stripe = put(
       group,
       kit.solid(
         rounded(0.15, 0.03, 0.3, 0.012),
         kit.paint(k % 2 ? c.white : c.coral),
-        null,
       ),
       -0.375 + k * 0.15,
       0.42,
@@ -3294,15 +3825,23 @@ export function toolShop(kit: Kit): Model {
     );
     put(
       group,
-      kit.solid(scallop, kit.paint(k % 2 ? c.white : c.coral), null),
+      kit.solid(scallop, kit.paint(k % 2 ? c.white : c.coral)),
       -0.375 + k * 0.15,
       0.36,
       0.46,
     );
   }
+  // The signboard hangs from two posts in front of the roof.
   put(
     group,
-    kit.solid(rounded(0.56, 0.16, 0.04, 0.02), kit.paint(c.yellow), 1.1),
+    kit.solid(rounded(0.62, 0.21, 0.035, 0.03), kit.paint(c.woodDark)),
+    0,
+    0.68,
+    0.21,
+  );
+  put(
+    group,
+    kit.solid(rounded(0.56, 0.16, 0.04, 0.02), kit.paint(c.yellow)),
     0,
     0.68,
     0.22,
@@ -3314,24 +3853,58 @@ export function toolShop(kit: Kit): Model {
     }),
   );
   put(group, sign, 0, 0.68, 0.243);
-  put(
-    group,
-    new Mesh(rounded(0.36, 0.2, 0.03, 0.015), kit.lamp(c.sky, c.yellow)),
-    0.16,
-    0.2,
-    0.24,
-  );
+  put(group, casement(kit, 0.34, 0.19, c.paper), 0.17, 0.23, 0.215);
   put(group, kit.halo(c.yellow, 0.9, 0, 0.85), 0.16, 0.2, 0.32);
-  put(
-    group,
-    kit.solid(rounded(0.16, 0.28, 0.03, 0.02), kit.paint(c.woodDark), 1),
-    -0.22,
-    0.14,
-    0.24,
+  put(group, archDoor(kit, 0.17, 0.29, c.blue, c.paper), -0.23, 0.03, 0.21);
+  // Wares outside: a barrel, a crate of oranges and a potted plant.
+  const barrel = lathe(
+    [
+      [0, 0],
+      [0.062, 0],
+      [0.08, 0.075],
+      [0.062, 0.15],
+      [0, 0.15],
+    ],
+    18,
   );
+  put(group, kit.solid(barrel, kit.paint(c.wood)), 0.4, 0, 0.36);
+  for (const y of [0.035, 0.115]) {
+    const hoop = new TorusGeometry(0.073, 0.007, 6, 22);
+    hoop.rotateX(Math.PI / 2);
+    put(group, kit.solid(hoop, kit.paint(c.steel)), 0.4, y, 0.36);
+  }
+  const crate = put(group, new Group(), 0.17, 0, 0.42);
+  crate.rotation.y = 0.12;
+  for (const y of [0.025, 0.07]) {
+    for (const z of [-0.065, 0.065])
+      put(
+        crate,
+        kit.solid(chip(0.2, 0.034, 0.014), kit.paint(c.wood)),
+        0,
+        y,
+        z,
+      );
+    for (const x of [-0.095, 0.095])
+      put(
+        crate,
+        kit.solid(chip(0.014, 0.034, 0.13), kit.paint(c.wood)),
+        x,
+        y,
+        0,
+      );
+  }
+  for (let k = 0; k < 8; k++)
+    put(
+      crate,
+      kit.solid(ball(0.033, 10, 8), kit.paint(k % 3 ? c.coral : c.yellow)),
+      -0.066 + (k % 4) * 0.044,
+      0.08 + (k % 2) * 0.012,
+      k < 4 ? -0.028 : 0.03,
+    );
+  put(group, potted(kit, 0.9, c.catNose), -0.47, 0, 0.36);
   put(
     group,
-    kit.solid(rounded(0.36, 0.04, 0.2, 0.015), kit.paint(c.wood), 1),
+    kit.solid(rounded(0.36, 0.04, 0.2, 0.015), kit.paint(c.wood)),
     -0.18,
     0.18,
     0.46,
@@ -3339,18 +3912,14 @@ export function toolShop(kit: Kit): Model {
   const toolbox = live(put(group, new Group(), -0.18, 0.2, 0.46));
   put(
     toolbox,
-    kit.solid(rounded(0.18, 0.08, 0.1, 0.02), kit.paint(c.coral), 1),
+    kit.solid(rounded(0.18, 0.08, 0.1, 0.02), kit.paint(c.coral)),
     0,
     0.04,
     0,
   );
   put(
     toolbox,
-    kit.solid(
-      new TorusGeometry(0.04, 0.008, 4, 10, Math.PI),
-      kit.paint(c.ink),
-      null,
-    ),
+    kit.solid(new TorusGeometry(0.04, 0.008, 4, 10, Math.PI), kit.paint(c.ink)),
     0,
     0.08,
     0,
@@ -3363,7 +3932,7 @@ export function toolShop(kit: Kit): Model {
   let opened = -10;
   return {
     group,
-    height: 0.9,
+    height: 1.0,
     poke(t) {
       opened = t;
     },
@@ -3406,14 +3975,14 @@ export function staffRoad(kit: Kit, lift: number): Model {
   for (const side of [-1, 1])
     put(
       arch,
-      kit.solid(rounded(0.07, 0.62, 0.07, 0.02), kit.paint(c.ink), 1),
+      kit.solid(rounded(0.07, 0.62, 0.07, 0.02), kit.paint(c.ink)),
       side * 0.52,
       0.31,
       0,
     );
   put(
     arch,
-    kit.solid(rounded(1.2, 0.18, 0.06, 0.03), kit.paint(c.yellow), 1.2),
+    kit.solid(rounded(1.2, 0.18, 0.06, 0.03), kit.paint(c.yellow)),
     0,
     0.64,
     0,
@@ -3431,7 +4000,7 @@ export function staffRoad(kit: Kit, lift: number): Model {
     for (const side of [-1, 1]) {
       put(
         group,
-        kit.solid(disc(0.02, 0.5, 6), kit.paint(c.ink), null),
+        kit.solid(disc(0.02, 0.5, 6), kit.paint(c.ink)),
         side * 0.68,
         -lift + 0.25,
         z,
@@ -3515,15 +4084,15 @@ export function directorSet(kit: Kit): Model {
         [x, 0.31, 0.12],
       ],
     ] as const)
-      put(chair, kit.solid(strut(from, to, 0.017), wood, 1), 0, 0, 0);
+      put(chair, kit.solid(strut(from, to, 0.017), wood), 0, 0, 0);
     put(
       chair,
-      kit.solid(rounded(0.06, 0.035, 0.33, 0.015), wood, 1.1),
+      kit.solid(rounded(0.06, 0.035, 0.33, 0.015), wood),
       x,
       0.485,
       -0.005,
     );
-    put(chair, kit.solid(ball(0.024, 10, 8), wood, null), x, 0.77, 0.12);
+    put(chair, kit.solid(ball(0.024, 10, 8), wood), x, 0.77, 0.12);
   }
   for (const z of [-0.12, 0.12])
     for (const side of [-1, 1])
@@ -3532,16 +4101,15 @@ export function directorSet(kit: Kit): Model {
         kit.solid(
           strut([-0.2 * side, 0.05, z], [0.2 * side, 0.29, z], 0.012),
           dark,
-          null,
         ),
         0,
         0,
         0,
       );
-  put(chair, kit.solid(rounded(0.4, 0.025, 0.25, 0.01), canvas, 1.1), 0, 0.315, 0);
+  put(chair, kit.solid(rounded(0.4, 0.025, 0.25, 0.01), canvas), 0, 0.315, 0);
   put(
     chair,
-    kit.solid(rounded(0.44, 0.17, 0.024, 0.012), canvas, 1.2),
+    kit.solid(rounded(0.44, 0.17, 0.024, 0.012), canvas),
     0,
     0.655,
     0.12,
@@ -3555,29 +4123,35 @@ export function directorSet(kit: Kit): Model {
   // The apple box and the slate, chalked with the title: 賴島.
   const box = put(group, new Group(), 0.02, 0, 0.46);
   box.rotation.y = 1.6;
-  put(box, kit.solid(rounded(0.24, 0.13, 0.17, 0.02), wood, 1.2), 0, 0.065, 0);
-  put(
-    box,
-    kit.solid(rounded(0.09, 0.03, 0.01, 0.01), dark, null),
-    0,
-    0.085,
-    0.086,
-  );
+  put(box, kit.solid(rounded(0.24, 0.13, 0.17, 0.02), wood), 0, 0.065, 0);
+  put(box, kit.solid(rounded(0.09, 0.03, 0.01, 0.01), dark), 0, 0.085, 0.086);
   const slate = put(box, new Group(), 0, 0.13, -0.01);
   slate.rotation.x = -0.1;
-  put(slate, kit.solid(rounded(0.28, 0.19, 0.022, 0.012), ink, 1.1), 0, 0.095, 0);
+  put(slate, kit.solid(rounded(0.28, 0.19, 0.022, 0.012), ink), 0, 0.095, 0);
   const title = new Mesh(
     new PlaneGeometry(0.24, 0.085),
     kit.textured(kit.words("賴島", 256, 90, kit.hex.paper, kit.hex.ink)),
   );
   put(slate, title, 0, 0.13, 0.0125);
-  put(slate, new Mesh(rounded(0.25, 0.007, 0.004, 0.002), white), 0, 0.078, 0.012);
-  put(slate, new Mesh(rounded(0.007, 0.055, 0.004, 0.002), white), 0, 0.045, 0.012);
+  put(
+    slate,
+    new Mesh(rounded(0.25, 0.007, 0.004, 0.002), white),
+    0,
+    0.078,
+    0.012,
+  );
+  put(
+    slate,
+    new Mesh(rounded(0.007, 0.055, 0.004, 0.002), white),
+    0,
+    0.045,
+    0.012,
+  );
   const stripe = rounded(0.047, 0.034, 0.024, 0.006);
   for (let k = 0; k < 6; k++)
     put(
       slate,
-      kit.solid(stripe, k % 2 ? white : ink, 1),
+      kit.solid(stripe, k % 2 ? white : ink),
       -0.1175 + k * 0.047,
       0.207,
       0,
@@ -3587,14 +4161,14 @@ export function directorSet(kit: Kit): Model {
   for (let k = 0; k < 6; k++)
     put(
       clapper,
-      kit.solid(stripe, k % 2 ? ink : white, 1),
+      kit.solid(stripe, k % 2 ? ink : white),
       0.0235 + k * 0.047,
       0.017,
       0,
     );
   put(
     slate,
-    kit.solid(disc(0.012, 0.03, 10).rotateX(Math.PI / 2), steel, null),
+    kit.solid(disc(0.012, 0.03, 10).rotateX(Math.PI / 2), steel),
     -0.14,
     0.224,
     0,
@@ -3609,27 +4183,26 @@ export function directorSet(kit: Kit): Model {
       kit.solid(
         strut([0, 0.47, 0], [Math.cos(a) * 0.17, 0, Math.sin(a) * 0.17], 0.013),
         dark,
-        1,
       ),
       0,
       0,
       0,
     );
   }
-  put(tripod, kit.solid(disc(0.045, 0.03, 16), ink, 1), 0, 0.475, 0);
+  put(tripod, kit.solid(disc(0.045, 0.03, 16), ink), 0, 0.475, 0);
   const camera = put(tripod, new Group(), 0, 0.49, 0);
   camera.rotation.y = Math.PI / 2;
-  put(camera, kit.solid(rounded(0.27, 0.15, 0.13, 0.025), ink, 1.2), 0, 0.075, 0);
+  put(camera, kit.solid(rounded(0.27, 0.15, 0.13, 0.025), ink), 0, 0.075, 0);
   put(
     camera,
-    kit.solid(disc(0.046, 0.09, 20).rotateZ(Math.PI / 2), steel, 1),
+    kit.solid(disc(0.046, 0.09, 20).rotateZ(Math.PI / 2), steel),
     -0.18,
     0.075,
     0,
   );
   put(
     camera,
-    kit.solid(disc(0.056, 0.022, 20).rotateZ(Math.PI / 2), ink, 1),
+    kit.solid(disc(0.056, 0.022, 20).rotateZ(Math.PI / 2), ink),
     -0.228,
     0.075,
     0,
@@ -3639,7 +4212,6 @@ export function directorSet(kit: Kit): Model {
     kit.solid(
       disc(0.042, 0.008, 20).rotateZ(Math.PI / 2),
       kit.paint(c.glass, 0.25),
-      null,
     ),
     -0.24,
     0.075,
@@ -3647,35 +4219,25 @@ export function directorSet(kit: Kit): Model {
   );
   put(
     camera,
-    kit.solid(disc(0.02, 0.07, 10).rotateZ(Math.PI / 2), ink, null),
+    kit.solid(disc(0.02, 0.07, 10).rotateZ(Math.PI / 2), ink),
     0.165,
     0.11,
     -0.035,
   );
   // Two reels on top, the camera's ears, turning while it rolls.
   const reels = [-0.055, 0.085].map((x) => {
-    put(
-      camera,
-      kit.solid(rounded(0.024, 0.06, 0.024, 0.008), ink, null),
-      x,
-      0.17,
-      0,
-    );
+    put(camera, kit.solid(rounded(0.024, 0.06, 0.024, 0.008), ink), x, 0.17, 0);
     const reel = live(put(camera, new Group(), x, 0.25, 0));
     put(
       reel,
-      kit.solid(
-        disc(0.085, 0.03, 32).rotateX(Math.PI / 2),
-        kit.paint(c.metal),
-        1.1,
-      ),
+      kit.solid(disc(0.085, 0.03, 32).rotateX(Math.PI / 2), kit.paint(c.metal)),
       0,
       0,
       0,
     );
     put(
       reel,
-      kit.solid(disc(0.02, 0.036, 12).rotateX(Math.PI / 2), ink, null),
+      kit.solid(disc(0.02, 0.036, 12).rotateX(Math.PI / 2), ink),
       0,
       0,
       0,
@@ -3684,7 +4246,7 @@ export function directorSet(kit: Kit): Model {
       const a = (k / 3) * Math.PI * 2;
       put(
         reel,
-        kit.solid(disc(0.022, 0.034, 12).rotateX(Math.PI / 2), ink, null),
+        kit.solid(disc(0.022, 0.034, 12).rotateX(Math.PI / 2), ink),
         Math.cos(a) * 0.048,
         Math.sin(a) * 0.048,
         0,
@@ -3706,26 +4268,19 @@ export function directorSet(kit: Kit): Model {
       kit.solid(
         strut([0, 0.16, 0], [Math.cos(a) * 0.11, 0, Math.sin(a) * 0.11], 0.01),
         ink,
-        null,
       ),
       0,
       0,
       0,
     );
   }
-  put(stand, kit.solid(strut([0, 0.14, 0], [0, 0.6, 0], 0.012), ink, 1), 0, 0, 0);
+  put(stand, kit.solid(strut([0, 0.14, 0], [0, 0.6, 0], 0.012), ink), 0, 0, 0);
   const lamp = put(stand, new Group(), 0, 0.64, 0);
   lamp.rotation.y = -0.6;
+  put(lamp, kit.solid(rounded(0.035, 0.07, 0.035, 0.01), ink), 0, -0.04, 0);
   put(
     lamp,
-    kit.solid(rounded(0.035, 0.07, 0.035, 0.01), ink, null),
-    0,
-    -0.04,
-    0,
-  );
-  put(
-    lamp,
-    kit.solid(disc(0.068, 0.12, 20).rotateZ(Math.PI / 2), steel, 1.2),
+    kit.solid(disc(0.068, 0.12, 20).rotateZ(Math.PI / 2), steel),
     0,
     0.02,
     0,
@@ -3743,7 +4298,7 @@ export function directorSet(kit: Kit): Model {
   for (const side of [-1, 1])
     put(
       lamp,
-      kit.solid(rounded(0.06, 0.006, 0.12, 0.003), ink, null),
+      kit.solid(rounded(0.06, 0.006, 0.12, 0.003), ink),
       0.088,
       0.02 + side * 0.068,
       0,
@@ -3769,20 +4324,13 @@ export function directorSet(kit: Kit): Model {
         [0, 0.225],
       ]),
       kit.paint(c.yellow),
-      1.2,
     ),
     0,
     -0.11,
     0,
   );
-  put(cone, kit.solid(disc(0.06, 0.004, 24), ink, null), 0, 0.117, 0);
-  put(
-    cone,
-    kit.solid(disc(0.029, 0.05, 14), kit.paint(c.coral), 1),
-    0,
-    -0.085,
-    0,
-  );
+  put(cone, kit.solid(disc(0.06, 0.004, 24), ink), 0, 0.117, 0);
+  put(cone, kit.solid(disc(0.029, 0.05, 14), kit.paint(c.coral)), 0, -0.085, 0);
 
   // The word over the slate: "ACTION!" for a clap, 「卡！」 to end a take.
   const shouts = [
@@ -3859,7 +4407,7 @@ export function storySign(kit: Kit): Model {
   const group = new Group();
   put(
     group,
-    kit.solid(rounded(0.07, 0.95, 0.07, 0.02), kit.paint(c.woodDark), 1.1),
+    kit.solid(rounded(0.07, 0.95, 0.07, 0.02), kit.paint(c.woodDark)),
     -0.1,
     0.47,
     -0.1,
@@ -3868,7 +4416,7 @@ export function storySign(kit: Kit): Model {
   board.rotation.y = 0.12;
   put(
     board,
-    kit.solid(rounded(0.92, 0.34, 0.05, 0.03), kit.paint(c.wood), 1.3),
+    kit.solid(rounded(0.92, 0.34, 0.05, 0.03), kit.paint(c.wood)),
     0,
     0,
     0,
@@ -3886,21 +4434,24 @@ export function storySign(kit: Kit): Model {
     [-0.45, 0.25, c.white],
     [0.15, 0.35, c.yellow],
   ] as const) {
-    put(
-      group,
-      kit.solid(ball(0.05, 8, 6), kit.paint(c.leaf), null),
-      x,
-      0.03,
-      z,
-    );
-    put(
-      group,
-      kit.solid(ball(0.032, 8, 6), kit.paint(color), null),
-      x,
-      0.08,
-      z,
-    );
+    put(group, kit.solid(ball(0.05, 8, 6), kit.paint(c.leaf)), x, 0.03, z);
+    put(group, kit.solid(ball(0.032, 8, 6), kit.paint(color)), x, 0.08, z);
   }
+  // Two boards nailed across, a little roof over them, pencils in a pot.
+  const eaves = put(group, new Group(), -0.1, 1.06, -0.06);
+  eaves.rotation.y = 0.12;
+  for (const side of [-1, 1]) {
+    const half = put(
+      eaves,
+      kit.solid(chip(0.54, 0.035, 0.16), kit.paint(c.coral)),
+      side * 0.25,
+      0.02,
+      0,
+    );
+    half.rotation.z = side * -0.2;
+  }
+  put(eaves, kit.solid(ball(0.035, 12, 8), kit.paint(c.yellow)), 0, 0.09, 0);
+  put(group, potted(kit, 0.85, c.catNose), -0.42, 0, 0.02);
   const host = lionCub(kit);
   live(put(group, host.group, 0.42, 0, 0.22)).rotation.y = -0.35;
   const cheer = (t: number) => {
@@ -3924,65 +4475,4 @@ export function storySign(kit: Kit): Model {
       host.tick?.(t, view);
     },
   };
-}
-
-// --- Plants and stones ---------------------------------------------------------------
-
-// Tree and rock geometry for instancing, all standing on y = 0.
-export function flora() {
-  const crown = [
-    [0, 0.42, 0, 0.22],
-    [-0.13, 0.36, 0.06, 0.15],
-    [0.13, 0.37, -0.04, 0.16],
-    [0.03, 0.55, -0.02, 0.14],
-  ] as const;
-  const round = crown.map(([x, y, z, r]) => ball(r, 14, 10).translate(x, y, z));
-  const pine = [
-    [0.26, 0.3, 0.28],
-    [0.2, 0.26, 0.47],
-    [0.13, 0.22, 0.63],
-  ].map(([r, h, y]) => new ConeGeometry(r, h, 10).translate(0, y, 0));
-  const trunk = new CylinderGeometry(0.035, 0.05, 0.3, 7).translate(0, 0.15, 0);
-  const palmTrunk = tube(
-    [
-      [0, 0, 0],
-      [0.04, 0.25, 0],
-      [0.12, 0.5, 0],
-      [0.22, 0.68, 0],
-    ],
-    0.03,
-  );
-  const fronds = Array.from({ length: 6 }, (_, k) => {
-    const a = (k / 6) * Math.PI * 2;
-    const leaf = slab(
-      [
-        [0, 0.04],
-        [0.2, 0.05],
-        [0.36, -0.02],
-        [0.2, -0.04],
-        [0, -0.04],
-      ],
-      0.012,
-    );
-    leaf.rotateZ(-0.45);
-    leaf.rotateY(a);
-    return leaf.translate(0.22, 0.7, 0);
-  });
-  const rock = (seed: number) => {
-    const geometry = ball(0.1, 6, 5);
-    const position = geometry.getAttribute("position");
-    for (let k = 0; k < position.count; k++) {
-      const n = Math.sin(k * 12.9898 + seed * 78.233) * 43758.5453;
-      const jitter = 0.78 + (n - Math.floor(n)) * 0.42;
-      position.setXYZ(
-        k,
-        position.getX(k) * jitter,
-        position.getY(k) * jitter * 0.7,
-        position.getZ(k) * jitter,
-      );
-    }
-    geometry.computeVertexNormals();
-    return geometry;
-  };
-  return { round, pine, trunk, palmTrunk, fronds, rock: rock(3) };
 }
