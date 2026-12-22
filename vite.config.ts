@@ -10,8 +10,9 @@ export default defineConfig({
   base: process.env.PAGES_BASE_PATH || "/",
   plugins: [react()],
   build: {
-    // The LAI islands' three.js chunk (about 675 kB) only loads near its
-    // section; every chunk on the initial page load stays far below this.
+    // three.js (about 590 kB) is a chunk of its own: the homepage's 3D world
+    // asks for it after the first paint, the LAI islands near their section.
+    // Every chunk on the initial page load stays far below this.
     chunkSizeWarningLimit: 700,
     rollupOptions: {
       input: {

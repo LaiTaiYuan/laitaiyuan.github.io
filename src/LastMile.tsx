@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { BrandLogo } from "./BrandMark";
+import { BrandLogo } from "./BrandLogo";
 import {
   mileProlog,
   mileRests,

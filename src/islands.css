@@ -508,7 +508,7 @@
   gap: 10px;
   margin: 0;
   color: var(--tb-muted);
-  font: 700 11px var(--tb-mono);
+  font: 700 12px var(--tb-mono);
   letter-spacing: 0.08em;
 }
 .isl-index-head b {
@@ -567,7 +567,7 @@
   width: 34px;
   height: 34px;
   background: var(--tb-brand-deep);
-  color: var(--tb-white);
+  color: #fff;
   border-radius: 9px;
   font: 900 17px var(--tb-display);
 }
@@ -592,7 +592,7 @@
 }
 .isl-name small {
   color: var(--tb-muted);
-  font: 400 11px var(--tb-mono);
+  font: 400 12px var(--tb-mono);
 }
 .isl-detail {
   padding: 2px 12px 14px;
@@ -633,7 +633,7 @@
   background: var(--tb-yellow);
   border: 1px solid var(--tb-hairline);
   border-radius: 50%;
-  font: 900 11px var(--tb-mono);
+  font: 900 12px var(--tb-mono);
 }
 .isl-spots li:hover .isl-num,
 .isl-spots li:focus-within .isl-num {
@@ -662,7 +662,7 @@
   background: var(--tb-white);
   border: 1px solid var(--tb-hairline);
   border-radius: 999px;
-  font: 700 10px/1.5 var(--tb-mono);
+  font: 700 12px/1.5 var(--tb-mono);
   letter-spacing: 0.04em;
   transition: background-color 0.2s ease;
 }
@@ -699,7 +699,7 @@
 }
 .isl-routes p {
   margin: 0 0 8px;
-  font: 700 11px var(--tb-mono);
+  font: 700 12px var(--tb-mono);
   letter-spacing: 0.06em;
 }
 .isl-routes ul {

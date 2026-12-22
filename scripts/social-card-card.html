@@ -10,7 +10,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="../src/toolbox.css" />
-    <link rel="stylesheet" href="../src/businessCard.css" />
+    <link rel="stylesheet" href="../src/card3d.css" />
     <style>
       html,
       body {
@@ -25,7 +25,7 @@
       }
       body {
         display: grid;
-        grid-template-columns: 470px 1fr;
+        grid-template-columns: 560px 1fr;
         align-items: center;
         gap: 40px;
         padding: 0 64px;
@@ -92,8 +92,14 @@
         font-size: 19px;
         font-weight: 700;
       }
-      .bc {
-        width: 560px;
+      .c3 {
+        width: 312px;
+      }
+      .c3-float {
+        animation: none;
+      }
+      .c3-foil {
+        --foil: 0.12;
       }
     </style>
   </head>
@@ -103,35 +109,45 @@
       <h1>賴泰元<span>Leonard Lai</span></h1>
       <p class="role">AI Technical Program Manager</p>
       <p class="company">eGroupAI 益群健康資訊</p>
-      <p class="save">＋ 一鍵存進通訊錄</p>
+      <p class="save">lynkyou.com/@leonard</p>
     </div>
-    <div class="bc">
-      <div class="bc-face">
-        <div class="bc-top">
-          <img
-            class="bc-logo"
-            src="../public/brand/lai-logo-reversed.svg"
-            alt=""
-          />
-          <span class="bc-site">LAITAIYUAN.GITHUB.IO</span>
-        </div>
-        <div class="bc-main">
-          <picture class="bc-photo"
-            ><img src="../public/images/leonard-card-portrait-480.webp" alt=""
-          /></picture>
-          <div class="bc-who">
-            <p class="bc-name">賴泰元<span>Leonard Lai</span></p>
-            <p class="bc-title">AI Technical Program Manager</p>
-            <p class="bc-company">eGroupAI 益群健康資訊</p>
+    <div class="c3">
+      <div class="c3-float">
+        <div class="c3-card" data-side="front" style="--ry: -22deg; --rx: 5deg">
+          <span class="c3-edge" style="--z: -7px"></span
+          ><span class="c3-edge" style="--z: -5px"></span
+          ><span class="c3-edge" style="--z: -3px"></span
+          ><span class="c3-edge" style="--z: -1px"></span
+          ><span class="c3-edge" style="--z: 1px"></span
+          ><span class="c3-edge" style="--z: 3px"></span
+          ><span class="c3-edge" style="--z: 5px"></span
+          ><span class="c3-edge" style="--z: 7px"></span>
+          <div class="c3-face c3-front">
+            <div class="c3-plate">
+              <img
+                class="c3-photo"
+                src="../public/images/leonard-card-portrait.jpg"
+                alt=""
+              />
+              <span class="c3-foil"></span>
+            </div>
+            <div class="c3-who">
+              <p class="c3-name">賴泰元</p>
+              <p class="c3-latin">Leonard Lai</p>
+              <p class="c3-line">讓 AI 走進每一個流程</p>
+            </div>
+            <div class="c3-role">
+              <p>AI Technical<br />Program Manager</p>
+              <span>eGroupAI</span>
+            </div>
+            <span class="c3-shade"></span>
+            <img
+              class="c3-figure"
+              src="../public/images/leonard-figure.webp"
+              alt=""
+            />
           </div>
         </div>
-        <p class="bc-tagline">
-          <svg viewBox="101 87 34 34">
-            <path
-              d="M118 87 Q118 104 135 104 Q118 104 118 121 Q118 104 101 104 Q118 104 118 87 Z"
-            /></svg
-          >讓 AI 走進每一個流程
-        </p>
       </div>
     </div>
   </body>

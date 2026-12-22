@@ -6,7 +6,7 @@ export const profile = {
   jobTitle: "軟體工程師",
   story: "聽故事、寫故事，一起創造故事。",
   publishedAt: "2026-09-18T08:52:59Z",
-  updatedAt: "2026-10-24T06:30:00Z",
+  updatedAt: "2026-12-22T07:00:00Z",
   url: "https://laitaiyuan.github.io/",
   title: "賴泰元 Leonard Lai｜軟體工程師、AI 應用與音樂創作",
   description:
@@ -32,10 +32,11 @@ export const profile = {
   },
 };
 
-// Leonard's business card at work (the official eGroupAI e-card he linked on
-// 2026-12-03). His phone number and email stay on that card and in its
-// contact file: this public site links to them instead of printing them, so
-// crawlers cannot harvest them. Sources in docs/content-sources.md.
+// Leonard's business card: since 2026-12-22 his e-card is the one on LynkYou;
+// the contact file still comes from the official eGroupAI e-card. His phone
+// number and email stay on those: this public site links to them instead of
+// printing them, so crawlers cannot harvest them. Sources in
+// docs/content-sources.md.
 export const businessCard = {
   title: "AI Technical Program Manager",
   company: "eGroupAI",
@@ -44,7 +45,7 @@ export const businessCard = {
   tagline: "讓 AI 走進每一個流程",
   greeting:
     "您好，我是泰元，在 eGroupAI 陪企業把 AI 用進日常流程。從一個流程開始，今天就用得上；有我幫得上的地方，歡迎隨時找我。",
-  url: "https://www.egroupai.com/zh-TW/card/leonard-lai",
+  url: "https://lynkyou.com/@leonard",
   vcard: "https://www.egroupai.com/zh-TW/card/leonard-lai/contact.vcf",
   line: "https://line.me/ti/p/126R_09-tT",
   companySite: "https://www.egroupai.com/zh-TW",

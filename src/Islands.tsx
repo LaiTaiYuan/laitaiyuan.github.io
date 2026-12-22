@@ -426,11 +426,12 @@ export function IslandsSection() {
       className="lp-section lp-islands"
       id="islands"
       aria-labelledby="islands-title"
+      data-sky="#0a7fb0 #0a47d8"
       onKeyDown={onKeyDown}
     >
       <div className="lp-container">
         <div className="lp-section-heading">
-          <div data-reveal="blur">
+          <div data-reveal="flip">
             <p className="lp-eyebrow">LAI ISLANDS</p>
             <h2 id="islands-title">
               這片群島，
@@ -452,6 +453,7 @@ export function IslandsSection() {
           <div
             className="isl-stage"
             ref={world.stageRef}
+            data-own-gl=""
             data-live={live ? "" : undefined}
             data-focus={focus ?? undefined}
             data-spot={spot ?? undefined}

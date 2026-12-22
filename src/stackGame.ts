@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createSynth } from "./synth";
 
 // Full Stack: an isometric stacking game drawn in the site's comic style.
 // Every layer carries something from Leonard's actual stack; drops that line
@@ -87,55 +88,19 @@ const resized = (b: Block, axis: Axis, centre: number, size: number) =>
     ? { ...cube(b), x: centre, w: size }
     : { ...cube(b), z: centre, d: size };
 
-// Plucked notes synthesised on the fly; nothing plays until a tap or key
-// press has started the game.
+// Nothing plays until a tap or key press has started the game.
 function createSound() {
-  let audio: AudioContext | null = null;
-  let out: GainNode | null = null;
+  const synth = createSynth();
   let enabled = true;
-  const ready = () => {
-    if (!enabled) return null;
-    if (!audio) {
-      const Context =
-        window.AudioContext ??
-        (window as typeof window & { webkitAudioContext?: typeof AudioContext })
-          .webkitAudioContext;
-      if (!Context) return null;
-      audio = new Context();
-      out = audio.createGain();
-      out.gain.value = 0.2;
-      out.connect(audio.destination);
-    }
-    if (audio.state === "suspended") void audio.resume();
-    return audio;
-  };
-  const note = (
-    frequency: number,
-    delay: number,
-    length: number,
-    type: "sine" | "triangle",
-    peak: number,
-  ) => {
-    const context = ready();
-    if (!context || !out) return;
-    const start = context.currentTime + delay;
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = type;
-    oscillator.frequency.setValueAtTime(frequency, start);
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(peak, start + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
-    oscillator.connect(gain).connect(out);
-    oscillator.start(start);
-    oscillator.stop(start + length + 0.05);
+  const note = (...tone: Parameters<typeof synth.note>) => {
+    if (enabled) synth.note(...tone);
   };
   return {
     enable(on: boolean) {
       enabled = on;
     },
     unlock() {
-      ready();
+      if (enabled) synth.ready();
     },
     place(perfect: boolean, combo: number) {
       if (perfect) {
@@ -152,10 +117,7 @@ function createSound() {
         note(frequency, i * 0.15, 0.32, "triangle", 0.5),
       );
     },
-    close() {
-      void audio?.close();
-      audio = null;
-    },
+    close: synth.close,
   };
 }
 

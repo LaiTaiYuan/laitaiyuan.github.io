@@ -73,8 +73,20 @@ assert.equal(
   "The island guide lists four islands",
 );
 assert(!/islandWorld/.test(home), "The 3D islands load lazily");
-// The business card page: one clear first step, the official e-card one tap
-// away, and no personal phone number or email printed in the public HTML.
+// The work gallery is readable HTML with every product linked; its 3D sky is
+// a separate chunk too.
+for (const url of [
+  "https://www.familyfinhealth.com/",
+  "https://www.egroupai.com/zh-TW",
+  "https://www.gooldays.com/",
+  "https://lynkyou.com/",
+  "https://www.micepass.com/",
+])
+  assert(home.includes(`href="${url}"`), `Homepage links to ${url}`);
+assert(!/universeWorld/.test(home), "The 3D universe loads lazily");
+assert(!/three\.module/.test(home), "three.js never blocks the first load");
+// The business card page: the LynkYou e-card first, the contact file second,
+// and no personal phone number or email printed in the public HTML.
 const card = await readFile("dist/card/index.html", "utf8");
 assert(card.includes("存進通訊錄"), "Card page offers to save the contact");
 assert(
@@ -84,6 +96,11 @@ assert(
 assert(
   card.includes("AI Technical Program Manager"),
   "Card page names the role",
+);
+assert(
+  card.includes('href="https://lynkyou.com/@leonard"') &&
+    home.includes('href="https://lynkyou.com/@leonard"'),
+  "Homepage and card page link the LynkYou e-card",
 );
 assert(/class="cd-qr"/.test(card), "Card page draws the QR code");
 for (const [route, html] of [

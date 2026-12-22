@@ -4,6 +4,7 @@ import Home from "./Home";
 import LastMile from "./LastMile";
 import Toolbox from "./Toolbox";
 import { mileRests, mileSongs, mileSubtitle } from "./data/lastMile";
+import { works } from "./data/works";
 import {
   businessCard,
   profile,
@@ -149,6 +150,13 @@ export function structuredData(page: Page) {
                 description:
                   "參與送測準備與流程協調、模型調校與測試、結果分析、報告整理與檢視。",
               },
+              ...works.map((work) => ({
+                "@type": "WebSite",
+                name: work.name,
+                alternateName: work.kind,
+                url: work.url,
+                description: work.headline,
+              })),
               ...tracks.map((track) => {
                 const [minutes, seconds] = track.duration.split(":");
                 return {
