@@ -2777,6 +2777,9 @@ export function createIslandWorld(
   ).map((element) => ({
     element,
     anchor: tagAnchors[element.dataset.island as IslandId] ?? new Vector3(),
+    wide: 0,
+    high: 0,
+    down: 0, // how far it has moved out of the way
   }));
   const pins = Array.from(
     stage.querySelectorAll<HTMLElement>("[data-isl-pin]"),
@@ -2791,16 +2794,55 @@ export function createIslandWorld(
         : new Vector3(),
     };
   });
-  const placeLabels = () => {
-    for (const { element, anchor } of [...tags, ...pins]) {
-      probe.copy(anchor).project(camera);
-      const x = (probe.x * 0.5 + 0.5) * width;
-      const y = (-probe.y * 0.5 + 0.5) * height;
-      element.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-      element.style.visibility =
-        probe.z < 1 && Math.abs(probe.x) < 1.1 && Math.abs(probe.y) < 1.1
-          ? ""
-          : "hidden";
+  // The names of the islands stay below the buttons at the top of the stage
+  const hud = Array.from(
+    stage.querySelectorAll<HTMLElement>(".isl-hud-main, .isl-hud-side"),
+  );
+  let taken: { left: number; right: number; bottom: number }[] = [];
+  const measure = () => {
+    const { left, top } = stage.getBoundingClientRect();
+    taken = hud
+      .flatMap(({ children }) => [...children])
+      .map((part) => part.getBoundingClientRect())
+      .filter((box) => box.width)
+      .map((box) => ({
+        left: box.left - left - 6,
+        right: box.right - left + 6,
+        bottom: box.bottom - top + 6,
+      }));
+    for (const tag of tags) {
+      tag.wide = tag.element.offsetWidth;
+      tag.high = tag.element.offsetHeight;
+    }
+  };
+  const placeLabel = (element: HTMLElement, anchor: Vector3) => {
+    probe.copy(anchor).project(camera);
+    element.style.visibility =
+      probe.z < 1 && Math.abs(probe.x) < 1.1 && Math.abs(probe.y) < 1.1
+        ? ""
+        : "hidden";
+    return {
+      x: (probe.x * 0.5 + 0.5) * width,
+      y: (-probe.y * 0.5 + 0.5) * height,
+    };
+  };
+  const moveLabel = (element: HTMLElement, x: number, y: number) => {
+    element.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+  };
+  // `share`: how much of the way a name moves aside in this frame
+  const placeLabels = (share: number) => {
+    for (const { element, anchor } of pins) {
+      const { x, y } = placeLabel(element, anchor);
+      moveLabel(element, x, y);
+    }
+    for (const tag of tags) {
+      const { x, y } = placeLabel(tag.element, tag.anchor);
+      let down = 0;
+      for (const { left, right, bottom } of taken)
+        if (x + tag.wide / 2 > left && x - tag.wide / 2 < right)
+          down = Math.max(down, bottom + tag.high - y);
+      tag.down += (down - tag.down) * share;
+      moveLabel(tag.element, x, y + tag.down);
     }
   };
 
@@ -3875,7 +3917,7 @@ export function createIslandWorld(
       shadowsDirty = false;
     }
     renderer.render(scene, camera);
-    placeLabels();
+    placeLabels(atOnce ? 1 : 1 - Math.exp(-dt * 9));
   }
 
   // A phone that cannot keep up draws fewer pixels instead of dropping
@@ -3963,6 +4005,9 @@ export function createIslandWorld(
 
   const resizer = new ResizeObserver(() => layout());
   resizer.observe(canvas);
+  const measurer = new ResizeObserver(measure);
+  for (const part of [...hud, ...tags.map(({ element }) => element)])
+    measurer.observe(part);
   const onVisibility = () => (document.hidden ? sleep() : wake());
   document.addEventListener("visibilitychange", onVisibility);
   applyLight(now);
@@ -4147,6 +4192,7 @@ export function createIslandWorld(
     destroy() {
       sleep();
       resizer.disconnect();
+      measurer.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("scroll", onScroll);
       canvas.removeEventListener("pointermove", onPointerMove);

@@ -126,7 +126,7 @@
   padding: 0;
   border: 1.5px solid rgb(var(--fg) / 0.75);
   border-radius: 50%;
-  background: rgb(var(--bg) / 0.82);
+  background: rgb(var(--bg) / 0.9);
   color: rgb(var(--fg));
   cursor: pointer;
   opacity: 0;
@@ -163,6 +163,6 @@
 /* No mouse to hover with: they stay */
 @media (hover: none) {
   .w3-turns button {
-    opacity: 0.8;
+    opacity: 1;
   }
 }

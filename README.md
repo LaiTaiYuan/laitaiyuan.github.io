@@ -81,12 +81,13 @@ SEO 提供搜尋引擎所需的基礎內容與標記，不代表已被收錄或�
 目標是 WCAG 2.2 AA，14 種語言、四個頁面、3D 與平面版都算在內。規則寫在 `DESIGN.md` 的「無障礙」。
 
 - `npm test` 會算出每套主題配色的對比，不合格就失敗。
-- `scripts/a11y/check.mjs` 用真的瀏覽器檢查建置好的網站：axe-core 的規則、文字與背後畫面的實際對比（含 3D、滑鼠移上去與展開後的樣子、天空裡的日月飄到字後面時）、只用鍵盤走完整頁、400% 放大與加大字距、暫停鈕按下後是否全部停住。需要 Playwright 與 axe-core（用 `NODE_PATH` 指過去），用法寫在檔頭：
+- `scripts/a11y/check.mjs` 用真的瀏覽器檢查建置好的網站：axe-core 的規則、文字、只有圖示的按鈕與背後畫面的實際對比（含 3D、滑鼠移上去與展開後的樣子、天空裡的日月飄到字後面時）、只用鍵盤走完整頁、400% 放大與加大字距、暫停鈕按下後是否全部停住。需要 Playwright 與 axe-core（用 `NODE_PATH` 指過去），用法寫在檔頭：
 
 ```sh
 npm run build
 NODE_PATH=<node_modules> node scripts/a11y/check.mjs            # 全部，很久
 NODE_PATH=<node_modules> node scripts/a11y/check.mjs contrast ja home phone
+NODE_PATH=<node_modules> node scripts/a11y/check.mjs pause 3d ko tablet   # 3D 版，平板
 ```
 
 ## 部署

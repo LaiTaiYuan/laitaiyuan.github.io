@@ -8,7 +8,8 @@
 //
 //   axe       axe-core's rules for WCAG 2.2 A and AA, with the language menu
 //             closed and open, and its advice on headings and landmarks
-//   contrast  text against what is behind it on the screen (contrast.mjs)
+//   contrast  text, and controls that are only an icon, against what is behind
+//             them on the screen (contrast.mjs)
 //   states    the same again with the mouse over everything, and the text of
 //             the controls with everything switched on and unfolded
 //   world     the same over the 3D world of the homepage and the last mile,
@@ -33,6 +34,8 @@
 // Needs Playwright and axe-core, which the site itself does not (NODE_PATH).
 // DIST=<folder> checks a copy, so that the next build can go on meanwhile.
 // STEPS=2 measures the contrast of the first two screens of a page only.
+// VERBOSE=1 tells how it goes, and each problem as it is found.
+// WORKERS=2 opens two pages at a time instead of four: the 3D takes memory.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import process from "node:process";
@@ -160,7 +163,7 @@ async function open(language, page, screen, world = false, lively = false) {
     // Entrances are over at once from here on (still.ts)
     if (!lively)
       await tab.evaluate(() => {
-        document.documentElement.dataset.motion = "off";
+        document.querySelector(".motion-toggle").click();
       });
   }
   await tab.waitForTimeout(300);
@@ -171,7 +174,10 @@ async function open(language, page, screen, world = false, lively = false) {
 
 const problems = [];
 let done = 0;
-const report = (check, where, what) => problems.push({ check, where, what });
+function report(check, where, what) {
+  problems.push({ check, where, what });
+  if (process.env.VERBOSE) console.log(`  ${check}  ${where}  ${what}`);
+}
 
 // From top to bottom, before the sky in small steps; in 3D from one section to
 // the next, for the time it takes. The last mile is one tall section: a stop
@@ -293,8 +299,9 @@ async function contrast(language, page, screen, way) {
       within: way === "on" ? controls : null,
     });
     if (!list.length) return;
-    const shot = () =>
+    const take = () =>
       tab.screenshot({ type: "png", timeout: 60000, animations: "disabled" });
+    const shot = () => take().catch(take); // a font that is long in coming
     const cover = over ? null : await tab.addStyleTag({ content: nothingOver });
     const before = await shot();
     const style = await tab.addStyleTag({ content: lettersOff });
@@ -537,7 +544,7 @@ for (const check of pick(checks))
       }
 const began = Date.now();
 await Promise.all(
-  Array.from({ length: 4 }, async () => {
+  Array.from({ length: Number(process.env.WORKERS) || 4 }, async () => {
     while (jobs.length) {
       const { label, run } = jobs.shift();
       try {

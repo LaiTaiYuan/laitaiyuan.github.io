@@ -601,13 +601,22 @@
 /* Dark words on the morning sky of the 3D world */
 .mile-film.is-solid .mile-finale {
   --mile-dusk: #1d1445;
+  --mile-dawn-light: rgb(255 238 214 / 0.85);
   top: calc(var(--mile-bar) + 4vh);
   color: var(--mile-dusk);
 }
 .mile-film.is-solid .mile-finale .mile-wish,
 .mile-film.is-solid .mile-finale .mile-stop-mark {
   color: var(--mile-dusk);
-  text-shadow: none;
+}
+/* with the first light around each line: high up the sky is still dark */
+.mile-film.is-solid .mile-finale > :not(.mile-button) {
+  text-shadow:
+    0 0 3px var(--mile-dawn-light),
+    0 0 3px var(--mile-dawn-light),
+    0 0 6px var(--mile-dawn-light),
+    0 0 14px var(--mile-dawn-light),
+    0 0 26px var(--mile-dawn-light);
 }
 /* Keeps the title and the narration readable over the stars and the road */
 .mile-film.is-live .mile-intro::before,
