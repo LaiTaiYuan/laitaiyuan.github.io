@@ -148,6 +148,7 @@ export function Exhibit({
   onGreet?: (event: PointerEvent) => void;
   children?: ReactNode;
   extra?: ReactNode; // stays on top of the 3D version
+  "data-flat"?: string; // set: the visitor wants the flat version
   ref?: Ref<HTMLDivElement>;
 }) {
   const touchRef = useRef<HTMLButtonElement>(null);
