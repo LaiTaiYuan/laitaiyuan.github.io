@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/prerender.mjs && node scripts/check-site.mjs",
+    "check:i18n": "node scripts/i18n-keys.mjs",
+    "build": "tsc -b && npm run check:i18n && vite build && node scripts/prerender.mjs && node scripts/check-site.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
     "sync:tools": "node scripts/sync-toolbox.mjs",

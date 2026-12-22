@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import {
   CapsuleGeometry,
   CatmullRomCurve3,
@@ -4335,7 +4336,7 @@ export function directorSet(kit: Kit): Model {
   // The word over the slate: "ACTION!" for a clap, 「卡！」 to end a take.
   const shouts = [
     kit.burst("ACTION!", 0.3),
-    kit.burst("卡！", 0.3, kit.hex.coral),
+    kit.burst(t("卡！"), 0.3, kit.hex.coral),
   ].map((sprite) => {
     sprite.visible = false;
     return live(put(group, sprite, 0.1, 0.8, 0.5));
@@ -4424,7 +4425,7 @@ export function storySign(kit: Kit): Model {
   const words = new Mesh(
     new PlaneGeometry(0.84, 0.27),
     new MeshBasicMaterial({
-      map: kit.words("你的故事", 256, 84, kit.hex.ink, kit.hex.paper),
+      map: kit.words(t("你的故事"), 256, 84, kit.hex.ink, kit.hex.paper),
     }),
   );
   put(board, words, 0, 0, 0.027);

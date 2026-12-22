@@ -1,16 +1,21 @@
+import { t } from "../i18n";
+
 export const profile = {
   name: "Leonard Lai",
-  chineseName: "賴泰元",
+  chineseName: t("賴泰元"),
+  // The one spelling search engines key him on, in every language
+  nameZh: "賴泰元",
   artistName: "LeonardLai",
   romanizedName: "Lai Tai-Yuan",
-  jobTitle: "軟體工程師",
-  story: "聽故事、寫故事，一起創造故事。",
+  jobTitle: t("軟體工程師"),
+  story: t("聽故事、寫故事，一起創造故事。"),
   publishedAt: "2026-09-18T08:52:59Z",
-  updatedAt: "2026-12-22T07:00:00Z",
+  updatedAt: "2026-12-22T14:00:00Z",
   url: "https://laitaiyuan.github.io/",
-  title: "賴泰元 Leonard Lai｜軟體工程師、AI 應用與音樂創作",
-  description:
+  title: t("賴泰元 Leonard Lai｜軟體工程師、AI 應用與音樂創作"),
+  description: t(
     "賴泰元（Leonard Lai）是立足台灣的軟體工程師與音樂創作者，喜歡聽故事、寫故事、創造故事。分享 AI 應用、AIEC LLM 送測經驗、AWS 雲端認證與實作作品，邀你一起聊聊自己的故事。",
+  ),
   links: {
     github: "https://github.com/LaiTaiYuan",
     linkedin:
@@ -40,17 +45,18 @@ export const profile = {
 export const businessCard = {
   title: "AI Technical Program Manager",
   company: "eGroupAI",
-  companyZh: "益群健康資訊",
-  companyLegal: "益群健康資訊股份有限公司",
-  tagline: "讓 AI 走進每一個流程",
-  greeting:
+  companyZh: t("益群健康資訊"),
+  companyLegal: t("益群健康資訊股份有限公司"),
+  tagline: t("讓 AI 走進每一個流程"),
+  greeting: t(
     "您好，我是泰元，在 eGroupAI 陪企業把 AI 用進日常流程。從一個流程開始，今天就用得上；有我幫得上的地方，歡迎隨時找我。",
+  ),
   url: "https://lynkyou.com/@leonard",
   vcard: "https://www.egroupai.com/zh-TW/card/leonard-lai/contact.vcf",
   line: "https://line.me/ti/p/126R_09-tT",
   companySite: "https://www.egroupai.com/zh-TW",
   companyAbout: "https://www.egroupai.com/zh-TW/company/about",
-  companyAddress: "台北市大安區辛亥路二段47號1樓",
+  companyAddress: t("台北市大安區辛亥路二段47號1樓"),
   companyMap:
     "https://www.google.com/maps/search/?api=1&query=%E5%8F%B0%E5%8C%97%E5%B8%82%E5%A4%A7%E5%AE%89%E5%8D%80%E8%BE%9B%E4%BA%A5%E8%B7%AF%E4%BA%8C%E6%AE%B547%E8%99%9F1%E6%A8%93",
   companyPhone: "02-2362-2508",

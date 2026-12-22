@@ -293,7 +293,8 @@
   display: inline-block;
   width: 4px;
   height: 4px;
-  margin: 0 12px 2px 0;
+  margin-block-end: 2px;
+  margin-inline-end: 12px;
   border-radius: 50%;
   background: rgb(255 255 255 / 0.4);
   vertical-align: middle;
@@ -884,9 +885,9 @@ html:not(.tb-js) .lp-lion-poke {
   pointer-events: none;
 }
 .lp-award-ribbon span {
-  margin-right: 8px;
-  padding-right: 10px;
-  border-right: 1px solid rgb(43 23 0 / 0.35);
+  margin-inline-end: 8px;
+  padding-inline-end: 10px;
+  border-inline-end: 1px solid rgb(43 23 0 / 0.35);
 }
 .lp-project-copy,
 .lp-medical-copy {
@@ -1289,13 +1290,13 @@ html:not(.tb-js) .lp-lion-poke {
   padding-top: 4px;
 }
 .lp-timeline li > div {
-  padding-left: 24px;
+  padding-inline-start: 24px;
   position: relative;
 }
 .lp-timeline li > div::before {
   content: "";
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 0;
   bottom: 0;
   width: 2px;
@@ -1305,7 +1306,7 @@ html:not(.tb-js) .lp-lion-poke {
 .lp-timeline li > div::after {
   content: "";
   position: absolute;
-  left: -7px;
+  inset-inline-start: -7px;
   top: 4px;
   width: 16px;
   height: 16px;
@@ -1385,7 +1386,7 @@ html:not(.tb-js) .lp-lion-poke {
 }
 .lp-certificate dl {
   border-top: 1px solid var(--tb-line);
-  text-align: left;
+  text-align: start;
   padding-top: 18px;
   margin-block: 25px;
 }
@@ -1560,7 +1561,7 @@ html:not(.tb-js) .lp-lion-poke {
 }
 .lp-mark-replay {
   position: absolute;
-  right: 18px;
+  inset-inline-end: 18px;
   bottom: 18px;
   display: none;
 }
@@ -1691,7 +1692,7 @@ html:not(.tb-js) .lp-lion-poke {
   line-height: 1;
 }
 .lp-game-score b {
-  margin-right: 5px;
+  margin-inline-end: 5px;
   font-size: 52px;
   letter-spacing: -0.02em;
   color: var(--tb-yellow);
@@ -1772,7 +1773,7 @@ html:not(.tb-js) .lp-lion-poke {
   font-weight: 700;
 }
 .lp-game-result b {
-  margin-right: 3px;
+  margin-inline-end: 3px;
   font-size: 40px;
   line-height: 1.1;
   color: var(--tb-coral);
@@ -2064,7 +2065,7 @@ html:not(.tb-js) .lp-lion-poke {
 .lp-music-links > span {
   font-size: 14px;
   color: rgb(255 255 255 / 0.72);
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 .lp-music .lp-text-link:hover {
   color: var(--tb-sky);
@@ -2642,7 +2643,7 @@ html:not(.tb-js) .lp-lion-poke {
     gap: 8px;
   }
   .lp-timeline li > div {
-    padding-left: 18px;
+    padding-inline-start: 18px;
   }
   .lp-timeline time {
     font-size: 12px;

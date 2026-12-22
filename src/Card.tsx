@@ -1,3 +1,5 @@
+import { LanguageMenu } from "./LanguageMenu";
+import { gap, language, pageBase, t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { track } from "./analytics";
@@ -12,8 +14,9 @@ import { useReveal } from "./motion";
 // phone number and email are not printed here; they live in the contact file
 // and on the LynkYou card.
 
-const base = import.meta.env.BASE_URL;
 const links = profile.links;
+
+const cardUrl = `${profile.url}${language.path}card/`;
 
 type ShareState = "idle" | "shared" | "copied" | "failed";
 
@@ -107,7 +110,7 @@ function Out({
       data-track-title={trackAs?.[1]}
     >
       {children}
-      <span className="toolbox-sr-only">（另開分頁）</span>
+      <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
     </a>
   );
 }
@@ -134,7 +137,7 @@ function useShare() {
     timer.current = window.setTimeout(() => setState("idle"), 3200);
   };
   const share = async (copyOnly = false) => {
-    const url = businessCard.pageUrl;
+    const url = cardUrl;
     track(
       copyOnly ? "card/copy-link" : "card/share",
       copyOnly ? "複製名片連結" : "分享名片",
@@ -142,8 +145,13 @@ function useShare() {
     if (!copyOnly && navigator.share) {
       try {
         await navigator.share({
-          title: `${profile.chineseName} ${profile.name} 的名片`,
-          text: `${profile.chineseName}｜${businessCard.title}・${businessCard.tagline}`,
+          title: t("{0} {1} 的名片", profile.chineseName, profile.name),
+          text: t(
+            "{0}｜{1}・{2}",
+            profile.chineseName,
+            businessCard.title,
+            businessCard.tagline,
+          ),
           url,
         });
         settle("shared");
@@ -168,35 +176,36 @@ export default function Card() {
   useReveal(null);
   const shareLabel =
     state === "copied"
-      ? "已複製名片連結"
+      ? t("已複製名片連結")
       : state === "shared"
-        ? "已分享"
-        : "分享名片";
+        ? t("已分享")
+        : t("分享名片");
   return (
     <div className="portfolio-page cd-page" id="top">
       <a className="toolbox-skip" href="#main">
-        跳至主要內容
+        {t("跳至主要內容")}
       </a>
       <header className="lp-header cd-header">
         <div className="lp-container lp-header-inner">
           <a
             className="lp-brand"
-            href={base}
-            aria-label="賴泰元 Leonard Lai 個人網站首頁"
+            href={pageBase}
+            aria-label={t("賴泰元 Leonard Lai 個人網站首頁")}
           >
             <span className="lp-monogram" aria-hidden="true">
               <BrandLogo />
             </span>
             <span>
-              LEONARD LAI<small>賴泰元的創作基地</small>
+              LEONARD LAI<small>{t("賴泰元的創作基地")}</small>
             </span>
           </a>
-          <nav aria-label="主要導覽">
-            <a className="cd-back" href={base}>
+          <nav aria-label={t("主要導覽")}>
+            <a className="cd-back" href={pageBase}>
               {icons.back}
-              回到首頁
+              <span>{t("回到首頁")}</span>
             </a>
           </nav>
+          <LanguageMenu page="card/" />
         </div>
       </header>
 
@@ -204,7 +213,7 @@ export default function Card() {
         <section className="cd-hero" aria-labelledby="card-title">
           <div className="lp-container cd-hero-grid">
             <div className="cd-intro">
-              <p className="lp-eyebrow">BUSINESS CARD · 電子名片</p>
+              <p className="lp-eyebrow">{t("BUSINESS CARD · 電子名片")}</p>
               <h1 id="card-title">
                 {profile.chineseName}
                 <span>{profile.name}</span>
@@ -220,8 +229,10 @@ export default function Card() {
               {inApp && (
                 <div className="cd-inapp" role="note">
                   <p>
-                    <strong>你正在 App 內建的瀏覽器裡。</strong>
-                    這裡沒辦法直接存聯絡人：請點右上角選單，選「用瀏覽器開啟」，或先複製連結。
+                    <strong>{t("你正在 App 內建的瀏覽器裡。")}</strong>
+                    {t(
+                      "這裡沒辦法直接存聯絡人：請點右上角選單，選「用瀏覽器開啟」，或先複製連結。",
+                    )}
                   </p>
                   <button
                     type="button"
@@ -229,7 +240,7 @@ export default function Card() {
                     onClick={() => share(true)}
                   >
                     {state === "copied" ? icons.check : icons.share}
-                    {state === "copied" ? "已複製連結" : "複製名片連結"}
+                    {state === "copied" ? t("已複製連結") : t("複製名片連結")}
                   </button>
                 </div>
               )}
@@ -240,7 +251,7 @@ export default function Card() {
                   className="lp-button cd-save"
                   trackAs={["card/lynkyou", "LynkYou 電子名片"]}
                 >
-                  打開我的 LynkYou 電子名片
+                  {t("打開我的 LynkYou 電子名片")}
                   {icons.out}
                 </Out>
                 <a
@@ -250,13 +261,14 @@ export default function Card() {
                   data-track-title="存進通訊錄"
                 >
                   {icons.save}
-                  存進通訊錄
+                  {t("存進通訊錄")}
                 </a>
                 <p className="cd-save-hint">
-                  下載聯絡人檔（.vcf）：手機會直接跳出「新增聯絡人」，電腦可用通訊錄或
-                  Outlook 開啟。
+                  {t(
+                    "下載聯絡人檔（.vcf）：手機會直接跳出「新增聯絡人」，電腦可用通訊錄或 Outlook 開啟。",
+                  )}
                 </p>
-                <ul className="cd-ways" aria-label="其他聯絡方式">
+                <ul className="cd-ways" aria-label={t("其他聯絡方式")}>
                   <li>
                     <Out
                       href={businessCard.line}
@@ -265,7 +277,7 @@ export default function Card() {
                     >
                       {icons.chat}
                       <span>
-                        LINE<small>加好友</small>
+                        LINE<small>{t("加好友")}</small>
                       </span>
                     </Out>
                   </li>
@@ -295,8 +307,8 @@ export default function Card() {
                         {shareLabel}
                         <small>
                           {state === "failed"
-                            ? "請手動複製下方網址"
-                            : "傳給需要的人"}
+                            ? t("請手動複製下方網址")
+                            : t("傳給需要的人")}
                         </small>
                       </span>
                     </button>
@@ -304,20 +316,20 @@ export default function Card() {
                 </ul>
                 <p className="toolbox-sr-only" aria-live="polite">
                   {state === "copied"
-                    ? "已複製名片連結。"
+                    ? t("已複製名片連結。")
                     : state === "failed"
-                      ? "無法自動複製，請手動複製網址。"
+                      ? t("無法自動複製，請手動複製網址。")
                       : ""}
                 </p>
                 {state === "failed" && (
                   <p className="cd-manual">
-                    <span>名片網址</span>
+                    <span>{t("名片網址")}</span>
                     <input
                       type="text"
                       readOnly
-                      value={businessCard.pageUrl}
+                      value={cardUrl}
                       onFocus={(event) => event.currentTarget.select()}
-                      aria-label="名片網址"
+                      aria-label={t("名片網址")}
                     />
                   </p>
                 )}
@@ -325,8 +337,9 @@ export default function Card() {
               <p className="cd-privacy">
                 {icons.lock}
                 <span>
-                  電話與 Email 收在聯絡人檔和 LynkYou
-                  電子名片裡，不直接寫在網頁上，避免被自動程式收集。
+                  {t(
+                    "電話與 Email 收在聯絡人檔和 LynkYou 電子名片裡，不直接寫在網頁上，避免被自動程式收集。",
+                  )}
                 </span>
               </p>
             </div>
@@ -338,9 +351,11 @@ export default function Card() {
               <figure className="cd-qr">
                 <CardQr />
                 <figcaption>
-                  <strong>用手機掃描，把名片帶走</strong>
+                  <strong>{t("用手機掃描，把名片帶走")}</strong>
                   <span>
-                    打開相機對準 QR code，就能在手機上開啟電子名片，存進通訊錄。
+                    {t(
+                      "打開相機對準 QR code，就能在手機上開啟電子名片，存進通訊錄。",
+                    )}
                   </span>
                 </figcaption>
               </figure>
@@ -352,11 +367,11 @@ export default function Card() {
           <div className="lp-container cd-more-grid">
             <div data-reveal="">
               <h2 id="company-title" className="cd-subhead">
-                公司資料
+                {t("公司資料")}
               </h2>
               <dl className="cd-company">
                 <div>
-                  <dt>公司</dt>
+                  <dt>{t("公司")}</dt>
                   <dd>
                     <Out
                       href={businessCard.companyAbout}
@@ -368,7 +383,7 @@ export default function Card() {
                   </dd>
                 </div>
                 <div>
-                  <dt>地址</dt>
+                  <dt>{t("地址")}</dt>
                   <dd>
                     <Out
                       href={businessCard.companyMap}
@@ -380,7 +395,7 @@ export default function Card() {
                   </dd>
                 </div>
                 <div>
-                  <dt>公司電話</dt>
+                  <dt>{t("公司電話")}</dt>
                   <dd>
                     <a href={businessCard.companyTel}>
                       {businessCard.companyPhone}
@@ -388,7 +403,7 @@ export default function Card() {
                   </dd>
                 </div>
                 <div>
-                  <dt>公司網站</dt>
+                  <dt>{t("公司網站")}</dt>
                   <dd>
                     <Out href={businessCard.companySite}>
                       www.egroupai.com
@@ -399,24 +414,34 @@ export default function Card() {
               </dl>
             </div>
             <div data-reveal="">
-              <h2 className="cd-subhead">也認識一下{profile.chineseName}</h2>
+              <h2 className="cd-subhead">
+                {t("也認識一下{0}", profile.chineseName)}
+              </h2>
               <p className="cd-more-copy">
-                工作之外，我也寫程式、寫歌，喜歡聽故事、寫故事，一起創造故事。
+                {t(
+                  "工作之外，我也寫程式、寫歌，喜歡聽故事、寫故事，一起創造故事。",
+                )}
               </p>
               <ul className="cd-links">
                 <li>
-                  <a href={`${base}#work`}>
-                    精選實作<span>好理家在、醫療 AI</span>
+                  <a href={`${pageBase}#work`}>
+                    {t("精選實作")}
+                    {gap}
+                    <span>{t("好理家在、醫療 AI")}</span>
                   </a>
                 </li>
                 <li>
-                  <a href={`${base}#about`}>
-                    關於我<span>經歷、AIEC 送測、AWS 認證</span>
+                  <a href={`${pageBase}#about`}>
+                    {t("關於我")}
+                    {gap}
+                    <span>{t("經歷、AIEC 送測、AWS 認證")}</span>
                   </a>
                 </li>
                 <li>
-                  <a href={`${base}#music`}>
-                    音樂作品<span>以 LeonardLai 發表的單曲</span>
+                  <a href={`${pageBase}#music`}>
+                    {t("音樂作品")}
+                    {gap}
+                    <span>{t("以 LeonardLai 發表的單曲")}</span>
                   </a>
                 </li>
               </ul>
@@ -426,9 +451,12 @@ export default function Card() {
       </main>
       <footer className="lp-footer">
         <div className="lp-container">
-          <p>© {new Date().getUTCFullYear()} 賴泰元 Leonard Lai</p>
+          <p>
+            © {new Date().getUTCFullYear()}
+            {t(" 賴泰元 Leonard Lai")}
+          </p>
           <span>KEEP CURIOUS. KEEP CREATING.</span>
-          <a href="#top">回到頂端 ↑</a>
+          <a href="#top">{t("回到頂端 ↑")}</a>
         </div>
       </footer>
     </div>

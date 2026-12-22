@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
+import { createServer } from "vite";
+import { pages } from "./i18n-keys.mjs";
 
 for (const route of [
   "index.html",
@@ -121,6 +123,64 @@ for (const [route, html] of [
   );
 assert(home.includes('href="/card/"'), "Homepage links to the card page");
 const sitemap = await readFile("dist/sitemap.xml", "utf8");
+// Every page in every language: its own address, tied to the others.
+const server = await createServer({
+  server: { middlewareMode: true },
+  appType: "custom",
+  logLevel: "error",
+});
+const { languages } = await server.ssrLoadModule("/src/languages.ts");
+await server.close();
+const site = "https://laitaiyuan.github.io/";
+for (const { file } of pages) {
+  const page = file.replace("index.html", "");
+  for (const { id, path, dir } of languages) {
+    const route = `${path}${file}`;
+    const url = `${site}${path}${page}`;
+    const html = await readFile(`dist/${route}`, "utf8");
+    assert(html.includes(`<html lang="${id}"`), `${route} says its language`);
+    assert.equal(/<html[^>]*dir="rtl"/.test(html), dir === "rtl", route);
+    assert(
+      html.includes(`<link rel="canonical" href="${url}"`),
+      `${route} is its own canonical`,
+    );
+    for (const other of languages)
+      assert(
+        html.includes(
+          `hreflang="${other.id}" href="${site}${other.path}${page}"`,
+        ),
+        `${route} points to ${other.id}`,
+      );
+    assert(
+      html.includes(`hreflang="x-default" href="${site}${page}"`),
+      `${route} has a default`,
+    );
+    assert.equal((html.match(/<h1\b/g) ?? []).length, 1, `${route} h1`);
+    assert(html.includes("賴泰元"), `${route} keeps the Chinese name`);
+    assert(
+      !/noindex|undefined<|\{\d\}/.test(html.slice(html.indexOf("<body"))),
+      `${route} renders cleanly`,
+    );
+    JSON.parse(
+      html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1],
+    );
+    assert(
+      !/09\d{2}-?\d{3}-?\d{3}|\+8869\d{8}|[\w.]+@egroupai\.com/.test(html),
+      `${route} keeps the personal phone number and email off the page`,
+    );
+    const messages = html.match(/i18n\/[\w.-]+\.js/)?.[0];
+    assert.equal(Boolean(messages), id !== "zh-Hant", `${route} translations`);
+    if (messages) await readFile(`dist/${messages}`);
+    assert(sitemap.includes(`<loc>${url}</loc>`), `Sitemap lists ${url}`);
+  }
+}
+for (const [, image] of sitemap.matchAll(/<image:loc>(.*?)<\/image:loc>/g))
+  await readFile(`dist/${image.replace(site, "")}`);
+const faq = JSON.parse(
+  home.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1],
+)["@graph"].find((item) => item["@type"] === "FAQPage");
+for (const question of faq?.mainEntity ?? [])
+  assert(home.includes(question.name), `Homepage shows "${question.name}"`);
 assert(sitemap.includes("https://laitaiyuan.github.io/card/"));
 assert(sitemap.includes("https://laitaiyuan.github.io/tools/"));
 assert(sitemap.includes("https://laitaiyuan.github.io/last-mile/"));

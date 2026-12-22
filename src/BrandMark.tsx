@@ -1,3 +1,4 @@
+import { gap, t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent } from "react";
 import { brandLogo } from "./data/brandMark";
@@ -33,22 +34,22 @@ const parts: { part: Part; name: string; text: string }[] = [
   {
     part: "l",
     name: "L",
-    text: "賴，也是 Leonard。腳斜切，角度跟 A 的左斜邊平行。",
+    text: t("賴，也是 Leonard。腳斜切，角度跟 A 的左斜邊平行。"),
   },
   {
     part: "a",
     name: "A",
-    text: "左右雙色的實心金字塔：亮藍在左、淺藍在右。",
+    text: t("左右雙色的實心金字塔：亮藍在左、淺藍在右。"),
   },
   {
     part: "star",
-    name: "星",
-    text: "A 中間原本的三角形挖空，換成一顆琥珀色四芒星，代表 AI 的核心。",
+    name: t("星"),
+    text: t("A 中間原本的三角形挖空，換成一顆琥珀色四芒星，代表 AI 的核心。"),
   },
   {
     part: "i",
     name: "I",
-    text: "一根深藍直筆，也是「我」。",
+    text: t("一根深藍直筆，也是「我」。"),
   },
 ];
 
@@ -154,17 +155,18 @@ export function BrandStorySection() {
           <div data-reveal="flip">
             <p className="lp-eyebrow">BRAND MARK · L + A + I</p>
             <h2 id="mark-title">
-              L、A、I，
+              {t("L、A、I，")}
+              {gap}
               <br />
-              中間亮著
+              {t("中間亮著")}
               <br />
-              <span className="lp-underline">AI 的核心。</span>
+              <span className="lp-underline">{t("AI 的核心。")}</span>
             </h2>
           </div>
           <p data-reveal="">
-            我的名字 LAI 就是這三個字母。A
-            是左右雙色的實心金字塔，中間原本的三角形挖空，換成一顆琥珀色四芒星；L
-            的腳斜切，角度跟 A 的左斜邊平行。
+            {t(
+              "我的名字 LAI 就是這三個字母。A 是左右雙色的實心金字塔，中間原本的三角形挖空，換成一顆琥珀色四芒星；L 的腳斜切，角度跟 A 的左斜邊平行。",
+            )}
           </p>
           <dl className="lp-mark-parts" data-reveal="">
             {parts.map((item) => (
@@ -178,21 +180,22 @@ export function BrandStorySection() {
             ))}
           </dl>
           <p className="lp-mark-tagline" data-reveal="">
-            AI 放大能力，故事留下溫度。
+            {t("AI 放大能力，故事留下溫度。")}
           </p>
         </div>
         <Exhibit
           name="mark"
           className="lp-mark-box"
-          label="讓 LAI 標誌再組一次"
-          hot="再演一次 ↻"
+          label={t("讓 LAI 標誌再組一次")}
+          hot={t("再演一次 ↻")}
           extra={
             <button
               type="button"
               className="lp-button lp-button-small lp-mark-replay"
               onClick={replay}
             >
-              再演一次 <span aria-hidden="true">↻</span>
+              {t("再演一次 ")}
+              <span aria-hidden="true">↻</span>
             </button>
           }
         >
@@ -208,7 +211,9 @@ export function BrandStorySection() {
               className="lp-mark-svg"
               viewBox={viewBox}
               role="img"
-              aria-label="賴泰元的品牌標誌 LAI：L、左右雙色的金字塔 A 與 I，A 的中間是一顆琥珀色四芒星"
+              aria-label={t(
+                "賴泰元的品牌標誌 LAI：L、左右雙色的金字塔 A 與 I，A 的中間是一顆琥珀色四芒星",
+              )}
             >
               <ellipse
                 className="lm-floor"

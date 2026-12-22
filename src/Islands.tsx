@@ -1,3 +1,4 @@
+import { gap, source, t } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { track } from "./analytics";
@@ -17,10 +18,10 @@ import type { Daypart } from "./motion";
 
 const base = import.meta.env.BASE_URL;
 const dayparts: readonly { id: Daypart; short: string; label: string }[] = [
-  { id: "morning", short: "晨", label: "清晨" },
-  { id: "day", short: "日", label: "白天" },
-  { id: "evening", short: "昏", label: "黃昏" },
-  { id: "night", short: "夜", label: "夜晚" },
+  { id: "morning", short: t("晨"), label: t("清晨") },
+  { id: "day", short: t("日"), label: t("白天") },
+  { id: "evening", short: t("昏"), label: t("黃昏") },
+  { id: "night", short: t("夜"), label: t("夜晚") },
 ];
 const konami = [
   "ArrowUp",
@@ -264,7 +265,7 @@ function useIslandPlay() {
     count.current += 1;
     setSay({ key: count.current, name, line });
     if (aloud.current)
-      setHeard(`${name}：${line}${count.current % 2 ? " " : ""}`);
+      setHeard(t("{0}：{1}{2}", name, line, count.current % 2 ? " " : ""));
   }, []);
   const play = useCallback(
     (id: PlayId, act: PlayAct, eggs?: readonly EggId[]) => {
@@ -275,21 +276,26 @@ function useIslandPlay() {
         foundRef.current = next;
         setFound(next);
         storage.set(JSON.stringify([...next]));
-        track(`island/egg/${egg.id}`, `彩蛋：${egg.name}`);
+        track(`island/egg/${egg.id}`, `彩蛋：${source(egg.name)}`);
         if (next.size === islandEggs.length)
           track("island/egg/all", "彩蛋全部找到");
-        speak(`彩蛋：${egg.name}`, egg.line);
+        speak(t("彩蛋：{0}", egg.name), egg.line);
         setToast({
           key: count.current,
           text:
             next.size === islandEggs.length
               ? allEggsLine
-              : `找到彩蛋 ${next.size}/${islandEggs.length}：${egg.name}`,
+              : t(
+                  "找到彩蛋 {0}/{1}：{2}",
+                  next.size,
+                  islandEggs.length,
+                  egg.name,
+                ),
         });
         return;
       }
       const entry = playLines[id];
-      track(`island/play/${id}`, `玩：${entry.name}`);
+      track(`island/play/${id}`, `玩：${source(entry.name)}`);
       const lines = entry[act] ?? entry.poke;
       const key = `${id}.${act}`;
       const turn = told.current.get(key) ?? 0;
@@ -302,10 +308,10 @@ function useIslandPlay() {
   const hint = useCallback(() => {
     const left = islandEggs.filter((egg) => !foundRef.current.has(egg.id));
     if (!left.length) {
-      speak("彩蛋", allEggsLine);
+      speak(t("彩蛋"), allEggsLine);
       return;
     }
-    speak("提示", left[hints.current % left.length].hint);
+    speak(t("提示"), left[hints.current % left.length].hint);
     hints.current += 1;
   }, [speak]);
   const out = useCallback((act: () => void) => {
@@ -392,11 +398,12 @@ export function IslandsSection() {
   const looking = look === null ? undefined : current?.spots[look];
   // Which islands, and which stories on them, people open.
   useEffect(() => {
-    if (current) track(`island/visit/${current.id}`, `上島：${current.name}`);
+    if (current)
+      track(`island/visit/${current.id}`, `上島：${source(current.name)}`);
   }, [current]);
   useEffect(() => {
     if (current && looking)
-      track(`island/look/${current.id}${look}`, `看：${looking.name}`);
+      track(`island/look/${current.id}${look}`, `看：${source(looking.name)}`);
   }, [current, look, looking]);
   const toggleLook = (index: number) =>
     setLook((value) => (value === index ? null : index));
@@ -434,19 +441,23 @@ export function IslandsSection() {
           <div data-reveal="flip">
             <p className="lp-eyebrow">LAI ISLANDS</p>
             <h2 id="islands-title">
-              這片群島，
+              {t("這片群島，")}
+              {gap}
               <br />
-              藏著一個<span className="lp-underline">名字。</span>
+              {t("藏著一個")}
+              <span className="lp-underline">{t("名字。")}</span>
             </h2>
           </div>
           <p data-reveal="">
-            每座島是一段故事：寫程式的、做 AI 的、唱歌的，
+            {t("每座島是一段故事：寫程式的、做 AI 的、唱歌的，")}
+            {gap}
             <br />
-            還有一座留給你。等鏡頭從海面飛上天空，
+            {t("還有一座留給你。等鏡頭從海面飛上天空，")}
             <br />
-            再點一座島，走進它的風景。拖曳可以轉動群島、
+            {t("再點一座島，走進它的風景。拖曳可以轉動群島、")}
+            {gap}
             <br />
-            抱起島上的動物，還藏著 {islandEggs.length} 個彩蛋。
+            {t("抱起島上的動物，還藏著 {0} 個彩蛋。", islandEggs.length)}
           </p>
         </div>
         <div className="isl-board" data-live={live ? "" : undefined}>
@@ -510,7 +521,7 @@ export function IslandsSection() {
             {take > 0 && (
               <div key={take} className="isl-film" aria-hidden="true">
                 <span />
-                <span>賴導 作品</span>
+                <span>{t("賴導 作品")}</span>
               </div>
             )}
             <div className="isl-hud" ref={hudRef}>
@@ -522,7 +533,9 @@ export function IslandsSection() {
                     onClick={() => (looking ? setLook(null) : choose(null))}
                   >
                     <span aria-hidden="true">←</span>{" "}
-                    {looking ? `回到${current?.name}` : "回到群島"}
+                    {looking
+                      ? t("回到{0}", current?.name ?? "")
+                      : t("回到群島")}
                   </button>
                 )}
                 {looking && (
@@ -531,7 +544,8 @@ export function IslandsSection() {
                     className="isl-back isl-poke"
                     onClick={() => fun.out(() => worldRef.current?.poke())}
                   >
-                    <span aria-hidden="true">👆</span> 戳一下
+                    <span aria-hidden="true">👆</span>
+                    {t(" 戳一下")}
                   </button>
                 )}
                 {turned && (
@@ -540,12 +554,17 @@ export function IslandsSection() {
                     className="isl-back"
                     onClick={() => worldRef.current?.straighten()}
                   >
-                    <span aria-hidden="true">↺</span> 轉回正面
+                    <span aria-hidden="true">↺</span>
+                    {t(" 轉回正面")}
                   </button>
                 )}
               </div>
               <div className="isl-hud-side">
-                <div className="isl-time" role="group" aria-label="群島的時間">
+                <div
+                  className="isl-time"
+                  role="group"
+                  aria-label={t("群島的時間")}
+                >
                   {dayparts.map((part) => (
                     <button
                       type="button"
@@ -564,8 +583,12 @@ export function IslandsSection() {
                 <button
                   type="button"
                   className="isl-eggs"
-                  aria-label={`彩蛋：找到 ${fun.found.size} 個，共 ${islandEggs.length} 個。聽一個提示`}
-                  title="彩蛋提示"
+                  aria-label={t(
+                    "彩蛋：找到 {0} 個，共 {1} 個。聽一個提示",
+                    fun.found.size,
+                    islandEggs.length,
+                  )}
+                  title={t("彩蛋提示")}
                   data-track="island/hint"
                   data-track-title="聽彩蛋提示"
                   onClick={() => fun.out(fun.hint)}
@@ -620,11 +643,11 @@ export function IslandsSection() {
                   current.lion
                 ) : world.revealed ? (
                   <>
-                    <strong>從上面看，是 LAI 😎</strong>
-                    點島飛過去，拖曳可以轉一圈
+                    <strong>{t("從上面看，是 LAI 😎")}</strong>
+                    {t("點島飛過去，拖曳可以轉一圈")}
                   </>
                 ) : (
-                  "抓好，要起飛囉 ✈️"
+                  t("抓好，要起飛囉 ✈️")
                 )}
               </span>
             </p>
@@ -632,8 +655,8 @@ export function IslandsSection() {
 
           <div className="isl-index">
             <p className="isl-index-head">
-              <b>島嶼導覽</b>
-              {islands.length} 座島 ／ {islandSpotCount} 個地標
+              <b>{t("島嶼導覽")}</b>
+              {t("{0} 座島 ／ {1} 個地標", islands.length, islandSpotCount)}
             </p>
             <ol className="isl-list">
               {islands.map((island) => {
@@ -656,14 +679,14 @@ export function IslandsSection() {
                         </span>
                         <span className="isl-name">
                           <span>
-                            {island.letter === "你"
+                            {island.id === "you"
                               ? island.name
                               : `${island.letter}・${island.name}`}
                             {island.pun && (
                               <span className="isl-pun">({island.pun})</span>
                             )}
                           </span>
-                          <small>{island.spots.length} 個地標</small>
+                          <small>{t("{0} 個地標", island.spots.length)}</small>
                         </span>
                       </button>
                     </h3>
@@ -693,10 +716,11 @@ export function IslandsSection() {
                                 >
                                   {item.name}
                                   <span className="isl-zoom" aria-hidden="true">
-                                    近看
+                                    {t("近看")}
                                   </span>
+                                  {gap}
                                   <span className="toolbox-sr-only">
-                                    ，在群島上近看
+                                    {t("，在群島上近看")}
                                   </span>
                                 </button>
                               </h4>
@@ -713,7 +737,7 @@ export function IslandsSection() {
                                 {item.link.label}
                                 {item.link.external && (
                                   <span className="toolbox-sr-only">
-                                    （另開分頁）
+                                    {t("（另開分頁）")}
                                   </span>
                                 )}{" "}
                                 <span aria-hidden="true">→</span>
@@ -728,7 +752,7 @@ export function IslandsSection() {
               })}
             </ol>
             <div className="isl-routes">
-              <p>島上的動物在搬什麼？</p>
+              <p>{t("島上的動物在搬什麼？")}</p>
               <ul>
                 {islandRoutes.map((route) => (
                   <li key={route.id} data-route={route.id}>

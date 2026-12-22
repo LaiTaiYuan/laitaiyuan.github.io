@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { LanguageMenu } from "./LanguageMenu";
+import { FaqSection } from "./Faq";
+import { gap, pageBase, source, t } from "./i18n";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { track } from "./analytics";
 import lion from "./data/lionScene.json";
@@ -35,39 +38,39 @@ const base = import.meta.env.BASE_URL;
 const links = profile.links;
 const navSections = ["work", "about", "music"] as const;
 const interests = [
-  ["軟體工程", "code"],
-  ["AI 實作", "spark"],
-  ["音樂創作", "music"],
-  ["好工具分享", "tools"],
+  [t("軟體工程"), "code"],
+  [t("AI 實作"), "spark"],
+  [t("音樂創作"), "music"],
+  [t("好工具分享"), "tools"],
 ] as const;
 // Chapter copy is split into clauses so lines only break at punctuation.
 const storyChapters = [
   {
-    glyph: "聽",
-    title: "聽故事",
+    glyph: t("聽"),
+    title: t("聽故事"),
     text: [
-      "每一段經歷、每一個正在面對的問題，",
-      "都有值得被理解的脈絡。",
-      "先把故事聽完，",
-      "才知道要從哪裡開始。",
+      t("每一段經歷、每一個正在面對的問題，"),
+      t("都有值得被理解的脈絡。"),
+      t("先把故事聽完，"),
+      t("才知道要從哪裡開始。"),
     ],
   },
   {
-    glyph: "寫",
-    title: "寫故事",
+    glyph: t("寫"),
+    title: t("寫故事"),
     text: [
-      "把聽見的需要寫成程式，",
-      "把感受寫進文字與旋律，",
-      "讓想法慢慢有了能運作的形狀。",
+      t("把聽見的需要寫成程式，"),
+      t("把感受寫進文字與旋律，"),
+      t("讓想法慢慢有了能運作的形狀。"),
     ],
   },
   {
-    glyph: "創",
-    title: "一起創造故事",
+    glyph: t("創"),
+    title: t("一起創造故事"),
     text: [
-      "從家庭財務到醫療現場，",
-      "和不同的人一起，",
-      "把技術放進真實的問題裡。",
+      t("從家庭財務到醫療現場，"),
+      t("和不同的人一起，"),
+      t("把技術放進真實的問題裡。"),
     ],
   },
 ] as const;
@@ -75,25 +78,25 @@ const storyGlyphs = storyChapters.map((chapter) => chapter.glyph);
 // Leonard's stack, bottom to top, painted on the game's layers (sources in
 // docs/content-sources.md); past the last one the floors are numbered.
 const stackLayers = [
-  "資料庫",
+  t("資料庫"),
   "JAVA",
   "SPRING BOOT",
   "REST API",
   "AWS",
-  "AI 應用",
-  "LLM 送測",
-  "音樂創作",
-  "聽故事",
-  "寫故事",
-  "好奇心",
-  "一起創造",
+  t("AI 應用"),
+  t("LLM 送測"),
+  t("音樂創作"),
+  t("聽故事"),
+  t("寫故事"),
+  t("好奇心"),
+  t("一起創造"),
 ] as const;
 const stackRanks = [
-  { min: 30, title: "獅子王", line: "比 Leonard 還會疊，太強了！" },
-  { min: 20, title: "架構師", line: "連雲端架構都難不倒你。" },
-  { min: 12, title: "資深工程師", line: "穩穩的，值得信賴。" },
-  { min: 6, title: "工程師", line: "系統開始有樣子了。" },
-  { min: 0, title: "實習生", line: "先把地基打穩，再來一次！" },
+  { min: 30, title: t("獅子王"), line: t("比 Leonard 還會疊，太強了！") },
+  { min: 20, title: t("架構師"), line: t("連雲端架構都難不倒你。") },
+  { min: 12, title: t("資深工程師"), line: t("穩穩的，值得信賴。") },
+  { min: 6, title: t("工程師"), line: t("系統開始有樣子了。") },
+  { min: 0, title: t("實習生"), line: t("先把地基打穩，再來一次！") },
 ] as const;
 const heroSizes = "(max-width: 760px) 100vw, (max-width: 1400px) 55vw, 720px";
 const portraitSizes =
@@ -241,7 +244,7 @@ function LionScene({
         <img
           className="lp-scene-base"
           src={`${base}images/lion/base.png`}
-          alt="戴眼鏡與耳機的獅子 Leonard，在程式與音樂工作桌前創作"
+          alt={t("戴眼鏡與耳機的獅子 Leonard，在程式與音樂工作桌前創作")}
           width={lion.width}
           height={lion.height}
           fetchPriority="high"
@@ -280,8 +283,8 @@ function LionScene({
         type="button"
         className="lp-lion-poke"
         style={sceneRect(605, 30, 985, 405)}
-        aria-label="戳一下獅子，聽牠說句話"
-        data-cursor="戳一下 ✦"
+        aria-label={t("戳一下獅子，聽牠說句話")}
+        data-cursor={t("戳一下 ✦")}
         data-track="lion/poke"
         onClick={head.poke}
         onPointerEnter={head.greet}
@@ -313,8 +316,8 @@ function useLionView() {
 }
 
 const lionViews = [
-  { flat: false, name: "3D", label: "3D 立體獅子", track: "3d" },
-  { flat: true, name: "平面", label: "平面插畫獅子", track: "flat" },
+  { flat: false, name: "3D", label: t("3D 立體獅子"), track: "3d" },
+  { flat: true, name: t("平面"), label: t("平面插畫獅子"), track: "flat" },
 ] as const;
 
 // On stage: the 3D desk (src/studioModel.ts), or the drawing it was modelled
@@ -343,7 +346,7 @@ function HeroArt({ daypart }: { daypart: Daypart }) {
       <Exhibit
         name="studio"
         className="lp-hero-figure"
-        label="戳一下 3D 工作桌前的獅子，聽牠說句話"
+        label={t("戳一下 3D 工作桌前的獅子，聽牠說句話")}
         onTap={onTap}
         onGreet={greet}
         data-flat={flat ? "" : undefined}
@@ -352,7 +355,11 @@ function HeroArt({ daypart }: { daypart: Daypart }) {
       </Exhibit>
       <div className="lp-art-foot">
         {status === "live" && (
-          <div className="lp-art-views" role="group" aria-label="獅子的樣子">
+          <div
+            className="lp-art-views"
+            role="group"
+            aria-label={t("獅子的樣子")}
+          >
             {lionViews.map((view) => (
               <button
                 key={view.name}
@@ -360,7 +367,7 @@ function HeroArt({ daypart }: { daypart: Daypart }) {
                 aria-pressed={flat === view.flat}
                 aria-label={view.label}
                 data-track={`lion/view/${view.track}`}
-                data-track-title={`切換獅子：${view.label}`}
+                data-track-title={`切換獅子：${source(view.label)}`}
                 onClick={() => choose(view.flat)}
               >
                 {view.name}
@@ -372,10 +379,11 @@ function HeroArt({ daypart }: { daypart: Daypart }) {
           {status !== "live" ? (
             "LEONARD’S LITTLE BIG IDEAS"
           ) : flat ? (
-            "戳一下獅子，牠會回你話"
+            t("戳一下獅子，牠會回你話")
           ) : (
             <>
-              <b>↔</b> 拖曳轉動，桌上的東西都可以點
+              <b>↔</b>
+              {t(" 拖曳轉動，桌上的東西都可以點")}
             </>
           )}
         </span>
@@ -425,7 +433,7 @@ function External({
     >
       {children}
       <Arrow />
-      <span className="toolbox-sr-only">（另開分頁）</span>
+      <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
     </a>
   );
 }
@@ -503,9 +511,12 @@ function StorySection() {
           <div className="lp-story-head" data-reveal="flip">
             <p className="lp-eyebrow">DOT BY DOT, STORY BY STORY</p>
             <h2 id="story-title">
-              故事，是<span>一點一點</span>
+              {t("故事，是")}
+              {gap}
+              <span>{t("一點一點")}</span>
+              {gap}
               <br />
-              拼起來的。
+              {t("拼起來的。")}
             </h2>
           </div>
           <ol className="lp-story-chapters">
@@ -525,7 +536,10 @@ function StorySection() {
                 <h3>{item.title}</h3>
                 <p>
                   {item.text.map((clause) => (
-                    <span key={clause}>{clause}</span>
+                    <Fragment key={clause}>
+                      <span>{clause}</span>
+                      {gap}
+                    </Fragment>
                   ))}
                 </p>
               </li>
@@ -534,19 +548,20 @@ function StorySection() {
           <Exhibit
             name="story"
             className="lp-story-glyph"
-            label="把 3D 光點排成的字撥散"
-            hot="點一下，散開 ✦"
+            label={t("把 3D 光點排成的字撥散")}
+            hot={t("點一下，散開 ✦")}
             ref={glyphRef}
             data-glyphs={storyGlyphs.join("")}
             data-chapter={chapter}
-            data-cursor="點一下 ✦"
+            data-cursor={t("點一下 ✦")}
             extra={
               <p className="lp-story-hint" aria-hidden="true">
                 <span className="lp-story-hint-fine">
-                  ✦ 移動游標撥開光點，點一下會散開
+                  {t("✦ 移動游標撥開光點，點一下會散開")}
                 </span>
+                {gap}
                 <span className="lp-story-hint-touch">
-                  ✦ 點一下，光點會散開
+                  {t("✦ 點一下，光點會散開")}
                 </span>
               </p>
             }
@@ -556,12 +571,16 @@ function StorySection() {
             </span>
           </Exhibit>
           <div className="lp-story-foot">
-            <div className="lp-story-steps" role="group" aria-label="故事章節">
+            <div
+              className="lp-story-steps"
+              role="group"
+              aria-label={t("故事章節")}
+            >
               {storyChapters.map((item, index) => (
                 <button
                   type="button"
                   key={item.glyph}
-                  aria-label={`第 ${index + 1} 章：${item.title}`}
+                  aria-label={t("第 {0} 章：{1}", index + 1, item.title)}
                   aria-current={index === chapter ? "step" : undefined}
                   onClick={() => goTo(index)}
                 >
@@ -571,7 +590,8 @@ function StorySection() {
               ))}
             </div>
             <a href="#impact" className="lp-story-skip">
-              看看這些故事 <Arrow down />
+              {t("看看這些故事 ")}
+              <Arrow down />
             </a>
           </div>
         </div>
@@ -618,7 +638,7 @@ function CertBadge() {
         ))}
         <img
           src={badge}
-          alt="AWS Certified Solutions Architect Associate 認證徽章"
+          alt={t("AWS Certified Solutions Architect Associate 認證徽章")}
           width="200"
           height="200"
           loading="lazy"
@@ -636,15 +656,17 @@ function StreetStill() {
   return (
     <a
       className="lp-street"
-      href={`${base}tools/`}
-      aria-label="前往工具小舖"
-      data-cursor="逛逛 ↗"
+      href={`${pageBase}tools/`}
+      aria-label={t("前往工具小舖")}
+      data-cursor={t("逛逛 ↗")}
     >
       <img
         src={file(1920)}
         srcSet={`${file(960)} 960w, ${file(1920)} 1920w`}
         sizes="(max-width: 1520px) 100vw, 1520px"
-        alt="傍晚的工具街：橘貓導演舉著攝影機、海狸工程師敲筆電、鸚鵡老師指著白板、浣熊嚮導攤開地圖，四間店並排亮著燈"
+        alt={t(
+          "傍晚的工具街：橘貓導演舉著攝影機、海狸工程師敲筆電、鸚鵡老師指著白板、浣熊嚮導攤開地圖，四間店並排亮著燈",
+        )}
         width="1920"
         height="719"
         loading="lazy"
@@ -656,10 +678,10 @@ function StreetStill() {
 
 // From left to right, as the shops stand on the 3D street (streetModel.ts)
 const toolShops = [
-  { category: "video", owner: "貓導演的片場", name: "影片與動畫" },
-  { category: "code", owner: "海狸工程師的工坊", name: "程式與 AI" },
-  { category: "slides", owner: "鸚鵡老師的教室", name: "簡報與表達" },
-  { category: "map", owner: "浣熊嚮導的小屋", name: "地圖與資料" },
+  { category: "video", owner: t("貓導演的片場"), name: t("影片與動畫") },
+  { category: "code", owner: t("海狸工程師的工坊"), name: t("程式與 AI") },
+  { category: "slides", owner: t("鸚鵡老師的教室"), name: t("簡報與表達") },
+  { category: "map", owner: t("浣熊嚮導的小屋"), name: t("地圖與資料") },
 ];
 function ToolStreet() {
   const streetRef = useRef<HTMLDivElement>(null);
@@ -673,12 +695,12 @@ function ToolStreet() {
       <Exhibit
         name="street"
         className="lp-toolbox-street"
-        label="點一下 3D 工具街，看動物店長上工"
-        hot="看牠上工 ✦"
+        label={t("點一下 3D 工具街，看動物店長上工")}
+        hot={t("看牠上工 ✦")}
         ref={streetRef}
         extra={
           <p className="lp-toolbox-hint" aria-hidden="true">
-            ← 左右滑動，逛四間店 →
+            {t("← 左右滑動，逛四間店 →")}
           </p>
         }
       >
@@ -688,7 +710,7 @@ function ToolStreet() {
         {toolShops.map(({ category, owner, name }, index) => (
           <li key={category}>
             <a
-              href={`${base}tools/?category=${category}#collection`}
+              href={`${pageBase}tools/?category=${category}#collection`}
               onPointerEnter={() => call(index)}
               onFocus={() => call(index)}
             >
@@ -735,7 +757,7 @@ function StackGameSection() {
   useEffect(() => {
     if (game.status === "playing") track("game/start", "開始玩疊疊樂");
     if (game.status === "over")
-      track(`game/rank/${rank.min}`, `疊疊樂：${rank.title}`);
+      track(`game/rank/${rank.min}`, `疊疊樂：${source(rank.title)}`);
   }, [game.status, rank]);
   const startFromButton = () => {
     game.press();
@@ -753,24 +775,30 @@ function StackGameSection() {
           <div data-reveal="flip">
             <p className="lp-eyebrow">MINI GAME · FULL STACK</p>
             <h2 id="game-title">
-              休息一下，
+              {t("休息一下，")}
+              {gap}
               <br />
-              來疊一座 <span className="lp-underline">Full Stack。</span>
+              {t("來疊一座 ")}
+              <span className="lp-underline">{t("Full Stack。")}</span>
             </h2>
           </div>
           <p data-reveal="">
-            從資料庫一路疊到故事，每一層都是我實際用過的技術、做過的事。看準時機放下方塊，對得越準，疊得越高。
+            {t(
+              "從資料庫一路疊到故事，每一層都是我實際用過的技術、做過的事。看準時機放下方塊，對得越準，疊得越高。",
+            )}
           </p>
           <div className="lp-game-legend" data-reveal="">
-            <p>由下而上 · BOTTOM TO TOP</p>
-            <ol aria-label="疊疊樂的每一層，由下而上">
+            <p>{t("由下而上 · BOTTOM TO TOP")}</p>
+            <ol aria-label={t("疊疊樂的每一層，由下而上")}>
               {stackLayers.map((item) => (
                 <li key={item}>{item}</li>
               ))}
             </ol>
           </div>
           <p className="lp-game-keys" id="game-keys" data-reveal="">
-            點一下畫面或按空白鍵放下方塊。完美對齊會奏出音階，連續完美還會讓方塊慢慢長回來。
+            {t(
+              "點一下畫面或按空白鍵放下方塊。完美對齊會奏出音階，連續完美還會讓方塊慢慢長回來。",
+            )}
           </p>
         </div>
         <div
@@ -779,7 +807,7 @@ function StackGameSection() {
           data-status={game.status}
           tabIndex={0}
           role="group"
-          aria-label="Full Stack 疊疊樂"
+          aria-label={t("Full Stack 疊疊樂")}
           aria-describedby="game-keys"
           onPointerDown={(event) => {
             if (event.button !== 0) return;
@@ -800,17 +828,19 @@ function StackGameSection() {
           />
           <div className="lp-game-hud">
             <p className="lp-game-score">
-              <b>{game.score}</b>層
+              <b>{game.score}</b>
+              {t("層")}
             </p>
             <div className="lp-game-tools">
               <p>
-                最高 <b>{game.best}</b>
+                {t("最高 ")}
+                <b>{game.best}</b>
               </p>
               <button
                 type="button"
                 className="lp-game-sound"
                 aria-pressed={game.sound}
-                aria-label="音效"
+                aria-label={t("音效")}
                 onClick={game.toggleSound}
               >
                 <SoundIcon on={game.sound} />
@@ -833,7 +863,8 @@ function StackGameSection() {
                 <>
                   <p className="lp-game-kicker">GAME OVER</p>
                   <p className="lp-game-result">
-                    <b>{game.score}</b>層 · {rank.title}
+                    <b>{game.score}</b>
+                    {t("層 · {0}", rank.title)}
                   </p>
                   <p>{rank.line}</p>
                   <button
@@ -841,31 +872,35 @@ function StackGameSection() {
                     className="lp-button lp-button-small"
                     onClick={startFromButton}
                   >
-                    再疊一次 <span aria-hidden="true">↻</span>
+                    {t("再疊一次 ")}
+                    <span aria-hidden="true">↻</span>
                   </button>
                 </>
               ) : (
                 <>
-                  <p className="lp-game-kicker">FULL STACK 疊疊樂</p>
-                  <p>看準時機放下方塊，對齊上一層。</p>
+                  <p className="lp-game-kicker">{t("FULL STACK 疊疊樂")}</p>
+                  <p>{t("看準時機放下方塊，對齊上一層。")}</p>
                   <button
                     type="button"
                     className="lp-button lp-button-small"
                     onClick={startFromButton}
                     disabled={!game.ready}
                   >
-                    開始疊 <span aria-hidden="true">▶</span>
+                    {t("開始疊 ")}
+                    <span aria-hidden="true">▶</span>
                   </button>
-                  <p className="lp-game-nojs">需要開啟 JavaScript 才能遊玩。</p>
+                  <p className="lp-game-nojs">
+                    {t("需要開啟 JavaScript 才能遊玩。")}
+                  </p>
                 </>
               )}
             </div>
           )}
           <p className="toolbox-sr-only" aria-live="polite">
             {game.status === "over"
-              ? `遊戲結束，疊到第 ${game.score} 層：${rank.title}。`
+              ? t("遊戲結束，疊到第 {0} 層：{1}。", game.score, rank.title)
               : game.status === "playing"
-                ? "遊戲開始。"
+                ? t("遊戲開始。")
                 : ""}
           </p>
         </div>
@@ -898,48 +933,50 @@ function SiteHeader() {
       <div className="lp-container lp-header-inner">
         <a
           className="lp-brand"
-          href={base}
-          aria-label="Leonard Lai 個人網站首頁"
+          href={pageBase}
+          aria-label={t("Leonard Lai 個人網站首頁")}
         >
           <span className="lp-monogram" aria-hidden="true">
             <BrandLogo />
           </span>
           <span>
-            LEONARD LAI<small>賴泰元的創作基地</small>
+            LEONARD LAI<small>{t("賴泰元的創作基地")}</small>
           </span>
         </a>
-        <nav aria-label="主要導覽">
+        <nav aria-label={t("主要導覽")}>
           <a
             href="#work"
             aria-current={activeSection === "work" ? "location" : undefined}
           >
-            作品
+            {t("作品")}
           </a>
           <a
             href="#about"
             aria-current={activeSection === "about" ? "location" : undefined}
           >
-            關於我
+            {t("關於我")}
           </a>
           <a
             href="#music"
             aria-current={activeSection === "music" ? "location" : undefined}
           >
-            音樂
+            {t("音樂")}
           </a>
-          <a className="lp-nav-tools" href={`${base}tools/`}>
-            工具小舖 <Arrow />
+          <a className="lp-nav-tools" href={`${pageBase}tools/`}>
+            {t("工具小舖 ")}
+            <Arrow />
           </a>
           <a
             className="lp-nav-card"
-            href={`${base}card/`}
+            href={`${pageBase}card/`}
             data-track="card/open-header"
             data-track-title="頁首：交換名片"
           >
             <CardIcon />
-            交換名片
+            <span>{t("交換名片")}</span>
           </a>
         </nav>
+        <LanguageMenu page="" />
       </div>
     </header>
   );
@@ -959,7 +996,7 @@ export default function Home() {
     <div className="portfolio-page is-home" id="top">
       <div className="lp-cursor" ref={cursorRef} aria-hidden="true" />
       <a className="toolbox-skip" href="#main">
-        跳至主要內容
+        {t("跳至主要內容")}
       </a>
       <SiteHeader />
 
@@ -979,19 +1016,21 @@ export default function Home() {
                     <span /> SOFTWARE × AI × MUSIC
                   </p>
                   <h1 id="hero-title">
-                    賴泰元<span>Leonard Lai</span>
+                    {t("賴泰元")}
+                    <span>Leonard Lai</span>
                   </h1>
                   <p className="lp-hero-statement">
                     <span className="lp-line">
-                      <span>聽故事、寫故事，</span>
+                      <span>{t("聽故事、寫故事，")}</span>
                     </span>
                     <span className="lp-line">
-                      <span>一起創造故事。</span>
+                      <span>{t("一起創造故事。")}</span>
                     </span>
                   </p>
                   <p className="lp-hero-intro">
-                    我是賴泰元 Leonard，在 eGroupAI 陪企業把 AI
-                    用進日常流程；也寫程式、寫歌，把聽見的需要，變成能一起完成的作品。
+                    {t(
+                      "我是賴泰元 Leonard，在 eGroupAI 陪企業把 AI 用進日常流程；也寫程式、寫歌，把聽見的需要，變成能一起完成的作品。",
+                    )}
                   </p>
                   <p className="lp-hero-role">
                     <span>
@@ -1003,23 +1042,24 @@ export default function Home() {
                   </p>
                   <div className="lp-actions">
                     <a href="#work" className="lp-button" data-magnet="">
-                      飛進我的作品 <Arrow down />
+                      {t("飛進我的作品 ")}
+                      <Arrow down />
                     </a>
                     <a
-                      href={`${base}card/`}
+                      href={`${pageBase}card/`}
                       className="lp-button lp-button-ghost"
                       data-track="card/open-hero"
                       data-track-title="主視覺：交換名片"
                     >
                       <CardIcon />
-                      交換名片
+                      {t("交換名片")}
                     </a>
                   </div>
                 </div>
                 <HeroArt daypart={daypart} />
               </div>
             </div>
-            <div className="lp-interest-strip" aria-label="創作領域">
+            <div className="lp-interest-strip" aria-label={t("創作領域")}>
               <div className="lp-marquee">
                 <div className="lp-marquee-track">
                   {[0, 1, 2, 3, 4, 5].map((copy) => (
@@ -1045,23 +1085,27 @@ export default function Home() {
                 <div data-reveal="flip">
                   <p className="lp-eyebrow">REAL-WORLD IMPACT</p>
                   <h2 id="impact-title">
-                    做出來，<span className="lp-underline">也被看見。</span>
+                    {t("做出來，")}
+                    {gap}
+                    <span className="lp-underline">{t("也被看見。")}</span>
                   </h2>
                 </div>
                 <p data-reveal="">
-                  從家庭財務到醫療現場，
+                  {t("從家庭財務到醫療現場，")}
+                  {gap}
                   <br />
-                  把技術放進真實的問題裡。
+                  {t("把技術放進真實的問題裡。")}
                 </p>
               </div>
               <article className="lp-featured-project">
                 <Exhibit
                   name="award"
                   className="lp-project-art"
-                  label="點一下好理家在的 3D 視窗，獎章會轉一圈"
+                  label={t("點一下好理家在的 3D 視窗，獎章會轉一圈")}
                   extra={
                     <p className="lp-award-ribbon">
-                      <span>2025 IT Matters</span> AI Selected 社會影響力獎
+                      <span>2025 IT Matters</span>
+                      {t(" AI Selected 社會影響力獎")}
                     </p>
                   }
                 >
@@ -1078,74 +1122,83 @@ export default function Home() {
                       <img
                         className="lp-family-logo"
                         src={`${base}images/familyfinhealth-logo.svg`}
-                        alt="好理家在"
+                        alt={t("好理家在")}
                         width="1118"
                         height="540"
                         loading="lazy"
                         decoding="async"
                       />
-                      <span>財務健檢網</span>
+                      <span>{t("財務健檢網")}</span>
                     </div>
                     <div className="lp-mini-chips">
-                      <span>認識財務現況</span>
-                      <span>找到下一步</span>
+                      <span>{t("認識財務現況")}</span>
+                      {gap}
+                      <span>{t("找到下一步")}</span>
                     </div>
                   </div>
                 </Exhibit>
                 <div className="lp-project-copy uv-slab" data-reveal="scale">
-                  <p className="lp-eyebrow">AI 應用 ／ 系統開發與營運</p>
+                  <p className="lp-eyebrow">{t("AI 應用 ／ 系統開發與營運")}</p>
                   <h3>
-                    好理家在<span>財務健檢網</span>
+                    {t("好理家在")}
+                    {gap}
+                    <span>{t("財務健檢網")}</span>
                   </h3>
                   <p>
-                    讓家庭更容易了解自己的財務狀況，並找到合適的協助。以 AI
-                    協作推進系統開發與營運，將專業服務轉化成能實際使用的線上產品。
+                    {t(
+                      "讓家庭更容易了解自己的財務狀況，並找到合適的協助。以 AI 協作推進系統開發與營運，將專業服務轉化成能實際使用的線上產品。",
+                    )}
                   </p>
                   <p className="lp-project-credit">
-                    專案獲 2025 IT Matters「AI Selected
-                    社會影響力獎」。輔大資管系報導記錄了我在系統開發及營運上的投入。
+                    {t(
+                      "專案獲 2025 IT Matters「AI Selected 社會影響力獎」。輔大資管系報導記錄了我在系統開發及營運上的投入。",
+                    )}
                   </p>
                   <div className="lp-tags">
-                    <span>產品落地</span>
-                    <span>AI 協作開發</span>
-                    <span>社會影響力</span>
+                    <span>{t("產品落地")}</span>
+                    {gap}
+                    <span>{t("AI 協作開發")}</span>
+                    {gap}
+                    <span>{t("社會影響力")}</span>
                   </div>
                   <div className="lp-project-links">
                     <External
                       href={links.family}
                       className="lp-button lp-button-small"
                     >
-                      前往好理家在
+                      {t("前往好理家在")}
                     </External>
-                    <External href={links.university}>閱讀系友報導</External>
+                    <External href={links.university}>
+                      {t("閱讀系友報導")}
+                    </External>
                   </div>
                 </div>
               </article>
 
               <article className="lp-medical-project">
                 <div className="lp-medical-copy uv-slab" data-reveal="scale">
-                  <p className="lp-eyebrow">AI 應用 ／ 專業技術指導</p>
-                  <h3>讓 AI 走進有溫度的醫療現場</h3>
+                  <p className="lp-eyebrow">{t("AI 應用 ／ 專業技術指導")}</p>
+                  <h3>{t("讓 AI 走進有溫度的醫療現場")}</h3>
                   <p>
-                    協助台大癌醫乳房外科團隊探索 AI
-                    智慧機器人應用，提供專業技術指導。團隊榮獲台灣專科護理師學會「AI
-                    賦能健康進行式」銅獎。
+                    {t(
+                      "協助台大癌醫乳房外科團隊探索 AI 智慧機器人應用，提供專業技術指導。團隊榮獲台灣專科護理師學會「AI 賦能健康進行式」銅獎。",
+                    )}
                   </p>
                   <p className="lp-source-note">
-                    2026.04.23 台大癌醫官方消息 · 團隊獲獎紀錄
+                    {t("2026.04.23 台大癌醫官方消息 · 團隊獲獎紀錄")}
                   </p>
                   <External
                     href={links.hospital}
                     className="lp-button lp-button-small"
                   >
-                    閱讀醫院報導
+                    {t("閱讀醫院報導")}
                   </External>
                 </div>
                 <Exhibit
                   name="robot"
                   className="lp-medical-symbol"
-                  label="跟 3D 醫療機器人打招呼"
-                  hot="打招呼 ♥"
+                  label={t("跟 3D 醫療機器人打招呼")}
+                  hot={t("打招呼 ♥")}
                 >
                   <svg
                     viewBox="0 0 100 100"
@@ -1195,7 +1248,9 @@ export default function Home() {
                     <img
                       className="lp-portrait-figure"
                       src={`${base}images/leonard-it-matters-2025-figure.webp`}
-                      alt="Leonard Lai 賴泰元於 2025 IT Matters Awards 頒獎典禮現場"
+                      alt={t(
+                        "Leonard Lai 賴泰元於 2025 IT Matters Awards 頒獎典禮現場",
+                      )}
                       width="560"
                       height="1252"
                       loading="lazy"
@@ -1213,29 +1268,30 @@ export default function Home() {
                     ABOUT ME
                   </p>
                   <h2 id="about-title" data-reveal="flip">
-                    先聽懂一個人，
+                    {t("先聽懂一個人，")}
+                    {gap}
                     <br />
-                    再一起寫下一段。
+                    {t("再一起寫下一段。")}
                   </h2>
                   <p data-reveal="">
-                    我是賴泰元，英文名字是 Leonard
-                    Lai。我喜歡聽故事、寫故事、創造故事。
-                    每個人的經歷、每個團隊正在面對的問題，都有值得被理解的脈絡；對我來說，好的作品從願意傾聽開始。
+                    {t(
+                      "我是賴泰元，英文名字是 Leonard Lai。我喜歡聽故事、寫故事、創造故事。 每個人的經歷、每個團隊正在面對的問題，都有值得被理解的脈絡；對我來說，好的作品從願意傾聽開始。",
+                    )}
                   </p>
                   <p data-reveal="">
-                    我以 Java 後端開發為基礎，投入雲端架構與 AI 應用，也以
-                    LeonardLai 的名字發表音樂。
-                    聽懂需要之後，用程式把想法做出來，用文字與旋律留下感受，和不同的人一起創造接下來的故事。
+                    {t(
+                      "我以 Java 後端開發為基礎，投入雲端架構與 AI 應用，也以 LeonardLai 的名字發表音樂。 聽懂需要之後，用程式把想法做出來，用文字與旋律留下感受，和不同的人一起創造接下來的故事。",
+                    )}
                   </p>
                   <p className="lp-alumni" data-reveal="">
-                    輔仁大學資訊管理學系 · 第 32 屆系友
+                    {t("輔仁大學資訊管理學系 · 第 32 屆系友")}
                   </p>
                   <div className="lp-actions" data-reveal="">
                     <External
                       href={links.linkedin}
                       className="lp-button lp-button-small"
                     >
-                      在 LinkedIn 認識我
+                      {t("在 LinkedIn 認識我")}
                     </External>
                     <External href={links.github}>GitHub</External>
                   </div>
@@ -1244,47 +1300,54 @@ export default function Home() {
               <div className="lp-current-work uv-slab" data-reveal="scale">
                 <div>
                   <p className="lp-eyebrow">CURRENT WORK</p>
-                  <h3>目前工作 · eGroupAI</h3>
+                  <h3>{t("目前工作 · eGroupAI")}</h3>
                 </div>
                 <p>
-                  公司以 AI Sandbox 企業地端 AI
-                  平台為核心，協助企業整理知識、運用專業經驗並推進工作流程，同時讓資料與權限掌握在企業手中。
+                  {t(
+                    "公司以 AI Sandbox 企業地端 AI 平台為核心，協助企業整理知識、運用專業經驗並推進工作流程，同時讓資料與權限掌握在企業手中。",
+                  )}
                 </p>
-                <External href={links.company}>了解目前工作的業務</External>
+                <External href={links.company}>
+                  {t("了解目前工作的業務")}
+                </External>
               </div>
-              <div className="lp-skills" aria-label="能力與專長">
+              <div className="lp-skills" aria-label={t("能力與專長")}>
                 <div>
                   <Exhibit
                     name="code"
-                    label="點一下 3D 程式視窗，看它敲出程式碼"
+                    label={t("點一下 3D 程式視窗，看它敲出程式碼")}
                   >
                     <SkillIcon kind="code" />
                   </Exhibit>
-                  <h3>從後端到雲端</h3>
+                  <h3>{t("從後端到雲端")}</h3>
                   <p>
-                    Java、Spring Boot、RESTful API
-                    與資料庫設計，建立產品背後的系統基礎。
+                    {t(
+                      "Java、Spring Boot、RESTful API 與資料庫設計，建立產品背後的系統基礎。",
+                    )}
                   </p>
                   <span>SOFTWARE ENGINEERING</span>
                 </div>
                 <div>
-                  <Exhibit name="spark" label="點一下 3D 的 AI 核心星">
+                  <Exhibit name="spark" label={t("點一下 3D 的 AI 核心星")}>
                     <SkillIcon kind="spark" />
                   </Exhibit>
-                  <h3>把 AI 放進流程</h3>
+                  <h3>{t("把 AI 放進流程")}</h3>
                   <p>
-                    從協作開發、實際應用到 LLM 模型送測，讓 AI
-                    的能力與使用情境一起被檢視。
+                    {t(
+                      "從協作開發、實際應用到 LLM 模型送測，讓 AI 的能力與使用情境一起被檢視。",
+                    )}
                   </p>
                   <span>APPLIED AI</span>
                 </div>
                 <div>
-                  <Exhibit name="note" label="點一下 3D 音符，聽一段旋律">
+                  <Exhibit name="note" label={t("點一下 3D 音符，聽一段旋律")}>
                     <SkillIcon kind="music" />
                   </Exhibit>
-                  <h3>為日常留下聲音</h3>
+                  <h3>{t("為日常留下聲音")}</h3>
                   <p>
-                    以 LeonardLai 發表音樂，從旋律到節奏，記錄生活裡想說的故事。
+                    {t(
+                      "以 LeonardLai 發表音樂，從旋律到節奏，記錄生活裡想說的故事。",
+                    )}
                   </p>
                   <span>MUSIC & CREATION</span>
                 </div>
@@ -1297,28 +1360,33 @@ export default function Home() {
                 >
                   <p className="lp-eyebrow">ROOTED IN TAIWAN</p>
                   <h3 id="values-title">
-                    立足台灣，
+                    {t("立足台灣，")}
+                    {gap}
                     <br />
-                    讓每個故事都有自己的聲音。
+                    {t("讓每個故事都有自己的聲音。")}
                   </h3>
                   <p>
-                    我珍惜台灣的自由民主、多元與人情味，也重視每個人表達、選擇與被理解的空間。願意聽見不同的聲音，是我理解人、也理解問題的起點。
+                    {t(
+                      "我珍惜台灣的自由民主、多元與人情味，也重視每個人表達、選擇與被理解的空間。願意聽見不同的聲音，是我理解人、也理解問題的起點。",
+                    )}
                   </p>
                   <p>
-                    做科技，也要懂這片土地的語言、文化與生活情境。從繁體中文、在地需求到資料自主，讓技術貼近人，讓信任慢慢累積。
+                    {t(
+                      "做科技，也要懂這片土地的語言、文化與生活情境。從繁體中文、在地需求到資料自主，讓技術貼近人，讓信任慢慢累積。",
+                    )}
                   </p>
-                  <ul className="lp-value-words" aria-label="我重視的價值">
-                    <li>自由民主</li>
-                    <li>尊重多元</li>
-                    <li>以人為本</li>
-                    <li>在地信任</li>
+                  <ul className="lp-value-words" aria-label={t("我重視的價值")}>
+                    <li>{t("自由民主")}</li>
+                    <li>{t("尊重多元")}</li>
+                    <li>{t("以人為本")}</li>
+                    <li>{t("在地信任")}</li>
                   </ul>
                 </section>
                 <Exhibit
                   name="taiwan"
                   className="lp-taiwan"
-                  label="點一下 3D 台灣地圖，讓聲音傳開"
-                  hot="點一下，聲音傳開 ✦"
+                  label={t("點一下 3D 台灣地圖，讓聲音傳開")}
+                  hot={t("點一下，聲音傳開 ✦")}
                 >
                   <TaiwanDots />
                 </Exhibit>
@@ -1327,25 +1395,32 @@ export default function Home() {
                   aria-labelledby="evaluation-title"
                   data-reveal="scale"
                 >
-                  <p className="lp-eyebrow">TRUSTWORTHY AI · 實務經驗</p>
+                  <p className="lp-eyebrow">{t("TRUSTWORTHY AI · 實務經驗")}</p>
                   <h3 id="evaluation-title">
-                    AIEC 大型語言模型
+                    {t("AIEC 大型語言模型")}
+                    {gap}
                     <br />
-                    送測經驗
+                    {t("送測經驗")}
                   </h3>
                   <p>
-                    參與 AIEC（AI 產品與系統評測中心）LLM
-                    模型送測，工作涵蓋送測準備與流程協調、模型調校與測試、結果分析、報告整理與檢視。
+                    {t(
+                      "參與 AIEC（AI 產品與系統評測中心）LLM 模型送測，工作涵蓋送測準備與流程協調、模型調校與測試、結果分析、報告整理與檢視。",
+                    )}
                   </p>
                   <p>
-                    除了模型能做什麼，我也關心回答是否可信、如何面對使用風險，以及能否理解台灣的語言與生活脈絡。
+                    {t(
+                      "除了模型能做什麼，我也關心回答是否可信、如何面對使用風險，以及能否理解台灣的語言與生活脈絡。",
+                    )}
                   </p>
-                  <ol className="lp-evaluation-flow" aria-label="送測參與範圍">
-                    <li>準備與協調</li>
-                    <li>調校與測試</li>
-                    <li>分析與檢視</li>
+                  <ol
+                    className="lp-evaluation-flow"
+                    aria-label={t("送測參與範圍")}
+                  >
+                    <li>{t("準備與協調")}</li>
+                    <li>{t("調校與測試")}</li>
+                    <li>{t("分析與檢視")}</li>
                   </ol>
-                  <External href={links.aiec}>了解 AIEC 評測</External>
+                  <External href={links.aiec}>{t("了解 AIEC 評測")}</External>
                 </article>
               </div>
             </div>
@@ -1363,47 +1438,53 @@ export default function Home() {
                 <div data-reveal="flip">
                   <p className="lp-eyebrow">MILESTONES & CREDENTIAL</p>
                   <h2 id="journey-title">
-                    沿路累積的
+                    {t("沿路累積的")}
+                    {gap}
                     <br />
-                    <span className="lp-underline">實作與經歷。</span>
+                    <span className="lp-underline">{t("實作與經歷。")}</span>
                   </h2>
                 </div>
                 <ol className="lp-timeline">
                   <li data-reveal="">
                     <time dateTime="2026-04">2026.04</time>
                     <div>
-                      <h3>醫療 AI 專業技術指導</h3>
+                      <h3>{t("醫療 AI 專業技術指導")}</h3>
                       <p>
-                        台大癌醫官方報導記錄技術指導貢獻；乳房外科團隊獲「AI
-                        賦能健康進行式」銅獎。
+                        {t(
+                          "台大癌醫官方報導記錄技術指導貢獻；乳房外科團隊獲「AI 賦能健康進行式」銅獎。",
+                        )}
                       </p>
                     </div>
                   </li>
                   <li data-reveal="">
                     <time dateTime="2025-12">2025.12</time>
                     <div>
-                      <h3>好理家在 · 社會影響力獎</h3>
+                      <h3>{t("好理家在 · 社會影響力獎")}</h3>
                       <p>
-                        投入系統開發與營運，專案獲 IT Matters AI Selected
-                        社會影響力獎，並獲輔大資管系報導。
+                        {t(
+                          "投入系統開發與營運，專案獲 IT Matters AI Selected 社會影響力獎，並獲輔大資管系報導。",
+                        )}
                       </p>
                     </div>
                   </li>
                   <li data-reveal="">
                     <time dateTime="2024-04">2024.04</time>
                     <div>
-                      <h3>取得 AWS 雲端架構認證</h3>
+                      <h3>{t("取得 AWS 雲端架構認證")}</h3>
                       <p>
-                        通過 AWS Certified Solutions Architect – Associate
-                        認證。
+                        {t(
+                          "通過 AWS Certified Solutions Architect – Associate 認證。",
+                        )}
                       </p>
                     </div>
                   </li>
                   <li data-reveal="">
-                    <time dateTime="2024">2024 起</time>
+                    <time dateTime="2024">{t("2024 起")}</time>
                     <div>
-                      <h3>以 LeonardLai 發表音樂</h3>
-                      <p>參與〈歡迎光臨，小孩〉，持續發表個人與合作作品。</p>
+                      <h3>{t("以 LeonardLai 發表音樂")}</h3>
+                      <p>
+                        {t("參與〈歡迎光臨，小孩〉，持續發表個人與合作作品。")}
+                      </p>
                     </div>
                   </li>
                 </ol>
@@ -1420,20 +1501,20 @@ export default function Home() {
                   <br />
                   Solutions Architect<span>Associate</span>
                 </h3>
-                <p>雲端架構、安全性、韌性與可擴充性。</p>
+                <p>{t("雲端架構、安全性、韌性與可擴充性。")}</p>
                 <dl>
                   <div>
-                    <dt>持證人</dt>
+                    <dt>{t("持證人")}</dt>
                     <dd>Leonard Lai</dd>
                   </div>
                   <div>
-                    <dt>核發日期</dt>
+                    <dt>{t("核發日期")}</dt>
                     <dd>
                       <time dateTime="2024-04-15">2024.04.15</time>
                     </dd>
                   </div>
                   <div>
-                    <dt>有效期限</dt>
+                    <dt>{t("有效期限")}</dt>
                     <dd>
                       <time dateTime="2027-04-15">2027.04.15</time>
                     </dd>
@@ -1443,7 +1524,7 @@ export default function Home() {
                   href={links.credly}
                   className="lp-button lp-button-small"
                 >
-                  在 Credly 驗證證照
+                  {t("在 Credly 驗證證照")}
                 </External>
               </aside>
             </div>
@@ -1462,15 +1543,18 @@ export default function Home() {
                 <div data-reveal="flip">
                   <p className="lp-eyebrow">ON A DIFFERENT FREQUENCY</p>
                   <h2 id="music-title">
-                    程式之外，
+                    {t("程式之外，")}
+                    {gap}
                     <br className="lp-mobile-break" />
-                    還有我的<span>播放清單。</span>
+                    {t("還有我的")}
+                    <span>{t("播放清單。")}</span>
                   </h2>
                 </div>
                 <p data-reveal="">
-                  另一種創作語言，
+                  {t("另一種創作語言，")}
+                  {gap}
                   <br />
-                  在音樂平台上搜尋 LeonardLai。
+                  {t("在音樂平台上搜尋 LeonardLai。")}
                 </p>
               </div>
               <div className="lp-records">
@@ -1481,7 +1565,10 @@ export default function Home() {
                       href={`https://open.spotify.com/track/${track.id}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label={`在 Spotify 聆聽 ${track.title}（另開分頁）`}
+                      aria-label={t(
+                        "在 Spotify 聆聽 {0}（另開分頁）",
+                        track.title,
+                      )}
                       data-cursor="▶ PLAY"
                     >
                       <span className="lp-record-box">
@@ -1492,7 +1579,7 @@ export default function Home() {
                         <span className="lp-record-sleeve">
                           <img
                             src={track.image}
-                            alt={`${track.title} 單曲封面`}
+                            alt={t("{0} 單曲封面", track.title)}
                             width="300"
                             height="300"
                             loading="lazy"
@@ -1515,12 +1602,12 @@ export default function Home() {
               <Exhibit
                 name="bars"
                 className="lp-bars"
-                label="點一下 3D 等化器，敲出一圈聲波"
-                hot="敲一下 ♪"
+                label={t("點一下 3D 等化器，敲出一圈聲波")}
+                hot={t("敲一下 ♪")}
               />
               <a
                 className="lp-mile-teaser"
-                href={`${base}last-mile/`}
+                href={`${pageBase}last-mile/`}
                 data-reveal=""
               >
                 <span className="lp-mile-score" aria-hidden="true">
@@ -1529,32 +1616,40 @@ export default function Home() {
                   ))}
                 </span>
                 <span className="lp-mile-copy">
-                  <small>我的人生最後一哩路 · {mileSubtitle}</small>
-                  <strong>把身邊遇到的人、事、物，都寫成歌。</strong>
+                  <small>{t("我的人生最後一哩路 · {0}", mileSubtitle)}</small>
+                  <strong>{t("把身邊遇到的人、事、物，都寫成歌。")}</strong>
                   <span>
-                    已完成 {mileSongs} 首，還有 {mileRests} 個休止符在路上。
+                    {t(
+                      "已完成 {0} 首，還有 {1} 個休止符在路上。",
+                      mileSongs,
+                      mileRests,
+                    )}
                   </span>
                 </span>
+                {gap}
                 <span className="lp-mile-go">
-                  走這一哩路 <Arrow />
+                  {t("走這一哩路 ")}
+                  <Arrow />
                 </span>
               </a>
               <div className="lp-music-links" data-reveal="">
-                <span>選一個喜歡的平台</span>
+                <span>{t("選一個喜歡的平台")}</span>
                 <External href={links.spotify}>Spotify</External>
                 <External href={links.apple}>Apple Music</External>
                 <External href={links.youtubeMusic}>YouTube Music</External>
                 <External href={links.amazon}>Amazon Music</External>
               </div>
               <div className="lp-channel-link" data-reveal="">
-                <span>更多影音與創作紀錄</span>
-                <External href={links.youtube}>賴泰元的 YouTube 頻道</External>
+                <span>{t("更多影音與創作紀錄")}</span>
+                <External href={links.youtube}>
+                  {t("賴泰元的 YouTube 頻道")}
+                </External>
               </div>
               <div className="lp-player-area" data-reveal="">
                 {showPlayer ? (
                   <div className="lp-player-frame">
                     <iframe
-                      title="LeonardLai 的 Spotify 音樂播放器"
+                      title={t("LeonardLai 的 Spotify 音樂播放器")}
                       src="https://open.spotify.com/embed/artist/4Spm3n5CXCuQGDG1Gg76QG?utm_source=generator&theme=0"
                       width="100%"
                       height="352"
@@ -1562,8 +1657,11 @@ export default function Home() {
                       loading="lazy"
                     />
                     <p>
-                      播放器無法顯示時，可直接前往{" "}
-                      <External href={links.spotify}>Spotify 聆聽</External>。
+                      {t("播放器無法顯示時，可直接前往 ")}
+                      <External href={links.spotify}>
+                        {t("Spotify 聆聽")}
+                      </External>
+                      {t("。")}
                     </p>
                   </div>
                 ) : (
@@ -1574,7 +1672,8 @@ export default function Home() {
                     onClick={() => setShowPlayer(true)}
                     aria-expanded="false"
                   >
-                    在這裡開啟 Spotify 播放器 <span aria-hidden="true">▶</span>
+                    {t("在這裡開啟 Spotify 播放器 ")}
+                    <span aria-hidden="true">▶</span>
                   </button>
                 )}
               </div>
@@ -1590,17 +1689,25 @@ export default function Home() {
               <div data-reveal="flip">
                 <p className="lp-eyebrow">LEONARD’S TOOLBOX</p>
                 <h2 id="tools-title">
-                  好工具，<span className="lp-underline">一起玩！</span>
+                  {t("好工具，")}
+                  {gap}
+                  <span className="lp-underline">{t("一起玩！")}</span>
                 </h2>
               </div>
               <div className="lp-toolbox-copy" data-reveal="">
                 <p>
-                  做影片、玩簡報、探索程式碼與地圖。
+                  {t("做影片、玩簡報、探索程式碼與地圖。")}
+                  {gap}
                   <br />
-                  把用過的好工具，放進你的創作口袋。
+                  {t("把用過的好工具，放進你的創作口袋。")}
                 </p>
-                <a className="lp-button" href={`${base}tools/`} data-magnet="">
-                  逛逛工具小舖 <Arrow />
+                <a
+                  className="lp-button"
+                  href={`${pageBase}tools/`}
+                  data-magnet=""
+                >
+                  {t("逛逛工具小舖 ")}
+                  <Arrow />
                 </a>
               </div>
             </div>
@@ -1616,7 +1723,7 @@ export default function Home() {
               <div className="lp-section-heading">
                 <div data-reveal="flip">
                   <p className="lp-eyebrow">IN THE NEWS</p>
-                  <h2 id="press-title">作品背後的紀錄</h2>
+                  <h2 id="press-title">{t("作品背後的紀錄")}</h2>
                 </div>
               </div>
               <div className="lp-press-list">
@@ -1626,8 +1733,11 @@ export default function Home() {
                   data-reveal=""
                   data-cursor="READ ↗"
                 >
-                  <span>輔仁大學資管系</span>
-                  <strong>系友投入好理家在開發，團隊獲 AI 社會影響力獎</strong>
+                  <span>{t("輔仁大學資管系")}</span>
+                  {gap}
+                  <strong>
+                    {t("系友投入好理家在開發，團隊獲 AI 社會影響力獎")}
+                  </strong>
                   <time dateTime="2025-12-10">2025.12</time>
                 </External>
                 <External
@@ -1636,8 +1746,9 @@ export default function Home() {
                   data-reveal=""
                   data-cursor="READ ↗"
                 >
-                  <span>好理家在・馴錢師</span>
-                  <strong>2025 IT Matters Awards 獲獎消息</strong>
+                  <span>{t("好理家在・馴錢師")}</span>
+                  {gap}
+                  <strong>{t("2025 IT Matters Awards 獲獎消息")}</strong>
                   <time dateTime="2025-12-09">2025.12</time>
                 </External>
                 <External
@@ -1646,19 +1757,25 @@ export default function Home() {
                   data-reveal=""
                   data-cursor="READ ↗"
                 >
-                  <span>台大癌醫中心分院</span>
-                  <strong>乳房外科團隊獲「AI 賦能健康進行式」銅獎</strong>
+                  <span>{t("台大癌醫中心分院")}</span>
+                  {gap}
+                  <strong>
+                    {t("乳房外科團隊獲「AI 賦能健康進行式」銅獎")}
+                  </strong>
                   <time dateTime="2026-04-23">2026.04</time>
                 </External>
               </div>
               <p className="lp-press-footnote" data-reveal="">
-                也可閱讀輔大資管系的{" "}
-                <External href={links.facebook}>Facebook 報導</External>。
+                {t("也可閱讀輔大資管系的 ")}
+                <External href={links.facebook}>{t("Facebook 報導")}</External>
+                {t("。")}
               </p>
             </div>
           </section>
 
           <IslandsSection />
+
+          <FaqSection />
 
           <section
             className="lp-contact"
@@ -1671,13 +1788,16 @@ export default function Home() {
                 <div data-reveal="flip">
                   <p className="lp-eyebrow">EVERY STORY STARTS WITH A HELLO</p>
                   <h2 id="contact-title">
-                    你的故事，
+                    {t("你的故事，")}
+                    {gap}
                     <br />
-                    我也想聽。
+                    {t("我也想聽。")}
                   </h2>
                 </div>
                 <p data-reveal="">
-                  一段正在經歷的日常、一個想解決的問題，或還在醞釀的點子，都歡迎和我分享。不必先有完整的計畫，從一個故事開始就好。
+                  {t(
+                    "一段正在經歷的日常、一個想解決的問題，或還在醞釀的點子，都歡迎和我分享。不必先有完整的計畫，從一個故事開始就好。",
+                  )}
                 </p>
                 <div className="lp-actions" data-reveal="">
                   <a
@@ -1690,8 +1810,9 @@ export default function Home() {
                     data-track-title="聯繫：LynkYou 電子名片"
                   >
                     <CardIcon />
-                    打開我的電子名片
-                    <span className="toolbox-sr-only">（另開分頁）</span>
+                    {t("打開我的電子名片")}
+                    {gap}
+                    <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
                   </a>
                   <a
                     href={links.linkedin}
@@ -1699,7 +1820,7 @@ export default function Home() {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    在 LinkedIn 分享故事
+                    {t("在 LinkedIn 分享故事")}
                     <span className="lp-plane-slot" aria-hidden="true">
                       <Arrow />
                       <svg className="lp-plane" viewBox="0 0 24 24" fill="none">
@@ -1712,7 +1833,8 @@ export default function Home() {
                         />
                       </svg>
                     </span>
-                    <span className="toolbox-sr-only">（另開分頁）</span>
+                    {gap}
+                    <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
                   </a>
                 </div>
               </div>
@@ -1724,9 +1846,12 @@ export default function Home() {
         </main>
         <footer className="lp-footer">
           <div className="lp-container">
-            <p>© {new Date().getUTCFullYear()} 賴泰元 Leonard Lai</p>
+            <p>
+              © {new Date().getUTCFullYear()}
+              {t(" 賴泰元 Leonard Lai")}
+            </p>
             <span>KEEP CURIOUS. KEEP CREATING.</span>
-            <a href="#top">回到頂端 ↑</a>
+            <a href="#top">{t("回到頂端 ↑")}</a>
           </div>
         </footer>
       </Universe>

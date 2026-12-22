@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { track } from "./analytics";
@@ -186,9 +187,17 @@ export function Card3D() {
           className="c3-card"
           ref={cardRef}
           data-side={back ? "back" : "front"}
-          data-cursor="拖曳或點一下翻面"
+          data-cursor={t("拖曳或點一下翻面")}
           role="img"
-          aria-label={`${profile.chineseName} ${profile.name} 的電子名片：${businessCard.title}，${businessCard.company} ${businessCard.companyZh}。${businessCard.tagline}。背面是 LynkYou 電子名片的 QR code。`}
+          aria-label={t(
+            "{0} {1} 的電子名片：{2}，{3} {4}。{5}。背面是 LynkYou 電子名片的 QR code。",
+            profile.chineseName,
+            profile.name,
+            businessCard.title,
+            businessCard.company,
+            businessCard.companyZh,
+            businessCard.tagline,
+          )}
         >
           {edges.map((z) => (
             <span
@@ -265,7 +274,7 @@ export function Card3D() {
               <CardQr />
             </div>
             <p className="c3-scan">
-              掃一下，認識{profile.chineseName}
+              {t("掃一下，認識{0}", profile.chineseName)}
               <span>lynkyou.com/@leonard</span>
             </p>
           </div>
@@ -283,7 +292,7 @@ export function Card3D() {
         >
           <path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.6M20 4v4.6h-4.6M20 12a8 8 0 0 1-13.7 5.6L4 15.4M4 20v-4.6h4.6" />
         </svg>
-        {back ? "翻回正面" : "翻面看 QR code"}
+        {back ? t("翻回正面") : t("翻面看 QR code")}
       </button>
     </div>
   );

@@ -179,7 +179,7 @@
 }
 /* 賴島(導): the name lets the pun slip, in small type */
 .isl-pun {
-  margin-left: 1px;
+  margin-inline-start: 1px;
   color: var(--tb-muted);
   font-size: 0.8em;
   font-weight: 700;
@@ -334,7 +334,7 @@
 .isl-hud-side {
   flex-direction: column;
   align-items: flex-end;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .isl-hud-main > *,
 .isl-hud-side > * {
@@ -554,7 +554,7 @@
   border: 0;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition: background-color 0.2s ease;
 }
@@ -658,7 +658,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .isl-zoom {
@@ -738,7 +738,7 @@
   background: var(--tb-green);
 }
 .isl-routes strong {
-  margin-right: 4px;
+  margin-inline-end: 4px;
   font-weight: 700;
 }
 

@@ -4,6 +4,7 @@ import { startAnalytics } from "./analytics";
 import LastMile from "./LastMile";
 import "./toolbox.css";
 import "./lastMile.css";
+import "./i18n.css";
 
 // 「我的人生最後一哩路」(/last-mile/), prerendered like the other pages.
 const container = document.getElementById("root")!;

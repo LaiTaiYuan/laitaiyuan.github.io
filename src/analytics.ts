@@ -1,3 +1,5 @@
+import { language, source, t } from "./i18n";
+
 // Visit counts on GoatCounter (https://leonardlai.goatcounter.com), the
 // open-source counter that sets no cookies and keeps no personal data.
 // count.js records each page view with where the visitor came from; track()
@@ -28,10 +30,12 @@ export function track(path: string, title: string) {
 // What a visitor would call the element: its label, else its text, without
 // the screen-reader note that a link opens a new tab.
 function nameOf(element: Element) {
-  return (element.getAttribute("aria-label") ?? element.textContent ?? "")
-    .replace("（另開分頁）", "")
-    .replace(/\s+/g, " ")
-    .trim();
+  return source(
+    (element.getAttribute("aria-label") ?? element.textContent ?? "")
+      .replace(t("（另開分頁）"), "")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
 }
 
 // Clicks on anything marked data-track (data-track-title names it when its
@@ -66,7 +70,12 @@ function onClick(event: MouseEvent) {
 // straight past does not, and the short last section still can.
 function watchSections() {
   if (!("IntersectionObserver" in window)) return;
-  const page = window.location.pathname.replace(/^\/|\/$/g, "") || "home";
+  // The same name in every language; the page views tell them apart.
+  const page =
+    window.location.pathname
+      .slice(1)
+      .replace(language.path, "")
+      .replace(/\/$/, "") || "home";
   const timers = new Map<Element, number>();
   const observer = new IntersectionObserver(
     (entries) => {

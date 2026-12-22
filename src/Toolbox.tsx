@@ -1,10 +1,13 @@
+import { LanguageMenu } from "./LanguageMenu";
+import { gap, language, pageBase, source, t, tAll } from "./i18n";
 import { useSyncExternalStore } from "react";
 import { useHeroParallax, useReveal } from "./motion";
 import type { CSSProperties, ReactNode } from "react";
-import catalog from "./data/toolbox.json";
+import tools from "./data/toolbox.json";
 import snapshot from "./data/toolboxReleases.json";
 import scene from "./data/toolboxScene.json";
 
+const catalog = tAll(tools);
 type Tool = (typeof catalog)[number];
 type Release = {
   version: string | null;
@@ -29,14 +32,14 @@ type IconName =
   | "map";
 type StyleVars = CSSProperties & Record<`--${string}`, string | number>;
 type SceneLayer = keyof typeof scene.layers;
-const releases: Record<string, Release> = snapshot.tools;
+const releases: Record<string, Release> = tAll(snapshot.tools);
 const publicBase = import.meta.env.BASE_URL;
 const categories = [
-  { id: "all", label: "全部工具", icon: "box" as const },
-  { id: "video", label: "影片與動畫", icon: "video" as const },
-  { id: "slides", label: "簡報與表達", icon: "slides" as const },
-  { id: "code", label: "程式與 AI", icon: "code" as const },
-  { id: "map", label: "地圖與資料", icon: "map" as const },
+  { id: "all", label: t("全部工具"), icon: "box" as const },
+  { id: "video", label: t("影片與動畫"), icon: "video" as const },
+  { id: "slides", label: t("簡報與表達"), icon: "slides" as const },
+  { id: "code", label: t("程式與 AI"), icon: "code" as const },
+  { id: "map", label: t("地圖與資料"), icon: "map" as const },
 ];
 
 function categoryIcon(category: string): IconName {
@@ -128,14 +131,18 @@ function ExternalLink({
     >
       {children}
       <Icon name="arrow" />
-      <span className="toolbox-sr-only">（另開分頁）</span>
+      <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
     </a>
   );
 }
 
+// 2026/12/22 in Chinese, 2026-12-22 everywhere else: read the same in every
+// language, and the same from Node and from any browser
+const dateFormat = language.id === "zh-Hant" ? "zh-TW" : "sv-SE";
+
 function dateLabel(value: string | null) {
-  if (!value) return "尚未確認";
-  return new Intl.DateTimeFormat("zh-TW", {
+  if (!value) return t("尚未確認");
+  return new Intl.DateTimeFormat(dateFormat, {
     timeZone: "Asia/Taipei",
     year: "numeric",
     month: "2-digit",
@@ -589,10 +596,11 @@ function ToolPreview({ tool }: { tool: Tool }) {
           <div className="toolbox-slide-back" />
           <div className="toolbox-slide-sheet">
             <span>MY NEXT BIG IDEA</span>
+            {gap}
             <strong>
-              想法，
+              {t("想法，")}
               <br />
-              登場！
+              {t("登場！")}
               <Icon name="spark" />
             </strong>
             <div>
@@ -628,7 +636,7 @@ function ToolCard({ tool }: { tool: Tool }) {
             {tool.categoryLabel}
           </span>
           <a className="toolbox-version" href={`#update-${tool.id}`}>
-            {release?.version ? `v${release.version}` : "版本待確認"}
+            {release?.version ? `v${release.version}` : t("版本待確認")}
             <Icon name="down" />
           </a>
         </div>
@@ -643,14 +651,14 @@ function ToolCard({ tool }: { tool: Tool }) {
         <div className="toolbox-pick">
           <span className="toolbox-pick-label">
             <Icon name="spark" />
-            值得試試的理由
+            {t("值得試試的理由")}
           </span>
           <p>{tool.recommendation}</p>
         </div>
         <details className="toolbox-learn">
           <summary>
             <Icon name="book" />
-            <span>從這裡開始玩</span>
+            <span>{t("從這裡開始玩")}</span>
             <Icon name="down" />
           </summary>
           <div className="toolbox-learn-body">
@@ -677,13 +685,13 @@ function ToolCard({ tool }: { tool: Tool }) {
             className="toolbox-source-link"
           >
             <Icon name="code" />
-            原始碼
+            {t("原始碼")}
           </ExternalLink>
         </div>
         <div className="toolbox-license">
           <a href={tool.licenseUrl} target="_blank" rel="noopener noreferrer">
             {tool.licenseLabel}
-            <span className="toolbox-sr-only">（另開分頁）</span>
+            <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
           </a>
           <span>{tool.licenseNote}</span>
         </div>
@@ -712,20 +720,22 @@ function ReleaseNote({ tool }: { tool: Tool }) {
         <Icon name={categoryIcon(tool.category)} />
       </div>
       <div className="toolbox-update-heading">
-        <p>{stale ? "已收錄版本" : "最新正式版"}</p>
+        <p>{stale ? t("已收錄版本") : t("最新正式版")}</p>
         <h3 id={`update-title-${tool.id}`}>{tool.name}</h3>
         <span className="toolbox-release-version">
-          {release?.version ? `v${release.version}` : "尚未取得版本"}
+          {release?.version ? `v${release.version}` : t("尚未取得版本")}
         </span>
+        {gap}
         <span className="toolbox-published">
-          發布於 {dateLabel(release?.publishedAt ?? null)}
+          {t("發布於 ")}
+          {dateLabel(release?.publishedAt ?? null)}
         </span>
       </div>
       <div className="toolbox-update-content">
         <p className="toolbox-update-caption">
           {release?.summaryLanguage === "zh-Hant"
-            ? "這次更新了什麼"
-            : "官方更新摘要（原文）"}
+            ? t("這次更新了什麼")
+            : t("官方更新摘要（原文）")}
         </p>
         {release?.highlights.length ? (
           <ul>
@@ -734,12 +744,13 @@ function ReleaseNote({ tool }: { tool: Tool }) {
             ))}
           </ul>
         ) : (
-          <p>目前沒有可顯示的摘要，請前往官方發布頁閱讀。</p>
+          <p>{t("目前沒有可顯示的摘要，請前往官方發布頁閱讀。")}</p>
         )}
         <div className="toolbox-update-source">
           <span>
             <Icon name="check" />
-            上次確認 {dateLabel(release?.checkedAt ?? null)}
+            {t("上次確認 ")}
+            {dateLabel(release?.checkedAt ?? null)}
           </span>
           <ExternalLink
             href={
@@ -747,12 +758,12 @@ function ReleaseNote({ tool }: { tool: Tool }) {
               `https://github.com/${tool.repository}/releases`
             }
           >
-            完整更新內容
+            {t("完整更新內容")}
           </ExternalLink>
         </div>
         {stale && (
           <p className="toolbox-stale">
-            版本資料待重新確認，最新消息請以官方發布頁為準。
+            {t("版本資料待重新確認，最新消息請以官方發布頁為準。")}
           </p>
         )}
       </div>
@@ -795,35 +806,36 @@ export default function Toolbox() {
   return (
     <div className="toolbox-page" id="top">
       <a className="toolbox-skip" href="#collection">
-        跳至工具收藏
+        {t("跳至工具收藏")}
       </a>
       <header className="toolbox-header">
         <div className="toolbox-container toolbox-header-inner">
           <a
             className="toolbox-brand"
-            href={`${publicBase}tools/`}
-            aria-label="Leonard 的工具小舖首頁"
+            href={`${pageBase}tools/`}
+            aria-label={t("Leonard 的工具小舖首頁")}
           >
             <span className="toolbox-brand-icon">
               <Icon name="box" />
             </span>
             <span>
               <small>LEONARD’S</small>
-              <strong>工具小舖</strong>
+              <strong>{t("工具小舖")}</strong>
             </span>
           </a>
-          <nav aria-label="工具小舖導覽">
-            <a href={publicBase} aria-label="賴泰元 Leonard Lai 個人首頁">
-              個人首頁
+          <nav aria-label={t("工具小舖導覽")}>
+            <a href={pageBase} aria-label={t("賴泰元 Leonard Lai 個人首頁")}>
+              {t("個人首頁")}
             </a>
-            <a href="#collection">工具收藏</a>
-            <a href="#updates">更新小報</a>
-            <a href="#about">關於這裡</a>
+            <a href="#collection">{t("工具收藏")}</a>
+            <a href="#updates">{t("更新小報")}</a>
+            <a href="#about">{t("關於這裡")}</a>
           </nav>
           <span className="toolbox-open-sign">
             <span />
-            好奇心營業中
+            {t("好奇心營業中")}
           </span>
+          <LanguageMenu page="tools/" />
         </div>
       </header>
 
@@ -837,25 +849,27 @@ export default function Toolbox() {
             <div className="toolbox-hero-copy">
               <span className="toolbox-eyebrow">
                 <Icon name="spark" />
-                給喜歡動手做的你
+                {t("給喜歡動手做的你")}
               </span>
               <h1 id="toolbox-title">
-                <span className="toolbox-title-gold">好工具</span>
+                <span className="toolbox-title-gold">{t("好工具")}</span>
                 <span className="toolbox-title-rule"> — </span>
-                <span className="toolbox-title-white">一起玩！</span>
+                {gap}
+                <span className="toolbox-title-white">{t("一起玩！")}</span>
               </h1>
               <p>
-                嗨，我是賴泰元 Leonard，把用過的好工具分享給你。
+                {t("嗨，我是賴泰元 Leonard，把用過的好工具分享給你。")}
+                {gap}
                 <br />
-                做影片、玩簡報、探索程式碼，從這一站出發！
+                {t("做影片、玩簡報、探索程式碼，從這一站出發！")}
               </p>
               <div className="toolbox-hero-actions">
                 <a className="toolbox-button" href="#collection">
-                  開始逛工具
+                  {t("開始逛工具")}
                   <Icon name="down" />
                 </a>
                 <a className="toolbox-hero-note" href="#updates">
-                  工具最近更新了什麼？
+                  {t("工具最近更新了什麼？")}
                   <Icon name="arrow" />
                 </a>
               </div>
@@ -870,12 +884,12 @@ export default function Toolbox() {
           <div className="toolbox-container">
             <span>
               <Icon name="check" />
-              親自用過，才想分享
+              {t("親自用過，才想分享")}
             </span>
             <Icon name="spark" />
-            <span>從一個小作品開始</span>
+            <span>{t("從一個小作品開始")}</span>
             <Icon name="spark" />
-            <span>慢慢收集，持續更新</span>
+            <span>{t("慢慢收集，持續更新")}</span>
           </div>
         </div>
 
@@ -889,19 +903,22 @@ export default function Toolbox() {
             <div>
               <span className="toolbox-kicker">THE COLLECTION</span>
               <h2 id="collection-title">
-                你的下一個好工具<span className="toolbox-heading-dot">.</span>
+                {t("你的下一個好工具")}
+                <span className="toolbox-heading-dot">.</span>
               </h2>
-              <p>挑一個感興趣的，讓創作開始發生。</p>
+              <p>{t("挑一個感興趣的，讓創作開始發生。")}</p>
             </div>
             <span className="toolbox-count-note">
-              小舖目前收藏 <strong>{catalog.length}</strong> 個好工具
+              {t("小舖目前收藏 ")}
+              <strong>{catalog.length}</strong>
+              {t(" 個好工具")}
             </span>
           </div>
           <div className="toolbox-filter-bar" data-reveal="">
             <div
               className="toolbox-filters"
               role="group"
-              aria-label="依工具用途分類"
+              aria-label={t("依工具用途分類")}
             >
               {categories.map((item) => (
                 <button
@@ -909,7 +926,7 @@ export default function Toolbox() {
                   key={item.id}
                   aria-pressed={category === item.id}
                   data-track={`tools/category/${item.id}`}
-                  data-track-title={`分類：${item.label}`}
+                  data-track-title={`分類：${source(item.label)}`}
                   onClick={() => changeCategory(item.id)}
                 >
                   <Icon name={item.icon} />
@@ -929,7 +946,7 @@ export default function Toolbox() {
               aria-live="polite"
               key={visibleTools.length}
             >
-              顯示 {visibleTools.length} 個工具
+              {t("顯示 {0} 個工具", visibleTools.length)}
             </span>
           </div>
           <div className="toolbox-card-grid">
@@ -949,14 +966,14 @@ export default function Toolbox() {
               <div>
                 <span className="toolbox-kicker">FRESH FROM THE PROJECTS</span>
                 <h2 id="updates-title">
-                  工具有新消息！
+                  {t("工具有新消息！")}
                   <Icon name="spark" />
                 </h2>
-                <p>版本往前走，這裡也幫你記一筆。</p>
+                <p>{t("版本往前走，這裡也幫你記一筆。")}</p>
               </div>
               <span className="toolbox-update-frequency">
                 <Icon name="clock" />
-                每日查看官方更新
+                {t("每日查看官方更新")}
               </span>
             </div>
             <div className="toolbox-update-list">
@@ -965,8 +982,9 @@ export default function Toolbox() {
               ))}
             </div>
             <p className="toolbox-update-footnote" data-reveal="">
-              追蹤官方正式版本；Open Slide
-              以核心套件為準。更新重點附原始來源，新版本尚未整理中文時會先顯示官方原文。
+              {t(
+                "追蹤官方正式版本；Open Slide 以核心套件為準。更新重點附原始來源，新版本尚未整理中文時會先顯示官方原文。",
+              )}
             </p>
           </div>
         </section>
@@ -980,21 +998,26 @@ export default function Toolbox() {
             <span className="toolbox-note-tape" aria-hidden="true" />
             <span className="toolbox-kicker">A NOTE FROM LEONARD</span>
             <h2 id="about-title">
-              好用的東西，
+              {t("好用的東西，")}
+              {gap}
               <br />
-              值得一起分享。
+              {t("值得一起分享。")}
             </h2>
             <p>
-              這裡是我的工具收藏，也是留給你的創作起點。
+              {t("這裡是我的工具收藏，也是留給你的創作起點。")}
+              {gap}
               <br />
-              有些幫我把想法變成影片，有些讓表達更有趣。
+              {t("有些幫我把想法變成影片，有些讓表達更有趣。")}
             </p>
             <p>
-              我會慢慢把喜歡的工具放進來，整理用途、入門資源與更新。希望你逛完，也找到一個想試試的新玩具。
+              {t(
+                "我會慢慢把喜歡的工具放進來，整理用途、入門資源與更新。希望你逛完，也找到一個想試試的新玩具。",
+              )}
             </p>
             <p>
-              想多認識我的作品與故事，歡迎到
-              <a href={publicBase}>賴泰元 Leonard Lai 的個人首頁</a>。
+              {t("想多認識我的作品與故事，歡迎到")}
+              <a href={pageBase}>{t("賴泰元 Leonard Lai 的個人首頁")}</a>
+              {t("。")}
             </p>
             <span className="toolbox-signature">
               Leonard{" "}
@@ -1008,35 +1031,36 @@ export default function Toolbox() {
               A SMALL START IS A GOOD START
             </span>
             <h3>
-              不用一次學會所有。
+              {t("不用一次學會所有。")}
+              {gap}
               <br />
-              先做一個小作品就好。
+              {t("先做一個小作品就好。")}
             </h3>
             <ol>
               <li>
                 <span>1</span>
                 <div>
-                  <strong>挑一個想做的東西</strong>
-                  <p>一段動畫、一份簡報，從你的好奇心出發。</p>
+                  <strong>{t("挑一個想做的東西")}</strong>
+                  <p>{t("一段動畫、一份簡報，從你的好奇心出發。")}</p>
                 </div>
               </li>
               <li>
                 <span>2</span>
                 <div>
-                  <strong>跟著入門資源試一次</strong>
-                  <p>打開工具卡片的「從這裡開始玩」，找到第一步。</p>
+                  <strong>{t("跟著入門資源試一次")}</strong>
+                  <p>{t("打開工具卡片的「從這裡開始玩」，找到第一步。")}</p>
                 </div>
               </li>
               <li>
                 <span>3</span>
                 <div>
-                  <strong>改成自己的樣子</strong>
-                  <p>換上自己的內容，讓學到的東西真的派上用場。</p>
+                  <strong>{t("改成自己的樣子")}</strong>
+                  <p>{t("換上自己的內容，讓學到的東西真的派上用場。")}</p>
                 </div>
               </li>
             </ol>
             <a href="#collection" className="toolbox-back-link">
-              好，來挑個工具
+              {t("好，來挑個工具")}
               <Icon name="arrow" />
             </a>
           </div>
@@ -1047,11 +1071,11 @@ export default function Toolbox() {
         <div className="toolbox-container">
           <a href="#top" className="toolbox-footer-brand">
             <Icon name="box" />
-            Leonard 的工具小舖
+            {t("Leonard 的工具小舖")}
           </a>
-          <p>保持好奇，也記得動手玩。</p>
+          <p>{t("保持好奇，也記得動手玩。")}</p>
           <a href="#top" className="toolbox-to-top">
-            回到頂端
+            {t("回到頂端")}
             <Icon name="arrow" />
           </a>
         </div>
