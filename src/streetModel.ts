@@ -632,13 +632,24 @@ export async function createStreet(
           tilt,
         ]);
         if (!arm) bones[first + 2].copy(bones[first]);
-        else if (i === 1)
-          pose(first + 2, first, arm, [
-            busy ? Math.sin(t * 34) * 0.045 : breath * 0.008,
+        else if (i === 1) {
+          // The shoulders hop while the paws stay on the desk, 0.4 ahead and
+          // 0.12 below; typing lifts them, never into the keys or the lid
+          const drop = 0.12 + up + (tall - 1) * (arm.y - feet.y);
+          const turn = Math.atan2(drop, 0.4) - Math.atan2(0.12, 0.4);
+          const far = Math.hypot(drop, 0.4) / Math.hypot(0.12, 0.4);
+          const long = Math.min(1, far) * 0.97;
+          const type = busy ? Math.abs(Math.sin(t * 17)) * 0.07 : 0;
+          pose(
+            first + 2,
+            first,
+            arm,
+            [turn - type - 0.015, 0, 0],
             0,
-            0,
-          ]);
-        else {
+            long / tall,
+            long * Math.sqrt(tall),
+          );
+        } else {
           const wave = busy ? Math.exp(-t * 0.65) : 0;
           pose(first + 2, first, arm, [
             0,
