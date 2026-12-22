@@ -1,6 +1,6 @@
 # 公開內容與來源
 
-最後核對：2026-12-03。只記錄公開、可驗證及本人明確提供的內容。
+最後核對：2026-12-22。只記錄公開、可驗證及本人明確提供的內容。
 
 ## 身分與目前工作
 
@@ -12,10 +12,18 @@
 
 ## 電子名片
 
-- 本人於 2026-12-03 提供 [eGroupAI 官方電子名片](https://www.egroupai.com/zh-TW/card/leonard-lai)，要求放上本站。名片頁與首頁名片使用的職稱「AI Technical Program Manager」、公司「eGroupAI 益群健康資訊」（公司全名益群健康資訊股份有限公司）、標語「讓 AI 走進每一個流程」、問候語、LINE 連結、聯絡人檔（`contact.vcf`）與公司地址、總機、官網、關於我們連結，都照抄這張官方電子名片，不另外改寫。
-- 名片上的本人照片取自同一張電子名片的 `/team-card/leonard-lai.jpg`，存為 `public/images/leonard-card-portrait.jpg`，再由 `scripts/build-images.py` 產生 240／480 的 AVIF／WebP。
-- 官方名片上的手機與 Email 刻意不寫進本站 HTML 或 repo，避免被自動程式收集；訪客透過「存進通訊錄」（官方 vCard）或官方電子名片取得。`scripts/check-site.mjs` 會確認首頁與名片頁沒有手機號碼或 `@egroupai.com` 信箱。
-- 名片頁 QR code 指向官方電子名片網址，由 `scripts/build-card-qr.mjs` 產生。
+- 本人於 2026-12-22 要求把電子名片改成 [LynkYou 上的 @leonard](https://lynkyou.com/@leonard)，並做成立體的。首頁聯繫區、名片頁主要按鈕與 QR code（`scripts/build-card-qr.mjs`）都指向這張名片。
+- 3D 名片上的照片、3D 公仔、姓名、職稱「AI Technical Program Manager」、公司與標語「讓 AI 走進每一個流程」都取自這張 LynkYou 名片。公仔存為 `public/images/leonard-figure.webp`（去背、縮小，未改造型）。
+- 名片頁的問候語、公司全名益群健康資訊股份有限公司、LINE 連結、聯絡人檔（`contact.vcf`）與公司地址、總機、官網、關於我們連結，沿用本人於 2026-12-03 提供的 [eGroupAI 官方電子名片](https://www.egroupai.com/zh-TW/card/leonard-lai)，不另外改寫。
+- 本人照片取自官方電子名片的 `/team-card/leonard-lai.jpg`，存為 `public/images/leonard-card-portrait.jpg`，再由 `scripts/build-images.py` 產生 240／480／720 的 AVIF／WebP。
+- 名片上的手機與 Email 刻意不寫進本站 HTML 或 repo，避免被自動程式收集；訪客透過「存進通訊錄」（官方 vCard）或 LynkYou 電子名片取得。`scripts/check-site.mjs` 會確認首頁與名片頁沒有手機號碼或 `@egroupai.com` 信箱。
+
+## 五個上線產品
+
+- 本人於 2026-12-22 要求把公司做的作品官網放上首頁，並提供網址：[好理家在](https://www.familyfinhealth.com/)、[eGroupAI](https://www.egroupai.com/zh-TW)、[Gooldays](https://www.gooldays.com/)、[LynkYou](https://lynkyou.com/)、[MICEPass](https://www.micepass.com/)。首頁寫成「我和 eGroupAI 團隊一起做的」，不寫成個人獨力完成，也不寫個人在各產品的分工（未提供）。
+- `src/data/works.ts` 的名稱、分類、標語、說明與標籤都改寫自各產品官網首頁當天的文字；沒有使用用戶數、成效或客戶名稱。egroupai.com 首頁介紹的產品是 AI Sandbox，因此以產品名稱呈現。
+- 3D 螢幕上的畫面是同一天在桌面寬度下擷取的官網首頁第一屏，存為 `public/images/works/<id>-{768,1280}.webp`，未修改內容。官網改版後可重新擷取替換。
+- 漂在螢幕旁的小物（房子與硬幣、晶片、唱片與照片、雙環與名片、入場票與長條圖等）是本站依產品主題自製的示意模型，不是各產品的標誌；LynkYou 的雙環呼應它官網首頁的主視覺。
 
 ## 好理家在與獎項
 
@@ -83,9 +91,15 @@
 - 本人同日要求群島「更多互動、更豐富、藏很多有趣的梗與彩蛋、也可以拖拉」：點地標、抱動物與 12 個彩蛋的對白在 `src/data/islandPlay.ts`，語氣同獅子台詞，都是玩笑，不新增成果、數字或經歷；地標的梗只用該地標已有的內容（資料庫、Java、AWS、疊疊樂、AI、送測、音樂、工具、最後一哩路、你的故事）。動物小知識取自常識：石虎是保育類、耳後有白斑；台灣藍鵲是台灣特有種，會護巢；台灣黑熊是台灣特有亞種，胸前有白色 V 字；台灣白海豚成年後呈粉紅色；貓咪慢慢眨眼表示放鬆與信任。彩蛋的找到紀錄只存在訪客自己的瀏覽器（localStorage），不傳到任何地方。
 - I 島改名「賴島」（2026-10-30）：本人要求整座島就叫「賴島(導)」，用幽默的方式偷偷透露小時候的夢想之一是當導演（同 2026-10-02 本人確認的設定）。島名標籤與導覽照本人寫法標成「賴島(導)」；獅子說的「選錯字了」是注音輸入法的玩笑。唱片行與工具小舖之間的導演椅（椅背寫「賴導」）、寫著「賴島」的場記板、攝影機、燈與大聲公都是插畫道具。導覽的「長大先當了島主，唸起來一樣，算圓夢一半」與「整座島都是片場」，以及「片酬是罐罐跟紅蘿蔔」、「預算只夠拍一座島」、「劇組便當」等對白都是玩笑，不代表任何影視作品、拍攝經歷或事實；第 17 個彩蛋「賴導開拍」（電影黑邊與「賴導 作品」字樣）只是畫面效果。
 
+## 3D 台灣地圖
+
+- 「立足台灣」旁的六角柱地圖由 `scripts/build-taiwan-hexes.mjs` 產生（`src/data/taiwanHexes.json`）。輪廓來自 npm 套件 [taiwan-atlas](https://www.npmjs.com/package/taiwan-atlas) 2021.9.20 的 `nation-10t.json`（MIT，© 2020 Daniel Kao），其界線資料為內政部開放資料（政府資料開放授權條款第 1 版）。原檔只在產生時讀取，不隨網站發布。
+- 每個六角柱寬約 11.5 公里；高低是示意，朝中央山脈的方向升高，不是實際高程。金門與馬祖照一般印刷地圖的慣例畫得比實際靠近。澎湖、小琉球、綠島與蘭嶼因面積小於格子，以人工補上位置。
+
 ## 圖像
 
-- `public/images/leonard-it-matters-2025.jpg`：本人提供的 2025 IT Matters Awards 形象照，原圖複製；網頁僅以 CSS 呈現比例，未修改本人外觀。
+- `public/images/leonard-it-matters-2025.jpg`：本人提供的 2025 IT Matters Awards 形象照，原圖複製。
+- 關於我的立體照片由這張原圖拆成兩層：`leonard-it-matters-2025-figure.webp` 是去背後的本人（只去背與縮小，未修改外觀），`leonard-it-matters-2025-wall-*` 是同一面典禮背板，把本人與他的影子所在的範圍以周圍的背板補滿。兩層疊回原位就是原本的照片，沒有換場景或加入其他人事物。去背使用 rembg 發布的 ISNet 通用模型，在本機執行，照片未上傳到任何服務。
 - `public/images/leonard-lion-studio.png`：本站原創 AI 插畫，依本人指定以獅子作為 Leonard 的代表角色，包含眼鏡、耳機、程式與音樂工作桌。`public/images/lion/` 內的底圖與動態圖層皆由此檔以 `scripts/build-lion-scene.py` 衍生（見 `lion-art.md`）。
 - 首頁獅子的台詞（`src/data/lionQuips.ts`）是以獅子口吻寫的玩笑：台灣日常、工程師梗與站內導覽。提到的技術（Java、Spring Boot、LLM 送測）、音樂、疊疊樂與工具小舖都來自本頁已確認的內容，不新增成果、數字或經歷。蜜蜂笑話（「蜜蜂小時候叫甚麼？小蜜蜂！那老蜜蜂叫甚麼？高齡蜂……」）由本人提供（2026-10-02）。
 - 既有工具小舖插畫見 [toolbox-art.md](toolbox-art.md)。

@@ -526,7 +526,8 @@ export function createStoryDots(
 // Pins the story stage while the section scrolls past: scroll progress picks
 // the chapter (and --story-progress for the progress bar), the dots gather
 // once the stage is a third on screen and scatter again once it has left.
-export function useStoryDots(glyphs: readonly string[]) {
+// `flat`: draw the dots here; the homepage's 3D world brings its own.
+export function useStoryDots(glyphs: readonly string[], flat: boolean) {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const glyphRef = useRef<HTMLDivElement>(null);
@@ -550,11 +551,11 @@ export function useStoryDots(glyphs: readonly string[]) {
     // Chapters follow the scroll even if the canvas cannot run; the CSS
     // halftone glyph then stands in for the dots.
     const dots =
-      "ResizeObserver" in window
+      flat && "ResizeObserver" in window
         ? createStoryDots(canvas, glyphBox, glyphs)
         : null;
     if (dots) setLive(true);
-    let current = 0;
+    let current = -1;
     let gathered = false;
     let frame = 0;
     const update = () => {
@@ -587,7 +588,7 @@ export function useStoryDots(glyphs: readonly string[]) {
         dots.run(true);
         if (!gathered && entry.intersectionRatio >= 0.34) {
           gathered = true;
-          dots.show(current);
+          dots.show(Math.max(0, current));
         }
       },
       { threshold: [0, 0.35] },
@@ -604,7 +605,7 @@ export function useStoryDots(glyphs: readonly string[]) {
       dots?.destroy();
       setLive(false);
     };
-  }, [glyphs]);
+  }, [glyphs, flat]);
 
   // Scroll to the middle of a chapter's stretch of the pinned section.
   const goTo = useCallback(

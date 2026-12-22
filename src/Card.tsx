@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { track } from "./analytics";
-import { BrandLogo } from "./BrandMark";
-import { BusinessCard } from "./BusinessCard";
-import { cardQr } from "./data/cardQr";
+import { BrandLogo } from "./BrandLogo";
+import { Card3D, CardQr } from "./Card3D";
 import { businessCard, profile } from "./data/profile";
-import { useReveal, useTilt } from "./motion";
+import { useReveal } from "./motion";
 
-// /card/: Leonard's business card on his own site. One clear first step
-// (save the contact), two familiar ways to reach him (LINE, LinkedIn), a QR
-// code for passing the card from a screen to a phone, and the official
-// eGroupAI e-card one tap away. His phone number and email are not printed
-// here; they live in the contact file and on the official card.
+// /card/: Leonard's business card on his own site. The LynkYou e-card is the
+// first step and the contact file the second, then two familiar ways to reach
+// him (LINE, LinkedIn) and a QR code for passing the card to a phone. His
+// phone number and email are not printed here; they live in the contact file
+// and on the LynkYou card.
 
 const base = import.meta.env.BASE_URL;
 const links = profile.links;
@@ -136,7 +135,10 @@ function useShare() {
   };
   const share = async (copyOnly = false) => {
     const url = businessCard.pageUrl;
-    track(copyOnly ? "card/copy-link" : "card/share", copyOnly ? "複製名片連結" : "分享名片");
+    track(
+      copyOnly ? "card/copy-link" : "card/share",
+      copyOnly ? "複製名片連結" : "分享名片",
+    );
     if (!copyOnly && navigator.share) {
       try {
         await navigator.share({
@@ -164,7 +166,6 @@ export default function Card() {
   const inApp = useInAppBrowser();
   const { state, share } = useShare();
   useReveal(null);
-  useTilt(8);
   const shareLabel =
     state === "copied"
       ? "已複製名片連結"
@@ -203,9 +204,7 @@ export default function Card() {
         <section className="cd-hero" aria-labelledby="card-title">
           <div className="lp-container cd-hero-grid">
             <div className="cd-intro">
-              <p className="lp-eyebrow">
-                BUSINESS CARD · 電子名片
-              </p>
+              <p className="lp-eyebrow">BUSINESS CARD · 電子名片</p>
               <h1 id="card-title">
                 {profile.chineseName}
                 <span>{profile.name}</span>
@@ -216,9 +215,7 @@ export default function Card() {
                   {businessCard.company} {businessCard.companyZh}
                 </span>
               </p>
-              <p className="cd-greeting">
-                {businessCard.greeting}
-              </p>
+              <p className="cd-greeting">{businessCard.greeting}</p>
 
               {inApp && (
                 <div className="cd-inapp" role="note">
@@ -238,8 +235,16 @@ export default function Card() {
               )}
 
               <div className="cd-actions">
-                <a
+                <Out
+                  href={businessCard.url}
                   className="lp-button cd-save"
+                  trackAs={["card/lynkyou", "LynkYou 電子名片"]}
+                >
+                  打開我的 LynkYou 電子名片
+                  {icons.out}
+                </Out>
+                <a
+                  className="lp-button lp-button-white cd-save cd-vcard"
                   href={businessCard.vcard}
                   data-track="card/save-contact"
                   data-track-title="存進通訊錄"
@@ -289,7 +294,9 @@ export default function Card() {
                       <span>
                         {shareLabel}
                         <small>
-                          {state === "failed" ? "請手動複製下方網址" : "傳給需要的人"}
+                          {state === "failed"
+                            ? "請手動複製下方網址"
+                            : "傳給需要的人"}
                         </small>
                       </span>
                     </button>
@@ -318,40 +325,18 @@ export default function Card() {
               <p className="cd-privacy">
                 {icons.lock}
                 <span>
-                  電話與 Email
-                  收在聯絡人檔和官方電子名片裡，不直接寫在網頁上，避免被自動程式收集。
-                  <Out
-                    href={businessCard.url}
-                    className="cd-official"
-                    trackAs={["card/official", "eGroupAI 官方電子名片"]}
-                  >
-                    開啟 eGroupAI 官方電子名片
-                    {icons.out}
-                  </Out>
+                  電話與 Email 收在聯絡人檔和 LynkYou
+                  電子名片裡，不直接寫在網頁上，避免被自動程式收集。
                 </span>
               </p>
             </div>
 
             <div className="cd-visual">
               <div className="cd-card">
-                <BusinessCard photoSizes="(max-width: 760px) 26vw, 132px" />
+                <Card3D />
               </div>
               <figure className="cd-qr">
-                <svg
-                  viewBox={`-3 -3 ${cardQr.size + 6} ${cardQr.size + 6}`}
-                  shapeRendering="crispEdges"
-                  role="img"
-                  aria-label="電子名片 QR code"
-                >
-                  <rect
-                    x="-3"
-                    y="-3"
-                    width={cardQr.size + 6}
-                    height={cardQr.size + 6}
-                    fill="#fff"
-                  />
-                  <path d={cardQr.path} fill="currentColor" />
-                </svg>
+                <CardQr />
                 <figcaption>
                   <strong>用手機掃描，把名片帶走</strong>
                   <span>

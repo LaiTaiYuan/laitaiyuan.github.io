@@ -3,11 +3,15 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import lion from "./data/lionScene.json";
 import { lionQuips } from "./data/lionQuips";
 import type { LionLine } from "./data/lionQuips";
+import type { LionMind } from "./lionMind";
 import type { Daypart } from "./motion";
+import { useWorld } from "./universeState";
 
-// The homepage lion looks at you and talks back.
+// The homepage lion looks at you and talks back: where it looks and what it
+// says. On the 3D desk (src/studioModel.ts) the world draws it; this file's
+// own drawing below is what browsers get that do not run the 3D world.
 //
-// A WebGL pass redraws the studio base image (scripts/build-lion-scene.py)
+// There, a WebGL pass redraws the studio base image (scripts/build-lion-scene.py)
 // with the head warped like a rubber sheet: a broad bump over the face and a
 // tighter one on the muzzle slide sideways or up and down, so the near cheek
 // stretches and the far one squeezes as if the head turned; the head also
@@ -20,7 +24,6 @@ import type { Daypart } from "./motion";
 // Without WebGL, or under reduced motion, the base image stays and the CSS
 // keeps its gentle head bob and pupils; the speech bubble works either way.
 
-const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
 const SCENE = { w: lion.width, h: lion.height };
 
@@ -53,7 +56,6 @@ const TURN = { face: 24, muzzle: 11 }; // sideways slide at a full turn
 const NOD = { face: 14, muzzle: 5 }; // vertical slide at a full nod
 const JAW_DROP = 8;
 const SHIFT = 4.5; // the whole head leans this far into a full turn
-const TILT = 3; // degrees of tilt at a full turn
 const LOOK = { x: 4.5, y: 3.6 }; // pupil travel inside the eye
 const PHONES = { x: 905, y: 205 }; // headphone cup, where the notes rise
 
@@ -220,39 +222,9 @@ function layerBox(name: keyof typeof lion.layers) {
   };
 }
 
-type Look = { yaw: number; pitch: number; eyes: [number, number] };
-// Where the lion glances when nobody is pointing: back at the viewer most of
-// the time, now and then up at its bulb, down at the laptop or over at the
-// monitor, or it nods along to whatever is playing in its headphones.
-const VIEWER: Look = { yaw: 0, pitch: 0, eyes: [0, 0] };
-const GLANCES: Look[] = [
-  { yaw: 0.8, pitch: -0.85, eyes: [1, -1] }, // bulb
-  { yaw: -0.45, pitch: 0.95, eyes: [-0.4, 1] }, // laptop
-  { yaw: -1, pitch: 0.15, eyes: [-1, 0.15] }, // monitor
-];
-const GROOVE = 3.6; // six beats
-const BPM = 100;
-const DIZZY = 1.5;
-
-type Spring = { x: number; v: number };
-function step(s: Spring, target: number, k: number, zeta: number, dt: number) {
-  s.v += (k * (target - s.x) - 2 * Math.sqrt(k) * zeta * s.v) * dt;
-  s.x += s.v * dt;
-}
-// 0 → 1 → 0 over `length` seconds with `fade`-second edges.
-const envelope = (t: number, length: number, fade: number) =>
-  clamp(Math.min(t / fade, (length - t) / fade), 0, 1);
-
 export type LionHead = {
   // Animate only while the scene is on screen.
   run(on: boolean): void;
-  // Watch a point (client pixels) for the next `seconds`.
-  look(x: number, y: number, seconds: number): void;
-  // Stop watching and go back to glancing around.
-  rest(): void;
-  poke(): void;
-  dizzy(): void;
-  talk(seconds: number): void;
   // The base image switched source (responsive images).
   refresh(): void;
   destroy(): void;
@@ -262,6 +234,7 @@ export function createLionHead(
   scene: HTMLElement,
   canvas: HTMLCanvasElement,
   base: HTMLImageElement,
+  mind: LionMind,
   events: { ready(): void; lost(): void },
 ): LionHead | null {
   // A software-rendered context would redraw the whole scene on the CPU
@@ -325,23 +298,7 @@ export function createLionHead(
   const notes = { element: layer("head"), ...layerBox("head") };
 
   const pose: Pose = { yaw: 0, pitch: 0, roll: 0, shift: 0, lift: 0, jaw: 0 };
-  const yaw: Spring = { x: 0, v: 0 };
-  const pitch: Spring = { x: 0, v: 0 };
-  const roll: Spring = { x: 0, v: 0 }; // degrees
-  const hop: Spring = { x: 0, v: 0 };
-  const eyeX: Spring = { x: 0, v: 0 };
-  const eyeY: Spring = { x: 0, v: 0 };
-  const pupil: Spring = { x: 1, v: 0 };
   const now = () => performance.now() / 1000;
-  let pointX = 0;
-  let pointY = 0;
-  let watchUntil = 0;
-  let idle = VIEWER;
-  let idleUntil = now() + 2.5;
-  let grooveFrom = -Infinity;
-  let dizzyFrom = -Infinity;
-  let talkFrom = -Infinity;
-  let talkUntil = -Infinity;
   let running = false;
   let ready = false;
   let frame = 0;
@@ -384,90 +341,24 @@ export function createLionHead(
     return true;
   }
 
-  function nextIdle(t: number) {
-    if (idle !== VIEWER && Math.random() < 0.8) {
-      idle = VIEWER;
-    } else if (Math.random() < 0.25) {
-      idle = VIEWER;
-      grooveFrom = t;
-      idleUntil = t + GROOVE + 0.6;
-      return;
-    } else {
-      idle = GLANCES[Math.floor(Math.random() * GLANCES.length)];
-    }
-    idleUntil =
-      t +
-      (idle === VIEWER ? 2.4 + Math.random() * 1.8 : 1.2 + Math.random() * 0.9);
-  }
-
+  const face = () => {
+    const rect = scene.getBoundingClientRect();
+    return {
+      x: rect.left + (rect.width * FACE.x) / SCENE.w,
+      y: rect.top + (rect.height * FACE.y) / SCENE.h,
+      w: rect.width * 0.32,
+      h: rect.height * 0.55,
+    };
+  };
   function update(t: number, dt: number) {
-    let yawTo: number;
-    let pitchTo: number;
-    let eyeXTo: number;
-    let eyeYTo: number;
-    if (t < watchUntil) {
-      const rect = scene.getBoundingClientRect();
-      const nx =
-        (pointX - rect.left - (rect.width * FACE.x) / SCENE.w) /
-        (rect.width * 0.32);
-      const ny =
-        (pointY - rect.top - (rect.height * FACE.y) / SCENE.h) /
-        (rect.height * 0.55);
-      yawTo = Math.tanh(nx);
-      pitchTo = Math.tanh(ny) * 0.85;
-      eyeXTo = clamp(nx * 1.8, -1, 1);
-      eyeYTo = clamp(ny * 1.8, -1, 1);
-    } else {
-      if (t >= idleUntil) nextIdle(t);
-      yawTo = idle.yaw;
-      pitchTo = idle.pitch;
-      [eyeXTo, eyeYTo] = idle.eyes;
-    }
-    const dizzy = t - dizzyFrom;
-    if (dizzy < DIZZY) {
-      // Eyes roll round and round.
-      eyeXTo = Math.cos(dizzy * TAU * 1.6);
-      eyeYTo = 0.8 * Math.sin(dizzy * TAU * 1.6);
-    }
-    // Eyes snap first, the head follows and the tilt trails behind it.
-    for (let left = dt; left > 1e-6; left -= 1 / 120) {
-      const h = Math.min(left, 1 / 120);
-      step(eyeX, eyeXTo, 420, 0.9, h);
-      step(eyeY, eyeYTo, 420, 0.9, h);
-      step(yaw, yawTo, 60, 0.72, h);
-      step(pitch, pitchTo, 60, 0.72, h);
-      step(roll, yawTo * TILT, 34, 0.6, h);
-      step(hop, 0, 140, 0.32, h);
-      step(pupil, 1, 90, 0.4, h);
-    }
-    // Breathing, grooving, wobbling and talking ride on top of the springs.
-    const breath = Math.sin((t * TAU) / 4.6);
-    let tilt = roll.x + 0.35 * breath;
-    let nod = pitch.x;
-    let turnBy = yaw.x;
-    const groove = t - grooveFrom;
-    if (groove < GROOVE) {
-      const beat = (groove * BPM) / 60;
-      const fade = envelope(groove, GROOVE, 0.4);
-      nod += fade * 0.4 * (0.5 - 0.5 * Math.cos(beat * TAU));
-      tilt += fade * 2.2 * Math.sin(beat * Math.PI);
-    }
-    if (dizzy < DIZZY) {
-      const fade = envelope(dizzy, DIZZY, 0.25);
-      tilt += fade * 4 * Math.sin(dizzy * TAU * 2.2);
-      turnBy += fade * 0.3 * Math.sin(dizzy * TAU * 1.1);
-    }
-    const talking = t - talkFrom;
-    pose.jaw =
-      t < talkUntil
-        ? envelope(talking, talkUntil - talkFrom, 0.12) *
-          (0.5 - 0.5 * Math.cos(talking * TAU * 4.5))
-        : 0;
-    pose.yaw = turnBy;
-    pose.pitch = nod;
-    pose.roll = tilt * DEG;
-    pose.shift = turnBy * SHIFT;
-    pose.lift = hop.x - 1.4 * (0.5 + 0.5 * breath);
+    mind.update(t, dt, face);
+    const { yaw, pitch, roll, jaw, lift } = mind.pose;
+    pose.yaw = yaw;
+    pose.pitch = pitch;
+    pose.roll = roll * DEG;
+    pose.shift = yaw * SHIFT;
+    pose.lift = lift;
+    pose.jaw = jaw;
   }
 
   const percent = (value: number, size: number) =>
@@ -481,9 +372,9 @@ export function createLionHead(
       if (!eye.element) continue;
       const [x, y] = forward(eye.x, eye.y, pose);
       eye.element.style.transform = `translate(${percent(
-        x - eye.x + eyeX.x * LOOK.x,
+        x - eye.x + mind.pose.eyes[0] * LOOK.x,
         eye.w,
-      )}, ${percent(y - eye.y + eyeY.x * LOOK.y, eye.h)}) scale(${pupil.x.toFixed(3)})`;
+      )}, ${percent(y - eye.y + mind.pose.eyes[1] * LOOK.y, eye.h)}) scale(${mind.pose.pupil.toFixed(3)})`;
     }
     if (notes.element) {
       const [x, y] = forward(PHONES.x, PHONES.y, pose);
@@ -551,27 +442,6 @@ export function createLionHead(
       if (on) wake();
       else sleep();
     },
-    look(x, y, seconds) {
-      pointX = x;
-      pointY = y;
-      watchUntil = now() + seconds;
-    },
-    rest() {
-      watchUntil = 0;
-      idleUntil = 0;
-    },
-    poke() {
-      hop.v -= 230;
-      roll.v += (Math.random() < 0.5 ? -1 : 1) * 45;
-      pupil.x = 0.7;
-    },
-    dizzy() {
-      dizzyFrom = now();
-    },
-    talk(seconds) {
-      talkFrom = now();
-      talkUntil = talkFrom + seconds;
-    },
     refresh() {
       if (ready && fit(true)) draw();
       else settle();
@@ -619,10 +489,10 @@ const beatTime = (text: string, last: boolean) => {
 // before the rest have been said; a joke is told beat by beat, and the bubble
 // falls back to the motto a few seconds after the last one.
 export function useLionHead(daypart: Daypart) {
+  const { status, mind } = useWorld();
   const sceneRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const bubbleRef = useRef<HTMLSpanElement>(null);
-  const headRef = useRef<LionHead | null>(null);
   const daypartRef = useRef(daypart);
   const [live, setLive] = useState(false);
   const [quip, setQuip] = useState<string | null>(null);
@@ -644,116 +514,144 @@ export function useLionHead(daypart: Daypart) {
   }, [daypart]);
 
   // `asked`: a press always gets an answer, whatever was said just before.
-  const say = useCallback((kind: Kind, asked = false) => {
-    const state = talk.current;
-    const at = performance.now();
-    if (!asked) {
-      // Pointer chatter waits for a few quiet seconds after the last line;
-      // greetings come at most every 45s and never over another line.
-      if (kind === "pass" && at < state.quietUntil + 4000) return;
-      if (
-        kind === "hello" &&
-        (at - state.hello < 45000 || at < state.quietUntil)
-      )
-        return;
-      if (kind === "dizzy" && at - state.dizzy < 5000) return;
-    }
-    const pick = (lines: readonly LionLine[], key: string) => {
-      let bag = state.bags.get(key);
-      if (!bag?.length) {
-        bag = shuffled(lines);
-        const end = bag.length - 1;
-        if (end > 0 && bag[end] === state.previous)
-          [bag[0], bag[end]] = [bag[end], bag[0]];
-        state.bags.set(key, bag);
+  const say = useCallback(
+    (kind: Kind, asked = false) => {
+      const state = talk.current;
+      const at = performance.now();
+      if (!asked) {
+        // Pointer chatter waits for a few quiet seconds after the last line;
+        // greetings come at most every 45s and never over another line.
+        if (kind === "pass" && at < state.quietUntil + 4000) return;
+        if (
+          kind === "hello" &&
+          (at - state.hello < 45000 || at < state.quietUntil)
+        )
+          return;
+        if (kind === "dizzy" && at - state.dizzy < 5000) return;
       }
-      return bag.pop() ?? lines[0];
-    };
-    let line: LionLine;
-    if (kind === "hello") {
-      state.hello = at;
-      const time = daypartRef.current;
-      line = pick(
-        [...lionQuips.hello, ...lionQuips.daypart[time]],
-        `hello-${time}`,
-      );
-    } else if (kind === "poke") {
-      state.pokes += 1;
-      const milestone = lionQuips.milestones[state.pokes];
-      if (milestone !== undefined && !state.told.has(milestone)) {
-        line = milestone;
-        // Told now, so not again from the shuffled pile this round.
-        const bag = state.bags.get(kind);
-        const index = bag?.indexOf(milestone) ?? -1;
-        if (bag && index >= 0) bag.splice(index, 1);
+      const pick = (lines: readonly LionLine[], key: string) => {
+        let bag = state.bags.get(key);
+        if (!bag?.length) {
+          bag = shuffled(lines);
+          const end = bag.length - 1;
+          if (end > 0 && bag[end] === state.previous)
+            [bag[0], bag[end]] = [bag[end], bag[0]];
+          state.bags.set(key, bag);
+        }
+        return bag.pop() ?? lines[0];
+      };
+      let line: LionLine;
+      if (kind === "hello") {
+        state.hello = at;
+        const time = daypartRef.current;
+        line = pick(
+          [...lionQuips.hello, ...lionQuips.daypart[time]],
+          `hello-${time}`,
+        );
+      } else if (kind === "poke") {
+        state.pokes += 1;
+        const milestone = lionQuips.milestones[state.pokes];
+        if (milestone !== undefined && !state.told.has(milestone)) {
+          line = milestone;
+          // Told now, so not again from the shuffled pile this round.
+          const bag = state.bags.get(kind);
+          const index = bag?.indexOf(milestone) ?? -1;
+          if (bag && index >= 0) bag.splice(index, 1);
+        } else {
+          line = pick(lionQuips.poke, kind);
+        }
       } else {
-        line = pick(lionQuips.poke, kind);
+        if (kind === "dizzy") state.dizzy = at;
+        line = pick(lionQuips[kind], kind);
       }
-    } else {
-      if (kind === "dizzy") state.dizzy = at;
-      line = pick(lionQuips[kind], kind);
-    }
-    state.previous = line;
-    state.told.add(line);
-    const beats = typeof line === "string" ? [line] : line;
-    if (asked) setHeard(beats.join(""));
-    state.quietUntil =
-      at +
-      beats.reduce(
-        (total, beat, index) =>
-          total + beatTime(beat, index === beats.length - 1),
-        0,
-      );
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const show = (index: number) => {
-      const text = beats[index];
-      const last = index === beats.length - 1;
-      setQuip(text);
-      headRef.current?.talk(Math.min(1.6, 0.5 + [...text].length * 0.06));
-      if (!still)
-        bubbleRef.current?.animate?.(POP, {
-          duration: 460,
-          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-        });
-      state.timer = window.setTimeout(
-        () => (last ? setQuip(null) : show(index + 1)),
-        beatTime(text, last),
-      );
-    };
-    window.clearTimeout(state.timer);
-    show(0);
-  }, []);
+      state.previous = line;
+      state.told.add(line);
+      const beats = typeof line === "string" ? [line] : line;
+      if (asked) setHeard(beats.join(""));
+      state.quietUntil =
+        at +
+        beats.reduce(
+          (total, beat, index) =>
+            total + beatTime(beat, index === beats.length - 1),
+          0,
+        );
+      const still = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      const show = (index: number) => {
+        const text = beats[index];
+        const last = index === beats.length - 1;
+        setQuip(text);
+        mind.talk(Math.min(1.6, 0.5 + [...text].length * 0.06));
+        if (!still)
+          bubbleRef.current?.animate?.(POP, {
+            duration: 460,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          });
+        state.timer = window.setTimeout(
+          () => (last ? setQuip(null) : show(index + 1)),
+          beatTime(text, last),
+        );
+      };
+      window.clearTimeout(state.timer);
+      show(0);
+    },
+    [mind],
+  );
 
+  // The drawing's own head, only where the 3D desk will not come.
   useEffect(() => {
+    if (status !== "off") return;
     const scene = sceneRef.current;
     const canvas = canvasRef.current;
     const base = scene?.querySelector<HTMLImageElement>("img.lp-scene-base");
-    if (!scene || !canvas || !base || !("IntersectionObserver" in window))
+    if (
+      !scene ||
+      !canvas ||
+      !base ||
+      !("IntersectionObserver" in window) ||
+      !("ResizeObserver" in window) ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
       return;
-    const state = talk.current;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let head: LionHead | null = null;
     let visible = false;
     const start = () => {
-      if (head || still || !("ResizeObserver" in window)) return;
-      head = createLionHead(scene, canvas, base, {
+      if (head) return;
+      head = createLionHead(scene, canvas, base, mind, {
         ready: () => setLive(true),
         lost: () => {
           head?.destroy();
-          head = headRef.current = null;
+          head = null;
           setLive(false);
         },
       });
-      headRef.current = head;
       head?.run(visible);
     };
     const onLoad = () => (head ? head.refresh() : start());
     if (base.complete) start();
     base.addEventListener("load", onLoad);
-
     const observer = new IntersectionObserver((entries) => {
       visible = entries[entries.length - 1].isIntersecting;
       head?.run(visible);
+    });
+    observer.observe(scene);
+    return () => {
+      observer.disconnect();
+      base.removeEventListener("load", onLoad);
+      head?.destroy();
+      setLive(false);
+    };
+  }, [mind, status]);
+
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene || !("IntersectionObserver" in window)) return;
+    const state = talk.current;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let visible = false;
+    const observer = new IntersectionObserver((entries) => {
+      visible = entries[entries.length - 1].isIntersecting;
     });
     observer.observe(scene);
 
@@ -766,7 +664,8 @@ export function useLionHead(daypart: Daypart) {
     const turns: number[] = [];
     const onMove = (event: PointerEvent) => {
       if (!visible || event.pointerType !== "mouse" || still) return;
-      head?.look(event.clientX, event.clientY, 6);
+      mind.look(event.clientX, event.clientY, 6);
+      if (event.buttons) return; // turning the desk, not teasing the lion
       const rect = scene.getBoundingClientRect();
       const face = rect.left + (rect.width * FACE.x) / SCENE.w;
       const facing = Math.sign(event.clientX - face);
@@ -787,38 +686,34 @@ export function useLionHead(daypart: Daypart) {
       while (turns.length && event.timeStamp - turns[0] > 1400) turns.shift();
       if (turns.length >= 4) {
         turns.length = 0;
-        head?.dizzy();
+        mind.dizzy();
         say("dizzy");
       }
     };
     // On touch screens the lion looks wherever you tap.
     const onDown = (event: PointerEvent) => {
       if (visible && event.pointerType !== "mouse")
-        head?.look(event.clientX, event.clientY, 2.5);
+        mind.look(event.clientX, event.clientY, 2.5);
     };
-    const onLeave = () => head?.rest();
+    const onLeave = () => mind.rest();
     window.addEventListener("pointermove", onMove, { passive: true });
     window.addEventListener("pointerdown", onDown, { passive: true });
     document.documentElement.addEventListener("pointerleave", onLeave);
     return () => {
       observer.disconnect();
-      base.removeEventListener("load", onLoad);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerdown", onDown);
       document.documentElement.removeEventListener("pointerleave", onLeave);
       window.clearTimeout(state.timer);
-      head?.destroy();
-      headRef.current = null;
-      setLive(false);
     };
-  }, [say]);
+  }, [mind, say]);
 
   // Pressing the lion: it hops and answers back (the first time, it says
   // hello instead).
   const poke = useCallback(() => {
-    headRef.current?.poke();
+    mind.poke();
     say(talk.current.hello === -Infinity ? "hello" : "poke", true);
-  }, [say]);
+  }, [mind, say]);
 
   const greet = useCallback(
     (event: ReactPointerEvent) => {

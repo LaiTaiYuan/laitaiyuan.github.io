@@ -1,0 +1,230 @@
+/* The 3D e-card (src/Card3D.tsx), shared by the homepage and /card/. Every
+   layer sits at its own depth inside .c3-card; sizes are container units, so
+   the card keeps its proportions from 240px to 340px. */
+.c3 {
+  /* It brings its own light: the same colours on any page */
+  --tb-ink: #0d1733;
+  --tb-white: #fff;
+  container-type: inline-size;
+  display: grid;
+  justify-items: center;
+  gap: 58px;
+  width: min(340px, 74vw);
+  margin-inline: auto;
+}
+.c3-float {
+  width: 100%;
+  perspective: 1100px;
+}
+.c3-card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 0.6;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 4deg)) rotateY(var(--ry, -17deg));
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.c3-card:active {
+  cursor: grabbing;
+}
+.c3-edge,
+.c3-face,
+.c3-plate {
+  position: absolute;
+  inset: 0;
+  border-radius: 7cqw;
+}
+.c3-edge {
+  background: linear-gradient(
+    200deg,
+    #ffcf73,
+    #b8791a 45%,
+    #ffe2a6 70%,
+    #a5680f
+  );
+  transform: translateZ(var(--z));
+}
+.c3-face {
+  transform-style: preserve-3d;
+  color: var(--tb-white);
+}
+.c3-front {
+  transform: translateZ(8px);
+}
+.c3-back {
+  transform: rotateY(180deg) translateZ(8px);
+}
+/* Shown by angle rather than backface-visibility, which the nested layers
+   would each need and Safari applies unevenly */
+.c3-card[data-side="front"] .c3-back,
+.c3-card[data-side="back"] .c3-front {
+  visibility: hidden;
+}
+.c3-plate {
+  overflow: hidden;
+  background:
+    radial-gradient(
+      90% 60% at 20% 100%,
+      rgb(255 176 32 / 0.2),
+      transparent 70%
+    ),
+    #06174a;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+}
+.c3-photo {
+  display: block;
+  width: 100%;
+  height: 62%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  mask-image: linear-gradient(#000 58%, transparent 98%);
+}
+.c3-plate picture {
+  display: contents;
+}
+/* Holographic foil: a rainbow band that slides as the card turns */
+.c3-foil {
+  position: absolute;
+  inset: -60%;
+  background: linear-gradient(
+    115deg,
+    transparent 40%,
+    rgb(255 120 160 / 0.2) 45%,
+    rgb(255 214 110 / 0.34) 48%,
+    rgb(255 255 255 / 0.5) 50%,
+    rgb(110 230 255 / 0.34) 52%,
+    rgb(140 130 255 / 0.28) 55%,
+    transparent 60%
+  );
+  transform: translate3d(calc((var(--foil, -0.25) + 0.42) * 60%), 0, 0);
+  pointer-events: none;
+}
+.c3-who,
+.c3-role {
+  position: absolute;
+  left: 10cqw;
+}
+.c3-who {
+  top: 92cqw;
+  right: 10cqw;
+  padding-bottom: 7cqw;
+  border-bottom: 1px solid rgb(255 255 255 / 0.22);
+  transform: translateZ(34px);
+}
+.c3 p {
+  margin: 0;
+  line-height: 1.35;
+}
+.c3-name {
+  font-size: 10cqw;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.c3-latin {
+  font-size: 4.6cqw;
+  font-weight: 500;
+}
+.c3 .c3-line {
+  margin-top: 2.4cqw;
+  font-size: 4.6cqw;
+  font-weight: 700;
+}
+.c3-role {
+  top: 130cqw;
+  transform: translateZ(24px);
+  font-size: 5.5cqw;
+  font-weight: 700;
+}
+.c3-role span {
+  display: block;
+  margin-top: 2.6cqw;
+  font-size: 4.6cqw;
+  font-weight: 500;
+  color: var(--tb-sky);
+}
+/* His figure stands in front of the frame, on a soft shadow */
+.c3-figure {
+  position: absolute;
+  right: -7cqw;
+  bottom: -6cqw;
+  width: 37cqw;
+  height: auto;
+  transform: translateZ(76px);
+  pointer-events: none;
+}
+.c3-shade {
+  position: absolute;
+  right: 0;
+  bottom: 1cqw;
+  width: 34cqw;
+  height: 60cqw;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.55), transparent);
+  transform: translateZ(3px);
+}
+.c3-back {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 9cqw;
+}
+.c3-logo {
+  width: 30cqw;
+  height: auto;
+  transform: translateZ(44px);
+}
+.c3-qr {
+  width: 60cqw;
+  padding: 3cqw;
+  border-radius: 5cqw;
+  background: var(--tb-white);
+  color: var(--tb-ink);
+  transform: translateZ(28px);
+}
+.c3-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.c3-scan {
+  font-size: 5cqw;
+  font-weight: 700;
+  text-align: center;
+  transform: translateZ(20px);
+}
+.c3-scan span {
+  display: block;
+  margin-top: 1cqw;
+  font-size: 4cqw;
+  font-weight: 500;
+  color: var(--tb-sky);
+}
+.c3-flip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+.c3-flip svg {
+  width: 17px;
+  height: 17px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .c3-float {
+    animation: c3-float 6s ease-in-out infinite;
+  }
+}
+@keyframes c3-float {
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}

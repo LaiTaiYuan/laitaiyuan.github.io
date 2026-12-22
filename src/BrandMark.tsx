@@ -1,28 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { brandLogo } from "./data/brandMark";
-
-const base = import.meta.env.BASE_URL;
-
-/** 品牌標誌原檔：淺色底用 lai-logo.svg，深色底用 lai-logo-reversed.svg。 */
-export function BrandLogo({
-  reversed = false,
-  className,
-}: {
-  reversed?: boolean;
-  className?: string;
-}) {
-  return (
-    <img
-      className={className}
-      src={`${base}brand/${reversed ? "lai-logo-reversed" : "lai-logo"}.svg`}
-      alt=""
-      width="190"
-      height="148"
-      decoding="async"
-    />
-  );
-}
+import { Exhibit } from "./Universe";
+import { useWorld } from "./universeState";
 
 type Part = "l" | "a" | "i" | "star";
 
@@ -107,7 +87,11 @@ type Phase = "static" | "armed" | "playing" | "done";
 // 整段演出約 4.3 秒；之後只剩核心的星偶爾眨眼。
 const SHOW_MS = 4400;
 
+// The logo performs: in 3D where there is a world to do it in
+// (exhibitModels.ts puts the letters together and starts over when asked),
+// as the SVG below everywhere else.
 export function BrandStorySection() {
+  const { status } = useWorld();
   const stageRef = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>("static");
   const [run, setRun] = useState(0);
@@ -118,7 +102,8 @@ export function BrandStorySection() {
   // 進入畫面才開演；減少動態效果或不支援時保留靜態完成畫面
   useEffect(() => {
     const stage = stageRef.current;
-    if (!stage || !("IntersectionObserver" in window)) return;
+    if (!stage || status !== "off" || !("IntersectionObserver" in window))
+      return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     setPhase("armed");
     let started = false;
@@ -134,7 +119,7 @@ export function BrandStorySection() {
     );
     observer.observe(stage);
     return () => observer.disconnect();
-  }, []);
+  }, [status]);
 
   useEffect(() => {
     if (phase !== "playing") return;
@@ -142,7 +127,13 @@ export function BrandStorySection() {
     return () => window.clearTimeout(timer);
   }, [phase, run]);
 
-  const replay = () => {
+  const replay = (event: MouseEvent) => {
+    if (status === "live") {
+      event.currentTarget
+        .closest("[data-w3]")
+        ?.dispatchEvent(new CustomEvent("w3play"));
+      return;
+    }
     setRun((value) => value + 1);
     setPhase("playing");
   };
@@ -156,10 +147,11 @@ export function BrandStorySection() {
       className="lp-section lp-mark"
       id="mark"
       aria-labelledby="mark-title"
+      data-sky="#0a47d8 #a8641a"
     >
       <div className="lp-container lp-mark-grid">
         <div className="lp-mark-copy">
-          <div data-reveal="blur">
+          <div data-reveal="flip">
             <p className="lp-eyebrow">BRAND MARK · L + A + I</p>
             <h2 id="mark-title">
               L、A、I，
@@ -189,77 +181,86 @@ export function BrandStorySection() {
             AI 放大能力，故事留下溫度。
           </p>
         </div>
-        <div
-          className="lp-mark-stage"
-          ref={stageRef}
-          data-phase={phase}
-          data-inview={inView || undefined}
+        <Exhibit
+          name="mark"
+          className="lp-mark-box"
+          label="讓 LAI 標誌再組一次"
+          hot="再演一次 ↻"
+          extra={
+            <button
+              type="button"
+              className="lp-button lp-button-small lp-mark-replay"
+              onClick={replay}
+            >
+              再演一次 <span aria-hidden="true">↻</span>
+            </button>
+          }
         >
-          <div className="lp-mark-spot" aria-hidden="true" />
-          <svg
-            key={run}
-            className="lp-mark-svg"
-            viewBox={viewBox}
-            role="img"
-            aria-label="賴泰元的品牌標誌 LAI：L、左右雙色的金字塔 A 與 I，A 的中間是一顆琥珀色四芒星"
+          <div
+            className="lp-mark-stage"
+            ref={stageRef}
+            data-phase={phase}
+            data-inview={inView || undefined}
           >
-            <ellipse
-              className="lm-floor"
-              cx={vx + vw / 2}
-              cy={vy + vh + 12}
-              rx={vw * 0.62}
-              ry="9"
-            />
-            <g className="lm-hop lm-hop-l">
-              <g className="lm-part lm-l-in">
-                <polygon className="lm-l" points={m.l} />
-              </g>
-            </g>
-            <g className="lm-hop lm-hop-a">
-              <g className="lm-a-clap">
-                <g className="lm-part lm-a-left-in">
-                  <polygon className="lm-a-left" points={m.aLeft} />
-                </g>
-                <g className="lm-part lm-a-right-in">
-                  <polygon className="lm-a-right" points={m.aRight} />
+            <div className="lp-mark-spot" aria-hidden="true" />
+            <svg
+              key={run}
+              className="lp-mark-svg"
+              viewBox={viewBox}
+              role="img"
+              aria-label="賴泰元的品牌標誌 LAI：L、左右雙色的金字塔 A 與 I，A 的中間是一顆琥珀色四芒星"
+            >
+              <ellipse
+                className="lm-floor"
+                cx={vx + vw / 2}
+                cy={vy + vh + 12}
+                rx={vw * 0.62}
+                ry="9"
+              />
+              <g className="lm-hop lm-hop-l">
+                <g className="lm-part lm-l-in">
+                  <polygon className="lm-l" points={m.l} />
                 </g>
               </g>
-            </g>
-            <g className="lm-hop lm-hop-i">
-              <g className="lm-part lm-i-in">
-                <rect className="lm-i" {...m.i} />
+              <g className="lm-hop lm-hop-a">
+                <g className="lm-a-clap">
+                  <g className="lm-part lm-a-left-in">
+                    <polygon className="lm-a-left" points={m.aLeft} />
+                  </g>
+                  <g className="lm-part lm-a-right-in">
+                    <polygon className="lm-a-right" points={m.aRight} />
+                  </g>
+                </g>
               </g>
-            </g>
-            <g className="lm-burst" aria-hidden="true">
-              {pieces.map((piece, i) => (
-                <path
-                  key={i}
-                  className={piece.amber ? "lm-star" : "lm-white"}
-                  d={piece.d}
-                  style={piece.style}
-                />
-              ))}
-            </g>
-            <g className="lm-twinkle">
-              <g className="lm-part lm-star-in">
-                <path className="lm-star" d={m.star} />
+              <g className="lm-hop lm-hop-i">
+                <g className="lm-part lm-i-in">
+                  <rect className="lm-i" {...m.i} />
+                </g>
               </g>
-            </g>
-            <g className="lm-action" aria-hidden="true">
-              <polygon points={burstShape(62, -14, 31, 22)} />
-              <text x="62" y="-9">
-                ACTION!
-              </text>
-            </g>
-          </svg>
-          <button
-            type="button"
-            className="lp-button lp-button-small lp-mark-replay"
-            onClick={replay}
-          >
-            再演一次 <span aria-hidden="true">↻</span>
-          </button>
-        </div>
+              <g className="lm-burst" aria-hidden="true">
+                {pieces.map((piece, i) => (
+                  <path
+                    key={i}
+                    className={piece.amber ? "lm-star" : "lm-white"}
+                    d={piece.d}
+                    style={piece.style}
+                  />
+                ))}
+              </g>
+              <g className="lm-twinkle">
+                <g className="lm-part lm-star-in">
+                  <path className="lm-star" d={m.star} />
+                </g>
+              </g>
+              <g className="lm-action" aria-hidden="true">
+                <polygon points={burstShape(62, -14, 31, 22)} />
+                <text x="62" y="-9">
+                  ACTION!
+                </text>
+              </g>
+            </svg>
+          </div>
+        </Exhibit>
       </div>
     </section>
   );

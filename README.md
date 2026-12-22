@@ -7,7 +7,7 @@ Leonard 的個人網站，託管於自己的 GitHub 帳號。
 - 我的人生最後一哩路：https://laitaiyuan.github.io/last-mile/
 - 原始碼：https://github.com/LaiTaiYuan/laitaiyuan.github.io
 
-首頁呈現軟體工程、AI 應用、音樂創作、實作經歷與 AWS 認證；`/tools/` 保留完整工具小舖；`/last-mile/` 是「我的人生最後一哩路」：把身邊遇到的人、事、物都寫成歌的夢想。網站使用獅子角色與原有漫畫工具街一致的視覺語言。此 repo 獨立部署，與工作日誌的 Vercel 專案沒有連動。
+首頁是一個可以飛進去的 3D 空間：獅子工作桌、和 eGroupAI 團隊一起做的五個上線產品、軟體工程、AI 應用、音樂創作、實作經歷與 AWS 認證，頁面上的元素大多可以轉、可以點；`/card/` 是電子名片；`/tools/` 保留完整的漫畫工具小舖；`/last-mile/` 是「我的人生最後一哩路」：把身邊遇到的人、事、物都寫成歌的夢想。此 repo 獨立部署，與工作日誌的 Vercel 專案沒有連動。
 
 ## 開發
 
@@ -27,19 +27,27 @@ npm run preview
 
 ## 個人內容與 SEO
 
-- `src/Home.tsx`：首頁內容與互動；`src/portfolio.css`：沿用工具小舖 tokens 的首頁版面與動態。
-- `src/motion.ts`：兩頁共用的動態 hooks（捲動揭示、指標視差、捲動進度後備、導覽定位、3D 傾斜）。
-- `src/storyDots.ts`：首頁網點故事的 canvas 引擎與捲動章節 hook（字形取樣成六角網屏、彈簧物理、游標撥開、點擊衝擊波、離開畫面即暫停）。
+- `src/Home.tsx`：首頁內容與互動；`src/portfolio.css`：首頁版面與動態；`src/night.css`：首頁與名片頁共用的夜空、夜間配色、厚板面板與立體按鍵。
+- `src/data/works.ts`：首頁五個產品的名稱、網址、文案與代表色；換文案改這裡，截圖在 `public/images/works/<id>-{768,1280}.webp`（1280×800 與 768×480）。
+- `src/Universe.tsx`、`src/universe.css`：首頁的 3D 空間與作品區；`Exhibit` 把頁面上的一塊變成可以轉、可以點的 3D 展品，裡面放的是平面後備。需要的程式在首次繪製後才載入：
+  - `src/universeWorld.ts`：畫布、鏡頭、捲動、拖曳與點擊、效能調節；檔頭寫了整個做法。
+  - `src/worldKit.ts`：共用的亮漆材質、造型工具與展品介面（`Model`）；`src/sky.ts`：星空。
+  - `src/studioModel.ts`：獅子工作桌；`src/galleryModels.ts`：產品螢幕、旁邊的小物與 LAI 字母；`src/exhibitModels.ts`：獎章、機器人、程式視窗、AI 核心星、音符、台灣地圖、標誌、等化器；`src/storyCloud.ts`：故事光點。
+  - `src/synth.ts`：小遊戲與 3D 物件共用的 Web Audio 音色。
+- `src/Card3D.tsx`、`src/card3d.css`：3D 名片，首頁聯繫區與名片頁共用。
+- `scripts/build-taiwan-hexes.mjs`：把台灣輪廓轉成 3D 地圖的六角柱（`src/data/taiwanHexes.json`），用法寫在檔頭。
+- `src/motion.ts`：各頁共用的動態 hooks（捲動揭示、指標視差、捲動進度後備、導覽定位、3D 傾斜）。
+- `src/storyDots.ts`：故事區的捲動章節 hook，以及不支援 3D 時的 canvas 網點版（字形取樣成六角網屏、彈簧物理、游標撥開、點擊衝擊波、離開畫面即暫停）。
 - `src/stackGame.ts`：首頁「Full Stack 疊疊樂」小遊戲的等角 canvas 引擎、音效與狀態 hook；每層標籤與稱號在 `src/Home.tsx`。
-- `src/lionHead.ts`：首頁獅子轉頭與說話——WebGL 把底圖頭部當橡皮膜變形（轉頭、歪頭、點頭、張嘴），眼睛先看、頭再跟上，閒置時自己張望與跟著音樂點頭；對白 hook 依滑鼠、觸控與鍵盤選台詞。台詞與笑話在 `src/data/lionQuips.ts`。
-- `public/brand/`：品牌標誌原檔——`lai-logo.svg`（主標誌，淺色背景）、`lai-logo-reversed.svg`（反白版，深色背景）、`lai-app-icon.svg`（App 圖示 512×512）。`src/BrandMark.tsx` 的頁首徽章直接引用原檔；首頁「品牌標誌故事」的舞台動畫用 `src/data/brandMark.ts` 的同一組座標拆開各部件，標誌改版時以原檔為準更新。
+- `src/lionMind.ts`：首頁獅子看哪裡、怎麼動（眼睛先看、頭再跟上，閒置時自己張望與跟著音樂點頭），3D 版與平面版共用；`src/lionHead.ts`：對白 hook，以及不支援 3D 時把底圖頭部當橡皮膜變形的平面版。台詞與笑話在 `src/data/lionQuips.ts`。
+- `public/brand/`：品牌標誌原檔——`lai-logo.svg`（主標誌，淺色背景）、`lai-logo-reversed.svg`（反白版，深色背景）、`lai-app-icon.svg`（App 圖示 512×512）。`src/BrandLogo.tsx`（頁首徽章）直接引用原檔；3D 標誌與首頁「品牌標誌故事」（`src/BrandMark.tsx`）用 `src/data/brandMark.ts` 的同一組座標拆開各部件，標誌改版時以原檔為準更新。
 - `scripts/build-brand-icons.py`：由 App 圖示產生 `public/favicon.svg`、`favicon.ico`（16／32／48）、`favicon-16.png`、`favicon-32.png`、`apple-touch-icon.png`（180，方形滿版，讓 iOS 自己裁圓角），以及 `site.webmanifest` 用的 `icon-192.png`、`icon-512.png`；需要 Pillow 與 Playwright。工具頁保留自己的 `tools-favicon.svg`。
 - `scripts/build-lion-scene.py`、`scripts/build-images.py`：由原始插畫與照片產生首頁獅子場景圖層與 WebP／AVIF 響應式圖片，見 `docs/lion-art.md`。
 - `last-mile/index.html`、`src/LastMile.tsx`、`src/lastMile.css`：「我的人生最後一哩路」頁，一部用歌寫成的人生電影；`src/mileRoad.ts` 是五線譜公路的 canvas 引擎、捲動場景與 Web Audio 鈴聲，`src/MileGlyph.tsx` 以同一組形狀畫出音符與休止符（首頁音樂區的入口也用它）。
 - `src/data/lastMile.ts`：這一哩路上的每一站。寫好一首新歌時，把那一站的 `songs` 改成首數，休止符就會變成音符、首頁與片尾名單的數字一起更新；每站的 `story` 可以直接改成自己的話。
 - `src/Islands.tsx`、`src/islands.css`：首頁「LAI 群島」區塊（舞台、島嶼導覽、平面地圖後備）；`src/islandWorld.ts` 是 three.js 的群島世界（島形取自品牌標誌、沙灘斷崖草地、網點海面、toon 光影與墨線、動物路線、鏡頭、近看與晨昏），`src/islandModels.ts` 是地標與動物模型，兩者只在區塊接近畫面時以獨立 chunk 載入；島、地標與說明文字在 `src/data/islands.ts`，地標連到網站上對應的作品或頁面；點地標、抱動物與彩蛋的對白在 `src/data/islandPlay.ts`。
-- `card/index.html`、`src/Card.tsx`、`src/card.css`：電子名片頁（`/card/`），一鍵存進通訊錄（官方 vCard）、LINE、LinkedIn、分享與 QR code；`src/BusinessCard.tsx`、`src/businessCard.css` 是首頁聯繫區與名片頁共用的名片。名片文字在 `src/data/profile.ts` 的 `businessCard`。
-- `scripts/build-card-qr.mjs`：把官方電子名片網址轉成 QR code 的 SVG 路徑，寫進 `src/data/cardQr.ts`（`node scripts/build-card-qr.mjs`，需要開發依賴 `qrcode`）；網址改了再跑一次。
+- `card/index.html`、`src/Card.tsx`、`src/card.css`：電子名片頁（`/card/`），打開 LynkYou 電子名片、一鍵存進通訊錄（官方 vCard）、LINE、LinkedIn、分享與 QR code。名片文字與連結在 `src/data/profile.ts` 的 `businessCard`。
+- `scripts/build-card-qr.mjs`：把 LynkYou 電子名片網址轉成 QR code 的 SVG 路徑，寫進 `src/data/cardQr.ts`（`node scripts/build-card-qr.mjs`，需要開發依賴 `qrcode`）；網址改了再跑一次。
 - `src/data/profile.ts`：姓名、平台連結、音樂作品與名片資料。
 - `docs/content-sources.md`：公開事實來源、角色歸屬、本人提供的照片與插畫出處。
 - `src/entry-server.tsx` 與 `scripts/prerender.mjs`：建置時產生各頁完整 HTML 與 JSON-LD，瀏覽器再 hydrate；停用 JavaScript 仍可閱讀及使用連結。

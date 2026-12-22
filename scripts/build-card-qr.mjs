@@ -1,17 +1,17 @@
 // Draws the QR code on /card/ as SVG path data, so the page prerenders it,
 // prints it crisp and colours it with CSS. It points at Leonard's official
-// eGroupAI e-card, the page that saves his contact on a phone.
+// LynkYou e-card, the page that saves his contact on a phone.
 //
 // Usage: node scripts/build-card-qr.mjs   (rewrites src/data/cardQr.ts)
 import { writeFile } from "node:fs/promises";
 import QRCode from "qrcode";
 
-const target = "https://www.egroupai.com/zh-TW/card/leonard-lai";
+const target = "https://lynkyou.com/@leonard";
 const { modules } = QRCode.create(target, { errorCorrectionLevel: "M" });
 const size = modules.size;
 let path = "";
 for (let y = 0; y < size; y++) {
-  for (let x = 0; x < size; ) {
+  for (let x = 0; x < size;) {
     if (!modules.get(y, x)) {
       x++;
       continue;
