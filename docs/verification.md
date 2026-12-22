@@ -74,3 +74,5 @@
 - 下載：模型與貼圖共約 1.9 MB，捲到附近才下載。ESLint、TypeScript、5 項測試、正式建置、四頁預渲染與 `check-site.mjs`（新增工具街的靜態圖、招牌連結與延遲載入檢查）通過。
 
 公開內容的事實與歸屬見 [content-sources.md](content-sources.md)。搜尋引擎收錄與排名不在上述部署檢查的保證範圍。
+
+2026-12-22 的多語系與繁體中文 SEO 另確認：四個頁面在 14 種語言各有靜態網址，`check-site.mjs` 逐頁檢查 lang、dir、canonical、互相對應的 hreflang、語言檔與 sitemap。以 Chromium 在 390 與 1366px 開啟全部 112 種組合，無水平溢出、無 hydration 錯誤；17 種瀏覽器語系從 `/tools/?category=code#collection` 進站，都轉到正確語言並保留查詢與錨點，Googlebot 的 UA 不轉址，手動選擇的語言會被記住。語言選單在手機與桌機、由左到右與由右到左的頁面都完整落在畫面內。繁體中文頁不下載任何語言檔。翻譯未經母語者校對，3D 場景內的多語標籤只檢查文字來源，未逐語言截圖。

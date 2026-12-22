@@ -267,7 +267,7 @@
   height: 26px;
 }
 .mile-legend .mile-glyph:not(:first-child) {
-  margin-left: 12px;
+  margin-inline-start: 12px;
 }
 .mile-tally {
   margin: 16px 0 0;
@@ -841,7 +841,7 @@
   align-items: baseline;
 }
 .mile-credits-list dt {
-  text-align: right;
+  text-align: end;
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -849,7 +849,7 @@
 }
 .mile-credits-list dd {
   margin: 0;
-  text-align: left;
+  text-align: start;
   font-size: 18px;
   font-weight: 700;
   color: var(--tb-yellow);
@@ -869,7 +869,7 @@
   color: var(--tb-paper);
 }
 .mile-credits-songs a + a {
-  margin-left: 0.9em;
+  margin-inline-start: 0.9em;
 }
 .mile-credits-list dd small {
   display: block;

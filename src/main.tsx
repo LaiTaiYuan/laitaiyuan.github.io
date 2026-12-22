@@ -8,6 +8,7 @@ import "./night.css";
 import "./islands.css";
 import "./universe.css";
 import "./card3d.css";
+import "./i18n.css";
 
 // Belt and braces for the inline script in index.html: mark the page for
 // reveal-on-scroll before hydration (see useReveal in motion.ts).

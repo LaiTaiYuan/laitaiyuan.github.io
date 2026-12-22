@@ -7,6 +7,7 @@ import "./portfolio.css";
 import "./night.css";
 import "./card3d.css";
 import "./card.css";
+import "./i18n.css";
 
 // /card/: Leonard's business card, prerendered like the other pages.
 if ("IntersectionObserver" in window) {

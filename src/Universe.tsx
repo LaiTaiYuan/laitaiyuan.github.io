@@ -1,3 +1,4 @@
+import { gap, source, t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import type {
   CSSProperties,
@@ -130,8 +131,8 @@ export function Exhibit({
   name,
   label,
   className,
-  hot = "點一下 ✦",
-  turn = "拖曳轉動 ↔",
+  hot = t("點一下 ✦"),
+  turn = t("拖曳轉動 ↔"),
   onTap,
   onGreet,
   children,
@@ -179,7 +180,7 @@ export function Exhibit({
         ref={touchRef}
         aria-label={label}
         data-track={`3d/${name}`}
-        data-track-title={`玩 3D：${label}`}
+        data-track-title={`玩 3D：${source(label)}`}
         onPointerEnter={onGreet}
       />
       {extra}
@@ -224,9 +225,9 @@ function WorkStop({ index }: { index: number }) {
           aria-hidden="true"
           draggable={false}
           data-w3="screen"
-          data-cursor="開啟官網 ↗"
+          data-cursor={t("開啟官網 ↗")}
           data-track={`works/${work.id}/screen`}
-          data-track-title={`作品畫面：${work.name}`}
+          data-track-title={`作品畫面：${source(work.name)}`}
         >
           <img
             src={shot(work.id, 768)}
@@ -250,7 +251,7 @@ function WorkStop({ index }: { index: number }) {
           <p className="uv-headline">{work.headline}</p>
           <p className="uv-text">{work.text}</p>
           {work.note && <p className="uv-note">✦ {work.note}</p>}
-          <ul className="uv-tags" aria-label={`${work.name}的特色`}>
+          <ul className="uv-tags" aria-label={t("{0}的特色", work.name)}>
             {work.tags.map((tag) => (
               <li key={tag}>{tag}</li>
             ))}
@@ -261,10 +262,11 @@ function WorkStop({ index }: { index: number }) {
             target="_blank"
             rel="noopener noreferrer"
             data-track={`works/${work.id}/visit`}
-            data-track-title={`前往作品：${work.name}`}
+            data-track-title={`前往作品：${source(work.name)}`}
           >
-            前往 {work.host} <Go />
-            <span className="toolbox-sr-only">（另開分頁）</span>
+            {t("前往 {0} ", work.host)}
+            <Go />
+            <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
           </a>
         </div>
       </div>
@@ -278,12 +280,15 @@ export function Gallery() {
       <div className="lp-container uv-intro" data-sky="#3a2bd0 #0a47d8">
         <p className="lp-eyebrow">BUILT WITH MY TEAM AT eGroupAI</p>
         <h2 id="work-title">
-          讓想法，<span>真正派上用場。</span>
+          {t("讓想法，")}
+          {gap}
+          <span>{t("真正派上用場。")}</span>
         </h2>
         <p>
-          從家庭財務、企業 AI，到歌曲、名片與活動現場。
+          {t("從家庭財務、企業 AI，到歌曲、名片與活動現場。")}
+          {gap}
           <br />
-          這五個上線中的產品，是我和 eGroupAI 團隊一起做的。
+          {t("這五個上線中的產品，是我和 eGroupAI 團隊一起做的。")}
         </p>
       </div>
       {works.map((work, index) => (
@@ -291,17 +296,17 @@ export function Gallery() {
       ))}
       <div className="uv-finale" data-sky="#0a47d8 #5b2bd0">
         <div className="lp-container uv-finale-copy">
-          <h3>五個產品，一個團隊。</h3>
-          <p>每一個都在線上，點名字就能去玩。</p>
+          <h3>{t("五個產品，一個團隊。")}</h3>
+          <p>{t("每一個都在線上，點名字就能去玩。")}</p>
         </div>
         <div
           className="uv-ring"
           data-w3="ring"
-          data-hot="開啟官網 ↗"
-          data-turn="拖曳旋轉 ↔"
+          data-hot={t("開啟官網 ↗")}
+          data-turn={t("拖曳旋轉 ↔")}
           aria-hidden="true"
         />
-        <ul className="lp-container uv-index" aria-label="作品官網">
+        <ul className="lp-container uv-index" aria-label={t("作品官網")}>
           {works.map((work) => (
             <li
               key={work.id}
@@ -312,11 +317,11 @@ export function Gallery() {
                 target="_blank"
                 rel="noopener noreferrer"
                 data-track={`works/${work.id}/index`}
-                data-track-title={`作品名單：${work.name}`}
+                data-track-title={`作品名單：${source(work.name)}`}
               >
                 {work.name}
                 <Go />
-                <span className="toolbox-sr-only">（另開分頁）</span>
+                <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
               </a>
             </li>
           ))}

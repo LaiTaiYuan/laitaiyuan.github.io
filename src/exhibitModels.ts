@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import {
   BoxGeometry,
   CatmullRomCurve3,
@@ -145,8 +146,8 @@ async function award(shop: Shop): Promise<Model> {
         c.textAlign = "center";
         c.fillStyle = "#0d1733";
         c.font = `700 50px ${family}`;
-        c.fillText("財務健檢網", 512, 440);
-        ["認識財務現況", "找到下一步"].forEach((label, i) => {
+        c.fillText(t("財務健檢網"), 512, 440, 860);
+        [t("認識財務現況"), t("找到下一步")].forEach((label, i) => {
           const x = 300 + i * 424;
           c.fillStyle = i ? "#fff0cf" : "#dcebff";
           c.beginPath();
@@ -154,7 +155,7 @@ async function award(shop: Shop): Promise<Model> {
           c.fill();
           c.fillStyle = "#0d1733";
           c.font = `700 32px ${family}`;
-          c.fillText(label, x, 564);
+          c.fillText(label, x, 564, 344);
         });
       },
       true,

@@ -21,9 +21,12 @@
   --tb-hairline: rgb(13 23 51 / 0.12);
   --tb-hairline-strong: rgb(13 23 51 / 0.22);
   --tb-hairline-dark: rgb(255 255 255 / 0.14);
-  --tb-shadow-sm: 0 1px 2px rgb(13 23 51 / 0.06), 0 2px 8px -2px rgb(13 23 51 / 0.08);
-  --tb-shadow: 0 1px 2px rgb(13 23 51 / 0.05), 0 10px 28px -12px rgb(13 23 51 / 0.2);
-  --tb-shadow-lg: 0 2px 6px rgb(13 23 51 / 0.04), 0 28px 56px -28px rgb(13 23 51 / 0.32);
+  --tb-shadow-sm:
+    0 1px 2px rgb(13 23 51 / 0.06), 0 2px 8px -2px rgb(13 23 51 / 0.08);
+  --tb-shadow:
+    0 1px 2px rgb(13 23 51 / 0.05), 0 10px 28px -12px rgb(13 23 51 / 0.2);
+  --tb-shadow-lg:
+    0 2px 6px rgb(13 23 51 / 0.04), 0 28px 56px -28px rgb(13 23 51 / 0.32);
   --tb-radius: 20px;
   --tb-focus: #0a3a9e;
   --tb-scrollbar-thumb: #b8bdca;
@@ -492,7 +495,7 @@ article {
 }
 .toolbox-heading-dot {
   color: var(--tb-yellow);
-  margin-left: 3px;
+  margin-inline-start: 3px;
 }
 .toolbox-section-heading p {
   margin-top: 8px;
@@ -944,7 +947,7 @@ article {
   height: 17px;
 }
 .toolbox-learn summary > .toolbox-icon:last-child {
-  margin-left: auto;
+  margin-inline-start: auto;
   transition: transform 160ms ease;
 }
 .toolbox-learn[open] summary > .toolbox-icon:last-child {
@@ -966,7 +969,7 @@ article {
 }
 .toolbox-learn-body ol {
   margin: 8px 0 0;
-  padding-left: 22px;
+  padding-inline-start: 22px;
 }
 .toolbox-learn-body li::marker {
   font: 11px var(--tb-mono);
@@ -1053,7 +1056,7 @@ article {
 .toolbox-updates-section h2 .toolbox-icon {
   width: 27px;
   height: 27px;
-  margin-left: 12px;
+  margin-inline-start: 12px;
   fill: var(--tb-yellow);
 }
 .toolbox-update-frequency {
@@ -1138,12 +1141,12 @@ article {
 }
 .toolbox-update-content ul {
   margin: 8px 0 13px;
-  padding-left: 18px;
+  padding-inline-start: 18px;
   font-size: 13px;
   line-height: 1.95;
 }
 .toolbox-update-content ul li {
-  padding-left: 3px;
+  padding-inline-start: 3px;
 }
 .toolbox-update-source {
   display: flex;
@@ -1178,7 +1181,7 @@ article {
 .toolbox-stale {
   margin-top: 10px;
   padding: 7px 10px;
-  border-left: 1px solid var(--tb-hairline);
+  border-inline-start: 1px solid var(--tb-hairline);
   background: var(--tb-yellow);
   font-size: 12px;
 }
@@ -1296,7 +1299,7 @@ article {
   align-items: center;
   gap: 9px;
   min-height: 44px;
-  margin-left: 43px;
+  margin-inline-start: 43px;
   font-size: 13px;
   font-weight: 700;
   text-decoration: underline;
@@ -2311,7 +2314,7 @@ article {
     gap: 7px;
   }
   .toolbox-filters button > span {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
   .toolbox-filters button:first-child {
     grid-column: 1 / -1;
@@ -2451,7 +2454,7 @@ article {
     font-size: 12px;
   }
   .toolbox-to-top {
-    margin-left: auto;
+    margin-inline-start: auto;
     font-size: 11px;
   }
 }

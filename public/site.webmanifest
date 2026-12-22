@@ -1,6 +1,9 @@
 {
   "name": "賴泰元 Leonard Lai",
   "short_name": "LAI",
+  "lang": "zh-Hant",
+  "dir": "ltr",
+  "description": "賴泰元（Leonard Lai）的個人網站：軟體工程、AI 實務與音樂創作。",
   "start_url": "/",
   "display": "browser",
   "background_color": "#0A3A9E",

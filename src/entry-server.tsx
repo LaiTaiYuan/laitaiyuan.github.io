@@ -1,16 +1,18 @@
 import { renderToString } from "react-dom/server";
+import { faqs } from "./data/faq";
+import tools from "./data/toolbox.json";
+import { language, t } from "./i18n";
+import { languages } from "./languages";
 import Card from "./Card";
 import Home from "./Home";
 import LastMile from "./LastMile";
 import Toolbox from "./Toolbox";
 import { mileRests, mileSongs, mileSubtitle } from "./data/lastMile";
 import { works } from "./data/works";
-import {
-  businessCard,
-  profile,
-  publicEvidence,
-  tracks,
-} from "./data/profile";
+import { businessCard, profile, publicEvidence, tracks } from "./data/profile";
+
+export { languages, t };
+export { detectScript } from "./languages";
 
 type Page = "home" | "tools" | "lastMile" | "card";
 
@@ -21,8 +23,26 @@ export function render(page: Page) {
   return renderToString(<Page />);
 }
 
-const mileUrl = `${profile.url}last-mile/`;
-const cardUrl = businessCard.pageUrl;
+// This language's copy of a page. The person and the site are the same in every
+// language, so their @id stays on the root.
+const home = `${profile.url}${language.path}`;
+const toolsUrl = `${home}tools/`;
+const mileUrl = `${home}last-mile/`;
+const cardUrl = `${home}card/`;
+const inLanguage = language.id;
+const name = `${profile.nameZh} ${profile.name}`;
+const toolTitle = t("賴泰元的工具小舖｜影片、簡報、程式碼與地圖的好工具推薦");
+
+function breadcrumb(url: string, page: string) {
+  return {
+    "@type": "BreadcrumbList",
+    "@id": `${url}#breadcrumb`,
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name, item: home },
+      { "@type": "ListItem", position: 2, name: page, item: url },
+    ],
+  };
+}
 
 export function structuredData(page: Page) {
   const personId = `${profile.url}#person`;
@@ -31,13 +51,14 @@ export function structuredData(page: Page) {
   const person = {
     "@type": "Person",
     "@id": personId,
-    name: profile.chineseName,
+    name: profile.nameZh,
     alternateName: [
       profile.name,
       profile.artistName,
       profile.romanizedName,
-      `${profile.chineseName} ${profile.name}`,
-      `${profile.name} ${profile.chineseName}`,
+      "赖泰元",
+      name,
+      `${profile.name} ${profile.nameZh}`,
     ],
     givenName: "泰元",
     familyName: "賴",
@@ -52,7 +73,7 @@ export function structuredData(page: Page) {
       { "@type": "Occupation", name: businessCard.title },
       { "@type": "Occupation", name: profile.jobTitle },
     ],
-    nationality: { "@type": "Country", name: "台灣" },
+    nationality: { "@type": "Country", name: t("台灣") },
     address: { "@type": "PostalAddress", addressCountry: "TW" },
     knowsLanguage: ["zh-Hant", "en"],
     knowsAbout: [
@@ -60,12 +81,12 @@ export function structuredData(page: Page) {
       "Spring Boot",
       "RESTful API",
       "AWS",
-      "AI 應用",
-      "AIEC 大型語言模型送測",
-      "大型語言模型調校與評測",
-      "音樂創作",
+      t("AI 應用"),
+      t("AIEC 大型語言模型送測"),
+      t("大型語言模型調校與評測"),
+      t("音樂創作"),
     ],
-    alumniOf: { "@type": "CollegeOrUniversity", name: "輔仁大學" },
+    alumniOf: { "@type": "CollegeOrUniversity", name: t("輔仁大學") },
     worksFor: {
       "@type": "Organization",
       name: businessCard.company,
@@ -109,28 +130,35 @@ export function structuredData(page: Page) {
         "@type": "WebSite",
         "@id": `${profile.url}#website`,
         url: profile.url,
-        name: `${profile.chineseName} ${profile.name}`,
+        name,
         alternateName: [
-          `${profile.chineseName}的創作基地`,
-          `${profile.chineseName}個人網站`,
-          `${profile.name} ${profile.chineseName}`,
+          `${profile.nameZh}的創作基地`,
+          `${profile.nameZh}個人網站`,
+          `${profile.name} ${profile.nameZh}`,
         ],
         description: profile.description,
-        inLanguage: "zh-Hant",
+        inLanguage: languages.map((item) => item.id),
         author: { "@id": personId },
         publisher: { "@id": personId },
       },
       page === "home"
         ? {
             "@type": "ProfilePage",
-            "@id": `${profile.url}#profile`,
-            url: profile.url,
+            "@id": `${home}#profile`,
+            url: home,
+            primaryImageOfPage: {
+              "@type": "ImageObject",
+              url: `${profile.url}images/leonard-it-matters-2025.jpg`,
+              caption: t(
+                "Leonard Lai 賴泰元於 2025 IT Matters Awards 頒獎典禮現場",
+              ),
+            },
             name: profile.title,
             description: profile.description,
             abstract: profile.story,
             datePublished: profile.publishedAt,
             dateModified: profile.updatedAt,
-            inLanguage: "zh-Hant",
+            inLanguage,
             mainEntity: { "@id": personId },
             author: { "@id": personId },
             citation: [
@@ -140,15 +168,16 @@ export function structuredData(page: Page) {
             hasPart: [
               {
                 "@type": "WebPageElement",
-                "@id": `${profile.url}#values-title`,
-                name: "立足台灣，讓每個故事都有自己的聲音。",
+                "@id": `${home}#values-title`,
+                name: t("立足台灣，讓每個故事都有自己的聲音。"),
               },
               {
                 "@type": "WebPageElement",
-                "@id": `${profile.url}#evaluation-title`,
-                name: "AIEC 大型語言模型送測經驗",
-                description:
+                "@id": `${home}#evaluation-title`,
+                name: t("AIEC 大型語言模型送測經驗"),
+                description: t(
                   "參與送測準備與流程協調、模型調校與測試、結果分析、報告整理與檢視。",
+                ),
               },
               ...works.map((work) => ({
                 "@type": "WebSite",
@@ -177,9 +206,16 @@ export function structuredData(page: Page) {
               "@type": "ContactPage",
               "@id": `${cardUrl}#page`,
               url: cardUrl,
-              name: `${profile.chineseName} ${profile.name}｜電子名片`,
-              description: `${profile.chineseName}的電子名片：${businessCard.company} ${businessCard.companyZh} ${businessCard.title}。${businessCard.tagline}。`,
-              inLanguage: "zh-Hant",
+              name: t("{0} {1}｜電子名片", profile.chineseName, profile.name),
+              description: t(
+                "{0}的電子名片：{1} {2} {3}。{4}。",
+                profile.chineseName,
+                businessCard.company,
+                businessCard.companyZh,
+                businessCard.title,
+                businessCard.tagline,
+              ),
+              inLanguage,
               primaryImageOfPage: `${profile.url}images/leonard-card-portrait.jpg`,
               about: { "@id": personId },
               mainEntity: { "@id": personId },
@@ -188,96 +224,77 @@ export function structuredData(page: Page) {
               relatedLink: [businessCard.url, profile.links.linkedin],
             }
           : page === "lastMile"
-          ? {
-              "@type": "WebPage",
-              "@id": `${mileUrl}#page`,
-              url: mileUrl,
-              name: `${profile.chineseName}的人生最後一哩路`,
-              alternativeHeadline: mileSubtitle,
-              description: `${profile.chineseName}一輩子要完成的夢想：把身邊遇到的人、事、物都寫成歌。已完成 ${mileSongs} 首，還有 ${mileRests} 段故事在路上。`,
-              inLanguage: "zh-Hant",
-              author: { "@id": personId },
+            ? {
+                "@type": "WebPage",
+                "@id": `${mileUrl}#page`,
+                url: mileUrl,
+                name: t("{0}的人生最後一哩路", profile.chineseName),
+                alternativeHeadline: mileSubtitle,
+                description: t(
+                  "{0}一輩子要完成的夢想：把身邊遇到的人、事、物都寫成歌。已完成 {1} 首，還有 {2} 段故事在路上。",
+                  profile.chineseName,
+                  mileSongs,
+                  mileRests,
+                ),
+                inLanguage,
+                author: { "@id": personId },
+                about: { "@id": personId },
+                isPartOf: { "@id": `${profile.url}#website` },
+                breadcrumb: { "@id": `${mileUrl}#breadcrumb` },
+              }
+            : {
+                "@type": "CollectionPage",
+                "@id": `${toolsUrl}#collection`,
+                url: toolsUrl,
+                name: toolTitle,
+                description: t(
+                  "{0}（{1}）分享親自使用的開源與原始碼公開工具、入門資源與版本更新。",
+                  profile.chineseName,
+                  profile.name,
+                ),
+                inLanguage,
+                author: { "@id": personId },
+                isPartOf: { "@id": `${profile.url}#website` },
+                breadcrumb: { "@id": `${toolsUrl}#breadcrumb` },
+                mainEntity: {
+                  "@type": "ItemList",
+                  numberOfItems: tools.length,
+                  itemListElement: tools.map((tool, index) => ({
+                    "@type": "ListItem",
+                    position: index + 1,
+                    item: {
+                      "@type": "SoftwareApplication",
+                      name: tool.name,
+                      description: t(tool.description),
+                      applicationCategory: "DeveloperApplication",
+                      url: tool.website,
+                      sameAs: `https://github.com/${tool.repository}`,
+                      license: tool.licenseUrl,
+                    },
+                  })),
+                },
+              },
+      ...(page === "home"
+        ? [
+            {
+              "@type": "FAQPage",
+              "@id": `${home}#faq`,
+              url: `${home}#faq`,
+              inLanguage,
               about: { "@id": personId },
               isPartOf: { "@id": `${profile.url}#website` },
-              breadcrumb: { "@id": `${mileUrl}#breadcrumb` },
-            }
-          : {
-              "@type": "CollectionPage",
-              "@id": `${profile.url}tools/#collection`,
-              url: `${profile.url}tools/`,
-              name: `Leonard 的工具小舖｜${profile.chineseName}的好工具收藏`,
-              description: `${profile.chineseName}（${profile.name}）分享親自使用的開源與原始碼公開工具、入門資源與版本更新。`,
-              inLanguage: "zh-Hant",
-              author: { "@id": personId },
-              isPartOf: { "@id": `${profile.url}#website` },
-              breadcrumb: { "@id": `${profile.url}tools/#breadcrumb` },
-            },
-      ...(page === "lastMile"
-        ? [
-            {
-              "@type": "BreadcrumbList",
-              "@id": `${mileUrl}#breadcrumb`,
-              itemListElement: [
-                {
-                  "@type": "ListItem",
-                  position: 1,
-                  name: `${profile.chineseName} ${profile.name}`,
-                  item: profile.url,
-                },
-                {
-                  "@type": "ListItem",
-                  position: 2,
-                  name: "我的人生最後一哩路",
-                  item: mileUrl,
-                },
-              ],
+              mainEntity: faqs.map((faq) => ({
+                "@type": "Question",
+                name: faq.question,
+                acceptedAnswer: { "@type": "Answer", text: faq.answer },
+              })),
             },
           ]
-        : []),
-      ...(page === "card"
-        ? [
-            {
-              "@type": "BreadcrumbList",
-              "@id": `${cardUrl}#breadcrumb`,
-              itemListElement: [
-                {
-                  "@type": "ListItem",
-                  position: 1,
-                  name: `${profile.chineseName} ${profile.name}`,
-                  item: profile.url,
-                },
-                {
-                  "@type": "ListItem",
-                  position: 2,
-                  name: "電子名片",
-                  item: cardUrl,
-                },
-              ],
-            },
-          ]
-        : []),
-      ...(page === "tools"
-        ? [
-            {
-              "@type": "BreadcrumbList",
-              "@id": `${profile.url}tools/#breadcrumb`,
-              itemListElement: [
-                {
-                  "@type": "ListItem",
-                  position: 1,
-                  name: `${profile.chineseName} ${profile.name}`,
-                  item: profile.url,
-                },
-                {
-                  "@type": "ListItem",
-                  position: 2,
-                  name: "工具小舖",
-                  item: `${profile.url}tools/`,
-                },
-              ],
-            },
-          ]
-        : []),
+        : page === "lastMile"
+          ? [breadcrumb(mileUrl, t("我的人生最後一哩路"))]
+          : page === "card"
+            ? [breadcrumb(cardUrl, t("電子名片"))]
+            : [breadcrumb(toolsUrl, t("工具小舖"))]),
     ],
   };
 }

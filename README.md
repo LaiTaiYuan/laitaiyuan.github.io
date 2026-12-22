@@ -53,7 +53,7 @@ npm run preview
 - `docs/content-sources.md`：公開事實來源、角色歸屬、本人提供的照片與插畫出處。
 - `src/entry-server.tsx` 與 `scripts/prerender.mjs`：建置時產生各頁完整 HTML 與 JSON-LD，瀏覽器再 hydrate；停用 JavaScript 仍可閱讀及使用連結。
 - `index.html`、`tools/index.html`、`last-mile/index.html`、`card/index.html`：各自的 title、description、canonical、Open Graph 與社群分享資訊。
-- `public/robots.txt`、`public/sitemap.xml`、`public/og-image.png`、`public/og-card.png`：爬蟲入口、網站地圖與分享圖片。分享圖片的原稿是 `scripts/social-card.html`（首頁）與 `scripts/social-card-card.html`（名片頁，直接引用網站的名片 CSS），以 1200×630 截圖產生。
+- `public/robots.txt`、`public/og-image.png`、`public/og-card.png`：爬蟲入口與分享圖片；網站地圖 `sitemap.xml` 由 `scripts/prerender.mjs` 在建置時產生，含各語言對應網址與圖片。分享圖片的原稿是 `scripts/social-card.html`（首頁）與 `scripts/social-card-card.html`（名片頁，直接引用網站的名片 CSS），以 1200×630 截圖產生。
 - `scripts/check-site.mjs`：建置後檢查可索引性、身分與內容、結構化資料和公開檔案範圍。
 - `DESIGN.md`：視覺規則、元件行為與來源映射；tokens 以 `src/toolbox.css` 為唯一實際來源。
 
@@ -61,7 +61,16 @@ SEO 提供搜尋引擎所需的基礎內容與標記，不代表已被收錄或�
 
 搜尋身分以「賴泰元」為主：兩頁的 title、description、og:site_name 與 JSON-LD `WebSite.name` 都以賴泰元開頭，人物 JSON-LD 的 `name` 為賴泰元，Leonard Lai／LeonardLai／Lai Tai-Yuan 列於 `alternateName`；首頁 `<link rel="me">` 與 `sameAs` 指向本人 GitHub、LinkedIn、YouTube 與 Spotify，工具頁以「賴泰元 Leonard Lai 的個人首頁」文字連回首頁並附 BreadcrumbList。`scripts/check-site.mjs` 會確認上述名稱訊號存在。人物 JSON-LD 以固定 `#person` 連結官方帳號、報導、AWS 資格及有署名的音樂作品。AIEC 送測以實務能力呈現；個人價值、參與角色與資訊來源同時可在 HTML 閱讀。依 [Google 的 AI 搜尋指引](https://developers.google.com/search/docs/appearance/ai-features)，維持可爬取、可索引、有文字內容且與結構化資料一致的網站；不把特殊 AI 檔案或標記當成收錄保證。
 
-`profile.updatedAt` 與首頁 sitemap 的 `lastmod` 只在個人內容實際更新時調整，不隨每日工具同步排程刷新。所有權驗證與索引成效需在 Search Console／Bing Webmaster Tools 另行確認。流量以不設 cookie 的 GoatCounter 計數，見 `src/analytics.ts`。新站要盡快出現在「賴泰元」的搜尋結果，最有效的是在 [Search Console](https://search.google.com/search-console) 以 HTML 標記驗證 `https://laitaiyuan.github.io/`（把 `google-site-verification` meta 加進 `index.html` 的 `<head>`）、提交 `sitemap.xml`，並對首頁與 `/tools/` 使用「網址檢查 → 要求建立索引」；同時在 GitHub 個人檔案、LinkedIn 與 YouTube 頻道說明放上網址，讓爬蟲從已收錄的頁面連過來。
+`profile.updatedAt` 與 `scripts/i18n-keys.mjs` 裡各頁的 `updated`（sitemap 的 `lastmod`）只在個人內容實際更新時調整，不隨每日工具同步排程刷新。所有權驗證與索引成效需在 Search Console／Bing Webmaster Tools 另行確認。流量以不設 cookie 的 GoatCounter 計數，見 `src/analytics.ts`。新站要盡快出現在「賴泰元」的搜尋結果，最有效的是在 [Search Console](https://search.google.com/search-console) 以 HTML 標記驗證 `https://laitaiyuan.github.io/`（把 `google-site-verification` meta 加進 `index.html` 的 `<head>`）、提交 `sitemap.xml`，並對首頁與 `/tools/` 使用「網址檢查 → 要求建立索引」；同時在 GitHub 個人檔案、LinkedIn 與 YouTube 頻道說明放上網址，讓爬蟲從已收錄的頁面連過來。
+
+## 多語系
+
+網站有 14 種語言：繁體中文（預設，網址在根目錄）、簡體中文、英文、日文、韓文、法文、德文、西班牙文、葡萄牙文、俄文、阿拉伯文（由右到左）、越南文、泰文、印尼文。每一頁在每種語言都有自己的靜態網址，例如 `/en/tools/`，並以 hreflang 與 sitemap 互相對應。
+
+- 自動切換：第一次打開繁體中文網址時，依瀏覽器語言轉到對應的頁面，沒有對應語言時轉到英文；在語言選單選過之後以選擇為準（記在 localStorage）。直接打開其他語言的網址時不轉走，只在畫面下方提供切換。搜尋引擎的爬蟲不會被轉走。
+- 原始碼裡的繁體中文就是原文：畫面文字寫成 `t("中文")`，翻譯放在 `src/locales/<語言>.json`。新增或修改文字後，每個語言檔都要有同一句，`npm run check:i18n` 會列出缺少或多餘的句子，建置時也會檢查。
+- 新增語言：在 `src/languages.ts` 加一筆，再建立對應的語言檔（`node scripts/i18n-keys.mjs --list` 會印出所有原文）。字型與長字排版在 `src/i18n.css`。
+- 翻譯由 AI 產生，尚未經母語者校對；歌名、平台名稱與本人姓名保留原文。
 
 ## 部署
 
