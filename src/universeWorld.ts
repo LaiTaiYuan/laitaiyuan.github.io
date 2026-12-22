@@ -73,6 +73,7 @@ type Stand = {
   asked: boolean;
   met: boolean; // has been on screen
   here: boolean; // is on screen
+  away: number; // 1: gone, its flat version is wanted (data-flat)
   turn: number; // by hand, radians
   speed: number;
   nod: number;
@@ -270,12 +271,15 @@ export async function createWorld(
       asked: false,
       met: false,
       here: false,
+      away: 0,
       turn: 0,
       speed: 0,
       nod: 0,
       since: 99,
     };
   };
+  // The visitor asked for its flat version instead
+  const isFlat = (element: HTMLElement) => element.dataset.flat !== undefined;
   const stands = [...root.querySelectorAll<HTMLElement>("[data-w3]")].map(
     (element) => newStand(element, element.dataset.w3 ?? ""),
   );
@@ -427,7 +431,7 @@ export async function createWorld(
     const element = (target as Element | null)?.closest?.<HTMLElement>(
       "[data-w3]",
     );
-    if (!element) return null;
+    if (!element || isFlat(element)) return null;
     // Links and buttons that merely live in the box are their own
     const control = (target as Element).closest("a, button");
     if (
@@ -881,12 +885,21 @@ export async function createWorld(
         : spot.y;
       const p = (y - inside - view / 2) / view;
       const tall = spot.h / view / 2;
+      const flat = isFlat(stand.element);
       if (!model) {
-        if (Math.abs(p) < 2 + tall && spot.w > 1) void build(stand);
+        if (Math.abs(p) < 2 + tall && spot.w > 1 && !flat) void build(stand);
         continue;
       }
+      if (flat && !stand.away) {
+        if (hand.stand === stand) hand.stand = null;
+        delete stand.element.dataset.cursor;
+        stand.element.classList.remove("is-hot");
+      }
+      stand.away = clamp(stand.away + (flat ? dt : -dt) / 0.32);
+      const gone = flat && stand.away === 1;
+      if (gone) stand.met = false; // it makes its entrance again
       const near = Math.abs(p) < 0.62 + tall;
-      if (!near) {
+      if (!near || gone) {
         if (holder.visible) holder.visible = stand.here = false;
         continue;
       }
@@ -897,6 +910,7 @@ export async function createWorld(
       if (!stand.here && seen > Math.min(spot.h, view) * 0.3) {
         stand.here = true;
         if (!stand.met || model.again) model.enter?.();
+        if (!stand.met) stand.away = 0;
         stand.met = true;
       }
       holder.visible = stand.met;
@@ -910,7 +924,7 @@ export async function createWorld(
           model.tall ? spot.h / model.tall : Infinity,
         );
       place(holder, spot.x, y - canvasTop, 0);
-      holder.scale.setScalar(size);
+      holder.scale.setScalar(size * (1 - ease(stand.away)) + 1e-4);
       // It turns past the reader; what may turn little by hand does so here too
       const drift = clamp(p, -0.7, 0.7);
       const swing = Math.min(1, model.reach ?? 1);
@@ -1035,7 +1049,8 @@ export async function createWorld(
   // Compile every program up front, in parallel where the driver can, so the
   // first scroll does not wait for a shader. The desk comes with it when it is
   // what the visitor is looking at.
-  if (desk && window.scrollY < heroHeight) await build(desk);
+  if (desk && window.scrollY < heroHeight && !isFlat(desk.element))
+    await build(desk);
   const hidden: Object3D[] = [];
   scene.traverse((node) => {
     if (!node.visible) hidden.push(node);
