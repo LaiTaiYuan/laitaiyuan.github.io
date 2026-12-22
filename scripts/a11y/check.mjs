@@ -284,6 +284,23 @@ async function axe(language, page, screen) {
   await tab.click(".lang summary");
   await tab.waitForTimeout(200);
   await run(" (menu open)");
+  // The menu is over the page, not under what stands on it
+  const covered = await tab.evaluate(
+    () =>
+      [...document.querySelectorAll(".lang li a")].filter((link) => {
+        const { left, top, width, height } = link.getBoundingClientRect();
+        const [x, y] = [left + width / 2, top + height / 2];
+        return (
+          y < innerHeight && !link.contains(document.elementFromPoint(x, y))
+        );
+      }).length,
+  );
+  if (covered)
+    report(
+      "axe",
+      `${language.id} ${page} ${screen} (menu open)`,
+      `${covered} languages lie under the page`,
+    );
   await close();
   return "";
 }

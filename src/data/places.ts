@@ -48,7 +48,7 @@ const places: Record<string, Place> = {
     city: "Paris",
     zone: "Europe/Paris",
     here: "Le lion est à Paris",
-    hello: "Bienvenue à Paris ! La baguette est encore chaude.",
+    hello: "Bienvenue à Paris\u00a0! La baguette est encore chaude.",
   },
   de: {
     city: "Berlin",

@@ -79,6 +79,13 @@
   padding-top: clamp(44px, 4.6vw, 66px);
 }
 
+/* Two lines instead of three where the window is short */
+@media (min-width: 761px) and (max-height: 700px) {
+  .lp-hero-statement {
+    font-size: clamp(24px, 2.5vw, 36px);
+  }
+}
+
 /* Small titles are the enamelled plates of the streets */
 :is(.uv, .cd-page) .lp-eyebrow {
   width: fit-content;

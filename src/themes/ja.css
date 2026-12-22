@@ -136,7 +136,8 @@
 .uv .lp-section h2 {
   font-size: clamp(29px, 3.7vw, 56px);
 }
-:where(h1, h2, h3, .lp-hero-statement, .uv-headline, .lp-tool-signs span) {
+:where(h1, h2, h3, .lp-hero-statement, .uv-headline, .lp-tool-signs span),
+:where(.lp-art-caption, .toolbox-owner span, .lang-landed p) {
   word-break: auto-phrase;
 }
 

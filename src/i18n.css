@@ -10,6 +10,17 @@
   font-weight: 500;
   letter-spacing: 0;
 }
+/* What opens from a header, and what it keeps at the foot of the window, lies
+   over everything that stands on the page */
+:where(.lp-header, .mile-header, .toolbox-header) {
+  position: relative;
+}
+:is(.lp-header, .mile-header, .toolbox-header) {
+  z-index: 30;
+}
+:is(.lp-header, .mile-header, .toolbox-header):has(.lang[open]) {
+  z-index: 60;
+}
 /* Beside the navigation, which keeps to the end of the row */
 :is(.lp-header, .mile-header, .toolbox-header) nav {
   margin-inline-start: auto;
@@ -280,12 +291,12 @@
     padding: 0 !important;
     justify-content: center;
   }
-  :root:not(:lang(zh), :lang(ja), :lang(ko)) .cd-back {
+  :root:not(:lang(zh), :lang(ko)) .cd-back {
     width: 44px;
     justify-content: center;
   }
   :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(en)) .lp-nav-card span,
-  :root:not(:lang(zh), :lang(ja), :lang(ko)) .cd-back span {
+  :root:not(:lang(zh), :lang(ko)) .cd-back span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -507,7 +518,13 @@
   text-wrap: wrap;
 }
 /* and a word of two characters is not torn apart over it */
-:root:lang(zh) :is(.lp-medical-project h3, .lp-art-caption) {
+:root:lang(zh)
+  :is(
+    .lp-medical-project h3,
+    .lp-art-caption,
+    .mile-stop h2,
+    .toolbox-owner span
+  ) {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }

@@ -135,12 +135,17 @@ export function readMessages(id) {
   );
 }
 
+// Texts a language may leave empty, because the words before already say them:
+// 一點一點 and 拼起來的。 are one phrase in "dot by dot."
+const optional = new Set(["拼起來的。"]);
+
 const holes = (text) => [...new Set(text.match(/\{\d\}/g) ?? [])].sort().join();
 
 // Every text translated, none left over, every value still in its sentence
 export function problemsIn(messages, texts = allTexts()) {
   const problems = [];
   for (const text of texts) {
+    if (messages[text] === "" && optional.has(text)) continue;
     if (!messages[text]) problems.push(`missing: ${text}`);
     else if (holes(text) !== holes(messages[text]))
       problems.push(`values differ: ${text} → ${messages[text]}`);

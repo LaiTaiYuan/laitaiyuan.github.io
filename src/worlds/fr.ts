@@ -1160,7 +1160,7 @@ const france: Country = {
         {
           at: v3(0, GROUND + 0.6, 7.75),
           r: 2.3,
-          say: "Bateau-mouche en vue ! Faites coucou 👋",
+          say: "Bateau-mouche en vue\u00a0! Faites coucou 👋",
           go() {
             hoot.kick();
             stage.tune([-8, null, -8], 0.24);
@@ -1169,25 +1169,25 @@ const france: Country = {
         {
           at: v3(-6.2, 0.5, 0.8),
           r: 0.95,
-          say: "Pain au chocolat ou chocolatine ? Je ne réponds pas à ça.",
+          say: "Pain au chocolat ou chocolatine\u00a0? Je ne réponds pas à ça.",
           go: () => stage.tune([7, 6, 5], 0.14),
         },
         {
           at: v3(-4.5, 0.4, 0.8),
           r: 0.75,
-          say: "Fromage 404 : introuvable. Je l’ai mangé 🧀",
+          say: "Fromage 404\u00a0: introuvable. Je l’ai mangé 🧀",
           go: () => stage.tune([12, 7], 0.14),
         },
         {
           at: v3(6.68, 0.6, 1.1),
           r: 0.8,
-          say: "Une pile de macarons : dernier entré, premier mangé",
+          say: "Une pile de macarons\u00a0: dernier entré, premier mangé",
           go: () => stage.tune([12, 14, 16, 19], 0.09),
         },
         {
           at: aloft,
           r: 2.4,
-          say: "On monte ? La grève est finie, paraît-il 🎈",
+          say: "On monte\u00a0? La grève est finie, paraît-il 🎈",
           go() {
             lift.kick();
             stage.tune([0, 2, 4, 5, 7, 9, 11, 12], 0.09);

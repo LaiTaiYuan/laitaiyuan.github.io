@@ -358,7 +358,7 @@
 .toolbox-owner span {
   position: absolute;
   right: 88%;
-  bottom: 68%;
+  bottom: 40%; /* below the longest line of the greeting beside it */
   width: max-content;
   max-width: 210px;
   padding: 10px 16px;

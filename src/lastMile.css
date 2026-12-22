@@ -320,6 +320,7 @@
 }
 .mile-prologue-lines span {
   display: block;
+  text-wrap: balance;
 }
 /* Leonard's own wish, set like a line of lyrics */
 .mile-wish {
@@ -470,6 +471,7 @@
   text-align: center;
 }
 .mile-finale h2 {
+  text-wrap: balance;
   margin: 14px 0 16px;
   font-size: clamp(30px, 4.2vw, 56px);
   font-weight: 700;
