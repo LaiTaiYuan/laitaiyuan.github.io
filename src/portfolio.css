@@ -545,13 +545,58 @@ html:not(.tb-js) .lp-lion-poke {
   fill: none;
   vector-effect: non-scaling-stroke;
 }
-.lp-art-caption {
-  display: block;
-  text-align: right;
+/* Under the desk: which lion, and what can be done with it. The switch sits at
+   the outer end, so it stays under the finger when the words change. */
+.lp-art-foot {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
   margin: 8px 18px 0;
-  color: rgb(255 255 255 / 0.86);
+}
+.lp-art-caption {
+  color: rgb(255 255 255 / 0.9);
   letter-spacing: 0.06em;
   font-size: 13px;
+  line-height: 1.5;
+  text-wrap: balance;
+  text-shadow:
+    0 0 4px #050d29,
+    0 0 14px #050d29;
+}
+.lp-art-views {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgb(148 196 255 / 0.36);
+  border-radius: 999px;
+  background: rgb(8 20 58 / 0.72);
+}
+.lp-art-views button {
+  min-width: 52px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: rgb(255 255 255 / 0.82);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+.lp-art-views button:hover {
+  color: #fff;
+}
+.lp-art-views button[aria-pressed="true"] {
+  background: var(--tb-sky);
+  color: #07133a;
 }
 .lp-interest-strip {
   background: #061232;
@@ -2459,9 +2504,9 @@ html:not(.tb-js) .lp-lion-poke {
     width: 100%;
     margin: 0;
   }
-  .lp-art-caption {
-    margin-right: 0;
-    text-align: center;
+  .lp-art-foot {
+    flex-direction: row;
+    margin-inline: 0;
   }
   .lp-hero .lp-button {
     min-height: 48px;

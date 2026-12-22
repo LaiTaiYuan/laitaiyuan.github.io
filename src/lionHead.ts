@@ -488,7 +488,7 @@ const beatTime = (text: string, last: boolean) => {
 // or pokes it. Lines come from src/data/lionQuips.ts, shuffled so none repeats
 // before the rest have been said; a joke is told beat by beat, and the bubble
 // falls back to the motto a few seconds after the last one.
-export function useLionHead(daypart: Daypart) {
+export function useLionHead(daypart: Daypart, flat: boolean) {
   const { status, mind } = useWorld();
   const sceneRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -599,9 +599,11 @@ export function useLionHead(daypart: Daypart) {
     [mind],
   );
 
-  // The drawing's own head, only where the 3D desk will not come.
+  // The drawing's own head, only where the 3D desk will not come: it cannot,
+  // or the visitor would rather have the drawing.
+  const drawn = flat || status === "off";
   useEffect(() => {
-    if (status !== "off") return;
+    if (!drawn) return;
     const scene = sceneRef.current;
     const canvas = canvasRef.current;
     const base = scene?.querySelector<HTMLImageElement>("img.lp-scene-base");
@@ -642,7 +644,7 @@ export function useLionHead(daypart: Daypart) {
       head?.destroy();
       setLive(false);
     };
-  }, [mind, status]);
+  }, [mind, drawn]);
 
   useEffect(() => {
     const scene = sceneRef.current;
