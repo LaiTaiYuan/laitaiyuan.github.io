@@ -23,6 +23,18 @@ export async function tabThrough(tab, desk) {
         await new Promise((done) => setTimeout(done, 40));
       window.__still = true;
     });
+    // What slides in or fades in with the focus has arrived
+    await tab.evaluate(() =>
+      Promise.race([
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((one) => one instanceof window.CSSTransition)
+            .map((one) => one.finished.catch(() => {})),
+        ),
+        new Promise((done) => setTimeout(done, 700)),
+      ]),
+    );
     const stop = await tab.evaluate(() => {
       const at = document.activeElement;
       if (!at || at === document.body) return null;

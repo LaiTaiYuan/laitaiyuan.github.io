@@ -21,7 +21,7 @@ export const pages = [
     page: "home",
     file: "index.html",
     entry: "src/main.tsx",
-    updated: "2026-12-22",
+    updated: "2026-12-23",
     images: [
       "og-image.png",
       "images/leonard-it-matters-2025.jpg",
@@ -32,21 +32,21 @@ export const pages = [
     page: "tools",
     file: "tools/index.html",
     entry: "src/tools-main.tsx",
-    updated: "2026-12-22",
+    updated: "2026-12-23",
     images: ["og-image.png"],
   },
   {
     page: "lastMile",
     file: "last-mile/index.html",
     entry: "src/last-mile-main.tsx",
-    updated: "2026-12-22",
+    updated: "2026-12-23",
     images: ["og-image.png"],
   },
   {
     page: "card",
     file: "card/index.html",
     entry: "src/card-main.tsx",
-    updated: "2026-12-22",
+    updated: "2026-12-23",
     images: ["og-card.png"],
   },
 ];

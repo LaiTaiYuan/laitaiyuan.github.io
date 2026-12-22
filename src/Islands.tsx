@@ -1,7 +1,7 @@
 import { gap, source, t } from "./i18n";
 import { Rows } from "./Rows";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import type { FocusEvent, KeyboardEvent } from "react";
 import { track } from "./analytics";
 import { brandLogo } from "./data/brandMark";
 import { allEggsLine, islandEggs, playLines } from "./data/islandPlay";
@@ -439,24 +439,36 @@ export function IslandsSection() {
     setLook((value) => (value === index ? null : index));
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
-    const fromHud =
-      event.target instanceof Node && hudRef.current?.contains(event.target);
     if (look !== null) setLook(null);
     else if (focus) choose(null);
-    else return;
-    // The HUD button that had focus may be gone now (「戳一下」, or the back
-    // button itself); keep keyboard focus close by so Escape keeps working.
-    if (fromHud)
-      window.requestAnimationFrame(() => {
-        if (document.activeElement !== document.body) return;
-        (
-          hudRef.current?.querySelector<HTMLButtonElement>(".isl-back") ??
-          document.querySelector<HTMLButtonElement>(
-            `.isl-entry[data-island="${focus}"] h3 button`,
-          )
-        )?.focus();
-      });
   };
+  // Some buttons over the stage come and go (「放下」, 「轉回正面」, the way
+  // back). One that goes while it has the focus hands it to the one before it,
+  // so that the keyboard stays where it was and Escape keeps working.
+  const at = useRef<{ button: HTMLElement; place: number } | null>(null);
+  const place = (button: HTMLElement) => {
+    const all = hudRef.current?.querySelectorAll<HTMLElement>("button") ?? [];
+    at.current = { button, place: [...all].indexOf(button) };
+  };
+  const leave = ({ target }: FocusEvent) =>
+    window.setTimeout(() => {
+      if (target.isConnected && at.current?.button === target)
+        at.current = null;
+    });
+  useEffect(() => {
+    if (!at.current) return;
+    if (at.current.button.isConnected) {
+      place(at.current.button);
+      return;
+    }
+    const before = Math.max(0, at.current.place - 1);
+    at.current = null;
+    if (document.activeElement === document.body)
+      hudRef.current
+        ?.querySelectorAll<HTMLElement>("button")
+        .item(before)
+        ?.focus({ preventScroll: true });
+  });
 
   return (
     <section
@@ -557,7 +569,12 @@ export function IslandsSection() {
                 <span>{t("賴導 作品")}</span>
               </div>
             )}
-            <div className="isl-hud" ref={hudRef}>
+            <div
+              className="isl-hud"
+              ref={hudRef}
+              onFocus={(event) => place(event.target)}
+              onBlur={leave}
+            >
               <div className="isl-hud-main">
                 {focus && (
                   <button

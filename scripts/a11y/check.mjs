@@ -159,14 +159,15 @@ async function open(language, page, screen, world = false, lively = false) {
       });
   }
   await tab.waitForTimeout(300);
-  return { tab, close: () => context.close() };
+  const desk = await browser.newPage(); // where pictures are compared
+  const close = () => Promise.all([desk.close(), context.close()]);
+  return { tab, desk, close };
 }
 
 const problems = [];
 let done = 0;
 const report = (check, where, what) => problems.push({ check, where, what });
 
-const desk = await browser.newPage(); // where pictures are compared
 // From top to bottom, before the sky in small steps; in 3D from one section to
 // the next, for the time it takes. The last mile is one tall section: a stop
 // for each of its scenes.
@@ -265,7 +266,7 @@ async function contrast(language, page, screen, way) {
   const state = way === "hover" || way === "on";
   const sky = way === "sky" && (await photo(language, screen));
   const world = way === "world";
-  const { tab, close } = await open(language, page, screen, world);
+  const { tab, desk, close } = await open(language, page, screen, world);
   if (state) await pose(tab, way);
   if (sky) {
     // As it is in 3D, with the photo in the place of the canvas
@@ -413,7 +414,7 @@ async function states(language, page, screen) {
 }
 
 async function keys(language, page, screen) {
-  const { tab, close } = await open(language, page, screen, live);
+  const { tab, desk, close } = await open(language, page, screen, live);
   const { stops, faults } = await tabThrough(tab, desk);
   await close();
   for (const fault of faults)
@@ -440,7 +441,7 @@ async function reflow(language, page) {
 
 // Pictures of each place, a second and a half apart, until two are the same
 async function pause(language, page, screen) {
-  const { tab, close } = await open(language, page, screen, live, true);
+  const { tab, desk, close } = await open(language, page, screen, live, true);
   const where = `${language.id} ${page} ${screen}`;
   const told = new Set();
   const shot = async () =>

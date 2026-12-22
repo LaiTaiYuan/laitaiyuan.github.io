@@ -151,6 +151,9 @@ button:focus-visible,
 summary:focus-visible {
   outline: 2px solid var(--tb-focus);
   outline-offset: 4px;
+}
+/* A ring with round corners around what has none of its own */
+:where(a, button, summary):focus-visible {
   border-radius: 6px;
 }
 button:disabled {

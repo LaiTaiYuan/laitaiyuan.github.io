@@ -2,6 +2,7 @@
    the film runs at night, so the page inverts the homepage: ink and deep blue
    grounds, paper text, yellow for finished songs and sky blue for rests. */
 .mile-page {
+  --mile-bar: clamp(30px, 7.5vh, 68px); /* the black bars of the film */
   --mile-note: var(--tb-yellow);
   --mile-rest: var(--tb-sky);
   --mile-ink: var(--tb-ink);
@@ -528,7 +529,6 @@
   height: 100svh;
   padding: 0;
   overflow: hidden;
-  --mile-bar: clamp(30px, 7.5vh, 68px);
 }
 .mile-film.is-live .mile-canvas {
   display: block;
@@ -1073,7 +1073,11 @@
     gap: 0;
   }
   .mile-steps button {
-    width: 22px;
+    width: 24px;
+  }
+  /* The stops take up the whole bar: this one stays above it */
+  .mile-page .motion-toggle {
+    inset-block-end: calc(var(--mile-bar) + 8px);
   }
   .mile-steps button span {
     width: 8px;

@@ -53,6 +53,11 @@
   opacity: 0;
   visibility: hidden;
 }
+/* Something in it has the focus just then: it stays until the focus moves on */
+.w3.is-3d:not([data-flat]) > .w3-flat:has(:focus-visible) {
+  opacity: 1;
+  visibility: visible;
+}
 .w3.is-3d:not([data-flat]) > .w3-flat *,
 .w3.is-3d:not([data-flat]) > .w3-flat *::before,
 .w3.is-3d:not([data-flat]) > .w3-flat *::after {

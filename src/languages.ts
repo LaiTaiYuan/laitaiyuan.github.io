@@ -192,8 +192,9 @@ export function detectScript(base: string, page: string, here: string) {
   addEventListener("pagereveal", function (event) {
     var way = event.viewTransition;
     if (!way) return;
-    if (from && way.types && !root.dataset.motion) way.types.add("travel");
-    else way.skipTransition();
+    if (from && way.types && !root.dataset.motion) return way.types.add("travel");
+    way.ready.catch(function () {});
+    way.skipTransition();
   });
   if (${JSON.stringify(here)} === "zh-Hant" && best !== "zh-Hant" &&
     !/bot\\b|bot[\\/;_-]|crawl|spider|slurp|inspectiontool|googleother|facebookexternalhit|externalagent|lighthouse|page ?speed|preview|whatsapp|embedly|archiver/i.test(navigator.userAgent))
