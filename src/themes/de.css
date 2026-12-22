@@ -60,10 +60,14 @@
 
 /* „wir schreiben alles klein, denn wir sparen damit zeit.“ */
 :is(h1, h2, h3, .lp-hero-statement) {
+  font-weight: 800;
   text-transform: lowercase;
 }
-:is(h1, h2, h3, .lp-hero-statement) {
-  font-weight: 800;
+/* Long words: the headline ends before the works that float past the desk */
+@media (min-width: 761px) {
+  .lp-hero-statement {
+    font-size: clamp(28px, 2.7vw, 40px);
+  }
 }
 .uv .lp-section h2 {
   line-height: 1.05;

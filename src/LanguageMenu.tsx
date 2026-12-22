@@ -239,7 +239,9 @@ export function LanguageMenu({ page }: { page: string }) {
           {landed && (
             <>
               <b>{t("{0}的入境章，蓋好了！", place.city)}</b>{" "}
-              {stamps.length < 2 || full ? invitation : `${count}${t("。")}`}
+              <span>
+                {stamps.length < 2 || full ? invitation : `${count}${t("。")}`}
+              </span>
             </>
           )}
         </p>

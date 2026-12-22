@@ -861,7 +861,6 @@ const seoul: Country = {
         at(0.72, -1.3, 0.14, 0, 0, 0, 1, 1, 0.2),
       );
     });
-    moon.position.set(1.3, 7.2, -11);
     const pestle = thing(
       stage,
       (clay) =>
@@ -1171,7 +1170,7 @@ const seoul: Country = {
           go: () => stage.tune([12, 9, 7, 5], 0.12),
         },
         {
-          at: v3(1.3, 7.2, -11),
+          at: moon.position,
           r: 2.6,
           say: "달토끼도 야근 중이에요 🐰",
           go: () => stage.tune([17, 14, 12], 0.2),
@@ -1213,6 +1212,9 @@ const seoul: Country = {
         beast.rotation.z = Math.sin(time * 30) * 0.05 * shake;
         beast.position.y =
           GROUND + 0.02 + Math.abs(Math.sin(time * 9)) * shake * 0.4;
+        // Over the lion, or beside the headline by the tower
+        if (stage.narrow) moon.position.set(5.7, 8.4, -11);
+        else moon.position.set(1.3, 7.2, -11);
         moon.scale.setScalar(stage.arrive(0.6));
         const work = Math.abs(Math.sin(time * 1.6));
         pestle.position.set(0.7 - work * 0.06, -0.1 + work * 0.6, 0.16);

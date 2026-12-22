@@ -210,8 +210,21 @@
   grid-template-columns: 1fr 1.16fr;
   align-items: center;
   padding-block: 72px 64px;
-  gap: 24px;
+  gap: 0 24px;
   min-height: 650px;
+}
+/* Side by side: the words in two parts on the left, the lion beside both */
+@media (min-width: 761px) {
+  .lp-hero-copy {
+    align-self: end;
+  }
+  .lp-hero-more {
+    grid-area: 2 / 1;
+    align-self: start;
+  }
+  .lp-hero-art {
+    grid-area: 1 / 2 / span 2;
+  }
 }
 .lp-hero-eyebrow {
   display: flex;
@@ -2344,7 +2357,7 @@ html:not(.tb-js) .lp-lion-poke {
   }
   .lp-hero-grid {
     min-height: 580px;
-    gap: 20px;
+    column-gap: 20px;
     padding-block: 55px;
   }
   .lp-hero h1 {
@@ -2446,8 +2459,8 @@ html:not(.tb-js) .lp-lion-poke {
   }
   .lp-hero-grid {
     grid-template-columns: 1fr;
-    gap: 28px;
-    padding-block: 43px 30px;
+    gap: 12px;
+    padding-block: 30px;
   }
   .lp-hero h1 {
     font-size: clamp(40px, 11vw, 57px);
@@ -2460,6 +2473,14 @@ html:not(.tb-js) .lp-lion-poke {
   .lp-hero-statement {
     font-size: clamp(27px, 7.6vw, 44px);
     margin-top: 18px;
+  }
+  /* The city behind the lion reaches up behind the headline */
+  .lp-hero-copy {
+    position: relative;
+    z-index: 1;
+  }
+  .lp-hero-more {
+    margin-top: 34px;
   }
   .lp-hero-intro {
     font-size: 14.5px;
@@ -3208,10 +3229,10 @@ html:not(.tb-js) .lp-lion-poke {
   .lp-line:nth-child(2) > span {
     animation-delay: 0.5s;
   }
-  .lp-hero-copy > :nth-child(4) {
+  .lp-hero-more > :nth-child(1) {
     animation-delay: 0.72s;
   }
-  .lp-hero-copy > :nth-child(5) {
+  .lp-hero-more > :nth-child(2) {
     animation-delay: 0.84s;
   }
   .lp-hero-figure {
@@ -3452,6 +3473,7 @@ html:not(.tb-js) .lp-lion-poke {
   }
 }
 @media (prefers-reduced-motion: no-preference) and (max-width: 760px) {
+  .lp-hero-more,
   .lp-hero-art {
     animation: none;
     transform: none;

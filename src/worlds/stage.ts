@@ -82,6 +82,9 @@ export type Stage = Shop & {
   body: Toy; // pops up piece by piece (Clay.from), wobbles when touched
   skin: Toy; // for what moves by itself
   leafy: Toy; // like body, seen from both sides
+  // On a phone the headline stands right over the lion: what is up there makes
+  // room for it (changes when the phone is turned, so to be asked in `tick`)
+  readonly narrow: boolean;
   mesh(geometry: BufferGeometry, material?: Material, parent?: Object3D): Mesh;
   arrive(delay: number): number; // the same pop, for what moves by itself
   pluck(semitone: number, delay?: number): void;

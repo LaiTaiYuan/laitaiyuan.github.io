@@ -1807,7 +1807,11 @@ export async function createStudio(
     const t = Math.max(0, popping.value - delay);
     return Math.max(0.0001, 1 - Math.exp(-7 * t) * Math.cos(11 * t));
   };
+  let narrow = false;
   const show = await country.build({
+    get narrow() {
+      return narrow;
+    },
     coarse,
     keep,
     breathe,
@@ -2044,7 +2048,9 @@ export async function createStudio(
 
   const { pose } = mind;
   const faceAt = v3(0, 0, 0);
-  function tick({ time, dt, camera, screen: onScreen }: Frame) {
+  function tick(frame: Frame) {
+    const { time, dt, camera, screen: onScreen } = frame;
+    narrow = frame.narrow;
     mind.update(performance.now() / 1000, dt, () => {
       const { x, y, scale } = onScreen(head.getWorldPosition(faceAt));
       return { x, y, w: 4.9 * scale, h: 5.6 * scale };

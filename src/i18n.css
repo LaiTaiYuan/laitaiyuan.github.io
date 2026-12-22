@@ -507,7 +507,7 @@
   text-wrap: wrap;
 }
 /* and a word of two characters is not torn apart over it */
-:root:lang(zh) .lp-medical-project h3 {
+:root:lang(zh) :is(.lp-medical-project h3, .lp-art-caption) {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }

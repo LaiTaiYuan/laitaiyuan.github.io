@@ -60,6 +60,7 @@ export type Frame = {
   pointer: Ray | null;
   // Device pixels one unit takes at a distance of one unit
   pixels: number;
+  narrow: boolean; // the page is laid out for a phone
   // Where a point of the world is on the visitor's screen, in client pixels,
   // and how many of those one unit of the model takes there
   screen(point: Vector3): { x: number; y: number; scale: number };

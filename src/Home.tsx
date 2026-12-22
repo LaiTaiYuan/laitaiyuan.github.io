@@ -417,7 +417,7 @@ function HeroArt({ daypart }: { daypart: Daypart }) {
         )}
         <span className="lp-art-caption">
           {status !== "live" ? (
-            "LEONARD’S LITTLE BIG IDEAS"
+            "LEONARD'S LITTLE BIG IDEAS"
           ) : flat ? (
             t("戳一下獅子，牠會回你話")
           ) : (
@@ -1055,6 +1055,8 @@ export default function Home() {
           >
             <div className="lp-hero-stage">
               <div className="lp-container lp-hero-grid">
+                {/* The words come in two parts: on phones the lion stands
+                    between them, on the first screen */}
                 <div className="lp-hero-copy">
                   <p className="lp-eyebrow lp-hero-eyebrow">
                     <span /> SOFTWARE × AI × MUSIC
@@ -1071,6 +1073,9 @@ export default function Home() {
                       <span>{t("一起創造故事。")}</span>
                     </span>
                   </p>
+                </div>
+                <HeroArt daypart={daypart} />
+                <div className="lp-hero-copy lp-hero-more">
                   <p className="lp-hero-intro">
                     {t(
                       "我是賴泰元 Leonard，在 eGroupAI 陪企業把 AI 用進日常流程；也寫程式、寫歌，把聽見的需要，變成能一起完成的作品。",
@@ -1101,7 +1106,6 @@ export default function Home() {
                   </div>
                   <Whereabouts />
                 </div>
-                <HeroArt daypart={daypart} />
               </div>
             </div>
             <div className="lp-interest-strip" aria-label={t("創作領域")}>
@@ -1303,7 +1307,7 @@ export default function Home() {
                     />
                     <span className="lp-portrait-frame" aria-hidden="true" />
                     <figcaption>
-                      <span>HELLO, I’M LEONARD.</span>
+                      <span>HELLO, I'M LEONARD.</span>
                       <span>IT Matters Awards · 2025</span>
                     </figcaption>
                   </div>
@@ -1734,7 +1738,7 @@ export default function Home() {
           >
             <div className="lp-container lp-section-heading">
               <div data-reveal="flip">
-                <p className="lp-eyebrow">LEONARD’S TOOLBOX</p>
+                <p className="lp-eyebrow">LEONARD'S TOOLBOX</p>
                 <h2 id="tools-title">
                   {t("好工具，")}
                   {gap}

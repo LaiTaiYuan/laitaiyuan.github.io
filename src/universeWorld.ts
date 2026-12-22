@@ -737,6 +737,7 @@ export async function createWorld(
     lean,
     pointer: null,
     pixels: 1,
+    narrow: false,
     screen: onScreen,
   };
 
@@ -762,6 +763,7 @@ export async function createWorld(
     camera.lookAt(0, 0, -depth);
     camera.updateMatrixWorld();
     frame.time = time;
+    frame.narrow = width < 761;
     frame.dt = dt;
     frame.pixels = (camera.projectionMatrix.elements[5] * height * ratio) / 2;
 

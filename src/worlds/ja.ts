@@ -398,11 +398,8 @@ const japan: Country = {
     }
 
     // Fuji, and the sun behind it
-    set.from(-6.2, GROUND, -11, 0.2);
-    set.add(
-      new CircleGeometry(2.5, 48),
-      { tint: "#e2452f", glow: 0.9 },
-      at(-6, 6.4, -12.6),
+    const sun = thing(stage, (clay) =>
+      clay.add(new CircleGeometry(2.5, 48), { tint: "#e2452f", glow: 0.9 }),
     );
     const slope = (t: number) => 9.2 * (1 - t) ** 1.35 + 1.0;
     set.from(0, GROUND, -9.6, 0.3);
@@ -510,18 +507,6 @@ const japan: Country = {
     set.from(-4.2, GROUND, -7.2, 0.6);
     set.add(rock(21, 1.2, 0.9, 1), "#8c8a76", at(-3.6, GROUND, -7.4));
     fir(set, place(-3.2, -7.6), 3.4, "#2e5b4c", "#6d8f5b");
-
-    // The carp's pole
-    set.from(-4.3, GROUND, -6.6, 0.8);
-    set.add(
-      limb(v3(-4.3, GROUND, -6.6), v3(-4.3, 9.2, -6.6), 0.11, 0.07, 8),
-      "#e9d5a6",
-    );
-    set.add(
-      ball(0.24, 0.24, 0.24, 12, 9),
-      { tint: "#e9b23c", gloss: 1 },
-      at(-4.3, 9.4, -6.6),
-    );
 
     // On the desk: tea, sweet dumplings, a pine in a tray, lanterns below
     set.from(-2.95, 0, 1.1, 0.74);
@@ -715,13 +700,25 @@ const japan: Country = {
       }),
     );
 
-    // Three carp in the wind
+    // Three carp in the wind, on a pole
+    const pole = thing(stage, (clay) => {
+      clay.add(limb(v3(0, 0, 0), v3(0, 13.3, 0), 0.11, 0.07, 8), "#e9d5a6");
+      clay.add(
+        ball(0.24, 0.24, 0.24, 12, 9),
+        { tint: "#e9b23c", gloss: 1 },
+        at(0, 13.5, 0),
+      );
+    });
+    pole.position.set(-4.3, GROUND, -6.6);
     const fish = [
       carp(stage, "#2a3352", "#8b93a8", 4.2),
       carp(stage, RED, "#f3a08a", 3.5),
       carp(stage, "#3f7fb5", "#a7cfe0", 2.8),
     ];
-    fish.forEach(([node], i) => node.position.set(-4.45, 8.4 - i * 1.25, -6.6));
+    fish.forEach(([node], i) => {
+      pole.add(node);
+      node.position.set(-0.15, 12.5 - i * 1.25, 0);
+    });
 
     // The cat that waves customers in is a cousin of his, too
     const cat = new Group();
@@ -1003,6 +1000,11 @@ const japan: Country = {
           car.rotation.y += PI;
           car.scale.setScalar(stage.arrive(1 + i * 0.08));
         });
+        // Side by side with the headline, or below it
+        if (stage.narrow) sun.position.set(6.6, 7.6, -12.6);
+        else sun.position.set(-6, 6.4, -12.6);
+        sun.scale.setScalar(stage.arrive(0.2));
+        pole.scale.setScalar((stage.narrow ? 0.6 : 1) * stage.arrive(0.8));
         fish.forEach(([a, b, c], i) => {
           const s = time * 2.1 + i * 1.3;
           a.scale.setScalar(stage.arrive(1.1 + i * 0.12));

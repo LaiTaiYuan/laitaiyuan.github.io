@@ -137,16 +137,32 @@
   outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
+/* On a phone one line that leaves the lion in view; the next city has its link
+   under him, the invitation its place in the passport */
 @media (max-width: 760px) {
-  /* Above the button that holds things still (access.css) */
   .lang-landed {
-    inset-block-end: 78px;
-    width: min(420px, calc(100vw - 32px));
+    inset-inline: 12px auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 12px;
+    /* Beside the button that holds things still (access.css) */
+    width: min(420px, calc(100vw - 60px));
+    padding: 8px 10px;
+    font-size: 14px;
+    line-height: 1.4;
   }
-}
-@media (max-width: 480px) {
+  .lang-landed p span,
+  .lang-landed-go a {
+    display: none;
+  }
+  .lang-landed-go {
+    grid-column: auto;
+  }
+  .lang-landed-go button {
+    padding: 8px 14px;
+  }
   .lang-seal {
-    --seal: 74px;
+    --seal: 60px;
+    font-size: clamp(8px, calc(var(--seal) * 0.95 / var(--letters)), 16px);
   }
 }
 

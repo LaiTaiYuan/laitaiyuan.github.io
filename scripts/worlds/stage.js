@@ -114,6 +114,7 @@ window.shot = ({
     lean: { x: 0, y: 0 },
     pointer: null,
     pixels: 1,
+    narrow: false,
     screen: () => ({ x: 0, y: 0, scale: 1 }),
   };
   if (at < clock) {

@@ -23,6 +23,7 @@
 //
 // Needs Playwright and axe-core, which the site itself does not (NODE_PATH).
 // DIST=<folder> checks a copy, so that the next build can go on meanwhile.
+// STEPS=2 measures the contrast of the first two screens of a page only.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import process from "node:process";
@@ -223,7 +224,9 @@ async function contrast(language, page, screen, world) {
     }
   };
   const places = await placesOn(tab, world);
-  for (const [step, y] of places.entries()) {
+  for (const [step, y] of places
+    .slice(0, Number(process.env.STEPS) || undefined)
+    .entries()) {
     await tab.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), y);
     if (world) {
       await tab.evaluate(async () => {

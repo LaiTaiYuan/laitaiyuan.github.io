@@ -970,6 +970,7 @@ const france: Country = {
       );
       guardian(clay, at(0, -1.5, 0, 0, 0, 0, 0.3), { phones: RED });
     });
+    const aloft = v3(0, 0, 0);
     // Boats: glass roofs, tricolour at the stern
     const boats = [0, 1, 2].map((k) =>
       thing(stage, (clay) => {
@@ -1184,7 +1185,7 @@ const france: Country = {
           go: () => stage.tune([12, 14, 16, 19], 0.09),
         },
         {
-          at: v3(-8.2, 6.0, -8),
+          at: aloft,
           r: 2.4,
           say: "On monte ? La grève est finie, paraît-il 🎈",
           go() {
@@ -1210,14 +1211,17 @@ const france: Country = {
         });
         high +=
           (Math.min(1, lift.tick(dt) * 1.4) - high) * Math.min(1, dt * 1.6);
+        // Over the roofs, or a small one beside the headline
+        const small = stage.narrow;
         balloon.position.set(
-          -7.6 + Math.sin(time * 0.22) * 0.8,
-          5.2 + Math.sin(time * 0.5) * 0.35 + high * 2.6,
+          (small ? 6.4 : -7.6) + Math.sin(time * 0.22) * (small ? 0.3 : 0.8),
+          (small ? 8.6 : 5.2) + Math.sin(time * 0.5) * 0.35 + high * 2.6,
           -7.6,
         );
+        aloft.copy(balloon.position).y += 0.8;
         balloon.rotation.y = time * 0.12;
         balloon.rotation.z = Math.sin(time * 0.6) * 0.03;
-        balloon.scale.setScalar(0.92 * stage.arrive(1.2));
+        balloon.scale.setScalar((small ? 0.66 : 0.92) * stage.arrive(1.2));
         easel.scale.setScalar(stage.arrive(1.1));
       },
     };

@@ -92,6 +92,12 @@
     0.06em 0.06em 0 #ffd500,
     var(--halo);
 }
+/* On a phone the skyline begins below the headline */
+@media (max-width: 760px) {
+  .lp-hero-art {
+    margin-top: 18px;
+  }
+}
 .lp-hero-statement {
   margin-block: 14px;
   font-size: clamp(32px, 3.5vw, 54px);

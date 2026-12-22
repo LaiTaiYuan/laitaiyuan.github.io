@@ -819,7 +819,7 @@ export default function Toolbox() {
               <Icon name="box" />
             </span>
             <span>
-              <small>LEONARD’S</small>
+              <small>LEONARD'S</small>
               <strong>{t("工具小舖")}</strong>
             </span>
             <span className="toolbox-sr-only">{t("首頁")}</span>
