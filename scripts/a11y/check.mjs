@@ -24,6 +24,8 @@
 //   pause     with the button in the corner pressed nothing moves by itself
 //             any more, from the top of the page to its end
 //
+// An error that a page throws on the way counts as a problem as well.
+//
 // The screens are a desktop and a phone; a tablet, where the layouts change
 // over, only when it is named.
 //
@@ -75,6 +77,7 @@ const dev = await createServer({
   server: { middlewareMode: true },
   appType: "custom",
   logLevel: "error",
+  optimizeDeps: { noDiscovery: true },
 });
 const { languages } = await dev.ssrLoadModule("/src/languages.ts");
 await dev.close();
@@ -145,6 +148,9 @@ async function open(language, page, screen, world = false, lively = false) {
     [everywhere, language.id, world],
   );
   const tab = await context.newPage();
+  tab.on("pageerror", ({ message }) =>
+    report("broken", `${language.id} ${page} ${width}px`, message),
+  );
   await tab.goto(`${origin}${language.path}${pages[page]}`, {
     waitUntil: "load",
   });

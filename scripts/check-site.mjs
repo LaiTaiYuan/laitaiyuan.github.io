@@ -128,6 +128,7 @@ const server = await createServer({
   server: { middlewareMode: true },
   appType: "custom",
   logLevel: "error",
+  optimizeDeps: { noDiscovery: true },
 });
 const { languages } = await server.ssrLoadModule("/src/languages.ts");
 await server.close();
