@@ -3,9 +3,13 @@
    letter islands spell LAI from above, with an island guide beside it. The
    stage is a comic panel; labels and pins are HTML that the world moves.
    --------------------------------------------------------------------------- */
+/* The sea's light rises out of the night and sinks back into it */
 .lp-islands {
-  background: var(--tb-blue-light);
-  border-top: 1px solid var(--tb-hairline);
+  background: linear-gradient(
+    transparent,
+    var(--tb-blue-light) 220px calc(100% - 220px),
+    transparent
+  );
 }
 .lp-islands .lp-eyebrow {
   color: var(--tb-blue);
