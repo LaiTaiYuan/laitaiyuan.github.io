@@ -15,6 +15,29 @@
 - Tune `CHARACTERS` polygons, `SEALS` (ink strokes that close outline gaps) and `FORCE` (thin props such as the
   bird's pointer) in the script when the illustration changes; requires Python 3 with Pillow and NumPy.
 
+## The 3D street on the homepage (2026-12-22)
+
+- Leonard asked for this part of the homepage as real 3D, "in a 3D Pixar style". Only the look of such films
+  (round shapes, fur, warm light) was a reference: the animals and their shops follow the illustration above, and
+  no character, model, texture or text of any film or third party is used. The illustration itself stays on `/tools/`.
+- Everything is made by code in `scripts/street/`; nothing was modelled by hand or downloaded except the coastlines
+  on the globe (`land.json`, see [content-sources.md](content-sources.md)):
+  - `clay.py`, `anatomy.py`: sculpting with distance fields. `cat.py`, `beaver.py`, `parrot.py`, `raccoon.py`:
+    shape, colours and length of fur of one animal each. `greens.py`: trees and hedges.
+  - `stage.py`: carpentry and painted materials in Blender. `shops.py`: the street and its four shops. `props.py`:
+    what the animals hold. `cast.py`: who stands where, and which parts move together.
+  - `forge.py` turns sculptures into triangles; `bake.py`, `nest.py` and `light.py` leave out what nobody can see,
+    unwrap the rest and bake evening light and lamplight (Cycles, Intel's denoiser); `pack.py` writes `src/street/`.
+    The street is lit as if the animals had no feet, and what these keep from it goes into the alpha channel of
+    `set.webp`, so that the shadow under an animal leaves the ground when it jumps.
+- To rebuild: `pip install -r scripts/street/requirements.txt`, then `python scripts/street/build.py` (about
+  half an hour on four cores, no graphics card needed). `--draft` is quick and half as sharp. Results in between stay in
+  `scripts/street/.work/`, so `--start light` repeats only the last steps.
+- `src/streetParts.ts` reads the packed model; its format is described in `pack.py`. Bones, shop positions and fur
+  length are shared by `cast.py`, `shops.py` and `src/streetModel.ts`: change them together.
+- `node scripts/street/still.mjs` (needs Playwright) then takes `public/images/tool-street-{960,1920}.webp`: the still
+  picture shown until the 3D street has arrived, and instead of it without WebGL.
+
 ## Final generation prompt
 
 Use case: illustration-story. Asset type: a wide illustrated hero scene for Leonard's public software tool-sharing website.

@@ -45,7 +45,7 @@ import {
   toy,
   v3,
 } from "./worldKit";
-import type { Coat, Hit, Model, Shop } from "./worldKit";
+import type { Coat, Depot, Hit, Model, Shop } from "./worldKit";
 
 // The homepage's own elements, rebuilt so they can be picked up: what used to
 // be an icon, a logo or a picture on the page stands here as an object that
@@ -1404,8 +1404,22 @@ export type ExhibitName =
   | "taiwan"
   | "mark"
   | "story"
-  | "bars";
+  | "bars"
+  | "street";
 export const exhibits: Record<
   ExhibitName,
-  (shop: Shop, element: HTMLElement) => Model | Promise<Model>
-> = { award, robot, code, spark, note, taiwan, mark, story, bars };
+  (shop: Depot, element: HTMLElement) => Model | Promise<Model>
+> = {
+  award,
+  robot,
+  code,
+  spark,
+  note,
+  taiwan,
+  mark,
+  story,
+  bars,
+  // The largest of them: its code comes when it is needed, like its pictures
+  street: async (shop, element) =>
+    (await import("./streetModel")).createStreet(shop, element),
+};

@@ -85,6 +85,14 @@ for (const url of [
   assert(home.includes(`href="${url}"`), `Homepage links to ${url}`);
 assert(!/universeWorld/.test(home), "The 3D universe loads lazily");
 assert(!/three\.module/.test(home), "three.js never blocks the first load");
+// The tools street is a still picture with four signs until its model arrives.
+assert(home.includes("tool-street-960.webp"), "Homepage shows the street");
+assert(!/street\.bin|streetModel/.test(home), "The 3D street loads lazily");
+for (const category of ["video", "code", "slides", "map"])
+  assert(
+    home.includes(`href="/tools/?category=${category}#collection"`),
+    `The street's sign leads to the ${category} tools`,
+  );
 // The business card page: the LynkYou e-card first, the contact file second,
 // and no personal phone number or email printed in the public HTML.
 const card = await readFile("dist/card/index.html", "utf8");

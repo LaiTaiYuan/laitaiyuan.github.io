@@ -2088,83 +2088,69 @@ html:not(.tb-js) .lp-lion-poke {
 .lp-player-area .lp-text-link {
   font-size: inherit;
 }
-.lp-toolbox-grid {
-  display: grid;
-  grid-template-columns: 0.72fr 1.5fr;
-  align-items: center;
-  gap: 60px;
+.lp-toolbox-copy {
+  flex: 0 0 auto;
+  padding-bottom: 8px;
 }
-.lp-toolbox p:not(.lp-eyebrow) {
+.lp-toolbox-copy > p {
+  margin-bottom: 22px;
   font-size: 16px;
+  line-height: 1.8;
   color: var(--tb-muted);
-  margin-block: 20px 26px;
 }
-/* The street as a pop-up book: shops at the back, the characters standing in
-   front of them on a floor that comes out towards the reader */
-.lp-street {
-  padding: 20px 0 90px;
-  perspective: 1500px;
+/* The 3D street is as wide as the screen allows; each shop has its sign right
+   below it (their distances are those of streetModel.ts) */
+.lp-toolbox-scene {
+  width: min(1520px, calc(100% - 40px));
+  margin-inline: auto;
 }
-.lp-street-stage {
-  position: relative;
-  transform-style: preserve-3d;
-  transform: rotateX(calc(-15deg + var(--lp-rx, 0deg)))
-    rotateY(calc(-13deg + var(--lp-ry, 0deg) * 1.8));
-  transition: transform 0.6s var(--tb-ease-quint);
+.lp-toolbox-hint {
+  display: none;
 }
-.lp-street-base,
-.lp-street-actor {
+.lp-street,
+.lp-street img {
   display: block;
   width: 100%;
   height: auto;
 }
-.lp-street-actor {
-  position: absolute;
-  transform-origin: 50% 100%;
-  transform: translateZ(var(--z));
+.lp-tool-signs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  width: 91.3%;
+  margin: 22px auto 0;
+  padding: 0;
+  list-style: none;
 }
-.lp-street-floor,
-.lp-street-floor::after {
-  position: absolute;
-  left: 0;
-  width: 100%;
-  transform-origin: 50% 0;
-}
-.lp-street-floor {
-  top: 99.4%;
-  height: 150px;
-  transform-style: preserve-3d;
-  background:
-    linear-gradient(#f4d35e 0 0) 50% 62% / 92% 5px no-repeat,
-    linear-gradient(#5a76aa, #46608f);
-  transform: rotateX(90deg);
-}
-.lp-street-floor::after {
-  content: "";
-  top: 100%;
-  height: 26px;
-  background: linear-gradient(#2f4676, #1a2a52);
-  transform: rotateX(-90deg);
-}
-.lp-tool-tags {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 26px;
-}
-.lp-tool-tags a {
-  padding: 9px 18px;
+.lp-tool-signs a {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 13px 12px 14px;
   border: 1px solid var(--tb-hairline);
+  border-radius: 20px;
   background: var(--tb-white);
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 500;
+  text-align: center;
 }
-.lp-tool-tags a:hover {
-  background: var(--tb-blue-light);
-  color: var(--tb-blue);
-  transform: translateY(-2px);
+.lp-tool-signs small {
+  font-size: 12.5px;
+  color: var(--tb-muted);
+}
+.lp-tool-signs span {
+  font-size: 17px;
+  font-weight: 700;
+}
+.lp-tool-signs .lp-arrow {
+  width: 15px;
+  height: 15px;
+}
+.lp-toolbox-scene:has([data-shop="0"]) li:nth-child(1) a,
+.lp-toolbox-scene:has([data-shop="1"]) li:nth-child(2) a,
+.lp-toolbox-scene:has([data-shop="2"]) li:nth-child(3) a,
+.lp-toolbox-scene:has([data-shop="3"]) li:nth-child(4) a,
+.lp-tool-signs a:hover {
+  border-color: var(--tb-yellow);
+  color: var(--tb-yellow);
 }
 .lp-press-row {
   display: grid;
@@ -2267,9 +2253,6 @@ html:not(.tb-js) .lp-lion-poke {
   .lp-cursor {
     display: none;
   }
-}
-.lp-toolbox-preview-link {
-  display: block;
 }
 .lp-plane-slot {
   position: relative;
@@ -2383,9 +2366,6 @@ html:not(.tb-js) .lp-lion-poke {
   }
   .lp-music-links {
     gap: 20px;
-  }
-  .lp-toolbox-grid {
-    gap: 35px;
   }
   .lp-press-row {
     grid-template-columns: 155px 1fr 65px 20px;
@@ -2717,36 +2697,41 @@ html:not(.tb-js) .lp-lion-poke {
     height: 220px;
     margin-inline: -20px;
   }
-  .lp-street {
-    padding-bottom: 60px;
-    margin-inline: -8px;
-  }
-  .lp-street-stage {
-    scale: 0.92;
-  }
-  .lp-street-floor {
-    height: 74px;
-  }
-  .lp-street-floor::after {
-    height: 16px;
-  }
   .lp-music-links {
     gap: 19px 25px;
   }
   .lp-music-links > span {
     width: 100%;
   }
-  .lp-toolbox-grid {
-    grid-template-columns: 1fr;
-    gap: 35px;
+  .lp-toolbox-scene {
+    width: 100%;
   }
-  .lp-tool-tags {
-    gap: 8px;
-    margin-top: 20px;
-  }
-  .lp-tool-tags a {
-    padding: 9px 14px;
+  .lp-toolbox-hint {
+    position: absolute;
+    inset: auto 0 8px;
     font-size: 13px;
+    text-align: center;
+    color: var(--tb-muted);
+    pointer-events: none;
+  }
+  .lp-toolbox-street.is-3d .lp-toolbox-hint {
+    display: block;
+  }
+  .lp-tool-signs {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: calc(100% - 40px);
+    margin-top: 14px;
+  }
+  .lp-tool-signs a {
+    padding: 11px 8px 12px;
+    border-radius: 16px;
+  }
+  .lp-tool-signs small {
+    font-size: 11.5px;
+  }
+  .lp-tool-signs span {
+    font-size: 15px;
   }
   .lp-press-row {
     grid-template-columns: 1fr auto;
@@ -3108,11 +3093,12 @@ html:not(.tb-js) .lp-lion-poke {
 }
 .lp-button,
 .lp-nav-card,
-.lp-tool-tags a {
+.lp-tool-signs a {
   transition:
     transform 0.4s var(--tb-ease-quint),
     box-shadow 0.4s var(--tb-ease-quint),
     background-color 0.2s ease,
+    border-color 0.2s ease,
     color 0.2s ease;
 }
 .lp-button:active,
@@ -3127,7 +3113,8 @@ html:not(.tb-js) .lp-lion-poke {
 .lp-nav-card:hover .lp-arrow,
 .lp-text-link:hover .lp-arrow,
 .lp-hero-link:hover .lp-arrow,
-.lp-press-row:hover .lp-arrow {
+.lp-press-row:hover .lp-arrow,
+.lp-tool-signs a:hover .lp-arrow {
   transform: translate(3px, -3px);
 }
 .lp-button:hover .lp-arrow-down,
@@ -3135,7 +3122,7 @@ html:not(.tb-js) .lp-lion-poke {
 .lp-story-skip:hover .lp-arrow-down {
   transform: translate3d(0, 4px, 0);
 }
-.lp-tool-tags a:hover {
+.lp-tool-signs a:hover {
   transform: translate3d(0, -3px, 0);
   box-shadow: var(--tb-shadow);
 }

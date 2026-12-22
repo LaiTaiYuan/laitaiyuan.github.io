@@ -104,4 +104,6 @@
 - `public/images/leonard-lion-studio.png`：本站原創 AI 插畫，依本人指定以獅子作為 Leonard 的代表角色，包含眼鏡、耳機、程式與音樂工作桌。`public/images/lion/` 內的底圖與動態圖層皆由此檔以 `scripts/build-lion-scene.py` 衍生（見 `lion-art.md`）。
 - 首頁獅子的台詞（`src/data/lionQuips.ts`）是以獅子口吻寫的玩笑：台灣日常、工程師梗與站內導覽。提到的技術（Java、Spring Boot、LLM 送測）、音樂、疊疊樂與工具小舖都來自本頁已確認的內容，不新增成果、數字或經歷。蜜蜂笑話（「蜜蜂小時候叫甚麼？小蜜蜂！那老蜜蜂叫甚麼？高齡蜂……」）由本人提供（2026-10-02）。
 - 既有工具小舖插畫見 [toolbox-art.md](toolbox-art.md)。
+- 首頁的 3D 工具街（2026-12-22）：本人要求把這一段「做出立體感，3D 皮克斯風格」。只取動畫電影那種圓潤、有毛、有溫暖打光的質感；角色與店面沿用本站原本插畫裡的橘貓、海狸、薄荷綠鳥與浣熊，全部以程式雕塑、上色與打光（`scripts/street/`），沒有使用任何電影或第三方的角色、模型、貼圖、商標或文字。「貓導演」「海狸工程師」「鸚鵡老師」「浣熊嚮導」只是四個工具分類的角色名，不代表任何人。
+- 地球儀上的海岸線來自 npm 套件 [world-atlas](https://www.npmjs.com/package/world-atlas) 2.0.2 的 `land-110m.json`（ISC），資料為 [Natural Earth](https://www.naturalearthdata.com/)（公有領域），簡化後存在 `scripts/street/land.json`；只用來畫貼圖，不隨網站發布。
 - `public/og-image.png`：本站自製社群分享卡，以同一組品牌文字、色彩與獅子插畫排版。
