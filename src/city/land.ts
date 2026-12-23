@@ -104,14 +104,15 @@ const street = () =>
           vec4 there = uThrough * vec4(vWorld, 1.0);
           vec2 at = there.xy / there.w * 0.5 + 0.5;
           vec2 shake = (texture2D(uNoise, vWorld.xz * 0.7).rg - 0.5) * (0.012 + 0.05 * (1.0 - wet));
-          vec3 seen = vec3(0.0);
+          vec4 seen = vec4(0.0);
           float spread = 0.012 + 0.05 * (1.0 - wet);
-          for (int i = 0; i < 4; i++) seen += texture2D(uMirror, at + shake + vec2(0.0, (float(i) - 1.0) * spread)).rgb;
+          for (int i = 0; i < 4; i++) seen += texture2D(uMirror, at + shake + vec2(0.0, (float(i) - 1.0) * spread));
           // It was painted for the eye: back to how much light that is
-          seen = pow(max(seen * 0.25, 0.0), vec3(2.2)) * 0.9;
+          seen *= 0.25;
+          vec3 light = pow(max(seen.rgb, 0.0), vec3(2.2)) * 0.9 * exp2((1.0 - seen.a) * 6.0);
           float graze = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
           float f = 0.03 + 0.72 * pow(graze, 4.0);
-          totalEmissiveRadiance += seen * f * (0.16 + 0.84 * wet) * uShine;
+          totalEmissiveRadiance += light * f * (0.16 + 0.84 * wet) * uShine;
         }`,
     },
   );

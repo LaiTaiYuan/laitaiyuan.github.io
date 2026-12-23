@@ -3,6 +3,7 @@ and src/city/fleet.bin, what they drive.
 
     pip install -r scripts/city/requirements.txt
     python scripts/city/build.py [cast|fleet]   # a minute each
+    node scripts/city/plainer.mjs               # the same shapes for further away
 
 Each file is deflated: a uint32 with the length of a JSON header, the header, and
 for each mesh its attributes one after another (src/city/pack.ts reads them).

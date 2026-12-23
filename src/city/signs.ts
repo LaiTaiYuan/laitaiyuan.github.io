@@ -7,7 +7,7 @@ import {
   SRGBColorSpace,
   TextureLoader,
 } from "three";
-import { shared } from "./skins";
+import { LIMIT, shared } from "./skins";
 
 // Everything written in the city, on one big picture: shop signs, names of
 // places. They stay in Chinese and English in every language, as signs do.
@@ -198,7 +198,8 @@ export function shining(
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>\ntotalEmissiveRadiance *= mix(0.12, ${power.toFixed(2)}, uNight);`,
-      );
+      )
+      .replace("#include <opaque_fragment>", LIMIT);
   };
   return material;
 }

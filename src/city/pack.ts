@@ -1,22 +1,41 @@
 import { Box3, BufferAttribute, BufferGeometry, Sphere, Vector3 } from "three";
+import type { Matrix4 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-// Reads what scripts/city/build.py writes: sculpted meshes, deflated, each
-// number stored as the step from the one before it.
+// Reads what scripts/city/build.py and plainer.mjs write: sculpted meshes,
+// deflated, each number stored as the step from the one before it.
 
 export type Bone = { name: string; at: [number, number, number]; up: string };
 type Facts = {
   name: string;
   points: number;
   faces: number;
+  plainer: number[];
   low: number[];
   size: number[];
 };
+// One shape as it is, from across a street and from across a square. They share
+// their points; only the lists of triangles differ
+export type Fineness = readonly [
+  BufferGeometry,
+  BufferGeometry,
+  BufferGeometry,
+];
 export type Pack = {
-  meshes: Map<string, BufferGeometry>;
+  meshes: Map<string, Fineness>;
   bones: Bone[];
   eye: [x: number, y: number, z: number, radius: number];
 };
+
+const pointsOf = (shape: BufferGeometry) => {
+  const geometry = new BufferGeometry();
+  for (const [name, attribute] of Object.entries(shape.attributes))
+    geometry.setAttribute(name, attribute);
+  return geometry;
+};
+// The same points with other triangles between them
+const again = (shape: BufferGeometry, faces: BufferAttribute | number[]) =>
+  pointsOf(shape).setIndex(faces);
 
 export async function unpack(url: string): Promise<Pack> {
   const response = await fetch(url);
@@ -47,7 +66,7 @@ export async function unpack(url: string): Promise<Pack> {
     from += out.byteLength;
     return out;
   };
-  const built = meshes.map(({ name, points, faces, low, size }) => {
+  const built = meshes.map(({ name, points, faces, plainer, low, size }) => {
     const geometry = new BufferGeometry();
     const place = read(new Uint16Array(points * 3), 3);
     const position = new Float32Array(points * 3);
@@ -72,42 +91,19 @@ export async function unpack(url: string): Promise<Pack> {
       add("skinIndex", read(new Uint8Array(points * 4), 4), 4, false);
       add("skinWeight", read(new Uint8Array(points * 4), 4), 4);
     }
-    geometry.setIndex(
-      new BufferAttribute(read(new Uint16Array(faces * 3), 3), 1),
-    );
-    return [name, geometry] as const;
+    const shapes = [faces, ...plainer].map((count) =>
+      again(
+        geometry,
+        new BufferAttribute(read(new Uint16Array(count * 3), 3), 1),
+      ),
+    ) as unknown as Fineness;
+    return [name, shapes] as const;
   });
   return {
     meshes: new Map(built),
     bones: bones ?? [],
     eye: eye ?? [0, 0, 0, 0],
   };
-}
-
-// The same shape with fewer triangles, for further away: points that share a
-// box of `grain` become one
-export function coarsen(full: BufferGeometry, grain: number) {
-  const place = full.getAttribute("position");
-  const first = new Map<number, number>();
-  const stand = new Uint32Array(place.count);
-  const cell = (v: number) => (Math.round(v / grain) + 512) & 1023;
-  for (let i = 0; i < place.count; i++) {
-    const key =
-      (cell(place.getX(i)) * 1024 + cell(place.getY(i))) * 1024 +
-      cell(place.getZ(i));
-    const before = first.get(key);
-    if (before === undefined) first.set(key, i);
-    stand[i] = before ?? i;
-  }
-  const faces: number[] = [];
-  const index = full.getIndex()!;
-  for (let i = 0; i < index.count; i += 3) {
-    const a = stand[index.getX(i)];
-    const b = stand[index.getX(i + 1)];
-    const c = stand[index.getX(i + 2)];
-    if (a !== b && b !== c && c !== a) faces.push(a, b, c);
-  }
-  return only(full, faces);
 }
 
 // These faces of a shape, with no more points than they need
@@ -134,22 +130,39 @@ function only(full: BufferGeometry, faces: number[]) {
 }
 
 // Several shapes as one, so that they are drawn at once. `part` says on every
-// point which of them it came from
-export function weld(shapes: [shape: BufferGeometry, part: number][]) {
-  const parts = shapes.map(([shape, part]) => {
-    const copy = new BufferGeometry();
-    for (const [name, attribute] of Object.entries(shape.attributes))
-      copy.setAttribute(name, attribute);
-    copy.setIndex(shape.getIndex());
-    const { count } = shape.getAttribute("position");
-    copy.setAttribute(
-      "part",
-      new BufferAttribute(new Float32Array(count).fill(part), 1),
-    );
-    return copy;
-  });
-  return mergeGeometries(parts);
+// point which of them it came from; some are only there from a fineness on
+export function weld(
+  shapes: [shape: Fineness, part: number, since?: number][],
+): Fineness {
+  const whole = mergeGeometries(
+    shapes.map(([[shape], part]) => {
+      const { count } = shape.getAttribute("position");
+      return pointsOf(shape).setAttribute(
+        "part",
+        new BufferAttribute(new Float32Array(count).fill(part), 1),
+      );
+    }),
+  );
+  return ([0, 1, 2] as const).map((step) => {
+    const faces: number[] = [];
+    let from = 0;
+    for (const [shape, , since = 0] of shapes) {
+      if (step >= since)
+        for (const v of shape[step].getIndex()!.array) faces.push(v + from);
+      from += shape[0].getAttribute("position").count;
+    }
+    return again(whole, faces);
+  }) as unknown as Fineness;
 }
+
+// Somewhere else, or of another size
+export const placed = (shapes: Fineness, place: Matrix4) => {
+  const [whole] = shapes;
+  const moved = whole.clone().applyMatrix4(place);
+  return shapes.map((shape) =>
+    again(moved, shape.getIndex()!),
+  ) as unknown as Fineness;
+};
 
 // One big thing cut into squares of the map, so that only those in view (and
 // those whose shadow falls there) are drawn

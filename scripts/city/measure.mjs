@@ -500,13 +500,18 @@ const reports = {
           };
           const smaller = (part) => () => {
             const { ratio } = pace.look;
-            renderer.setPixelRatio(ratio * part);
-            return () => renderer.setPixelRatio(ratio);
+            const to = (next) => {
+              pace.look.ratio = next;
+              world.fit();
+            };
+            to(ratio * part);
+            return () => to(ratio);
           };
           const variants = {
             everything: () => () => {},
             shadows: swap(renderer.shadowMap, "render", () => {}),
             mirror: swap(pace.look, "mirror", false),
+            glow: swap(pace.look, "glow", false),
             fur: () => {
               lion.hair(0);
               return () => lion.hair(pace.look.hair);

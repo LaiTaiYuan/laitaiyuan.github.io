@@ -8,6 +8,7 @@ export type Quality = "low" | "high";
 export type Look = {
   ratio: number; // pixels of the picture for every one of the page
   mirror: boolean; // the wet street mirrors the town
+  glow: boolean; // bright light spills over (glow.ts)
   hair: number; // shells of the mane
   reach: number; // how far away small things are still there
 };
@@ -22,6 +23,7 @@ const ladder = (quality: Quality, dots: number): Look[] => {
   const plain = (ratio: number): Look => ({
     ratio,
     mirror: false,
+    glow: false,
     hair: ratio < 0.8 ? 6 : 8,
     reach: 80,
   });
@@ -31,6 +33,7 @@ const ladder = (quality: Quality, dots: number): Look[] => {
     ...good.map((ratio, i) => ({
       ratio,
       mirror: true,
+      glow: true,
       hair: i ? 12 : 16,
       reach: 125,
     })),
@@ -39,7 +42,7 @@ const ladder = (quality: Quality, dots: number): Look[] => {
 };
 // How much of the work is left with it: some is the same however few the pixels
 const weight = ({ ratio, mirror }: Look) =>
-  (0.3 + 0.7 * ratio * ratio) * (mirror ? 1 : 0.8);
+  (0.3 + 0.7 * ratio * ratio) * (mirror ? 1 : 0.75);
 
 const at = (list: number[], share: number) =>
   [...list].sort((a, b) => a - b)[Math.floor((list.length - 1) * share)];

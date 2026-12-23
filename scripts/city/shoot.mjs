@@ -4,12 +4,14 @@
 //
 //   npm run dev
 //   NODE_PATH=… node scripts/city/shoot.mjs [poster | mission …]
+//
+// OUT puts them somewhere else, to compare them first
 import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import process from "node:process";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
-const out = "public/images/city";
+const out = process.env.OUT ?? "public/images/city";
 
 // Seconds into the mission, played by itself, then where the camera stands and
 // what it looks at (relative to the lion with `with`), and its angle
@@ -132,6 +134,7 @@ async function open(width, height, scale) {
     const { world, game } = window;
     world.stop();
     world.start = () => {};
+    world.pace.use("high"); // the finest look, however long it takes to paint
     window.play = async (id, seconds) => {
       void game.start(id);
       let pressed = -99;
@@ -197,6 +200,7 @@ async function open(width, height, scale) {
     // Drawn, then cut to size
     window.take = (width, height, type, quality) => {
       world.draw();
+      world.draw(); // the shadows and the mirror take turns
       const canvas = world.renderer.domElement;
       const paper = document.createElement("canvas");
       paper.width = width;

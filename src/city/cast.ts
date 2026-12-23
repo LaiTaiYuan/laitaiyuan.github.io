@@ -13,8 +13,8 @@ import {
 import type { BufferGeometry, Material, Object3D } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clamp, mix, TAU } from "../worldKit";
-import { coarsen, weld } from "./pack";
-import type { Pack } from "./pack";
+import { weld } from "./pack";
+import type { Fineness, Pack } from "./pack";
 import { fur, LIMIT, sculpted, shade } from "./skins";
 
 // The lion and the others, on their bones: how they stand, walk, run, sit,
@@ -203,29 +203,21 @@ const dance = (t: number): Pose => {
   };
 };
 
-// A shape as fine as it is needed: [as it is, from nearby, from across a street]
-type Fineness = readonly [BufferGeometry, BufferGeometry, BufferGeometry];
-const finenesses = new WeakMap<Pack, Map<string, Fineness>>();
-const fine = (
+// Everybody of a kind wears the same shape
+const shapes = new WeakMap<Pack, Map<string, Fineness>>();
+const shape = (
   pack: Pack,
   name: string,
   parts: [shape: string, part: number][],
-  grains: readonly [number, number],
-): Fineness => {
-  if (!finenesses.has(pack)) finenesses.set(pack, new Map());
-  const known = finenesses.get(pack)!;
-  const before = known.get(name);
-  if (before) return before;
-  const at = (grain: number) =>
-    weld(
-      parts.map(([shape, part]) => {
-        const full = pack.meshes.get(shape)!;
-        return [grain ? coarsen(full, grain) : full, part];
-      }),
+) => {
+  if (!shapes.has(pack)) shapes.set(pack, new Map());
+  const known = shapes.get(pack)!;
+  if (!known.has(name))
+    known.set(
+      name,
+      weld(parts.map(([each, part]) => [pack.meshes.get(each)!, part])),
     );
-  const made = [at(0), at(grains[0]), at(grains[1])] as const;
-  known.set(name, made);
-  return made;
+  return known.get(name)!;
 };
 
 function assemble(pack: Pack, shape: BufferGeometry, material: Material) {
@@ -350,28 +342,26 @@ function shells(geometry: BufferGeometry) {
 }
 
 export function makeLion(pack: Pack) {
-  const shapes = fine(
+  const lion = shape(
     pack,
     "lion",
     ["head", "mane", "gear", "tee", "denim", "arms", "tail", "shoes"].map(
       (name) => [name, 0],
     ),
-    [0.011, 0.03],
   );
-  const body = assemble(pack, shapes[0], sculpted());
+  const body = assemble(pack, lion[0], sculpted());
   const { root, joints, wear } = body;
   // His hair: long on the mane, short everywhere else. Two hairs apart is as
   // good as it gets, so it grows on plainer shapes than the skin under it
   const coats = (
     [
-      [["mane"], 0.024, 0.085, 1],
-      [["head", "arms", "tail"], 0.02, 0.05, 0.5],
+      [["mane"], 0.085, 1],
+      [["head", "arms", "tail"], 0.05, 0.5],
     ] as const
-  ).map(([names, grain, long, share]) => {
+  ).map(([names, long, share]) => {
     const { material, uShells } = fur(long);
-    const hair = shells(
-      weld(names.map((name) => [coarsen(pack.meshes.get(name)!, grain), 0])),
-    );
+    const [, plainer] = weld(names.map((name) => [pack.meshes.get(name)!, 0]));
+    const hair = shells(plainer);
     const mesh = wear(hair, material);
     return (count: number) => {
       hair.instanceCount = uShells.value = Math.round(count * share);
@@ -408,7 +398,7 @@ export function makeLion(pack: Pack) {
   );
   joints.head.add(new Mesh(mergeGeometries(balls), eye));
   return {
-    ...animate(body, shapes),
+    ...animate(body, lion),
     root,
     hair: (count: number) => coats.forEach((set) => set(count)),
   };
@@ -420,27 +410,22 @@ export function makeAnimal(
   shirt: string,
   slacks: string,
 ): Body {
-  const skin = { bear: "#211a18", cat: "#b98a55", rabbit: "#e8e0d4" }[kind];
+  const skin = { bear: "#3a2f2a", cat: "#b98a55", rabbit: "#e8e0d4" }[kind];
   // Their necks are shorter than what the lion hides under his mane
-  const face = pack.meshes.get(kind)!;
+  const [face] = pack.meshes.get(kind)!;
   if (!face.userData.low) {
     face.translate(0, -0.1, 0.01);
     face.userData.low = true;
   }
-  const shapes = fine(
-    pack,
-    kind,
-    [
-      [kind, 0],
-      ["shirt", 1],
-      ["slacks", 2],
-      ["limbs", 3],
-      ["kicks", 0],
-    ],
-    [0.03, 0.07],
-  );
+  const animal = shape(pack, kind, [
+    [kind, 0],
+    ["shirt", 1],
+    ["slacks", 2],
+    ["limbs", 3],
+    ["kicks", 0],
+  ]);
   return animate(
-    assemble(pack, shapes[0], sculpted("#fff", shirt, slacks, skin)),
-    shapes,
+    assemble(pack, animal[0], sculpted("#fff", shirt, slacks, skin)),
+    animal,
   );
 }

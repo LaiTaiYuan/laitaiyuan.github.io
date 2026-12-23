@@ -9,10 +9,8 @@ import {
   PCFShadowMap,
   PerspectiveCamera,
   Scene,
-  SRGBColorSpace,
   Vector3,
   WebGLRenderer,
-  WebGLRenderTarget,
 } from "three";
 import type { Object3D } from "three";
 import { Clay, clamp, dice, limb, mix, TAU, v3 } from "../worldKit";
@@ -22,6 +20,7 @@ import type { Act, Animal, Body } from "./cast";
 import { Motorcade } from "./cars";
 import type { Car, CarKind } from "./cars";
 import fleetFile from "./fleet.bin?url";
+import { likeScreen, makeGlow } from "./glow";
 import { mirror } from "./land";
 import { makePace } from "./pace";
 import type { Quality } from "./pace";
@@ -156,9 +155,12 @@ export async function makeWorld(
   // Phones get a smaller crowd and smaller pictures
   const coarse = Math.max(window.innerWidth, window.innerHeight) < 1000;
   const breathe = () => new Promise((resolve) => setTimeout(resolve));
+  // Where light glows, the picture is painted next to the screen and developed
+  // onto it (glow.ts); the screen itself needs no smooth edges then
+  const framed = options.quality === "high";
   const renderer = new WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: !framed,
     powerPreference: "high-performance",
   });
   const pace = makePace(renderer, options.quality, () => fit());
@@ -945,27 +947,29 @@ export async function makeWorld(
   const below = new PerspectiveCamera();
   below.matrixAutoUpdate = below.matrixWorldAutoUpdate = false;
   below.layers.set(1);
-  const pond = Object.assign(
-    new WebGLRenderTarget(16, 16, { colorSpace: SRGBColorSpace }),
-    { isXRRenderTarget: true },
-  );
-  pond.texture.internalFormat = "RGBA8";
+  const pond = likeScreen();
   mirror.uMirror.value = pond.texture;
+  const glow = makeGlow(renderer);
+  const paper = () => (framed || pace.look.glow ? glow.picture : null);
   const flip = new Matrix4().makeScale(1, -1, 1);
   const swap = new Matrix4().makeScale(-1, 1, 1);
   const fit = () => {
     const w = canvas.clientWidth || window.innerWidth;
     const h = canvas.clientHeight || window.innerHeight;
-    const { ratio, hair } = pace.look;
+    const { ratio, hair, mirror: shines, glow: glows } = pace.look;
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
-    pond.setSize(Math.ceil((w * ratio) / 3), Math.ceil((h * ratio) / 3));
+    const [wide, high] = [canvas.width, canvas.height];
+    if (shines) pond.setSize(Math.ceil(wide / 3), Math.ceil(high / 3));
+    if (paper()) glow.fit(wide, high);
+    shared.uGlare.value = glows ? 0 : 1;
     lion.hair(hair);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     picture = 0;
     stood.x = 1e4;
   };
+  let detail: 0 | 1 | 2 = 0; // how fine the lion is just now
   const reflectStreet = () => {
     below.projectionMatrix.copy(camera.projectionMatrix);
     below.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
@@ -976,15 +980,20 @@ export async function makeWorld(
       below.projectionMatrix,
       below.matrixWorldInverse,
     );
+    // Nobody counts his whiskers in a puddle
+    lion.finer(2);
     renderer.setRenderTarget(pond);
     renderer.render(scene, below);
     renderer.setRenderTarget(null);
+    lion.finer(detail);
   };
   renderer.shadowMap.autoUpdate = false;
   let picture = 0;
   const stood = { x: 1e4, z: 0 }; // where the small things were put out for
   const seen = new Frustum();
   const lens = new Matrix4();
+  // A narrow lens brings things nearer, and they have to be finer
+  const zoom = () => Math.tan((camera.fov * Math.PI) / 360) / 0.6;
   const draw = () => {
     renderer.info.reset();
     // The sun stands over whatever is being looked at, in whole steps of its map
@@ -1005,6 +1014,7 @@ export async function makeWorld(
       camera.position,
       seen.setFromProjectionMatrix(lens),
       pace.look.reach,
+      zoom(),
     );
     // Shadows and the mirror are painted in turns, each every other time
     const even = picture++ % 2 === 0;
@@ -1012,7 +1022,10 @@ export async function makeWorld(
     mirror.uShine.value = shine ? 1 : 0;
     if (shine && (!even || picture === 1)) reflectStreet();
     renderer.shadowMap.needsUpdate = even;
+    const next = paper();
+    renderer.setRenderTarget(next);
     renderer.render(scene, camera);
+    if (next) glow.develop(pace.look.glow ? 0.18 : 0, sky.glare);
   };
   fit();
   const observer = new ResizeObserver(fit);
@@ -1105,7 +1118,8 @@ export async function makeWorld(
       body.root.position.set(person.x, person.y, person.z);
       body.root.rotation.y +=
         near(body.root.rotation.y, person.heading) * Math.min(1, dt * 9);
-      body.finer(far < 6 ? 0 : far < 22 ? 1 : 2);
+      const size = far * zoom();
+      body.finer(size < 8 ? 0 : size < 28 ? 1 : 2);
       // From afar nobody sees that they move their legs less often
       person.owed = (person.owed ?? 0) + dt;
       person.turn = (person.turn ?? 0) + 1;
@@ -1115,8 +1129,9 @@ export async function makeWorld(
     }
     // The lion himself
     const { root } = lion;
-    const close = camera.position.distanceTo(root.position);
-    lion.finer(close < 3 ? 0 : close < 16 ? 1 : 2);
+    const close = camera.position.distanceTo(root.position) * zoom();
+    detail = close < 9 ? 0 : close < 30 ? 1 : 2;
+    lion.finer(detail);
     if (me.ride) {
       const { ride } = me;
       const [sx, sy, sz] = ride.car.make.seat;
@@ -1240,14 +1255,18 @@ export async function makeWorld(
       thing.visible = true;
       thing.frustumCulled = false;
     });
+    // The picture may be tiny for that
+    renderer.setSize(8, 8, false);
+    glow.fit(8, 8);
     for (const fineness of [2, 1, 0] as const) {
       for (const body of bodies) body.finer(fineness);
       motorcade.rehearse(fineness);
-      renderer.setViewport(0, 0, 4, 4);
       scene.updateMatrixWorld();
       renderer.shadowMap.needsUpdate = true;
+      renderer.setRenderTarget(paper());
       renderer.render(scene, camera);
     }
+    if (paper()) glow.develop(1, sky.glare);
     for (const thing of hidden) thing.visible = false;
     for (const thing of culled) thing.frustumCulled = true;
     fit();
@@ -1273,6 +1292,7 @@ export async function makeWorld(
     sound,
     cast: cast as Pack,
     pace,
+    fit,
     rehearse,
     look,
     at,
@@ -1373,6 +1393,7 @@ export async function makeWorld(
       pace.dispose();
       sky.dispose();
       pond.dispose();
+      glow.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       for (const thing of scene.children)

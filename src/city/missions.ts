@@ -1,5 +1,4 @@
 import {
-  AdditiveBlending,
   CanvasTexture,
   CylinderGeometry,
   DoubleSide,
@@ -32,7 +31,7 @@ import {
 } from "../worldKit";
 import { centre, ground, KERB, MILE, MILE_END } from "./plan";
 import type { Spot } from "./plan";
-import { built, shared } from "./skins";
+import { built, LIGHT, shared } from "./skins";
 import type { Person, World } from "./world";
 
 // What there is to do in LAI CITY. Each mission is written as what happens in
@@ -210,17 +209,13 @@ const shapes = {
 };
 type Shape = keyof typeof shapes;
 
-// Light in the air, added to what is behind it
 function haze(color: string, strength: number, map?: CanvasTexture) {
   const material = new MeshBasicMaterial({
+    ...LIGHT,
     color,
     ...(map && { map }),
-    transparent: true,
-    blending: AdditiveBlending,
-    depthWrite: false,
     side: DoubleSide,
     forceSinglePass: true, // or three prepares both sides anew every time
-    fog: false,
   });
   // The darker it is, the more there is to see of it
   material.onBeforeRender = () => {
@@ -314,15 +309,15 @@ export function makeGame(
     const c = canvas.getContext("2d")!;
     const fade = c.createLinearGradient(0, 0, 0, 128);
     fade.addColorStop(0, "#000");
-    fade.addColorStop(0.75, "#6a4a18");
-    fade.addColorStop(1, "#ffc04a");
+    fade.addColorStop(0.75, "#6e4300");
+    fade.addColorStop(1, "#ffab1a");
     c.fillStyle = fade;
     c.fillRect(0, 0, 4, 128);
     const map = new CanvasTexture(canvas);
     map.colorSpace = SRGBColorSpace;
     const mesh = new Mesh(
       new CylinderGeometry(1.5, 1.5, 14, 28, 1, true).translate(0, 7, 0),
-      haze("#ffffff", 0.26, map),
+      haze("#ffffff", 0.42, map),
     );
     mesh.renderOrder = 4;
     mesh.visible = false;
@@ -746,7 +741,7 @@ export function makeGame(
         drone.scale.setScalar(1.7);
         const light = new Mesh(
           new CylinderGeometry(0.2, 2, 2.6, 24, 1, true).translate(0, -1.3, 0),
-          haze("#ff3a2c", 0.13),
+          haze("#ff3a2c", 0.24),
         );
         drone.add(light);
         return { drone, x: x + dx, z: z + dz, wide, pace, a: k * 2 };

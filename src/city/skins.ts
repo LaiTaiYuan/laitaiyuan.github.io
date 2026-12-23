@@ -1,14 +1,18 @@
 import {
   Color,
+  CustomBlending,
   DataTexture,
   LinearFilter,
   LinearMipmapLinearFilter,
   MeshDepthMaterial,
   MeshStandardMaterial,
+  OneFactor,
+  OneMinusSrcColorFactor,
   RepeatWrapping,
   RGBAFormat,
   Vector3,
   Vector4,
+  ZeroFactor,
 } from "three";
 import type {
   MeshStandardMaterialParameters,
@@ -29,6 +33,9 @@ export const shared = {
   // it is and how strong; and the way the headlights look
   uLamps: { value: [new Vector4(), new Vector4(), new Vector4()] },
   uAhead: { value: new Vector3(0, 0, 1) },
+  // 1 where nothing glows by itself (glow.ts) and light has to be painted
+  // around the sun and the lamps
+  uGlare: { value: 1 },
 };
 
 // Four kinds of noise that repeat: soft clouds, finer ones, grain, specks
@@ -80,10 +87,32 @@ export function makeNoise() {
   return texture;
 }
 
+// Light in the air, laid over what is behind it: the brighter that is, the less
+// there is to see of it
+export const LIGHT = {
+  transparent: true,
+  depthWrite: false,
+  fog: false,
+  premultipliedAlpha: true,
+  blending: CustomBlending,
+  blendSrc: OneFactor,
+  blendDst: OneMinusSrcColorFactor,
+  blendSrcAlpha: ZeroFactor,
+  blendDstAlpha: OneFactor,
+} as const;
+// How bright it was before the screen made white of it, for the glow around it
+// (glow.ts): 1 is not bright at all, 0 is 64 times as bright as white
+export const bright = (light: string) => `{
+    float much = dot(${light}, vec3(0.2126, 0.7152, 0.0722));
+    gl_FragColor.a = 1.0 - smoothstep(1.2, 1.7, much) * log2(max(much, 1.0)) / 6.0;
+  }`;
 // One impossible sum (0 / 0, the root of a negative number) makes a pixel that
 // is no colour at all, and whatever samples it afterwards passes it on
 export const LIMIT = `outgoingLight = min(max(outgoingLight, 0.0), 60.0);
-  #include <opaque_fragment>`;
+  #include <opaque_fragment>
+  #ifdef OPAQUE
+  ${bright("outgoingLight")}
+  #endif`;
 
 // Lamplight. Three's own lamps are worked out for every pixel of the day as
 // well; these only once it is dark

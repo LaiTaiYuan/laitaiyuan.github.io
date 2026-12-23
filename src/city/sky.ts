@@ -16,7 +16,7 @@ import {
 import type { Texture, WebGLRenderer } from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { clamp, mix } from "../worldKit";
-import { shared } from "./skins";
+import { bright, shared } from "./skins";
 
 // One long evening and the morning after it: 0 a golden afternoon, 1 sunset,
 // 2 night, 3 sunrise. The story moves this clock; sun, sky, fog, lamps and
@@ -93,6 +93,7 @@ export type Heaven = {
   sun: DirectionalLight;
   dome: Mesh;
   hour: number;
+  glare: Color; // what the brightest things of the hour are tinted with
   set(hour: number): void;
   dispose(): void;
 };
@@ -109,6 +110,7 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
     uWay: { value: new Vector3() },
     uStars: { value: 0 },
     uDisc: { value: 1 },
+    uGlare: shared.uGlare,
   };
   const material = new ShaderMaterial({
     side: BackSide,
@@ -126,7 +128,7 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
       varying vec3 vWay;
       uniform sampler2D uNoise;
       uniform vec3 uZenith, uMiddle, uLow, uSun, uCloud, uWay;
-      uniform float uStars, uTime, uDisc;
+      uniform float uStars, uTime, uDisc, uGlare;
       void main() {
         vec3 d = normalize(vWay);
         float h = max(d.y, 0.0);
@@ -135,7 +137,7 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
         vec3 low = mix(uLow, uMiddle, 0.55 * (1.0 - beside * beside));
         vec3 c = mix(low, uMiddle, smoothstep(0.0, 0.26, h));
         c = mix(c, uZenith, smoothstep(0.1, 0.75, h));
-        c += uSun * (0.32 * pow(s, 9.0) + 0.9 * pow(s, 160.0) + 1.3 * uDisc * pow(s, 320.0)) * (1.0 - uStars * 0.7);
+        c += uSun * (0.32 * pow(s, 9.0) + 0.9 * pow(s, 160.0) + 1.3 * uGlare * uDisc * pow(s, 320.0)) * (1.0 - uStars * 0.7);
         if (uStars > 0.1 && d.y > 0.02) {
           vec2 q = d.xz / (0.4 + d.y) * 1.6;
           float star = texture2D(uNoise, q).a;
@@ -155,7 +157,8 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
         float disc = smoothstep(0.99925, 0.9996, dot(d, uWay));
         c += uSun * disc * uDisc * mix(22.0, 3.0, uStars);
         if (d.y < 0.0) c = mix(c, uLow * 0.5, min(-d.y * 3.0, 1.0));
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor.rgb = c;
+        ${bright("c")}
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -228,6 +231,7 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
   };
   const one = new Color();
   const two = new Color();
+  const glare = new Color();
   const paint = (hour: number) => {
     const i = Math.min(2, Math.floor(hour));
     const t = hour - i;
@@ -257,6 +261,8 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
     sun.color.set(now?.sun ?? a.sun);
     if (!now) sun.color.lerp(two.set(b.sun), t);
     sun.intensity = power;
+    // At night these are the lamps, and not the moon
+    glare.copy(sun.color).lerp(one.set("#ffe9c8"), uniforms.uStars.value);
     uniforms.uWay.value
       .set(east, high, now && now.high > 0.5 ? -0.5 : 0.24)
       .normalize();
@@ -268,6 +274,7 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
   const heaven: Heaven = {
     sun,
     dome,
+    glare,
     hour: 0,
     set(hour) {
       heaven.hour = hour = clamp(hour, 0, 3);

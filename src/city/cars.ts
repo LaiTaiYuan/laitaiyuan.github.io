@@ -8,8 +8,8 @@ import {
   Sphere,
 } from "three";
 import type { BufferGeometry, Frustum, Material, Vector3 } from "three";
-import { coarsen, weld } from "./pack";
-import type { Pack } from "./pack";
+import { placed, weld } from "./pack";
+import type { Fineness, Pack } from "./pack";
 import { bodywork, darkGlass, shade } from "./skins";
 
 // Cars from the sculpted parts (scripts/city/cars.py), and how each drives.
@@ -92,11 +92,10 @@ export type Car = {
   steer(angle: number, rolled: number): void;
 };
 
-// How far away a plainer shape will do, and how much plainer it is
-const NEAR = 9;
-const MIDDLE = 30;
+// How far away a plainer shape will do
+const NEAR = 12;
+const MIDDLE = 40;
 const SIGHT = 260;
-const grains = [0, 0.045, 0.12] as const;
 
 // Many of one shape, drawn at once
 class Lot {
@@ -179,10 +178,12 @@ export class Motorcade {
       this.group.add(made.mesh);
       return made;
     };
-    const get = (name: string, grain: number) => {
-      const full = pack.meshes.get(name)!;
-      return grain ? coarsen(full, grain) : full;
-    };
+    const get = (name: string) => pack.meshes.get(name)!;
+    // Only what is near throws a shadow
+    const lots = (shapes: Fineness, most: number) =>
+      shapes.map((shape, step) =>
+        lot(shape, paint, most, { dyed: true, cast: step < 2 }),
+      );
     for (const [kind, most] of [
       ["roadster", 6],
       ["taxi", 20],
@@ -192,36 +193,30 @@ export class Motorcade {
     ] as const) {
       const name = kind === "parked" ? "scooter" : kind;
       const pane = pack.meshes.get(`${kind}.glass`);
-      this.bodies.set(
-        kind,
-        grains.map((grain, step) => {
-          const parts: [BufferGeometry, number][] = [
-            [get(`${name}.trim`, grain), 0],
-            [get(`${name}.body`, grain), 1],
-            [get(`${name}.lights`, grain / 2), 2],
-          ];
-          if (pane && step === 2) parts.push([coarsen(pane, grain), 3]);
-          if (kind === "parked")
-            for (const [x, z] of spots(makes.scooter)) {
-              const wheel = get("wheel", [0.09, 0.2, 0.5][step]).clone();
-              const { wheel: r } = makes.scooter;
-              wheel.scale(0.17, r, r).translate(x, r, z);
-              parts.push([wheel, 0]);
-            }
-          return lot(weld(parts), paint, most, {
-            dyed: true,
-            cast: step < 2,
-          });
-        }),
-      );
+      const parts: Parameters<typeof weld>[0] = [
+        [get(`${name}.trim`), 0],
+        [get(`${name}.body`), 1],
+        [get(`${name}.lights`), 2],
+      ];
+      // From afar the windows are dark paint
+      if (pane) parts.push([pane, 3, 2]);
+      if (kind === "parked") {
+        const [, plain, plainest] = get("wheel");
+        const { wheel: r } = makes.scooter;
+        for (const [x, z] of spots(makes.scooter))
+          parts.push([
+            placed(
+              [plain, plainest, plainest],
+              new Matrix4().makeScale(0.17, r, r).setPosition(x, r, z),
+            ),
+            0,
+          ]);
+      }
+      this.bodies.set(kind, lots(weld(parts), most));
       if (pane && kind !== "parked")
-        this.windows.set(kind, lot(pane.clone(), glass, most));
+        this.windows.set(kind, lot(pane[0].clone(), glass, most));
     }
-    this.wheels = [0, 0.13, 0.42].map((grain, step) => {
-      // The dyes are per lot, and this one needs none
-      const shape = weld([[get("wheel", grain), 0]]);
-      return lot(shape, paint, 80, { dyed: true, cast: step < 2 });
-    });
+    this.wheels = lots(weld([[get("wheel"), 0]]), 80);
   }
 
   add(kind: CarKind, dye: string): Car {
@@ -264,7 +259,7 @@ export class Motorcade {
   }
 
   // Before every frame: who is seen from here
-  draw(eye: Vector3, view: Frustum, reach: number) {
+  draw(eye: Vector3, view: Frustum, reach: number, zoom: number) {
     for (const lot of this.all) lot.clear();
     for (const car of this.cars) {
       const { root, frame, kind, make, dye } = car;
@@ -274,7 +269,7 @@ export class Motorcade {
       ball.radius = 3;
       // Behind one's back, its shadow may still be in front
       if (far > 24 && !view.intersectsSphere(ball)) continue;
-      const step = far < NEAR ? 0 : far < MIDDLE ? 1 : 2;
+      const step = fineness(far * zoom);
       root.updateMatrix();
       frame.updateMatrix();
       whole.multiplyMatrices(root.matrix, frame.matrix);
@@ -294,13 +289,14 @@ export class Motorcade {
     for (const { ball, scooters } of this.rows) {
       const far = ball.center.distanceTo(eye);
       if (far > reach || (far > 24 && !view.intersectsSphere(ball))) continue;
-      const step = far < NEAR ? 0 : far < MIDDLE ? 1 : 2;
+      const step = fineness(far * zoom);
       const lot = this.bodies.get("parked")![step];
       for (const { place, dye } of scooters) lot.put(place, dye);
     }
     for (const lot of this.all) lot.send();
   }
 }
+const fineness = (far: number) => (far < NEAR ? 0 : far < MIDDLE ? 1 : 2);
 const white = new Color("#fff");
 const ball = new Sphere();
 const whole = new Matrix4();

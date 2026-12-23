@@ -1,5 +1,4 @@
 import {
-  AdditiveBlending,
   BoxGeometry,
   CanvasTexture,
   Color,
@@ -46,7 +45,7 @@ import {
 } from "./plan";
 import { screen, Signs } from "./signs";
 import type { SignLook } from "./signs";
-import { built, shade, shared } from "./skins";
+import { built, LIGHT, shade, shared } from "./skins";
 
 // LAI CITY, built: houses with their tanks and air conditioners, signs, lamps,
 // trees, scooters along the kerb, and the landmarks of the story.
@@ -1212,12 +1211,9 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
   c.fillStyle = fade;
   c.fillRect(0, 0, 128, 128);
   const pool = new MeshBasicMaterial({
+    ...LIGHT,
     map: new CanvasTexture(glow),
     color: "#ffb566",
-    transparent: true,
-    blending: AdditiveBlending,
-    depthWrite: false,
-    fog: false,
   });
   const pools = new InstancedMesh(
     new PlaneGeometry(23, 23).rotateX(-Math.PI / 2),
@@ -1236,9 +1232,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
   const halos = new InstancedMesh(
     new PlaneGeometry(2, 2),
     new ShaderMaterial({
-      transparent: true,
-      blending: AdditiveBlending,
-      depthWrite: false,
+      ...LIGHT,
       uniforms: { uNight: shared.uNight },
       vertexShader: /* glsl */ `
         varying vec2 vAt; varying float vFar;
@@ -1303,7 +1297,8 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
       cabins.instanceMatrix.needsUpdate = true;
       const on = Math.max(0, shared.uNight.value - 0.3);
       pool.opacity = on * 0.75;
-      halos.visible = pools.visible = on > 0.02;
+      pools.visible = on > 0.02;
+      halos.visible = pools.visible && shared.uGlare.value > 0;
     },
   };
 }
