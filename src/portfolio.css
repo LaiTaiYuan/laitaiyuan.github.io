@@ -781,7 +781,8 @@ html:not(.tb-js) .lp-lion-poke {
 .lp-story-hint-touch {
   display: none;
 }
-@media (hover: none) {
+/* The short one also in a window as narrow as a phone */
+@media (hover: none), (max-width: 760px) {
   .lp-story-hint-fine {
     display: none;
   }

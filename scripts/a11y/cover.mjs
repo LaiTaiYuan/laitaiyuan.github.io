@@ -105,8 +105,15 @@ export function overlaps(part = "body") {
     );
     if (!rects.some(inWindow)) continue;
     const label = text.slice(0, 40);
-    for (const rect of rects.filter(inWindow))
-      lines.push({ element, text: label, rect });
+    const size = parseFloat(getComputedStyle(element).fontSize);
+    for (const rect of rects.filter(inWindow)) {
+      const middle = rect.top + rect.height / 2;
+      // How much of its box the letters take: some fonts leave a lot of room,
+      // and the box of a slanted line is higher than the line
+      const tall = Math.min(rect.height * 0.62, size * 0.9);
+      const slanted = rect.height > size * 2.2;
+      lines.push({ element, text: label, rect, middle, tall, slanted });
+    }
     if (rects.some(({ top }) => Math.abs(top - rects[0].top) > 4))
       torn.push({ node: walker.currentNode, element, text: label });
   }
@@ -123,25 +130,29 @@ export function overlaps(part = "body") {
       faults.add(`${name(element)}  “${label}”  leaves ${spare}px empty`);
   }
 
-  for (const { element, text, rect } of lines) {
+  for (const { element, text, rect, middle, tall, slanted } of lines) {
     const fault = (what) => faults.add(`${name(element)}  “${text}”  ${what}`);
-    const middle = rect.top + rect.height / 2;
     const steps = Math.max(1, Math.round(rect.width / 12));
-    for (let i = 0; i < steps; i++) {
-      const x = rect.left + (rect.width * (i + 0.5)) / steps;
-      if (x < 0 || x >= width || middle < 0 || middle >= height) continue;
-      const stack = document.elementsFromPoint(x, middle);
+    // At three heights: half a letter gone is a letter gone
+    const rows = slanted ? [0] : [0, -0.3, 0.3];
+    const lidOn = (column, row) => {
+      const x = rect.left + (rect.width * (column + 0.5)) / steps;
+      const y = middle + tall * row;
+      if (x < 0 || x >= width || y < 0 || y >= height) return null;
+      const stack = document.elementsFromPoint(x, y);
       const own = stack.findIndex(
         (one) => one.contains(element) || element.contains(one),
       );
-      if (own < 0) continue;
-      const lid = stack.slice(0, own).find((one) => painted(one, x, middle));
-      if (lid && !cut(element, x, middle)) {
-        fault(`is covered by ${name(lid)}`);
-        break;
-      }
+      const lid = stack.slice(0, Math.max(0, own));
+      return cut(element, x, y) ? null : lid.find((one) => painted(one, x, y));
+    };
+    for (let i = 0; i < steps * rows.length; i++) {
+      const lid = lidOn(Math.floor(i / rows.length), rows[i % rows.length]);
+      if (!lid) continue;
+      fault(`is covered by ${name(lid)}`);
+      break;
     }
-    // Two texts in one place: the middle halves of their lines meet
+    // Two texts in one place: the letters of their lines meet
     for (const other of lines) {
       if (other.element === element) continue;
       if (other.element.contains(element) || element.contains(other.element))
@@ -149,17 +160,18 @@ export function overlaps(part = "body") {
       const across =
         Math.min(rect.right, other.rect.right) -
         Math.max(rect.left, other.rect.left);
-      const apart = Math.abs(middle - other.rect.top - other.rect.height / 2);
-      if (across > 4 && apart < (rect.height + other.rect.height) / 4)
+      const apart = Math.abs(middle - other.middle);
+      if (across > 4 && apart < (tall + other.tall) / 2 - 1)
         fault(`runs into “${other.text}”`);
     }
     const box = plate(element);
+    const half = slanted ? 0 : tall / 2;
     if (
       box &&
       (rect.left < box.left - 3 ||
         rect.right > box.right + 3 ||
-        middle < box.top ||
-        middle > box.bottom)
+        middle - half < box.top - 1 ||
+        middle + half > box.bottom + 1)
     )
       fault("falls out of its button");
   }
