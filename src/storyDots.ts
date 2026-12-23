@@ -242,8 +242,7 @@ export function createStoryDots(
 
   function layout(force = false) {
     const stageRect = canvas.getBoundingClientRect();
-    // The glyph fills the box's content area; its padding stays clear (the
-    // hint sits there).
+    // The glyph fills the box's content area
     const box = glyphBox.getBoundingClientRect();
     const style = getComputedStyle(glyphBox);
     const pad = (side: string) =>

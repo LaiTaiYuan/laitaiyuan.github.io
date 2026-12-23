@@ -3610,7 +3610,7 @@ html:not(.tb-js) .lp-lion-poke {
     place-items: center;
     position: relative;
     grid-area: 1 / 2 / 4 / 3;
-    padding-bottom: 30px;
+    margin-bottom: 34px; /* the hint has a line of its own */
     font-family: var(--tb-display);
   }
   .tb-js .lp-story-glyph .lp-story-mark {
@@ -3625,8 +3625,8 @@ html:not(.tb-js) .lp-lion-poke {
   }
   .tb-js .lp-story-hint {
     position: absolute;
-    right: 0;
-    bottom: 0;
+    inset-inline-end: 0;
+    bottom: -31px;
   }
   .tb-js .lp-story-foot {
     grid-area: 3 / 1;
@@ -3696,8 +3696,10 @@ html:not(.tb-js) .lp-lion-poke {
     row-gap: 12px;
     padding-block: 40px 30px;
   }
+  /* The hint shares a line with the number of the chapter */
   .tb-js .lp-story-glyph {
     grid-area: 2 / 1;
+    margin-bottom: 0;
   }
   .tb-js .lp-story-chapters {
     grid-area: 3 / 1;
@@ -3732,6 +3734,11 @@ html:not(.tb-js) .lp-lion-poke {
   .lp-story-steps button {
     padding: 6px 12px 6px 10px;
     font-size: 14px;
+  }
+}
+@media (max-width: 345px) {
+  .tb-js .lp-story-hint {
+    display: none; /* no room beside the number of the chapter */
   }
 }
 /* Game: the lion bobs while it watches, cheers on a perfect drop and

@@ -183,9 +183,9 @@
 .lp-project-art > .w3-turns {
   inset-block: 0 auto;
 }
-/* The dots fill the middle down to the hint: one button on either side */
+/* The dots fill the middle: one button on either side */
 .lp-story-glyph > .w3-turns {
-  inset: 0 max(0px, 50% - 36vh) 30px;
+  inset: 0 max(0px, 50% - 36vh);
   align-items: center;
   justify-content: space-between;
 }
