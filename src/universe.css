@@ -424,7 +424,7 @@ html:has(.is-home) {
 /* The characters made of dots, on a light sky as well, also where a cloud or a
    leaf of it passes behind them */
 .uv .lp-story-chapters .lp-story-mark {
-  --dot-ink: color-mix(in srgb, var(--dot) 50%, rgb(var(--fg)));
+  --dot-ink: color-mix(in srgb, var(--dot) 42%, rgb(var(--fg)));
 }
 .uv .lp-story-chapter p:last-child {
   color: rgb(var(--fg) / 0.86);
