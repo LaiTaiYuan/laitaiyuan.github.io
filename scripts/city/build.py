@@ -3,6 +3,7 @@ and src/city/fleet.bin, what they drive.
 
     pip install -r scripts/city/requirements.txt
     python scripts/city/build.py [cast|fleet]   # a minute each
+    node scripts/city/plainer.mjs               # the same shapes for further away
 
 Each file is deflated: a uint32 with the length of a JSON header, the header, and
 for each mesh its attributes one after another (src/city/pack.ts reads them).
@@ -22,7 +23,7 @@ from clay import paint, sculpt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # How far a bone reaches into the parts around it
-SOFT = {"gear": 0.05, "head": 0.09, "mane": 0.1, "shoes": 0.05, "kicks": 0.05, "tail": 0.06}
+SOFT = {"arms": 0.06, "limbs": 0.06, "gear": 0.05, "head": 0.09, "mane": 0.1, "shoes": 0.05, "kicks": 0.05, "tail": 0.06}
 # The same names in src/city/cast.ts. Joint, end, and what it hangs from.
 BONES = [
     ("hips", (0, 0, 0.95), (0, 0, 0.88), ""),
@@ -52,7 +53,7 @@ BONES = [(n, *((a, b) if a else map(flip, by_name[n[:-1] + "L"])), up) for n, a,
 NAMES = [bone[0] for bone in BONES]
 
 
-def weights(points, allowed, soft):
+def weights(points, allowed, soft, sleeved=None):
     """How much each point follows the bones near it."""
     pull = np.zeros((len(points), len(NAMES)))
     for name in allowed:
@@ -65,6 +66,10 @@ def weights(points, allowed, soft):
             side = points[:, 0] * (1 if name[-1] == "L" else -1)
             pull[:, i] *= np.clip(side / 0.03 + 0.5, 0, 1)
     pull += 1e-12 * np.array([n in allowed for n in NAMES])
+    if sleeved is not None:
+        arms = np.array([name.startswith("arm") for name in NAMES])
+        for part, share in ((arms, sleeved), (~arms, 1 - sleeved)):
+            pull[:, part] *= (share / pull[:, part].sum(1))[:, None]
     pull /= pull.sum(1, keepdims=True)
     best = np.argsort(-pull, axis=1)[:, :4]
     w = np.take_along_axis(pull, best, 1)
@@ -119,7 +124,8 @@ def cast():
     for name, (f, colour, lo, hi, cell, budget, bones) in {**lion.LION, **lion.CROWD}.items():
         points, normals, faces = sculpt(f, lo, hi, cell, budget)
         look = paint(colour, points, normals)
-        joint, weight = weights(points, bones.split(), SOFT.get(name, 0.075))
+        sleeved = np.array(lion.sleeved(points)) if name in ("tee", "shirt") else None
+        joint, weight = weights(points, bones.split(), SOFT.get(name, 0.075), sleeved)
         fur = np.round(np.clip(look[:, 3:4], 0, 1) * 255).astype(np.uint8)
         data, facts = pack(points, normals, faces, look, fur, joint, weight)
         blobs.append(data)

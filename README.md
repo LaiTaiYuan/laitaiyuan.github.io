@@ -50,10 +50,11 @@ npm run preview
 - `scripts/build-lion-scene.py`、`scripts/build-images.py`：由原始插畫與照片產生首頁獅子場景圖層與 WebP／AVIF 響應式圖片，見 `docs/lion-art.md`。
 - `last-mile/index.html`、`src/LastMile.tsx`、`src/lastMile.css`：「我的人生最後一哩路」頁，一部用歌寫成的人生電影；`src/mileWorld.ts` 是 3D 版（鏡頭、倒影、點擊與拖曳、效能調節），`src/mileScenery.ts` 是天空、湖、山林、燈與公路，`src/mileModels.ts` 是音符、水晶休止符、唱片與引路的光；`src/mileRoad.ts` 是捲動場景、手勢與 Web Audio 鈴聲，以及不支援 3D 時的 2D canvas 公路，`src/MileGlyph.tsx` 以同一組形狀畫出音符與休止符（首頁音樂區的入口也用它）。
 - `city/index.html`、`src/City.tsx`、`src/city.css`：「LAI CITY」頁。頁面本身是文字與圖片；按下開始才下載遊戲（`src/CityGame.tsx`：畫面上的按鈕、地圖、選單與鍵盤）。每一關的名稱、台詞與介紹在 `src/data/city.ts`。遊戲在 `src/city/`：
-  - `missions.ts` 是 14 關的流程；`world.ts` 是鏡頭、走路、開車、滑翔、碰撞與效能調節；`plan.ts` 是街道與地標的位置。
-  - `town.ts`、`facades.ts`、`signs.ts`、`land.ts`、`greens.ts`、`sky.ts` 是街屋、招牌、地面、樹與天空；`sound.ts` 是音效與電台，全部用 Web Audio 合成。
-  - `cast.bin`、`fleet.bin` 是獅子、路人與車子的模型，由 `scripts/city/build.py`（Python，套件在 `requirements.txt`）用數學式做出來，`pack.ts` 讀取。
-  - `scripts/city/play.mjs` 從頭玩到尾檢查每一關過得了；`scripts/city/shoot.mjs` 拍海報、分享圖與每關的圖片到 `public/images/city/`。改了造型、街景或光線要重拍。`scripts/city/measure.mjs` 量每一格要畫多少東西、過關途中還有沒有在準備材料，並用跟真的顯示卡一樣嚴格的算法檢查畫面會不會變黑（`sums`）；改了著色器、後製或模型要跑。三個都要先開 `npm run dev`。
+  - `missions.ts` 是 14 關的流程；`world.ts` 是鏡頭、走路、開車、滑翔、碰撞與每一格怎麼畫；`plan.ts` 是街道與地標的位置。
+  - `pace.ts` 讓畫面順：開場前先量這台機器畫一格要多久，選出來得及的細緻度，玩的時候繼續看。`skins.ts` 是所有材質（會被演員與景物共用，所以著色器很少）；`glow.ts` 是夕陽、路燈與車燈的光暈。
+  - `town.ts`、`facades.ts`、`signs.ts`、`land.ts`、`greens.ts`、`sky.ts` 是街屋、招牌、地面、樹與天空；`cast.ts` 是獅子與路人，`cars.ts` 是車子；`sound.ts` 是音效與電台，全部用 Web Audio 合成。
+  - `cast.bin`、`fleet.bin` 是獅子、路人與車子的模型，由 `scripts/city/build.py`（Python，套件在 `requirements.txt`）用數學式做出來，`pack.ts` 讀取。重做之後要接著跑 `node scripts/city/plainer.mjs`：它把三角形排成顯示卡喜歡的順序，並加上遠看用的兩種精簡版。
+  - `scripts/city/play.mjs` 從頭玩到尾檢查每一關過得了；`scripts/city/shoot.mjs` 拍海報、分享圖與每關的圖片到 `public/images/city/`。改了造型、街景或光線要重拍。`scripts/city/measure.mjs` 量每一格要畫多少東西、過關途中還有沒有在準備材料，並用跟真的顯示卡一樣嚴格的算法檢查畫面會不會變黑（`sums`），進出城市六次有沒有東西留在記憶體裡（`again`）；改了著色器、光暈或模型要跑。三個都要先開 `npm run dev`。有顯示卡的電腦再跑 `measure.mjs live all`（自己玩過 14 關，量每一格準不準時）與 `parts`（顯示卡的時間花在哪裡），用法在檔頭。
 - `src/data/lastMile.ts`：這一哩路上的每一站。寫好一首新歌時，把那一站的 `songs` 改成首數，休止符就會變成音符、首頁與片尾名單的數字一起更新；每站的 `story` 可以直接改成自己的話。
 - `src/Islands.tsx`、`src/islands.css`：首頁「LAI 群島」區塊（舞台、島嶼導覽、平面地圖後備）；`src/islandWorld.ts` 是 three.js 的群島世界（島形取自品牌標誌、擺放、動物路線、鏡頭、近看與晨昏），`src/islandLand.ts` 是地形、海岸、地面貼圖與黏土質感的材質，`src/islandFlora.ts` 是樹、花、礁石與貝殼，`src/islandModels.ts` 是地標與動物模型，都只在區塊接近畫面時以獨立 chunk 載入；島、地標與說明文字在 `src/data/islands.ts`，地標連到網站上對應的作品或頁面；點地標、抱動物與彩蛋的對白在 `src/data/islandPlay.ts`。
 - `card/index.html`、`src/Card.tsx`、`src/card.css`：電子名片頁（`/card/`），打開 LynkYou 電子名片、一鍵存進通訊錄（官方 vCard）、LINE、LinkedIn、分享與 QR code。名片文字與連結在 `src/data/profile.ts` 的 `businessCard`。

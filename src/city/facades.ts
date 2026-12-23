@@ -50,7 +50,8 @@ export const facade = () =>
           vec3 d = vec3(dot(view, side), view.y, -dot(view, vFace));
           vec3 size = vec3(cell, 4.5);
           vec3 from = vec3(p * cell, 0.0);
-          vec3 away = (step(0.0, d) * size - from) / (d + 1e-5);
+          // Never past 0: level with one's eyes that made a wall shine like a lamp
+          vec3 away = mix(from, size - from, step(0.0, d)) / max(abs(d), 1e-4);
           float t = min(away.x, min(away.y, away.z));
           vec3 hit = (from + d * t) / size;
           vec3 wall = mix(vec3(0.75, 0.68, 0.58), vec3(0.5, 0.6, 0.66), seed2);

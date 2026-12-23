@@ -3,7 +3,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { makeAnimal, makeLion } from "/src/city/cast.ts";
 import castFile from "/src/city/cast.bin?url";
 import fleetFile from "/src/city/fleet.bin?url";
-import { makeCar, readFleet } from "/src/city/cars.ts";
+import { Motorcade } from "/src/city/cars.ts";
 import { unpack } from "/src/city/pack.ts";
 import { makeNoise } from "/src/city/skins.ts";
 
@@ -31,21 +31,27 @@ sun.castShadow = true;
 scene.add(sun);
 makeNoise();
 const of = ask.get("of") ?? "lion";
+const plain = number("plain", 0); // 1 is from across a street, 2 from further
 let high = 1.1;
 const place = new THREE.Group();
 scene.add(place);
 if (/lion|bear|cat|rabbit/.test(of)) {
   const pack = await unpack(castFile);
   const body =
-    of === "lion"
-      ? makeLion(pack, number("coats", 16))
-      : makeAnimal(pack, of, "#d8553f", "#2c3750");
+    of === "lion" ? makeLion(pack) : makeAnimal(pack, of, "#d8553f", "#2c3750");
   for (let i = 0; i < number("steps", 40); i++)
     body.move(1 / 30, number("speed", 0), ask.get("act") ?? "walk");
+  body.finer(plain);
+  body.hair?.(number("coats", 16));
   place.add(body.root);
 } else {
-  const fleet = readFleet(await unpack(fleetFile));
-  place.add(makeCar(fleet, of, ask.get("dye") ?? "#1f55d8", true).root);
+  const fleet = new Motorcade(await unpack(fleetFile));
+  fleet.add(of, ask.get("dye") ?? "#1f55d8");
+  place.add(fleet.group);
+  const all = new THREE.Frustum().setFromProjectionMatrix(
+    new THREE.Matrix4().makeOrthographic(-9, 9, 9, -9, -9, 9),
+  );
+  fleet.draw(new THREE.Vector3(0, 0, 1), all, 99, [1, 20, 99][plain]);
   high = 0.7;
 }
 high = number("high", high);

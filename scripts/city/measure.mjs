@@ -2,7 +2,7 @@
 // what would only go wrong on one.
 //
 //   npm run dev
-//   NODE_PATH=… node scripts/city/measure.mjs [frames | late | sums | pixels] [high | low]
+//   NODE_PATH=… node scripts/city/measure.mjs [frames | late | sums | pixels | again] [high | low]
 //
 //   frames  what one frame asks for in five places: milliseconds of the main
 //           thread, draws, triangles, kilobytes thrown away
@@ -13,11 +13,22 @@
 //           spreads; the software here forgives it. Fails if any place is dark
 //   pixels  how long the software takes to paint a frame: only to compare one
 //           version with another on the same machine
+//   again   in and out of the city six times: what stays behind in memory. Fails
+//           if every visit leaves something
 //
-// With a card, `live` plays by itself for half a minute and reports how evenly
-// the frames came; URL=https://… measures the site as it is published:
+// Two more are for a computer with a card, in a window that can be seen:
 //
-//   CHROME="C:/…/chrome.exe" URL=… node scripts/city/measure.mjs live
+//   parts   what the card spends its time on: how much less it takes without the
+//           shadows, the mirror, the trees and so on
+//   live    plays by itself for a minute (`live all`: some of every mission, four
+//           minutes) and tells how long it took to get in, how evenly the frames
+//           came and how long the card worked on each. It needs nothing from the
+//           dev server, so URL can be the site as it is published
+//
+//   CHROME="C:/…/chrome.exe" URL=https://… node scripts/city/measure.mjs live
+//
+// SIZE=1600x900 is the window, FLAGS go to the browser (which card to use, for
+// one), OUT is where pictures are put. Playwright or puppeteer-core will do.
 import { createRequire } from "node:module";
 import { writeFile } from "node:fs/promises";
 import process from "node:process";
@@ -29,7 +40,10 @@ const wanted = words.filter((word) => word !== quality);
 const jobs = wanted.length ? wanted : ["frames", "late", "sums", "pixels"];
 const url = process.env.URL ?? "http://localhost:5173/city/";
 const live = jobs.includes("live");
-const [wide, high] = (process.env.SIZE ?? (live ? "1600x900" : "640x360"))
+const whole = jobs.includes("all");
+// Needs the graphics card itself
+const real = live || jobs.includes("parts") || Boolean(process.env.CHROME);
+const [wide, high] = (process.env.SIZE ?? (real ? "1600x900" : "640x360"))
   .split("x")
   .map(Number);
 
@@ -43,8 +57,17 @@ const places = (process.env.PLACES ? JSON.parse(process.env.PLACES) : null) ?? [
 ];
 
 const open = async () => {
-  const flags = live
-    ? ["--disable-background-timer-throttling"]
+  const flags = real
+    ? [
+        "--disable-background-timer-throttling",
+        "--disable-backgrounding-occluded-windows",
+        "--disable-renderer-backgrounding",
+        "--no-first-run",
+        "--enable-precise-memory-info",
+        "--js-flags=--expose-gc",
+        `--window-size=${wide},${high + 90}`,
+        ...(process.env.FLAGS ?? "").split(" ").filter(Boolean),
+      ]
     : [
         "--use-angle=swiftshader",
         "--enable-unsafe-swiftshader",
@@ -52,7 +75,7 @@ const open = async () => {
         "--js-flags=--expose-gc",
       ];
   const options = {
-    headless: !live,
+    headless: !real || Boolean(process.env.HEADLESS),
     args: flags,
     ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}),
   };
@@ -61,7 +84,12 @@ const open = async () => {
     const page = await browser.newPage({
       viewport: { width: wide, height: high },
     });
-    return { browser, page, before: (run, arg) => page.addInitScript(run, arg) };
+    return {
+      browser,
+      page,
+      before: (run, arg) => page.addInitScript(run, arg),
+      until: (run) => page.waitForFunction(run, null, { timeout: 180000 }),
+    };
   } catch (error) {
     if (!/Cannot find module/.test(error.message)) throw error;
     const browser = await require("puppeteer-core").launch(options);
@@ -71,6 +99,7 @@ const open = async () => {
       browser,
       page,
       before: (run, arg) => page.evaluateOnNewDocument(run, arg),
+      until: (run) => page.waitForFunction(run, { timeout: 180000 }),
     };
   }
 };
@@ -92,6 +121,13 @@ const spy = ({ quality, strict }) => {
     skip: false,
     lost: 0,
     gl: null,
+    ask: 0, // milliseconds spent waiting for shaders
+    frames: [], // when each came, how long the page worked on it
+    card: [], // how long the graphics card did
+    seen: [], // how light the picture was
+    look: false,
+    state: [], // what covered the picture, from when
+    own: false, // the game times the card itself, and two at once cannot
   });
   const { prototype } = WebGL2RenderingContext;
   const wrap = (name, run) => {
@@ -122,10 +158,109 @@ const spy = ({ quality, strict }) => {
     const context = getContext.call(this, kind, ...rest);
     if (kind === "webgl2" && context) {
       tally.gl = context;
-      this.addEventListener("webglcontextlost", () => tally.lost++);
+      this.addEventListener("webglcontextlost", () => {
+        if (tally.gl === context) tally.lost++;
+      });
     }
     return context;
   };
+  const { getProgramParameter } = prototype;
+  prototype.getProgramParameter = function (...given) {
+    const from = performance.now();
+    const answer = getProgramParameter.apply(this, given);
+    tally.ask += performance.now() - from;
+    return answer;
+  };
+  let mine = false;
+  let running = null;
+  const { beginQuery, getQueryParameter } = prototype;
+  prototype.beginQuery = function (...given) {
+    if (!mine) {
+      tally.own = true;
+      if (running) {
+        this.endQuery(given[0]);
+        this.deleteQuery(running);
+      }
+      running = null;
+    }
+    return beginQuery.apply(this, given);
+  };
+  prototype.getQueryParameter = function (query, what) {
+    const answer = getQueryParameter.call(this, query, what);
+    if (!mine && what === this.QUERY_RESULT)
+      tally.card.push([performance.now(), answer / 1e6]);
+    return answer;
+  };
+  // Frames are timed around whatever the page does in them
+  const { requestAnimationFrame: next } = window;
+  const small = document.createElement("canvas");
+  [small.width, small.height] = [32, 18];
+  let paper;
+  let looked = 0;
+  let asked = 0;
+  let last = "";
+  const questions = [];
+  const during = (run, now) => {
+    const { gl } = tally;
+    const watch = gl?.getExtension("EXT_disjoint_timer_query_webgl2");
+    mine = true;
+    for (const query of [...questions])
+      if (gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
+        tally.card.push([
+          query.at,
+          gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6,
+        ]);
+        gl.deleteQuery(query);
+        questions.splice(questions.indexOf(query), 1);
+      }
+    const query =
+      watch && !tally.own && questions.length < 4 && gl.createQuery();
+    if (query) {
+      query.at = now;
+      gl.beginQuery(watch.TIME_ELAPSED_EXT, query);
+      running = query;
+    }
+    mine = false;
+    const draws = tally.draws;
+    const from = performance.now();
+    run(now);
+    const took = performance.now() - from;
+    if (running) {
+      gl.endQuery(watch.TIME_ELAPSED_EXT);
+      questions.push(running);
+      running = null;
+    }
+    if (tally.draws === draws) return;
+    tally.frames.push([now, took]);
+    if (tally.look && now - looked > 250) {
+      looked = now;
+      paper ??= small.getContext("2d", { willReadFrequently: true });
+      paper.drawImage(gl.canvas, 0, 0, 32, 18);
+      const { data } = paper.getImageData(0, 0, 32, 18);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4)
+        sum += data[i] + data[i + 1] + data[i + 2];
+      tally.seen.push([now, sum / 1728]);
+    }
+  };
+  window.requestAnimationFrame = (run) =>
+    next((now) => {
+      if (now !== asked) {
+        asked = now;
+        const has = (name) => document.querySelector(name);
+        const state = has(".city-game [role=alert]")
+          ? "message"
+          : has(".city-loading:not(.is-over)")
+            ? "loading"
+            : has(".city-fade.is-on")
+              ? "dark"
+              : has(".city-game")
+                ? "city"
+                : "page";
+        if (state !== last) tally.state.push([now, (last = state)]);
+      }
+      during(run, now);
+    });
   if (!strict) return;
   const none = "uintBitsToFloat(0x7fc00000u)";
   const sums = `
@@ -155,7 +290,7 @@ const spy = ({ quality, strict }) => {
 };
 
 const enter = async (settings) => {
-  const { browser, page, before } = await open();
+  const { browser, page, before, until } = await open();
   page.on("pageerror", (error) => console.log("error:", error.message));
   page.on("console", (message) => {
     if (/error/.test(message.type()))
@@ -164,14 +299,12 @@ const enter = async (settings) => {
   await before(spy, settings);
   await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".city-play:not(:disabled)");
-  return { browser, page };
+  return { browser, page, until };
 };
 const enterDev = async (settings) => {
   const all = await enter(settings);
   await all.page.click(".city-play");
-  await all.page.waitForFunction(() => window.world && window.game, null, {
-    timeout: 120000,
-  });
+  await all.until(() => window.world && window.game);
   // From here on the clock only moves when it is told to
   await all.page.evaluate(() => {
     const { world, game } = window;
@@ -312,6 +445,43 @@ const reports = {
     await browser.close();
   },
 
+  async again(kind) {
+    const { browser, page, until } = await enter({ quality: kind });
+    const left = [];
+    for (let k = 0; k < 6; k++) {
+      await page.click(".city-play:not(:disabled)");
+      await until(
+        () =>
+          document.querySelector(".city-game") &&
+          !document.querySelector(".city-loading:not(.is-over)"),
+      );
+      await new Promise((go) => setTimeout(go, 1500));
+      // Out by the last button of the menu
+      await page.keyboard.press("KeyM");
+      await page.waitForSelector(".city-menu");
+      await page.evaluate(() =>
+        [...document.querySelectorAll(".city-menu button")].at(-1).click(),
+      );
+      await until(() => !document.querySelector(".city-game"));
+      left.push(
+        await page.evaluate(async () => {
+          for (let i = 0; i < 4; i++) {
+            window.gc();
+            await new Promise((go) => setTimeout(go, 100));
+          }
+          return performance.memory.usedJSHeapSize / 1e6;
+        }),
+      );
+    }
+    // The first two bring what is kept for the next time
+    const each = (left.at(-1) - left[1]) / 4;
+    console.log(
+      `${kind} ${each > 4 ? "FAIL" : "ok  "} ${left.map((mb) => mb.toFixed(1)).join(" ")} MB, ${each.toFixed(1)} MB more for each visit`,
+    );
+    if (each > 4) process.exitCode = 1;
+    await browser.close();
+  },
+
   async pixels(kind) {
     const { browser, page } = await enterDev({ quality: kind });
     for (const [id, seconds] of places.slice(0, 4)) {
@@ -340,9 +510,336 @@ const reports = {
     }
     await browser.close();
   },
+
+  async parts(kind) {
+    const { browser, page } = await enterDev({ quality: kind });
+    for (const [id, seconds] of places) {
+      const all = await page.evaluate(
+        async ([id, seconds, kind]) => {
+          await window.playTo(id, seconds);
+          const { world, tally } = window;
+          const { gl } = tally;
+          const { scene, renderer, lion, pace } = world;
+          pace.use(kind); // the finest, however slow
+          const watch = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+          const hide = (test) => () => {
+            const gone = [];
+            scene.traverse((thing) => {
+              if (!thing.visible || !thing.material || !test(thing)) return;
+              thing.visible = false;
+              gone.push(thing);
+            });
+            return () => gone.forEach((thing) => (thing.visible = true));
+          };
+          const of =
+            (...names) =>
+            ({ material }) =>
+              names.includes(material.customProgramCacheKey?.());
+          const swap = (thing, key, value) => () => {
+            const before = thing[key];
+            thing[key] = value;
+            return () => (thing[key] = before);
+          };
+          const smaller = (part) => () => {
+            const { ratio } = pace.look;
+            const to = (next) => {
+              pace.look.ratio = next;
+              world.fit();
+            };
+            to(ratio * part);
+            return () => to(ratio);
+          };
+          const variants = {
+            everything: () => () => {},
+            shadows: swap(renderer.shadowMap, "render", () => {}),
+            mirror: swap(pace.look, "mirror", false),
+            glow: swap(pace.look, "glow", false),
+            fur: () => {
+              lion.hair(0);
+              return () => lion.hair(pace.look.hair);
+            },
+            figures: hide(of("sculpted", "fur")),
+            cars: hide(of("bodywork", "glass")),
+            walls: hide(of("facade")),
+            clay: hide(of("built")),
+            trees: hide(of("foliage-palm", "foliage-tree")),
+            streets: hide(of("street")),
+            paving: hide(of("paving")),
+            nature: hide(of("lawn", "sand", "water", "woods")),
+            sky: hide((thing) => thing.renderOrder === 5),
+            lamps: hide((thing) => thing.renderOrder > 5),
+            "half the pixels": smaller(Math.SQRT1_2),
+            "a quarter of the pixels": smaller(0.5),
+            "all of it": swap(scene, "visible", false),
+          };
+          const took = Object.fromEntries(
+            Object.keys(variants).map((name) => [name, []]),
+          );
+          const dot = new Uint8Array(4);
+          const wait = () => new Promise((go) => requestAnimationFrame(go));
+          for (let round = 0; round < 7; round++)
+            for (const [name, take] of Object.entries(variants)) {
+              const back = take();
+              world.draw();
+              world.draw();
+              const query = watch && gl.createQuery();
+              const from = performance.now();
+              if (query) gl.beginQuery(watch.TIME_ELAPSED_EXT, query);
+              else gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+              for (let k = 0; k < 4; k++) world.draw();
+              if (query) {
+                gl.endQuery(watch.TIME_ELAPSED_EXT);
+                gl.flush();
+                do await wait();
+                while (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE));
+                took[name].push(
+                  gl.getQueryParameter(query, gl.QUERY_RESULT) / 4e6,
+                );
+                gl.deleteQuery(query);
+              } else {
+                gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+                took[name].push((performance.now() - from) / 4);
+              }
+              back();
+              if (!watch && round > 1) break;
+            }
+          const facts = gl.getExtension("WEBGL_debug_renderer_info");
+          return {
+            card: gl.getParameter(facts.UNMASKED_RENDERER_WEBGL),
+            size: [gl.canvas.width, gl.canvas.height].join("x"),
+            took,
+          };
+        },
+        [id, seconds, kind],
+      );
+      const whole = middle(all.took.everything);
+      console.log(
+        `${kind} ${id}: ${whole.toFixed(2)} ms at ${all.size}, ${all.card}\n  without ${Object.entries(
+          all.took,
+        )
+          .slice(1)
+          .map(
+            ([name, list]) =>
+              `${name} ${(middle(list) - whole).toFixed(2).replace("-", "−")}`,
+          )
+          .join(", ")}`,
+      );
+    }
+    await browser.close();
+  },
 };
 
-if (!live)
+const spread = (list) => {
+  const sorted = [...list].sort((a, b) => a - b);
+  const at = (part) => sorted[Math.floor((sorted.length - 1) * part)] ?? NaN;
+  return [at(0.5), at(0.95), at(0.99), at(1)];
+};
+const rounded = (value) => Math.round(value * 10) / 10;
+const pause = (ms) => new Promise((go) => setTimeout(go, ms));
+
+// The rows of the menu, and how many seconds of each
+const rounds = whole
+  ? "studio campus stack cloud office homes hospital exam plaza wheel expo tools stage mile"
+      .split(" ")
+      .map((name, i) => [name, i + 1, i ? 14 : 20])
+  : [
+      ["studio", 1, 14],
+      ["office", 5, 8],
+      ["plaza", 9, 8],
+      ["stage", 13, 8],
+      ["mile", 14, 12],
+    ];
+
+async function watchLive() {
+  const { browser, page, until } = await enter({ quality });
+  const report = { url, size: `${wide}x${high}`, flags: process.env.FLAGS };
+  report.refresh = await page.evaluate(
+    () =>
+      new Promise((done) => {
+        const times = [];
+        const tick = (now) => {
+          times.push(now);
+          if (times.length < 121) return void requestAnimationFrame(tick);
+          const gaps = times.slice(1).map((time, i) => time - times[i]);
+          done(1000 / gaps.sort((a, b) => a - b)[60]);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+  const beat = 1000 / report.refresh;
+  const picture = async (name) => {
+    if (process.env.OUT)
+      await page.screenshot({
+        path: `${process.env.OUT}-${name}.jpg`,
+        type: "jpeg",
+        quality: 80,
+      });
+  };
+  // Starts counting again, and tells what was counted since
+  const clear = () =>
+    page.evaluate(() => {
+      const { tally } = window;
+      const { links, draws, triangles } = tally;
+      Object.assign(tally, { frames: [], card: [] });
+      tally.from = { links, draws, triangles, at: performance.now() };
+    });
+  const count = async (name, skip = 0) => {
+    const got = await page.evaluate(() => {
+      const { frames, card, links, draws, triangles, lost, from, gl, state } =
+        window.tally;
+      return {
+        frames,
+        card,
+        links: links - from.links,
+        draws: draws - from.draws,
+        triangles: triangles - from.triangles,
+        lost,
+        from: from.at,
+        state,
+        pixels: [gl.canvas.width, gl.canvas.height].join("x"),
+        // Only the dev server lets one see how it chose
+        look: window.world?.pace.look,
+        trials: window.world?.pace.trials,
+      };
+    });
+    const gaps = got.frames
+      .slice(1)
+      .map(([at], i) => [at - got.frames[i][0], at]);
+    // What came before is only looked at for the longest wait
+    const before = gaps.filter(([, at]) => at < got.from + skip);
+    const after = gaps.filter(([, at]) => at >= got.from + skip);
+    const times = after.map(([ms]) => ms);
+    const covered = (at) =>
+      got.state.findLast(([since]) => since <= at)?.[1] ?? "page";
+    const [wait, when] = before.sort(([a], [b]) => b - a)[0] ?? [];
+    return {
+      name,
+      frames: times.length,
+      perSecond: rounded(
+        1000 / (times.reduce((a, b) => a + b, 0) / times.length),
+      ),
+      late: rounded(
+        (times.filter((ms) => ms > beat * 1.5).length / times.length) * 100,
+      ),
+      stops: times.filter((ms) => ms > 50).map(Math.round),
+      gap: spread(times).map(rounded),
+      page: spread(got.frames.map(([, took]) => took)).map(rounded),
+      card: got.card.length
+        ? spread(got.card.map(([, took]) => took)).map(rounded)
+        : null,
+      draws: Math.round(got.draws / got.frames.length),
+      triangles: Math.round(got.triangles / got.frames.length),
+      links: got.links,
+      lost: got.lost,
+      pixels: got.pixels,
+      look: got.look,
+      trials: got.trials,
+      change: wait && [Math.round(wait), covered(when - 1)],
+    };
+  };
+
+  const began = await page.evaluate(() => {
+    window.tally.look = true;
+    document.querySelector(".city-play").click();
+    return performance.now();
+  });
+  await until(() =>
+    window.tally.state.some(([, name]) => /city|message/.test(name)),
+  );
+  // The first seconds are what everybody sees
+  await page.evaluate(() => void (window.tally.look = false));
+  await clear();
+  await pause(6000);
+  report.places = [await count("first")];
+  await picture("first");
+  await page.evaluate(() => void (window.tally.look = true));
+  await pause(2000);
+  const start = await page.evaluate(() => {
+    const { tally } = window;
+    tally.look = false;
+    const facts = tally.gl?.getExtension("WEBGL_debug_renderer_info");
+    return {
+      card: facts && tally.gl.getParameter(facts.UNMASKED_RENDERER_WEBGL),
+      smooth: tally.gl?.getContextAttributes()?.antialias,
+      state: tally.state,
+      seen: tally.seen,
+      links: tally.links,
+      ask: tally.ask,
+    };
+  });
+  const since = (list) =>
+    list.map(([at, what]) => [
+      Math.round(at - began),
+      typeof what === "number" ? Math.round(what) : what,
+    ]);
+  Object.assign(report, start, {
+    state: since(start.state),
+    seen: since(start.seen),
+    ask: Math.round(start.ask),
+  });
+  for (const [name, row, seconds] of rounds) {
+    // Through the menu, and from there the lion finds his own way
+    // (a mission that ended meanwhile is put away first)
+    for (let k = 0; k < 3; k++) {
+      await page.evaluate(() =>
+        [...document.querySelectorAll(".city-sheet button")].pop()?.click(),
+      );
+      await pause(200);
+    }
+    await page.keyboard.press("KeyM");
+    await pause(300);
+    await clear();
+    const there = await page.evaluate((row) => {
+      const button = document.querySelector(
+        `.city-list li:nth-child(${row}) button`,
+      );
+      button?.click();
+      return Boolean(button);
+    }, row);
+    if (!there) {
+      report.places.push({ name, missing: true });
+      continue;
+    }
+    await pause(1600);
+    await page.keyboard.press("KeyG");
+    for (let s = 0; s < seconds; s++) {
+      await pause(1000);
+      if ((name === "studio" && s > 2 && s < 9) || name === "wheel") {
+        // Into the car, and the photos from the wheel, as soon as there is a
+        // button for it
+        const button = await page.evaluate(() =>
+          Boolean(document.querySelector(".city-acts > .city-key")),
+        );
+        if (button) await page.keyboard.press("KeyE");
+      }
+    }
+    report.places.push(await count(name, 1600));
+    await picture(name);
+  }
+  await browser.close();
+  if (process.env.OUT)
+    await writeFile(`${process.env.OUT}.json`, JSON.stringify(report));
+  console.log(`${report.card}\n${report.refresh.toFixed(1)} Hz`);
+  console.log(
+    "covered by:",
+    report.state.map((row) => row.join(" ")).join(", "),
+  );
+  console.log("light 0-255:", report.seen.map((row) => row[1]).join(" "));
+  for (const [look, all] of report.places.at(-1).trials ?? [])
+    console.log(
+      `tried ${look.glow ? "with" : "without"} mirror and glow, ${look.ratio}: ${all.map((ms) => ms.toFixed(1)).join(" ")} ms`,
+    );
+  console.log("milliseconds are middle / 95% / 99% / longest");
+  for (const one of report.places)
+    console.log(
+      one.missing
+        ? `${one.name}: not there`
+        : `${one.name.padEnd(8)} ${one.perSecond} a second, ${one.late}% late, ${one.stops.length} stops over 50 ms (${one.stops.slice(0, 8).join(" ") || "none"}); between frames ${one.gap.join(" / ")}, page ${one.page.join(" / ")}, card ${one.card?.join(" / ") ?? "unknown"}; ${one.pixels}, ${one.draws} draws, ${Math.round(one.triangles / 1000)}k triangles, ${one.links} shaders${one.look ? `, ${one.look.glow ? "with" : "without"} mirror and glow` : ""}${one.change ? `; getting there ${one.change.join(" ms, ")}` : ""}`,
+    );
+}
+
+if (live) await watchLive();
+else
   for (const job of jobs) {
     console.log(`\n${job}`);
     for (const kind of quality ? [quality] : ["high", "low"])

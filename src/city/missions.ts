@@ -1,8 +1,6 @@
 import {
-  AdditiveBlending,
   CanvasTexture,
   CylinderGeometry,
-  DoubleSide,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -32,7 +30,7 @@ import {
 } from "../worldKit";
 import { centre, ground, KERB, MILE, MILE_END } from "./plan";
 import type { Spot } from "./plan";
-import { built } from "./skins";
+import { built, haze } from "./skins";
 import type { Person, World } from "./world";
 
 // What there is to do in LAI CITY. Each mission is written as what happens in
@@ -105,7 +103,7 @@ export const starts: Record<MissionId, Spot & { heading: number }> = (() => {
     hospital: by("campus", -31, 22, Math.PI),
     exam: by("exam", 0, 26, Math.PI),
     plaza: by("plaza", 0, 29, Math.PI),
-    wheel: by("wheel", 12, -31, 0),
+    wheel: by("wheel", 14, -31, -0.4),
     expo: by("expo", 0, 30, Math.PI),
     tools: by("tools", 0, 31, Math.PI),
     stage: by("stage", 0, -29, 0),
@@ -259,11 +257,23 @@ export function makeGame(
   const metal = built();
   const made = new Map<Shape, BufferGeometry>();
   const thing = (shape: Shape) => {
-    if (!made.has(shape)) made.set(shape, shapes[shape]());
+    if (!made.has(shape)) {
+      const geometry = shapes[shape]();
+      geometry.userData.kept = true; // for the next one (see remove in world.ts)
+      made.set(shape, geometry);
+    }
     const mesh = new Mesh(made.get(shape)!, metal);
     mesh.castShadow = true;
     return mesh;
   };
+  // One of everything, never seen: it is there for the rehearsal in world.ts
+  const samples = new Group();
+  samples.visible = false;
+  samples.add(
+    ...(Object.keys(shapes) as Shape[]).map(thing),
+    storey("LAI", "#1b5be0"),
+  );
+  world.add(samples);
 
   // --- What a mission leaves in the city, taken away when it ends -------------------
   let leave = new AbortController();
@@ -276,42 +286,23 @@ export function makeGame(
   let clockOver: (() => void) | null = null;
 
   // A column of light where to go
-  const glow = (() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 4;
-    canvas.height = 128;
-    const c = canvas.getContext("2d")!;
-    const fade = c.createLinearGradient(0, 0, 0, 128);
-    fade.addColorStop(0, "#000");
-    fade.addColorStop(0.75, "#6a4a18");
-    fade.addColorStop(1, "#ffc04a");
-    c.fillStyle = fade;
-    c.fillRect(0, 0, 4, 128);
-    const map = new CanvasTexture(canvas);
-    map.colorSpace = SRGBColorSpace;
-    const mesh = new Mesh(
-      new CylinderGeometry(1.5, 1.5, 14, 28, 1, true).translate(0, 7, 0),
-      new MeshBasicMaterial({
-        map,
-        blending: AdditiveBlending,
-        transparent: true,
-        opacity: 0.4,
-        depthWrite: false,
-        side: DoubleSide,
-        fog: false,
-      }),
-    );
-    mesh.renderOrder = 4;
-    mesh.visible = false;
-    world.add(mesh);
-    return mesh;
-  })();
+  const beam = haze("#ffab1a", 0.5, 1.8);
+  const glow = new Mesh(
+    new CylinderGeometry(1.5, 1.5, 14, 40, 1, true).translate(0, 7, 0),
+    beam,
+  );
+  glow.renderOrder = 4;
+  glow.visible = false;
+  world.add(glow);
   const point = (spot: (Spot & { y?: number }) | null, lit = true) => {
     world.setTarget(spot);
     glow.visible = Boolean(spot) && lit;
     if (spot)
       glow.position.set(spot.x, spot.y ?? ground(spot.x, spot.z), spot.z);
   };
+
+  // On the roof of a car: its light would end in hard lines on the sides
+  const pointAt = ({ x, z }: Spot, roof: number) => point({ x, z, y: roof });
 
   const clean = () => {
     leave.abort();
@@ -513,6 +504,7 @@ export function makeGame(
     await blink(0.45);
     if (signal.aborted) throw new Left();
     during();
+    world.pace.rest(world.draw);
     await blink(0.25);
     if (signal.aborted) throw new Left();
     tell({ fade: false });
@@ -523,7 +515,7 @@ export function makeGame(
     async studio() {
       const { roadster } = world;
       await until<void>((done) => () => {
-        point(roadster);
+        pointAt(roadster, 1.2);
         if (me.ride) done();
       });
       point(null);
@@ -571,14 +563,23 @@ export function makeGame(
       let shift = 0; // how far the storey below is from the middle
       let placed = 0;
       let time = 0;
+      // All of them are ready before the first one swings
+      const ready = names.map((name, k) => storey(name, tints[k]));
+      for (const { map } of ready.map(
+        (slab) => (slab.children[1] as Mesh).material as MeshBasicMaterial,
+      )) {
+        world.renderer.initTexture(map!);
+        leave.signal.addEventListener("abort", () => map!.dispose());
+      }
       while (placed < 4) {
         tell({ count: [placed, 4] });
-        const slab = storey(names[placed], tints[placed]);
+        const slab = ready[placed].clone();
         props.add(slab);
         const rest = KERB + 1.15 + placed * 2.3;
         const high = rest + 5.5;
         let dropped = false;
         const drop = pressed(t("放下")).then(() => (dropped = true));
+        drop.catch(() => undefined); // left meanwhile: until() says so as well
         await until<void>((done) => (dt) => {
           time += dt;
           slab.position.set(
@@ -707,20 +708,14 @@ export function makeGame(
       const guards = [
         [-14, 8, 11, 0.55],
         [14, 14, 10, -0.6],
-        [0, 3, 21, 0.32],
+        [0, 11.5, 21, 0.32],
       ].map(([dx, dz, wide, pace], k) => {
         const drone = place("drone", { x: x + dx, z: z + dz });
         drone.scale.setScalar(1.7);
         const light = new Mesh(
-          new CylinderGeometry(0.2, 2, 2.6, 24, 1, true).translate(0, -1.3, 0),
-          new MeshBasicMaterial({
-            color: "#ff3a2c",
-            transparent: true,
-            opacity: 0.2,
-            blending: AdditiveBlending,
-            depthWrite: false,
-            side: DoubleSide,
-          }),
+          // As long as it is high above the square
+          new CylinderGeometry(0.2, 2, 2.5, 24, 1, true).translate(0, -1.25, 0),
+          haze("#ff3a2c", 0.8, 0, 0.1),
         );
         drone.add(light);
         return { drone, x: x + dx, z: z + dz, wide, pace, a: k * 2 };
@@ -770,7 +765,7 @@ export function makeGame(
         person(
           kinds[k],
           x + dx * 11.6,
-          spot.z + 1.3,
+          spot.z + 1.9,
           dx > 0 ? -Math.PI / 2 : Math.PI / 2,
           "talk",
         );
@@ -854,7 +849,7 @@ export function makeGame(
         );
       });
       await until<void>((done) => () => {
-        point(van);
+        pointAt(van, 2.4);
         if (me.ride === van) done();
         else if (me.ride) world.leave();
       });
@@ -1002,9 +997,10 @@ export function makeGame(
       while (photos.length < 3) {
         await pressed(t("拍照"));
         sound.play("shutter");
-        photos.push(world.photo());
-        tell({ photos: [...photos], count: [photos.length, 3] });
+        const photo = world.photo();
         await wait(0.35);
+        photos.push(await photo);
+        tell({ photos: [...photos], count: [photos.length, 3] });
       }
       view.photo = false;
       me.held = false;
@@ -1156,7 +1152,8 @@ export function makeGame(
               },
             ],
       );
-      const beats = { list, now: 0 };
+      // Time to read what to do, and to find the keys
+      const beats = { list, now: -2.5 };
       tell({ beats });
       me.act = "dance";
       const end = list[list.length - 1].at + 1;
@@ -1285,7 +1282,10 @@ export function makeGame(
 
   // "cut" goes there at once, "here" is where he stands already, and "first"
   // is what the loading screen gives way to
-  const start = async (id: MissionId, how: "cut" | "here" | "first" = "cut") => {
+  const start = async (
+    id: MissionId,
+    how: "cut" | "here" | "first" = "cut",
+  ) => {
     clean();
     const mission = missions.find((item) => item.id === id)!;
     const spot = starts[id];
@@ -1318,19 +1318,13 @@ export function makeGame(
   const shine = new Group();
   world.add(shine);
   const hung = stars.map(([x, y, z], k) => {
-    const mesh = new Mesh(shapes.star(), metal);
+    const mesh = thing("star");
     mesh.position.set(x, y, z);
     mesh.visible = !hud.stars.includes(k);
     shine.add(mesh);
     const light = new Mesh(
       new SphereGeometry(0.75, 12, 9),
-      new MeshBasicMaterial({
-        color: "#ffb020",
-        transparent: true,
-        opacity: 0.14,
-        blending: AdditiveBlending,
-        depthWrite: false,
-      }),
+      haze("#ffb020", 0.2),
     );
     mesh.add(light);
     return mesh;
@@ -1342,8 +1336,11 @@ export function makeGame(
     for (const each of [...ticks]) each(dt);
     if (toastFor > 0 && (toastFor -= dt) <= 0) tell({ toast: "" });
     if (lineFor > 0 && (lineFor -= dt) <= 0) tell({ line: "" });
-    glow.rotation.y = turn;
     const who = world.at();
+    // It has shown the way once he is there
+    const { x, z } = glow.position;
+    beam.uniforms.uStrength.value =
+      0.5 * clamp((Math.hypot(who.x - x, who.z - z) - 1.2) / 2.4);
     hung.forEach((mesh, k) => {
       if (!mesh.visible) return;
       mesh.rotation.y = turn * 1.8;

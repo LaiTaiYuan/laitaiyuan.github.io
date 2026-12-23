@@ -11,8 +11,9 @@ import { makeGame } from "./city/missions";
 import type { Game, Hud } from "./city/missions";
 import { blockAt, landmarks, LINES, MILE, MILE_END } from "./city/plan";
 import { makeSound, stations } from "./city/sound";
+import type { Quality } from "./city/pace";
 import { makeWorld } from "./city/world";
-import type { Quality, World } from "./city/world";
+import type { World } from "./city/world";
 import { missions } from "./data/city";
 import type { MissionId } from "./data/city";
 import { english, langOf, withNames } from "./foreign";
@@ -56,21 +57,13 @@ const keep = (part: Partial<Kept>) => {
     // It lasts until the page is closed.
   }
 };
-// Graphics built into the processor get the lighter picture to begin with
-const chip = () => {
-  const gl = document.createElement("canvas").getContext("webgl2");
-  const facts = gl?.getExtension("WEBGL_debug_renderer_info");
-  const name = facts && gl?.getParameter(facts.UNMASKED_RENDERER_WEBGL);
-  gl?.getExtension("WEBGL_lose_context")?.loseContext();
-  return String(name);
-};
+// Where to begin; what this machine has time for is found out by painting a few
+// pictures (weigh in src/city/pace.ts). Asked for a finger, not for a mouse: a
+// computer that is worked on from afar has neither
 const suits = (): Quality =>
-  window.matchMedia("(pointer: fine)").matches &&
-  window.innerWidth >= 1000 &&
-  (navigator.hardwareConcurrency ?? 4) >= 6 &&
-  !/intel|swiftshader|llvmpipe|basic render/i.test(chip())
-    ? "high"
-    : "low";
+  window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 1000
+    ? "low"
+    : "high";
 
 const Icon = ({ d, fill }: { d: string; fill?: boolean }) => (
   <svg
@@ -217,11 +210,13 @@ function Beats({
       if (!current) return;
       const tall = current.clientHeight;
       beats.list.forEach((beat, k) => {
-        const note = current.children[k + 1] as HTMLElement;
+        const { style } = current.children[k + 1] as HTMLElement;
         const y = 1 - (beat.at - beats.now) / 2.2;
-        note.style.opacity =
-          y < -0.05 || y > 1.16 || beat.hit === "good" ? "0" : "1";
-        note.style.transform = `translate3d(0, ${(y * (tall - 34)).toFixed(1)}px, 0)`;
+        const there = y > -0.05 && y < 1.16 && beat.hit !== "good";
+        // Those that are not on their way need no work
+        if (!there && style.opacity === "0") return;
+        style.opacity = there ? "1" : "0";
+        style.transform = `translate3d(0, ${(y * (tall - 34)).toFixed(1)}px, 0)`;
       });
     };
     move();
@@ -323,6 +318,7 @@ export default function CityGame({
   const [hud, setHud] = useState<Hud | null>(null);
   const [loaded, setLoaded] = useState(0);
   const [broken, setBroken] = useState(false);
+  const [curtain, setCurtain] = useState(true); // over the city while it loads
   const [menu, setMenu] = useState(false);
   const [auto, setAuto] = useState(false);
   const [run, setRun] = useState(false);
@@ -330,6 +326,7 @@ export default function CityGame({
   const [quality, setQuality] = useState<Quality>(
     () => kept().quality ?? suits(),
   );
+  const [again, setAgain] = useState(false); // built once more, plainer
   const [sounds, setSounds] = useState(() => kept().sound ?? true);
   const [station, setStation] = useState(0);
   const [touch] = useState(
@@ -360,6 +357,7 @@ export default function CityGame({
     setPlay(null);
     setHud(null);
     setLoaded(0);
+    setCurtain(true);
     const sound = makeSound();
     sound.set(kept().sound ?? true);
     sound.wake();
@@ -372,7 +370,10 @@ export default function CityGame({
     // machine shows neither
     const lighter = () => {
       if (gone) return;
-      if (quality === "high") return setQuality("low");
+      if (!again) {
+        setQuality("low");
+        return setAgain(true);
+      }
       end();
       end = () => {};
       setPlay(null);
@@ -381,7 +382,7 @@ export default function CityGame({
     };
     makeWorld(canvas, {
       lost: lighter,
-      quality,
+      quality: again ? "low" : (kept().quality ?? suits()),
       sound,
       hour: 0,
       still:
@@ -397,11 +398,17 @@ export default function CityGame({
         );
         const stop = game.listen(() => setHud(game.hud));
         const map = mapRef.current;
-        let beat = 0;
-        world.listeners.tick.add(() => {
-          if (map && beat++ % 3 === 0) drawMap(map, world, game);
-          setDriving(Boolean(world.me.ride));
-          setAuto(world.auto);
+        let since = 1;
+        let [rode, led] = [false, false];
+        world.listeners.tick.add((dt) => {
+          since += dt;
+          if (map && since > 0.07) {
+            since = 0;
+            drawMap(map, world, game);
+          }
+          const rides = Boolean(world.me.ride);
+          if (rides !== rode) setDriving((rode = rides));
+          if (world.auto !== led) setAuto((led = world.auto));
         });
         const id = begun.current ?? (done.length ? null : "studio");
         if (id) void game.start(id, "first");
@@ -420,6 +427,8 @@ export default function CityGame({
           world.dispose();
         };
         world.step(0.016);
+        world.rehearse();
+        world.pace.weigh(world.draw);
         if (world.light() < 3) return lighter();
         setHud(game.hud);
         setPlay({ world, game });
@@ -435,10 +444,17 @@ export default function CityGame({
       end();
       sound.close();
     };
-  }, [quality]);
+  }, [again]);
 
   const { world, game } = play ?? {};
   const open = menu || Boolean(hud?.card || hud?.failed);
+
+  // The curtain rises once the city is there, and is taken away after that
+  useEffect(() => {
+    if (!world) return;
+    const timer = window.setTimeout(() => setCurtain(false), 700);
+    return () => window.clearTimeout(timer);
+  }, [world]);
 
   // The menu stops the city; so does going to another window
   useEffect(() => {
@@ -657,8 +673,11 @@ export default function CityGame({
         aria-hidden="true"
       />
 
-      {!play && (
-        <div className="city-loading">
+      {(curtain || broken) && (
+        <div
+          className={play ? "city-loading is-over" : "city-loading"}
+          aria-hidden={Boolean(play)}
+        >
           {broken ? (
             <>
               <p role="alert">
@@ -686,6 +705,14 @@ export default function CityGame({
 
       {/* What is seen while playing */}
       <div className="city-hud" hidden={!play || open}>
+        {hud?.photo && (
+          <div className="city-frame" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+        )}
         <div className="city-top">
           <div className="city-side">
             <div className="city-goal">
@@ -778,11 +805,10 @@ export default function CityGame({
           {hud?.line && <p className="city-line">{hud.line}</p>}
         </div>
 
-        {hud?.photo && <div className="city-frame" aria-hidden="true" />}
         {hud?.photo && hud.photos.length > 0 && (
           <div className="city-roll" aria-hidden="true">
             {hud.photos.map((src) => (
-              <img key={src.length} src={src} alt="" />
+              <img key={src} src={src} alt="" />
             ))}
           </div>
         )}
@@ -1080,11 +1106,11 @@ export default function CityGame({
                 key={kind}
                 aria-pressed={quality === kind}
                 onClick={() => {
-                  if (kind === quality) return;
-                  begun.current = hud?.mission ?? null;
+                  if (kind === quality || !world) return;
                   keep({ quality: kind });
-                  setMenu(false);
                   setQuality(kind);
+                  world.pace.use(kind);
+                  world.pace.weigh(world.draw);
                 }}
               >
                 {kind === "high" ? t("精緻畫面") : t("流暢畫面")}

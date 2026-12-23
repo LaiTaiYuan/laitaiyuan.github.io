@@ -1,41 +1,35 @@
 import {
   ACESFilmicToneMapping,
   BufferGeometry,
-  Clock,
   Float32BufferAttribute,
+  Frustum,
   Group,
-  HalfFloatType,
   Matrix4,
   Mesh,
   PCFShadowMap,
   PerspectiveCamera,
-  PointLight,
   Scene,
-  SpotLight,
-  Vector2,
   Vector3,
   WebGLRenderer,
-  WebGLRenderTarget,
 } from "three";
 import type { Object3D } from "three";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { Clay, clamp, dice, limb, mix, TAU, v3 } from "../worldKit";
 import castFile from "./cast.bin?url";
 import { makeAnimal, makeLion } from "./cast";
 import type { Act, Animal, Body } from "./cast";
-import { makeCar, readFleet } from "./cars";
+import { Motorcade } from "./cars";
 import type { Car, CarKind } from "./cars";
 import fleetFile from "./fleet.bin?url";
+import { likeScreen, makeGlow } from "./glow";
 import { mirror } from "./land";
+import { makePace } from "./pace";
+import type { Quality } from "./pace";
 import { unpack } from "./pack";
 import type { Pack } from "./pack";
 import { blockAt, centre, fence, ground, LINES, onRoad, route } from "./plan";
 import type { Spot } from "./plan";
 import { makeSky } from "./sky";
-import { built, makeNoise, shared } from "./skins";
+import { built, forget, makeNoise, shared } from "./skins";
 import type { Sound } from "./sound";
 import { makeTown } from "./town";
 
@@ -43,7 +37,6 @@ import { makeTown } from "./town";
 // and passers-by, the camera behind him, and the picture itself. What there is
 // to do in it is in missions.ts.
 
-export type Quality = "low" | "high";
 export type Input = {
   x: number; // to the right, -1 to 1
   y: number; // ahead
@@ -73,6 +66,8 @@ export type Person = {
   act: Act;
   kind: Animal;
   tick?: (dt: number) => void;
+  owed?: number; // seconds its body has not moved for, and how many pictures
+  turn?: number;
 };
 
 const near = (from: number, to: number) => {
@@ -104,43 +99,43 @@ const paints = [
 ];
 
 // Around a block, with round corners: how far along, to a place and a heading
+type Box = [left: number, top: number, right: number, bottom: number];
+type Stand = { x: number; z: number; heading: number };
 function lap(
-  left: number,
-  top: number,
-  right: number,
-  bottom: number,
+  [left, top, right, bottom]: Box,
   r: number,
   s: number,
+  out: Stand,
 ) {
-  const w = right - left - r * 2;
-  const h = bottom - top - r * 2;
   const bow = (Math.PI / 2) * r;
-  const all = 2 * (w + h) + 4 * bow;
+  const all = 2 * (right - left + bottom - top - r * 4) + 4 * bow;
   s = ((s % all) + all) % all;
-  const legs: [number, number, number, number, number][] = [
-    [left + r, top, 1, 0, w],
-    [right, top + r, 0, 1, h],
-    [right - r, bottom, -1, 0, w],
-    [left, bottom - r, 0, -1, h],
-  ];
-  for (const [x, z, dx, dz, long] of legs) {
-    if (s < long)
-      return { x: x + dx * s, z: z + dz * s, heading: Math.atan2(dx, dz) };
+  // East, south, west and north again
+  for (let leg = 0; ; leg = (leg + 1) % 4) {
+    const dx = leg % 2 ? 0 : 1 - leg;
+    const dz = leg % 2 ? 2 - leg : 0;
+    const long = (leg % 2 ? bottom - top : right - left) - r * 2;
+    const x = leg < 1 ? left + r : leg < 2 ? right : leg < 3 ? right - r : left;
+    const z = leg < 1 ? top : leg < 2 ? top + r : leg < 3 ? bottom : bottom - r;
+    out.heading = Math.atan2(dx, dz);
+    if (s < long) {
+      out.x = x + dx * s;
+      out.z = z + dz * s;
+      return out;
+    }
     s -= long;
     if (s < bow) {
-      const a = s / r;
       // The corner turns to the right of where it was going
-      const [ex, ez] = [x + dx * long, z + dz * long];
-      const [rx, rz] = [-dz, dx];
-      return {
-        x: ex + dx * Math.sin(a) * r + rx * (1 - Math.cos(a)) * r,
-        z: ez + dz * Math.sin(a) * r + rz * (1 - Math.cos(a)) * r,
-        heading: Math.atan2(dx, dz) - a,
-      };
+      const a = s / r;
+      const ahead = long + Math.sin(a) * r;
+      const right2 = (1 - Math.cos(a)) * r;
+      out.x = x + dx * ahead - dz * right2;
+      out.z = z + dz * ahead + dx * right2;
+      out.heading -= a;
+      return out;
     }
     s -= bow;
   }
-  return { x: left, z: top, heading: 0 };
 }
 
 export type World = Awaited<ReturnType<typeof makeWorld>>;
@@ -156,44 +151,52 @@ export async function makeWorld(
     lost(): void; // the graphics chip gave up
   },
 ) {
-  const { quality, sound, progress } = options;
-  const high = quality === "high";
+  const { sound, progress } = options;
+  // Phones get a smaller crowd and smaller pictures
+  const coarse = Math.max(window.innerWidth, window.innerHeight) < 1000;
   const breathe = () => new Promise((resolve) => setTimeout(resolve));
+  // Where light glows, the picture is painted next to the screen and developed
+  // onto it (glow.ts); the screen itself needs no smooth edges then
+  const framed = options.quality === "high";
+  const renderer = new WebGLRenderer({
+    canvas,
+    antialias: !framed,
+    powerPreference: "high-performance",
+  });
+  const pace = makePace(renderer, options.quality, () => fit());
   const [cast, fleetPack] = await Promise.all([
     unpack(castFile),
     unpack(fleetFile),
   ]);
-  const fleet = readFleet(fleetPack);
+  const motorcade = new Motorcade(fleetPack);
   progress(0.3);
   await breathe();
-  const renderer = new WebGLRenderer({
-    canvas,
-    antialias: !high,
-    powerPreference: "high-performance",
-  });
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.92;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.info.autoReset = false;
-  makeNoise();
-  await document.fonts
-    ?.load?.('900 40px "Noto Sans TC"', "獅子城")
-    .catch(() => []);
+  const noise = makeNoise();
+  // The signs are painted with the font of the page, if it comes in time
+  await Promise.race([
+    document.fonts?.load?.('900 40px "Noto Sans TC"', "獅子城").catch(() => []),
+    new Promise((resolve) => setTimeout(resolve, 2500)),
+  ]);
   const scene = new Scene();
+  scene.matrixWorldAutoUpdate = false; // once a picture is enough (see draw)
   const camera = new PerspectiveCamera(58, 1, 0.12, 2800);
   const sky = makeSky(scene, renderer);
   progress(0.4);
   await breathe();
-  const town = makeTown(fleet, !high);
-  scene.add(town.group);
+  const town = makeTown(motorcade, coarse);
+  scene.add(town.group, motorcade.group);
   const { solids } = town;
   progress(0.7);
   await breathe();
   const { sun } = sky;
   sun.castShadow = true;
-  const shade = high ? 2048 : 1024;
-  const reach = high ? 58 : 34;
+  const shade = coarse ? 1024 : 2048;
+  const reach = coarse ? 36 : 54;
   sun.shadow.mapSize.set(shade, shade);
   Object.assign(sun.shadow.camera, {
     left: -reach,
@@ -205,17 +208,9 @@ export async function makeWorld(
   });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.05;
-  // The two lamps he is closest to, and the headlights of what he drives
-  const lamps = [
-    new PointLight("#ffb566", 0, 22, 1.6),
-    new PointLight("#ffb566", 0, 22, 1.6),
-  ].slice(0, high ? 2 : 1);
-  scene.add(...lamps);
-  const beam = new SpotLight("#fff0d4", 0, 46, 0.7, 1, 1.2);
-  if (high) scene.add(beam, beam.target);
 
   // --- The lion ---------------------------------------------------------------------
-  const lion = makeLion(cast, high ? 18 : 8);
+  const lion = makeLion(cast);
   scene.add(lion.root);
   const home = centre("studio");
   const me = {
@@ -288,8 +283,7 @@ export async function makeWorld(
     z: number,
     heading: number,
   ) => {
-    const car = makeCar(fleet, kind, dye, high);
-    scene.add(car.root);
+    const car = motorcade.add(kind, dye);
     const ride: Ride = {
       car,
       x,
@@ -322,7 +316,7 @@ export async function makeWorld(
   // --- Traffic -----------------------------------------------------------------------------
   type Driver = {
     car: Car;
-    box: [number, number, number, number];
+    box: Box;
     s: number;
     speed: number;
     want: number;
@@ -333,18 +327,15 @@ export async function makeWorld(
   };
   const traffic: Driver[] = [];
   const roll = dice(815);
-  for (let k = 0; k < (high ? 16 : 8); k++) {
+  for (let k = 0; k < (coarse ? 10 : 16); k++) {
     const i = Math.floor(roll() * 4);
     const j = Math.floor(roll() * 4);
     const [w, h] = [1 + Math.floor(roll() * 2), 1 + Math.floor(roll() * 2)];
     const van2 = roll() < 0.2;
-    const car = makeCar(
-      fleet,
+    const car = motorcade.add(
       van2 ? "van" : "taxi",
       van2 ? "#dfe3e6" : paints[Math.floor(roll() * paints.length)],
-      false,
     );
-    scene.add(car.root);
     traffic.push({
       car,
       box: [
@@ -393,7 +384,7 @@ export async function makeWorld(
     return person;
   };
   const dropPerson = (person: Person) => {
-    scene.remove(person.body.root);
+    person.body.root.removeFromParent();
     person.body.dispose();
     people.splice(people.indexOf(person), 1);
   };
@@ -406,7 +397,7 @@ export async function makeWorld(
     scared: number;
   };
   const walkers: Walker[] = [];
-  for (let k = 0; k < (high ? 16 : 7); k++) {
+  for (let k = 0; k < (coarse ? 9 : 16); k++) {
     const walker = addPerson(kinds[k % 3], 0, 0, 0) as Walker;
     Object.assign(walker, {
       block: [k % 5, 2],
@@ -417,6 +408,8 @@ export async function makeWorld(
     });
     walkers.push(walker);
   }
+  const pavement: Box = [0, 0, 0, 0];
+  const onLap: Stand = { x: 0, z: 0, heading: 0 };
   const stroll = (walker: Walker, dt: number) => {
     const { block } = walker;
     let [x, z] = [blockAt(block[0]), blockAt(block[1])];
@@ -441,7 +434,11 @@ export async function makeWorld(
     if (!talking)
       walker.s += walker.way * walker.pace * dt * (walker.scared > 0 ? 3 : 1);
     walker.scared = Math.max(0, walker.scared - dt);
-    const spot = lap(x - 34.1, z - 34.1, x + 34.1, z + 34.1, 2, walker.s);
+    pavement[0] = x - 34.1;
+    pavement[1] = z - 34.1;
+    pavement[2] = x + 34.1;
+    pavement[3] = z + 34.1;
+    const spot = lap(pavement, 2, walker.s, onLap);
     walker.x += (spot.x - walker.x) * (talking ? 0 : Math.min(1, dt * 6));
     walker.z += (spot.z - walker.z) * (talking ? 0 : Math.min(1, dt * 6));
     if (Math.hypot(spot.x - walker.x, spot.z - walker.z) > 9 && !talking)
@@ -500,7 +497,7 @@ export async function makeWorld(
       x = Math.sin(view.yaw - a);
       z = Math.cos(view.yaw - a);
     } else if (auto && target) {
-      const next = nextOnWay(3);
+      const next = nextOnWay(0.8);
       if (next) {
         const far = Math.hypot(next.x - me.x, next.z - me.z) || 1;
         x = (next.x - me.x) / far;
@@ -519,10 +516,15 @@ export async function makeWorld(
     return way[0];
   };
   const at = () => me.ride ?? me;
+  // Whether he finds the way himself just now
+  const led = () => auto && !input.x && !input.y;
   let stuck = 0;
+  // How little of the way was left at best, and for how long it has been that
+  let left = Infinity;
+  let idle = 0;
   const walk = (dt: number) => {
     const { x, z, push } = me.held ? { x: 0, z: 0, push: 0 } : steerTo(dt);
-    const run = input.run || (auto && !input.x && !input.y);
+    const run = input.run || led();
     const water = ground(me.x, me.z) < -1.2;
     const wanted = push * (run ? 6.6 : 3.4) * (water ? 0.5 : 1);
     me.speed +=
@@ -535,11 +537,12 @@ export async function makeWorld(
     me.x += Math.sin(me.heading) * me.speed * dt;
     me.z += Math.cos(me.heading) * me.speed * dt;
     solids.push(me, 0.36);
-    for (const ride of [...rides, ...traffic]) shove(ride, 0.4);
+    for (const ride of rides) shove(ride, 0.4);
+    for (const car of traffic) shove(car, 0.4);
     fence(me);
     // Whoever is led against a wall steps aside
     if (
-      auto &&
+      led() &&
       push &&
       Math.hypot(me.x - before.x, me.z - before.z) < 0.35 * me.speed * dt
     ) {
@@ -549,11 +552,21 @@ export async function makeWorld(
         me.z -= Math.sin(me.heading) * dt * 4;
         solids.push(me, 0.36);
       }
-      if (stuck > 3) {
-        stuck = 0;
-        if (way[0]) [me.x, me.z] = [way[0].x, way[0].z];
-      }
+      // and looks for another way, if that does not help
+      if (stuck > 3) [stuck, wayAge] = [0, 9];
     } else stuck = 0;
+    // Wherever he ends up, he gets there: the last resort is a step further on
+    let more = 0;
+    if (led() && push)
+      way.reduce<Spot>((from, to) => {
+        more += Math.hypot(to.x - from.x, to.z - from.z);
+        return to;
+      }, me);
+    if (more < 1 || more < left - 0.5) [left, idle] = [more || Infinity, 0];
+    else if ((idle += dt) > 8) {
+      [me.x, me.z] = [way[0].x, way[0].z];
+      left = Infinity;
+    }
     const floor = solids.floor(me.x, me.y, me.z);
     if (me.mode === "glide") return;
     if (me.y > floor + 0.02 || me.fall > 0) {
@@ -837,6 +850,7 @@ export async function makeWorld(
     view.idle = 9;
     way = [];
     wayAge = 9;
+    left = Infinity;
     settle = true;
   };
 
@@ -852,11 +866,15 @@ export async function makeWorld(
     const face = me.ride
       ? me.ride.heading + (me.ride.ahead < -2 ? Math.PI : 0)
       : me.heading;
-    // It swings round behind him when nobody else moves it
+    // It swings round behind him when nobody else moves it. On foot one steers by
+    // what one sees: there it backs away from whoever comes towards it, or he
+    // would run in circles
+    const turn = near(view.yaw, face);
+    const swift = me.ride ? 2.6 : me.mode === "glide" ? 2.4 : led() ? 0.9 : 0;
     if (view.idle > (me.ride ? 0.9 : 1.6) && speed > 0.8 && !view.photo)
-      view.yaw +=
-        near(view.yaw, face) *
-        Math.min(1, dt * (me.ride ? 2.6 : me.mode === "glide" ? 2.4 : 0.9));
+      view.yaw += swift
+        ? turn * Math.min(1, dt * swift)
+        : Math.sin(turn) * (1 + Math.cos(turn)) * 0.65 * dt;
     if (view.idle > 2.5 && speed > 2)
       view.pitch +=
         ((me.mode === "glide" ? 0.34 : me.ride ? 0.15 : 0.18) - view.pitch) *
@@ -944,73 +962,73 @@ export async function makeWorld(
   const gaze = new Vector3();
 
   // --- The picture ---------------------------------------------------------------------------------------
-  let composer: EffectComposer | null = null;
-  let bloom: UnrealBloomPass | null = null;
-  const size = new Vector2();
-  let ratio = Math.min(window.devicePixelRatio, high ? 1.5 : 1.35);
-  const floorTarget = high
-    ? new WebGLRenderTarget(16, 16, { type: HalfFloatType })
-    : null;
+  // What the wet street mirrors, seen from below it. It is painted the way the
+  // screen is, so that the same shaders serve for both
   const below = new PerspectiveCamera();
-  below.matrixAutoUpdate = false;
+  below.matrixAutoUpdate = below.matrixWorldAutoUpdate = false;
+  below.layers.set(1);
+  const pond = likeScreen();
+  mirror.uMirror.value = pond.texture;
+  const glow = makeGlow(renderer);
+  const paper = () => (framed || pace.look.glow ? glow.picture : null);
   const flip = new Matrix4().makeScale(1, -1, 1);
   const swap = new Matrix4().makeScale(-1, 1, 1);
-  mirror.uMirror.value = floorTarget?.texture ?? null;
-  mirror.uShine.value = high ? 1 : 0;
-  if (high) {
-    composer = new EffectComposer(
-      renderer,
-      new WebGLRenderTarget(16, 16, { type: HalfFloatType, samples: 4 }),
-    );
-    composer.addPass(new RenderPass(scene, camera));
-    bloom = new UnrealBloomPass(new Vector2(256, 256), 0.22, 0.5, 1.4);
-    // Nothing that is no colour (see LIMIT in skins.ts) gets into the glow
-    const { materialHighPassFilter: picked } = bloom;
-    picked.fragmentShader = picked.fragmentShader.replace(
-      "texture2D( tDiffuse, vUv )",
-      "min( max( texture2D( tDiffuse, vUv ), 0.0 ), 60.0 )",
-    );
-    composer.addPass(bloom);
-    composer.addPass(new OutputPass());
-  }
-  const resize = () => {
+  const fit = () => {
     const w = canvas.clientWidth || window.innerWidth;
     const h = canvas.clientHeight || window.innerHeight;
+    const { ratio, hair, mirror: shines, glow: glows } = pace.look;
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
-    composer?.setPixelRatio(ratio);
-    composer?.setSize(w, h);
-    renderer.getDrawingBufferSize(size);
-    mirror.uScreen.value.copy(size);
-    floorTarget?.setSize(Math.ceil(size.x / 2.5), Math.ceil(size.y / 2.5));
+    const [wide, high] = [canvas.width, canvas.height];
+    if (shines) pond.setSize(Math.ceil(wide / 3), Math.ceil(high / 3));
+    if (paper()) glow.fit(wide, high);
+    shared.uGlare.value = glows ? 0 : 1;
+    lion.hair(hair);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    picture = 0;
+    stood.x = 1e4;
   };
-  resize();
-  const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
+  let detail: 0 | 1 | 2 = 0; // how fine the lion is just now
   const reflectStreet = () => {
-    if (!floorTarget || camera.position.y > 40) {
-      mirror.uShine.value = 0;
-      return;
-    }
-    mirror.uShine.value = 1;
-    camera.updateMatrixWorld();
-    below.projectionMatrix.copy(camera.projectionMatrix);
-    below.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     below.matrix.copy(flip).multiply(camera.matrixWorld).multiply(swap);
     below.matrixWorld.copy(below.matrix);
     below.matrixWorldInverse.copy(below.matrix).invert();
-    town.roads.visible = false;
-    renderer.setRenderTarget(floorTarget);
-    renderer.clear();
+    // Its view begins at the street: the piers of the bridge, which stand
+    // before it down there, are not in the picture (E. Lengyel's oblique near
+    // plane: the third row of the projection)
+    const lens = below.projectionMatrix.copy(camera.projectionMatrix).elements;
+    const [, a, , , , b, , , , c, , , , d] = below.matrix.elements;
+    const far =
+      a * ((Math.sign(a) + lens[8]) / lens[0]) +
+      b * ((Math.sign(b) + lens[9]) / lens[5]) -
+      c +
+      d * ((1 + lens[10]) / lens[14]);
+    [lens[2], lens[6], lens[10], lens[14]] = [a, b, c, d].map(
+      (part) => (part * 2) / far,
+    );
+    lens[10] += 1;
+    below.projectionMatrixInverse.copy(below.projectionMatrix).invert();
+    mirror.uThrough.value.multiplyMatrices(
+      below.projectionMatrix,
+      below.matrixWorldInverse,
+    );
+    // Nobody counts his whiskers in a puddle
+    lion.finer(2);
+    renderer.setRenderTarget(pond);
     renderer.render(scene, below);
     renderer.setRenderTarget(null);
-    // The shadows it cast serve the picture itself as well
-    renderer.shadowMap.autoUpdate = false;
-    town.roads.visible = true;
+    lion.finer(detail);
   };
-  below.matrixWorldAutoUpdate = false;
+  renderer.shadowMap.autoUpdate = false;
+  let picture = 0;
+  let drawn: (() => void) | null = null; // somebody waits for the next picture
+  const photos: string[] = [];
+  const stood = { x: 1e4, z: 0 }; // where the small things were put out for
+  const seen = new Frustum();
+  const lens = new Matrix4();
+  // A narrow lens brings things nearer, and they have to be finer
+  const zoom = () => Math.tan((camera.fov * Math.PI) / 360) / 0.6;
   const draw = () => {
     renderer.info.reset();
     // The sun stands over whatever is being looked at, in whole steps of its map
@@ -1024,15 +1042,34 @@ export async function makeWorld(
     sun.position
       .copy(sun.target.position)
       .addScaledVector(sun.userData.way as Vector3, 200);
-    renderer.shadowMap.autoUpdate = true;
-    reflectStreet();
-    if (composer) composer.render();
-    else renderer.render(scene, camera);
+    scene.updateMatrixWorld();
+    camera.updateMatrixWorld();
+    lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    motorcade.draw(
+      camera.position,
+      seen.setFromProjectionMatrix(lens),
+      pace.look.reach,
+      zoom(),
+    );
+    // Shadows and the mirror are painted in turns, each every other time
+    const even = picture++ % 2 === 0;
+    const shine = pace.look.mirror && camera.position.y < 40;
+    mirror.uShine.value = shine ? 1 : 0;
+    if (shine && (!even || picture === 1)) reflectStreet();
+    renderer.shadowMap.needsUpdate = even;
+    const next = paper();
+    renderer.setRenderTarget(next);
+    renderer.render(scene, camera);
+    if (next) glow.develop(pace.look.glow ? 0.18 : 0, sky.glare);
+    drawn?.();
+    drawn = null;
   };
+  fit();
+  const observer = new ResizeObserver(fit);
+  observer.observe(canvas);
 
   // --- Each moment ----------------------------------------------------------------------------------------------
   let time = 0;
-  const parkedAt = { x: 1e4, z: 0 };
   let hourTo = options.hour;
   sky.set(options.hour);
   const step = (dt: number) => {
@@ -1050,7 +1087,9 @@ export async function makeWorld(
         !me.ride &&
         block(here.x) === block(target.x) &&
         block(here.z) === block(target.z);
-      way = same ? [target] : route(here, target).slice(1);
+      const legs = same ? [here, target] : route(here, target);
+      way = legs.slice(1);
+      if (!me.ride) way = way.flatMap((spot, i) => solids.round(legs[i], spot));
       if (me.ride && way.length > 2) way.pop();
     }
     if (me.mode === "glide") glide(dt);
@@ -1062,29 +1101,19 @@ export async function makeWorld(
         else ride.ahead = 0;
       }
       placeRide(ride);
-      const far = Math.hypot(
-        ride.x - camera.position.x,
-        ride.z - camera.position.z,
-      );
-      ride.car.root.visible = far < 260;
-      ride.car.away(far > (high ? 34 : 16));
     }
-    if (
-      Math.hypot(
-        camera.position.x - parkedAt.x,
-        camera.position.z - parkedAt.z,
-      ) > 5
-    ) {
-      parkedAt.x = camera.position.x;
-      parkedAt.z = camera.position.z;
-      town.park(parkedAt.x, parkedAt.z);
+    const { x: ex, z: ez } = camera.position;
+    if (Math.hypot(ex - stood.x, ez - stood.z) > 5) {
+      [stood.x, stood.z] = [ex, ez];
+      town.around(ex, ez, pace.look.reach);
     }
+    const who = at();
     for (const driver of traffic) {
       const { box, car } = driver;
-      const spot = lap(...box, 4.5, driver.s);
-      const [s, c] = [Math.sin(spot.heading), Math.cos(spot.heading)];
-      const inFront = (x: number, z: number, wide: number) => {
-        const [dx, dz] = [x - spot.x, z - spot.z];
+      const turn = lap(box, 4.5, driver.s + 3, onLap).heading;
+      const { x, z, heading } = lap(box, 4.5, driver.s, onLap);
+      const [s, c] = [Math.sin(heading), Math.cos(heading)];
+      const inFront = (dx: number, dz: number, wide: number) => {
         const ahead = dx * s + dz * c;
         return (
           ahead > 0 &&
@@ -1092,53 +1121,57 @@ export async function makeWorld(
           Math.abs(dx * c - dz * s) < wide
         );
       };
-      const who = at();
-      const blocked =
-        inFront(who.x, who.z, 1.8) ||
-        traffic.some(
-          (other) => other !== driver && inFront(other.x, other.z, 1.7),
-        );
-      if (blocked && driver.speed > 5 && inFront(who.x, who.z, 1.8))
-        sound.play("horn", 0.6, spot);
-      const wantSpeed = blocked ? 0 : driver.want;
-      driver.speed += clamp(wantSpeed - driver.speed, -20 * dt, 4 * dt);
+      const mine = inFront(who.x - x, who.z - z, 1.8);
+      let blocked = mine;
+      for (const other of traffic)
+        blocked ||= other !== driver && inFront(other.x - x, other.z - z, 1.7);
+      if (mine && driver.speed > 5) sound.play("horn", 0.6, { x, z });
+      driver.speed += clamp(
+        (blocked ? 0 : driver.want) - driver.speed,
+        -20 * dt,
+        4 * dt,
+      );
       driver.s += driver.speed * dt;
       driver.rolled += driver.speed * dt;
-      [driver.x, driver.z, driver.heading] = [spot.x, spot.z, spot.heading];
-      car.root.position.set(spot.x, 0, spot.z);
-      car.root.rotation.y = spot.heading;
+      driver.x = x;
+      driver.z = z;
+      driver.heading = heading;
+      car.root.position.set(x, 0, z);
+      car.root.rotation.y = heading;
       car.brake.value = blocked ? 1 : 0;
-      car.steer(
-        near(spot.heading, lap(...box, 4.5, driver.s + 3).heading) * 0.8,
-        driver.rolled,
-      );
-      const far = Math.hypot(
-        spot.x - camera.position.x,
-        spot.z - camera.position.z,
-      );
-      car.root.visible = far < 260;
-      car.away(far > (high ? 34 : 16));
+      car.steer(near(heading, turn) * 0.8, driver.rolled);
     }
     for (const walker of walkers) stroll(walker, dt);
     for (const person of people) {
       person.tick?.(dt);
       const { body } = person;
-      const far = Math.hypot(
-        person.x - camera.position.x,
-        person.z - camera.position.z,
-      );
-      body.root.visible = far < 95;
-      if (!body.root.visible) continue;
+      const far = Math.hypot(person.x - ex, person.z - ez);
+      if (far > 95) {
+        if (body.root.parent) body.root.removeFromParent();
+        continue;
+      }
+      if (!body.root.parent) scene.add(body.root);
       person.y +=
         (solids.floor(person.x, person.y + 0.3, person.z) - person.y) *
         Math.min(1, dt * 14);
       body.root.position.set(person.x, person.y, person.z);
       body.root.rotation.y +=
         near(body.root.rotation.y, person.heading) * Math.min(1, dt * 9);
-      body.move(dt, person.speed, person.act);
+      const size = far * zoom();
+      body.finer(size < 5 ? 0 : size < 24 ? 1 : 2);
+      // From afar nobody sees that they move their legs less often
+      person.owed = (person.owed ?? 0) + dt;
+      person.turn = (person.turn ?? 0) + 1;
+      if (person.turn % (far < 20 ? 1 : far < 45 ? 2 : 3)) continue;
+      body.move(person.owed, person.speed, person.act);
+      person.owed = 0;
     }
     // The lion himself
     const { root } = lion;
+    const close = camera.position.distanceTo(root.position) * zoom();
+    detail = close < 3.4 ? 0 : close < 16 ? 1 : 2;
+    lion.finer(detail);
+    lion.hair(Math.min(pace.look.hair, close < 3.4 ? 16 : 12));
     if (me.ride) {
       const { ride } = me;
       const [sx, sy, sz] = ride.car.make.seat;
@@ -1186,36 +1219,37 @@ export async function makeWorld(
     }
     wing.visible = me.mode === "glide";
     town.tick(time);
-    // Lamps
+    // The two lamps he is closest to, and the headlights of what he drives
     const spot = at();
     const night = Math.max(0, shared.uNight.value - 0.25);
-    if (night > 0) {
-      const closest = town.lamps
-        .map((lamp) => ({
-          lamp,
-          far: Math.hypot(lamp.x - spot.x, lamp.z - spot.z),
-        }))
-        .sort((a, b) => a.far - b.far);
-      lamps.forEach((light, k) => {
-        const { lamp, far } = closest[k];
-        light.position.set(lamp.x, lamp.y - 0.4, lamp.z);
-        light.intensity = 90 * night * clamp((24 - far) / 8);
-        // On stage the lights are his
-        if (view.lights) {
-          light.position.set(
-            view.lights.x + (k ? -3 : 2.4),
-            view.lights.y,
-            view.lights.z,
-          );
-          light.intensity = 70;
+    const [one, two, beam] = shared.uLamps.value;
+    one.w = two.w = beam.w = 0;
+    if (view.lights) {
+      // On stage the lights are his
+      const { x, y, z } = view.lights;
+      one.set(x + 2.4, y, z, 95);
+      two.set(x - 3, y, z, 95);
+    } else if (night > 0) {
+      let [first, second] = [24, 24];
+      for (const { x, y, z } of town.lamps) {
+        const far = Math.hypot(x - spot.x, z - spot.z);
+        if (far >= second) continue;
+        const power = 90 * night * clamp((24 - far) / 8);
+        if (far < first) {
+          two.copy(one);
+          second = first;
+          first = far;
+          one.set(x, y - 0.4, z, power);
+        } else {
+          second = far;
+          two.set(x, y - 0.4, z, power);
         }
-      });
-    } else for (const light of lamps) light.intensity = 0;
-    beam.intensity = me.ride ? 150 * night * night : 0;
+      }
+    }
     if (me.ride && night > 0) {
       const [s, c] = [Math.sin(me.ride.heading), Math.cos(me.ride.heading)];
-      beam.position.set(spot.x + s * 2.4, 0.9, spot.z + c * 2.4);
-      beam.target.position.set(spot.x + s * 20, -1, spot.z + c * 20);
+      beam.set(spot.x + s * 2.4, 0.9, spot.z + c * 2.4, 150 * night * night);
+      shared.uAhead.value.set(s * 17.6, -1.9, c * 17.6).normalize();
     }
     listeners.tick.forEach((tell) => tell(dt, time));
     film(dt);
@@ -1223,40 +1257,60 @@ export async function makeWorld(
   };
 
   // --- The clock ------------------------------------------------------------------------------------------------
-  const clock = new Clock();
-  canvas.addEventListener("webglcontextlost", (event) => {
+  const lost = (event: Event) => {
     event.preventDefault();
-    if (!gone) options.lost();
-  });
-  let gone = false;
+    options.lost();
+  };
+  canvas.addEventListener("webglcontextlost", lost);
   let running = false;
   let frame = 0;
-  let slow = 0;
-  let quick = 0;
-  const lowest = 0.62;
-  const loop = () => {
+  const loop = (now: number) => {
     frame = requestAnimationFrame(loop);
-    const real = clock.getDelta();
-    if (document.hidden) return;
-    step(Math.min(real, 0.05));
+    const dt = pace.tick(now);
+    if (!dt || document.hidden) return;
+    // Slow machines take several small steps, so that nothing flies through walls
+    const parts = Math.ceil(dt * 30 - 0.01);
+    for (let k = 0; k < parts; k++) step(dt / parts);
+    pace.before();
     draw();
-    // Fewer pixels when the machine falls behind
-    if (real > 1 / 42 && real < 0.4) slow++;
-    else quick++;
-    if (slow + quick >= 70) {
-      if (slow > 40 && ratio > lowest) {
-        ratio = Math.max(lowest, ratio * 0.84);
-        resize();
-      }
-      slow = quick = 0;
-    }
+    pace.after();
   };
   progress(0.85);
   await breathe();
   step(0.016);
   await renderer.compileAsync(scene, camera).catch(() => undefined);
-  draw();
-  progress(1);
+  progress(0.95);
+
+  // Everything is painted once behind the curtain, each in all its finenesses:
+  // whatever reaches the graphics chip only when it comes into view makes that
+  // picture late
+  const rehearse = () => {
+    const hidden: Object3D[] = [];
+    const culled: Object3D[] = [];
+    const bodies = [lion, ...people.map(({ body }) => body)];
+    for (const { root } of bodies) scene.add(root);
+    scene.traverse((thing) => {
+      if (!thing.visible) hidden.push(thing);
+      if (thing.frustumCulled) culled.push(thing);
+      thing.visible = true;
+      thing.frustumCulled = false;
+    });
+    // The picture may be tiny for that
+    renderer.setSize(8, 8, false);
+    glow.fit(8, 8);
+    for (const fineness of [2, 1, 0] as const) {
+      for (const body of bodies) body.finer(fineness);
+      motorcade.rehearse(fineness);
+      scene.updateMatrixWorld();
+      renderer.shadowMap.needsUpdate = true;
+      renderer.setRenderTarget(paper());
+      renderer.render(scene, camera);
+    }
+    if (paper()) glow.develop(1, sky.glare);
+    for (const thing of hidden) thing.visible = false;
+    for (const thing of culled) thing.frustumCulled = true;
+    fit();
+  };
 
   return {
     scene,
@@ -1277,7 +1331,9 @@ export async function makeWorld(
     listeners,
     sound,
     cast: cast as Pack,
-    quality,
+    pace,
+    fit,
+    rehearse,
     look,
     at,
     enter,
@@ -1303,9 +1359,11 @@ export async function makeWorld(
       return target;
     },
     setTarget(next: (Spot & { y?: number }) | null) {
+      const same = next && target && next.x === target.x && next.z === target.z;
       target = next;
-      wayAge = 9;
-      way = [];
+      if (same) return;
+      [wayAge, way] = [9, []];
+      left = Infinity;
     },
     setHour(hour: number, now = false) {
       hourTo = hour;
@@ -1317,42 +1375,47 @@ export async function makeWorld(
     get time() {
       return time;
     },
-    // What the camera sees, as a photo
-    photo(wide = 640) {
-      draw();
+    // What the camera sees, as a photo. It is taken from the next picture, and
+    // developed while the city moves on
+    async photo(wide = 640) {
       const tall = Math.round(wide * 0.62);
       const paper = document.createElement("canvas");
       paper.width = wide;
       paper.height = tall;
+      const next = new Promise<void>((done) => (drawn = done));
+      if (!running) draw();
+      await next;
       const { width: w, height: h } = canvas;
       const cut = Math.min(w, h / 0.62);
-      paper
-        .getContext("2d")!
-        .drawImage(
-          canvas,
-          (w - cut) / 2,
-          (h - cut * 0.62) / 2,
-          cut,
-          cut * 0.62,
-          0,
-          0,
-          wide,
-          tall,
-        );
-      return paper.toDataURL("image/jpeg", 0.85);
+      const film = await createImageBitmap(
+        canvas,
+        (w - cut) / 2,
+        (h - cut * 0.62) / 2,
+        cut,
+        cut * 0.62,
+      );
+      paper.getContext("2d")!.drawImage(film, 0, 0, wide, tall);
+      film.close();
+      const file = await new Promise<Blob | null>((done) =>
+        paper.toBlob(done, "image/jpeg", 0.85),
+      );
+      if (!file) return paper.toDataURL("image/jpeg", 0.85);
+      photos.push(URL.createObjectURL(file));
+      return photos[photos.length - 1];
     },
     add: (thing: Object3D) => scene.add(thing),
     remove(thing: Object3D) {
       scene.remove(thing);
       thing.traverse((part) => {
-        if (part instanceof Mesh) part.geometry.dispose();
+        if (part instanceof Mesh && !part.geometry.userData.kept)
+          part.geometry.dispose();
       });
     },
     start() {
       if (running) return;
       running = true;
-      clock.getDelta();
-      loop();
+      pace.begin();
+      frame = requestAnimationFrame(loop);
     },
     stop() {
       running = false;
@@ -1370,13 +1433,16 @@ export async function makeWorld(
       return data.reduce((sum, v, i) => sum + (i % 4 < 3 ? v : 0), 0) / 1728;
     },
     dispose() {
-      gone = true;
+      canvas.removeEventListener("webglcontextlost", lost);
+      photos.forEach((url) => URL.revokeObjectURL(url));
       cancelAnimationFrame(frame);
       observer.disconnect();
+      pace.dispose();
       sky.dispose();
-      floorTarget?.dispose();
-      composer?.dispose();
-      bloom?.dispose();
+      pond.dispose();
+      glow.dispose();
+      if (mirror.uMirror.value === pond.texture) mirror.uMirror.value = null;
+      forget(noise);
       renderer.dispose();
       renderer.forceContextLoss();
       for (const thing of scene.children)

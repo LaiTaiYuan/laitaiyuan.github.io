@@ -235,6 +235,11 @@
 html.city-open,
 html.city-open body {
   overflow: hidden;
+  scrollbar-gutter: auto; /* the city goes right to the edge */
+}
+/* Nobody sees the page behind: the browser need not paint it either */
+html.city-open #root {
+  visibility: hidden;
 }
 .city-game {
   --pad: 14px;
@@ -291,11 +296,15 @@ html.city-open body {
   inset: 0;
   background: #05060f;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.35s ease;
+  transition:
+    opacity 0.35s ease,
+    visibility 0.35s;
 }
 .city-fade.is-on {
   opacity: 1;
+  visibility: visible;
 }
 .city-loading {
   position: absolute;
@@ -307,6 +316,11 @@ html.city-open body {
   padding: 24px;
   background: linear-gradient(180deg, #2a1650, #9c3b78 62%, #ff9a5a);
   text-align: center;
+  transition: opacity 0.6s ease;
+}
+.city-loading.is-over {
+  opacity: 0;
+  pointer-events: none;
 }
 .city-loading-name {
   color: #ffd070;
@@ -451,8 +465,13 @@ html.city-open body {
   display: grid;
   justify-items: center;
   gap: 10px;
-  padding-inline: 200px;
+  /* The map on one side, what the keys do on the other */
+  padding-inline: 292px;
   text-align: center;
+}
+/* The notes have one side to themselves */
+.is-keys .city-hud:has(.city-beats) .city-says {
+  padding-inline-end: calc(12% + 290px);
 }
 .city-line,
 .city-toast {
@@ -624,14 +643,40 @@ html.city-open body {
   background: #ff9a8c;
 }
 
+/* What comes up while the city moves is drawn with plain colours: the first
+   gradient or mask of its kind keeps a browser busy for a tenth of a second */
 .city-frame {
   inset: 12% 8%;
-  border: 2px solid rgb(255 255 255 / 0.8);
-  mask:
-    conic-gradient(#000 0 0) 0 0 / 60px 60px no-repeat,
-    conic-gradient(#000 0 0) 100% 0 / 60px 60px no-repeat,
-    conic-gradient(#000 0 0) 0 100% / 60px 60px no-repeat,
-    conic-gradient(#000 0 0) 100% 100% / 60px 60px no-repeat;
+}
+.city-frame i {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 60px;
+  height: 60px;
+}
+.city-frame i::before,
+.city-frame i::after {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: rgb(255 255 255 / 0.8);
+  content: "";
+}
+.city-frame i::after {
+  inset: 2px auto 0 0;
+  width: 2px;
+  height: auto;
+}
+.city-frame i:nth-child(2n) {
+  inset-inline: auto 0;
+  scale: -1 1;
+}
+.city-frame i:nth-child(n + 3) {
+  inset-block: auto 0;
+  scale: 1 -1;
+}
+.city-frame i:nth-child(4) {
+  scale: -1 -1;
 }
 .city-roll {
   inset-block-start: 40%;
@@ -646,15 +691,24 @@ html.city-open body {
 }
 
 .city-beats {
-  inset: 84px 12% 14px auto;
+  inset-block: 84px 14px;
+  inset-inline: auto 12%;
   display: flex;
   flex-direction: column;
   gap: 8px;
   width: 270px;
 }
 .is-touch .city-beats {
-  inset: 46% auto 14px 50%;
-  translate: -50% 0;
+  inset-block-start: 46%;
+  inset-inline: calc(50% - 135px) auto;
+}
+/* Before the first note comes down he has finished talking */
+.is-touch .city-hud:has(.city-beats) .city-says {
+  z-index: 1;
+  inset-block: calc(46% + 8px) auto;
+}
+.is-touch .city-hud:has(.city-beats) .city-line {
+  background: rgb(10 12 28 / 0.92);
 }
 .city-game:has(.city-beats) .city-keys {
   display: none;
@@ -664,7 +718,7 @@ html.city-open body {
   flex: 1;
   overflow: hidden;
   border-radius: 16px 16px 0 0;
-  background: linear-gradient(180deg, transparent, rgb(10 12 28 / 0.78) 40%);
+  background: rgb(10 12 28 / 0.6);
   direction: ltr;
 }
 .city-beats-line {
@@ -859,6 +913,11 @@ html.city-open body {
   margin-top: 26px;
 }
 
+@media (max-width: 1279px) {
+  .is-keys .city-says {
+    padding-inline-start: 200px;
+  }
+}
 @media (max-width: 760px) {
   .city-game {
     --pad: 10px;
@@ -894,9 +953,23 @@ html.city-open body {
     inset-block-end: 130px;
   }
 }
+@media (max-width: 340px) {
+  .city-tools button {
+    gap: 6px;
+    padding-inline: 10px;
+  }
+  .is-touch .city-map {
+    width: 64px;
+    height: 64px;
+  }
+  .is-touch .city-says {
+    inset-block-end: 160px;
+  }
+}
 /* A phone on its side */
 @media (max-height: 480px) {
   .city-tools {
+    flex: none;
     flex-direction: row;
   }
   .city-side {
@@ -923,16 +996,39 @@ html.city-open body {
   .city-game .city-quiz button {
     min-height: 52px;
   }
-  .city-beats {
-    inset-block-start: 10px;
+  /* Under the right thumb, and what he says beside them */
+  .city-game .city-beats {
+    inset-block-start: 62px;
+    inset-inline: auto calc(24px + env(safe-area-inset-right));
+  }
+  .is-touch .city-hud:has(.city-beats) .city-says {
+    inset-block: auto 14px;
+    padding-inline: 14px 310px;
   }
   .city-hero-copy {
     padding-top: 24vh;
   }
 }
+/* A small one: the names of the buttons are for whoever has them read out */
+@media (max-height: 480px) and (max-width: 700px) {
+  .city-goal {
+    max-width: 44vw;
+  }
+  .is-touch .city-says {
+    padding-inline: 156px 176px;
+  }
+  .city-tools span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .city-play,
   .city-fade,
+  .city-loading,
   .city-bar i {
     transition: none;
   }

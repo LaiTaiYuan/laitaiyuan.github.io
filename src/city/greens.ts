@@ -2,16 +2,18 @@ import {
   BufferGeometry,
   CatmullRomCurve3,
   Color,
+  CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
   InstancedMesh,
   Object3D,
+  Quaternion,
   Vector3,
 } from "three";
 import type { Material } from "three";
-import { Clay, dice, limb, paint, sweep, TAU, v3 } from "../worldKit";
-import { surface } from "./skins";
+import { Clay, dice, paint, sweep, TAU, v3 } from "../worldKit";
+import { shade, surface } from "./skins";
 
 // Palms along the beach, camphor trees in the streets.
 
@@ -138,6 +140,18 @@ const mesh = (
   return geometry;
 };
 
+// A piece of wood without ends: they are inside others, or among the leaves
+const stick = (a: Vector3, b: Vector3, ra: number, rb: number, sides: number) =>
+  new CylinderGeometry(rb, ra, a.distanceTo(b), sides, 1, true)
+    .translate(0, a.distanceTo(b) / 2, 0)
+    .applyQuaternion(
+      new Quaternion().setFromUnitVectors(
+        v3(0, 1, 0),
+        b.clone().sub(a).normalize(),
+      ),
+    )
+    .translate(a.x, a.y, a.z);
+
 function palm() {
   const roll = dice(17);
   const trunk = new Clay().add(
@@ -153,8 +167,8 @@ function palm() {
         0.11 * t +
         0.02 * Math.sin(t * 90) +
         0.12 * Math.max(0, 0.08 - t) * 8,
-      34,
-      9,
+      10,
+      7,
     ),
     { tint: "#6f5f4c", to: "#94826a", gloss: 0.05 },
   );
@@ -188,7 +202,7 @@ function palm() {
 function camphor() {
   const roll = dice(31);
   const clay = new Clay().add(
-    limb(v3(0, -0.2, 0), v3(0.05, 2.5, 0), 0.2, 0.14, 9),
+    stick(v3(0, -0.2, 0), v3(0.05, 2.6, 0), 0.2, 0.14, 8),
     { tint: "#4d4034", gloss: 0.04 },
   );
   const [p, n, u, i] = [[], [], [], []] as number[][];
@@ -196,12 +210,12 @@ function camphor() {
   for (let k = 0; k < 6; k++) {
     const a = (k / 6) * TAU;
     clay.add(
-      limb(
+      stick(
         v3(0.05, 2.3, 0),
         v3(Math.cos(a) * 1.4, 4.2 + roll(), Math.sin(a) * 1.4),
         0.1,
         0.03,
-        6,
+        5,
       ),
       { tint: "#4d4034", gloss: 0.04 },
     );
@@ -273,8 +287,11 @@ export function makeGreens(plants: Plant[], bark: Material) {
           new Color(light, light * (0.95 + roll() * 0.1), light * 0.9),
         );
       });
+      wood.customDepthMaterial = shade.crowd;
       for (const item of [wood, green]) {
         item.castShadow = item.receiveShadow = true;
+        item.renderOrder = item === wood ? 1 : 3;
+        item.layers.enable(1);
         item.computeBoundingSphere();
         group.add(item);
       }
