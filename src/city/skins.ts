@@ -74,6 +74,11 @@ export function makeNoise() {
   return texture;
 }
 
+// One impossible sum (0 / 0, the root of a negative number) makes a pixel that
+// is no colour at all, and a glow spreads it over the whole picture
+export const LIMIT = `outgoingLight = min(max(outgoingLight, 0.0), 60.0);
+  #include <opaque_fragment>`;
+
 type Patch = {
   name: string;
   uniforms?: Record<string, { value: unknown }>;
@@ -152,7 +157,8 @@ export function surface(
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>\n${patch.emissive ?? ""}`,
-      );
+      )
+      .replace("#include <opaque_fragment>", LIMIT);
   };
   material.customProgramCacheKey = () => patch.name;
   return material;
@@ -163,7 +169,8 @@ const TINT = {
   vertexHead: "attribute vec4 tint; varying vec4 vTint;",
   world: "vTint = tint;",
   head: `varying vec4 vTint; uniform vec3 uDye;
-  vec3 unroot(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }`,
+  // Just outside the edge of a small triangle a colour can come out below 0
+  vec3 unroot(vec3 c) { c = max(c, 0.0); return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }`,
   color: `diffuseColor.rgb = unroot(vTint.rgb) * uDye;
   #ifdef USE_INSTANCING_COLOR
   diffuseColor.rgb *= vColor;

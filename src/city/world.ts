@@ -153,6 +153,7 @@ export async function makeWorld(
     progress(done: number): void;
     hour: number;
     still: boolean; // the visitor asked for less motion
+    lost(): void; // the graphics chip gave up
   },
 ) {
   const { quality, sound, progress } = options;
@@ -963,6 +964,12 @@ export async function makeWorld(
     );
     composer.addPass(new RenderPass(scene, camera));
     bloom = new UnrealBloomPass(new Vector2(256, 256), 0.22, 0.5, 1.4);
+    // Nothing that is no colour (see LIMIT in skins.ts) gets into the glow
+    const { materialHighPassFilter: picked } = bloom;
+    picked.fragmentShader = picked.fragmentShader.replace(
+      "texture2D( tDiffuse, vUv )",
+      "min( max( texture2D( tDiffuse, vUv ), 0.0 ), 60.0 )",
+    );
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
   }
@@ -1217,6 +1224,11 @@ export async function makeWorld(
 
   // --- The clock ------------------------------------------------------------------------------------------------
   const clock = new Clock();
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    if (!gone) options.lost();
+  });
+  let gone = false;
   let running = false;
   let frame = 0;
   let slow = 0;
@@ -1346,7 +1358,19 @@ export async function makeWorld(
       running = false;
       cancelAnimationFrame(frame);
     },
+    // Whether anything can be seen: how light the picture is, 0 to 255
+    light() {
+      draw();
+      const paper = document.createElement("canvas");
+      paper.width = 32;
+      paper.height = 18;
+      const c = paper.getContext("2d", { willReadFrequently: true })!;
+      c.drawImage(canvas, 0, 0, 32, 18);
+      const { data } = c.getImageData(0, 0, 32, 18);
+      return data.reduce((sum, v, i) => sum + (i % 4 < 3 ? v : 0), 0) / 1728;
+    },
     dispose() {
+      gone = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
       sky.dispose();
