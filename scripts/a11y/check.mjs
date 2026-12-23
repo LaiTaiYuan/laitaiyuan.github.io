@@ -34,11 +34,12 @@
 //   keys      Tab from the first to the last control: each shows its focus,
 //             none is hidden under something fixed, the order follows the page
 //   covered   nothing is painted over a text, no two texts or controls are in
-//             one place, words and icons stay inside their buttons, no control
-//             is past the edge of the window, no word, number or name is torn
-//             over two lines, and no paragraph stands in a hole far taller than
-//             its words: the top of the page with its header, the language
-//             menu, then all the way down; flat, and laid out as with the 3D.
+//             one place, words and icons stay inside their buttons and words
+//             inside the frame of their card, no control is past the edge of
+//             the window, no word, number or name is torn over two lines, and
+//             no paragraph stands in a hole far taller than its words: the top
+//             of the page with its header, the language menu, then all the way
+//             down; flat, and laid out as with the 3D.
 //             With 3d every scene of the last mile, between its black bars
 //   reflow    320 px wide, which is 400% on a 1280 px screen, and with the
 //             text spacing of 1.4.12: nothing scrolls sideways or is cut off
@@ -84,7 +85,13 @@ import { cutOff, differ, tabThrough } from "./use.mjs";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const pages = { home: "", tools: "tools/", card: "card/", mile: "last-mile/", city: "city/" };
+const pages = {
+  home: "",
+  tools: "tools/",
+  card: "card/",
+  mile: "last-mile/",
+  city: "city/",
+};
 const checks = [
   "axe",
   "contrast",
