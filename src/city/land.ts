@@ -42,7 +42,7 @@ const street = () =>
       uniforms: mirror,
       head: /* glsl */ `
         uniform sampler2D uMirror; uniform mat4 uThrough; uniform float uShine;
-        float wet = 0.0; vec4 rough4 = vec4(0.0); float paint = 0.0;
+        float wet = 0.0; vec4 rough4 = vec4(0.0); float paint = 0.0; vec2 ripple = vec2(0.0);
         float band(float v, float from, float to) { float w = fwidth(v) + 0.004; return smoothstep(from - w, from + w, v) * (1.0 - smoothstep(to - w, to + w, v)); }`,
       color: /* glsl */ `
         {
@@ -94,21 +94,21 @@ const street = () =>
       normal: /* glsl */ `
         {
           vec2 p = vWorld.xz * 0.9;
-          float e = 0.012;
-          vec2 slope = vec2(texture2D(uNoise, p + vec2(e, 0.0)).g - texture2D(uNoise, p - vec2(e, 0.0)).g, texture2D(uNoise, p + vec2(0.0, e)).g - texture2D(uNoise, p - vec2(0.0, e)).g);
-          vec3 up = normalize(vec3(-slope.x, 1.0, -slope.y) * vec3(0.55, 1.0, 0.55) * vec3(1.0 - wet * 0.93, 1.0, 1.0 - wet * 0.93));
-          normal = normalize((viewMatrix * vec4(up, 0.0)).xyz);
+          vec4 here = texture2D(uNoise, p);
+          ripple = here.rg - 0.5;
+          vec2 slope = here.g - vec2(texture2D(uNoise, p + vec2(0.024, 0.0)).g, texture2D(uNoise, p + vec2(0.0, 0.024)).g);
+          slope *= 0.55 * (1.0 - wet * 0.93);
+          normal = normalize((viewMatrix * vec4(slope.x, 1.0, slope.y, 0.0)).xyz);
         }`,
       emissive: /* glsl */ `
         if (uShine > 0.0) {
           vec4 there = uThrough * vec4(vWorld, 1.0);
           vec2 at = there.xy / there.w * 0.5 + 0.5;
-          vec2 shake = (texture2D(uNoise, vWorld.xz * 0.7).rg - 0.5) * (0.012 + 0.05 * (1.0 - wet));
-          vec4 seen = vec4(0.0);
+          // The rougher it is, the more it is shaken and smeared
           float spread = 0.012 + 0.05 * (1.0 - wet);
-          for (int i = 0; i < 4; i++) seen += texture2D(uMirror, at + shake + vec2(0.0, (float(i) - 1.0) * spread));
+          at += ripple * spread;
+          vec4 seen = (texture2D(uMirror, at - vec2(0.0, spread)) + texture2D(uMirror, at + vec2(0.0, 0.5 * spread)) + texture2D(uMirror, at + vec2(0.0, 2.0 * spread))) / 3.0;
           // It was painted for the eye: back to how much light that is
-          seen *= 0.25;
           vec3 light = pow(max(seen.rgb, 0.0), vec3(2.2)) * 0.9 * exp2((1.0 - seen.a) * 6.0);
           float graze = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
           float f = 0.03 + 0.72 * pow(graze, 4.0);

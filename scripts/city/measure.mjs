@@ -655,7 +655,9 @@ async function watchLive() {
         from: from.at,
         state,
         pixels: [gl.canvas.width, gl.canvas.height].join("x"),
-        look: window.world?.pace.look, // only the dev server lets one see it
+        // Only the dev server lets one see how it chose
+        look: window.world?.pace.look,
+        trials: window.world?.pace.trials,
       };
     });
     const gaps = got.frames
@@ -689,6 +691,7 @@ async function watchLive() {
       lost: got.lost,
       pixels: got.pixels,
       look: got.look,
+      trials: got.trials,
       change: wait && [Math.round(wait), covered(when - 1)],
     };
   };
@@ -780,6 +783,10 @@ async function watchLive() {
     report.state.map((row) => row.join(" ")).join(", "),
   );
   console.log("light 0-255:", report.seen.map((row) => row[1]).join(" "));
+  for (const [look, all] of report.places.at(-1).trials ?? [])
+    console.log(
+      `tried ${look.glow ? "with" : "without"} mirror and glow, ${look.ratio}: ${all.map((ms) => ms.toFixed(1)).join(" ")} ms`,
+    );
   console.log("milliseconds are middle / 95% / 99% / longest");
   for (const one of report.places)
     console.log(

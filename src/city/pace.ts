@@ -76,6 +76,7 @@ export function makePace(
   let waited = 0;
   let timing = false;
   const tooMuch = new Set<Look>();
+  const trials: [Look, number[]][] = []; // what every try took (measure.mjs)
 
   const put = (next: number) => {
     now = next;
@@ -144,12 +145,15 @@ export function makePace(
   const cost = (draw: () => void) => {
     const from = performance.now();
     let least = paint(draw, 1);
+    const all = [least];
     for (let same = 0; same < 2 && least < 60; ) {
       const took = paint(draw, 4);
       const early = performance.now() - from < 120;
       same = early || took < least * 0.96 ? 0 : same + 1;
       least = Math.min(least, took);
+      all.push(took);
     }
+    trials.push([looks[now], all]);
     return least;
   };
   // Not all of the time there is: the rest is for the browser, and for places
@@ -157,6 +161,7 @@ export function makePace(
   const room = () => Math.max(beat * Math.floor(LONG / beat), beat) * 0.62;
 
   return {
+    trials,
     get look() {
       return looks[now];
     },
