@@ -14,10 +14,12 @@
 //   pixels  how long the software takes to paint a frame: only to compare one
 //           version with another on the same machine
 //
-// With a card, `live` plays by itself for half a minute and reports how evenly
-// the frames came; URL=https://… measures the site as it is published:
+// On a computer with a card, `live` plays by itself for about a minute and tells
+// how long it took to get in, how evenly the frames came and how long the card
+// worked on each. It needs nothing from the dev server, so URL can be the site as
+// it is published; FLAGS go to the browser, OUT is where pictures are put:
 //
-//   CHROME="C:/…/chrome.exe" URL=… node scripts/city/measure.mjs live
+//   CHROME="C:/…/chrome.exe" URL=https://… node scripts/city/measure.mjs live
 import { createRequire } from "node:module";
 import { writeFile } from "node:fs/promises";
 import process from "node:process";
@@ -44,7 +46,14 @@ const places = (process.env.PLACES ? JSON.parse(process.env.PLACES) : null) ?? [
 
 const open = async () => {
   const flags = live
-    ? ["--disable-background-timer-throttling"]
+    ? [
+        "--disable-background-timer-throttling",
+        "--disable-backgrounding-occluded-windows",
+        "--disable-renderer-backgrounding",
+        "--no-first-run",
+        `--window-size=${wide},${high + 90}`,
+        ...(process.env.FLAGS ?? "").split(" ").filter(Boolean),
+      ]
     : [
         "--use-angle=swiftshader",
         "--enable-unsafe-swiftshader",
@@ -52,7 +61,7 @@ const open = async () => {
         "--js-flags=--expose-gc",
       ];
   const options = {
-    headless: !live,
+    headless: !live || Boolean(process.env.HEADLESS),
     args: flags,
     ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}),
   };
@@ -92,6 +101,12 @@ const spy = ({ quality, strict }) => {
     skip: false,
     lost: 0,
     gl: null,
+    ask: 0, // milliseconds spent waiting for shaders
+    frames: [], // when each came, how long the page worked on it
+    card: [], // how long the graphics card did
+    seen: [], // how light the picture was
+    look: false,
+    state: [], // what covered the picture, from when
   });
   const { prototype } = WebGL2RenderingContext;
   const wrap = (name, run) => {
@@ -122,10 +137,84 @@ const spy = ({ quality, strict }) => {
     const context = getContext.call(this, kind, ...rest);
     if (kind === "webgl2" && context) {
       tally.gl = context;
-      this.addEventListener("webglcontextlost", () => tally.lost++);
+      this.addEventListener("webglcontextlost", () => {
+        if (tally.gl === context) tally.lost++;
+      });
     }
     return context;
   };
+  const { getProgramParameter } = prototype;
+  prototype.getProgramParameter = function (...given) {
+    const from = performance.now();
+    const answer = getProgramParameter.apply(this, given);
+    tally.ask += performance.now() - from;
+    return answer;
+  };
+  // Frames are timed around whatever the page does in them
+  const { requestAnimationFrame: next } = window;
+  const small = document.createElement("canvas");
+  [small.width, small.height] = [32, 18];
+  let paper;
+  let looked = 0;
+  let asked = 0;
+  let last = "";
+  const questions = [];
+  const during = (run, now) => {
+    const { gl } = tally;
+    const watch = gl?.getExtension("EXT_disjoint_timer_query_webgl2");
+    for (const query of [...questions])
+      if (gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
+        tally.card.push([
+          query.at,
+          gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6,
+        ]);
+        gl.deleteQuery(query);
+        questions.splice(questions.indexOf(query), 1);
+      }
+    const query = watch && questions.length < 4 && gl.createQuery();
+    if (query) {
+      query.at = now;
+      gl.beginQuery(watch.TIME_ELAPSED_EXT, query);
+    }
+    const draws = tally.draws;
+    const from = performance.now();
+    run(now);
+    const took = performance.now() - from;
+    if (query) {
+      gl.endQuery(watch.TIME_ELAPSED_EXT);
+      questions.push(query);
+    }
+    if (tally.draws === draws) return;
+    tally.frames.push([now, took]);
+    if (tally.look && now - looked > 250) {
+      looked = now;
+      paper ??= small.getContext("2d", { willReadFrequently: true });
+      paper.drawImage(gl.canvas, 0, 0, 32, 18);
+      const { data } = paper.getImageData(0, 0, 32, 18);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4)
+        sum += data[i] + data[i + 1] + data[i + 2];
+      tally.seen.push([now, sum / 1728]);
+    }
+  };
+  window.requestAnimationFrame = (run) =>
+    next((now) => {
+      if (now !== asked) {
+        asked = now;
+        const has = (name) => document.querySelector(name);
+        const state = has(".city-game [role=alert]")
+          ? "message"
+          : has(".city-loading")
+            ? "loading"
+            : has(".city-fade.is-on")
+              ? "dark"
+              : has(".city-game")
+                ? "city"
+                : "page";
+        if (state !== last) tally.state.push([now, (last = state)]);
+      }
+      during(run, now);
+    });
   if (!strict) return;
   const none = "uintBitsToFloat(0x7fc00000u)";
   const sums = `
@@ -342,7 +431,166 @@ const reports = {
   },
 };
 
-if (!live)
+const spread = (list) => {
+  const sorted = [...list].sort((a, b) => a - b);
+  const at = (part) => sorted[Math.floor((sorted.length - 1) * part)] ?? NaN;
+  return { middle: at(0.5), most: at(0.95), nearly: at(0.99), longest: at(1) };
+};
+const rounded = (value) => Math.round(value * 10) / 10;
+const pause = (ms) => new Promise((go) => setTimeout(go, ms));
+
+async function watchLive() {
+  const { browser, page } = await enter({ quality });
+  const report = { url, size: `${wide}x${high}`, flags: process.env.FLAGS };
+  report.refresh = await page.evaluate(
+    () =>
+      new Promise((done) => {
+        const times = [];
+        const tick = (now) => {
+          times.push(now);
+          if (times.length < 61) requestAnimationFrame(tick);
+          else done(1000 / ((times[60] - times[0]) / 60));
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+  const picture = async (name) => {
+    if (process.env.OUT)
+      await page.screenshot({
+        path: `${process.env.OUT}-${name}.jpg`,
+        type: "jpeg",
+        quality: 80,
+      });
+  };
+  const began = await page.evaluate(() => {
+    window.tally.look = true;
+    document.querySelector(".city-play").click();
+    return performance.now();
+  });
+  await page.waitForFunction(
+    () => window.tally.state.some(([, name]) => /city|message/.test(name)),
+    { timeout: 180000 },
+  );
+  await picture("first");
+  await pause(6000);
+  const start = await page.evaluate(() => {
+    const { tally } = window;
+    tally.look = false;
+    const facts = tally.gl?.getExtension("WEBGL_debug_renderer_info");
+    return {
+      card: facts && tally.gl.getParameter(facts.UNMASKED_RENDERER_WEBGL),
+      smooth: tally.gl?.getContextAttributes()?.antialias,
+      pixels: tally.gl && [tally.gl.canvas.width, tally.gl.canvas.height],
+      state: tally.state,
+      seen: tally.seen,
+      links: tally.links,
+      ask: tally.ask,
+    };
+  });
+  const since = (list) =>
+    list.map(([at, what]) => [
+      Math.round(at - began),
+      typeof what === "number" ? Math.round(what) : what,
+    ]);
+  Object.assign(report, start, {
+    state: since(start.state),
+    seen: since(start.seen),
+    ask: Math.round(start.ask),
+  });
+  await picture("start");
+  report.places = [];
+  for (const [name, row, seconds] of [
+    ["studio", 1, 14],
+    ["office", 5, 8],
+    ["plaza", 9, 8],
+    ["stage", 13, 8],
+    ["mile", 14, 12],
+  ]) {
+    // Through the menu, and from there the lion finds his own way
+    await page.keyboard.press("KeyM");
+    const there = await page.evaluate((row) => {
+      const button = document.querySelector(
+        `.city-list li:nth-child(${row}) button`,
+      );
+      button?.click();
+      return Boolean(button);
+    }, row);
+    if (!there) {
+      report.places.push({ name, missing: true });
+      continue;
+    }
+    await pause(1600);
+    await page.keyboard.press("KeyG");
+    const from = await page.evaluate(() => {
+      const { tally } = window;
+      Object.assign(tally, { frames: [], card: [], state: [] });
+      return { links: tally.links, draws: tally.draws, tris: tally.triangles };
+    });
+    for (let s = 0; s < seconds; s++) {
+      await pause(1000);
+      if (name === "studio" && s > 2 && s < 9) {
+        // Into the car as soon as there is a button for it
+        const button = await page.evaluate(() =>
+          Boolean(document.querySelector(".city-acts > .city-key")),
+        );
+        if (button) await page.keyboard.press("KeyE");
+      }
+    }
+    const got = await page.evaluate((from) => {
+      const { tally } = window;
+      return {
+        frames: tally.frames,
+        card: tally.card,
+        links: tally.links - from.links,
+        draws: tally.draws - from.draws,
+        triangles: tally.triangles - from.tris,
+        lost: tally.lost,
+        pixels: [tally.gl.canvas.width, tally.gl.canvas.height],
+      };
+    }, from);
+    await picture(name);
+    const gaps = got.frames.slice(1).map(([at], i) => at - got.frames[i][0]);
+    const beat = 1000 / report.refresh;
+    const gap = spread(gaps);
+    const page1 = spread(got.frames.map(([, took]) => took));
+    const card = spread(got.card.map(([, took]) => took));
+    report.places.push({
+      name,
+      frames: got.frames.length,
+      perSecond: rounded(1000 / (gaps.reduce((a, b) => a + b, 0) / gaps.length)),
+      late: rounded(
+        (gaps.filter((ms) => ms > beat * 1.5).length / gaps.length) * 100,
+      ),
+      stops: gaps.filter((ms) => ms > 50).map(Math.round),
+      gap: Object.values(gap).map(rounded),
+      page: Object.values(page1).map(rounded),
+      card: got.card.length ? Object.values(card).map(rounded) : null,
+      draws: Math.round(got.draws / got.frames.length),
+      triangles: Math.round(got.triangles / got.frames.length),
+      links: got.links,
+      lost: got.lost,
+      pixels: got.pixels,
+    });
+  }
+  await browser.close();
+  if (process.env.OUT)
+    await writeFile(`${process.env.OUT}.json`, JSON.stringify(report));
+  console.log(
+    `${report.card}\n${report.refresh.toFixed(0)} Hz, drawn at ${report.pixels?.join("x")}`,
+  );
+  console.log("covered by:", report.state.map((row) => row.join(" ")).join(", "));
+  console.log("light 0-255:", report.seen.map((row) => row[1]).join(" "));
+  console.log("milliseconds are middle / 95% / 99% / longest");
+  for (const one of report.places)
+    console.log(
+      one.missing
+        ? `${one.name}: not there`
+        : `${one.name.padEnd(7)} ${one.perSecond} a second, ${one.late}% late, ${one.stops.length} stops over 50 ms (${one.stops.slice(0, 8).join(" ") || "none"}); between frames ${one.gap.join(" / ")}, page ${one.page.join(" / ")}, card ${one.card?.join(" / ") ?? "unknown"}; ${one.draws} draws, ${Math.round(one.triangles / 1000)}k triangles, ${one.links} shaders`,
+    );
+}
+
+if (live) await watchLive();
+else
   for (const job of jobs) {
     console.log(`\n${job}`);
     for (const kind of quality ? [quality] : ["high", "low"])
