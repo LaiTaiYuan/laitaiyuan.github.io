@@ -670,7 +670,7 @@ export default function CityGame({
         aria-hidden="true"
       />
 
-      {curtain && (
+      {(curtain || broken) && (
         <div
           className={play ? "city-loading is-over" : "city-loading"}
           aria-hidden={Boolean(play)}
