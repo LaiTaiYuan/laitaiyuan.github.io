@@ -9,7 +9,6 @@ import { remember, trip, worldImage } from "./travel";
 // Said in the language on offer, not the one of the page
 const offers: Record<string, string> = {
   "zh-Hant": "用繁體中文瀏覽",
-  "zh-Hans": "用简体中文浏览",
   en: "View in English",
   ja: "日本語で見る",
   ko: "한국어로 보기",

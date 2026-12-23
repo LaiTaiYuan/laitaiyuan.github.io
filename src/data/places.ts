@@ -20,12 +20,6 @@ const places: Record<string, Place> = {
     here: "獅子現在在臺北",
     hello: "歡迎來到臺北！先來一杯珍奶？",
   },
-  "zh-Hans": {
-    city: "桂林",
-    zone: "Asia/Shanghai",
-    here: "狮子现在在桂林",
-    hello: "欢迎来到桂林！山水真美，代码也不赖",
-  },
   en: {
     city: "New York",
     zone: "America/New_York",

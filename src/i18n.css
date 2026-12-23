@@ -178,7 +178,7 @@
   -webkit-mask: url("./themes/art/paw.svg") center / contain no-repeat;
   mask: url("./themes/art/paw.svg") center / contain no-repeat;
 }
-/* All fourteen: the cover turns to gold */
+/* Every city: the cover turns to gold */
 .lang-book.is-full {
   border-color: #c98a16;
   box-shadow:
@@ -542,11 +542,6 @@
 
 /* --- Scripts --------------------------------------------------------------- */
 /* Leonard's Chinese name still comes from Noto Sans TC. */
-:root:lang(zh-Hans) {
-  --tb-body:
-    "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  --tb-display: var(--tb-body);
-}
 :root:lang(ja) {
   --tb-body:
     "Noto Sans JP", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;

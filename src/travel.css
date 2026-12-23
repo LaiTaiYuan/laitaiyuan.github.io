@@ -240,12 +240,19 @@
   flex: 0 1 34em;
 }
 .lp-postcards {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 34px 18px;
+  --in-a-row: 7;
+  --gap: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 34px var(--gap);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+/* A hair less than its share, so that rounding never sends one to the next row */
+.lp-postcards li {
+  width: calc((100% + var(--gap)) / var(--in-a-row) - var(--gap) - 0.1px);
 }
 .lp-postcards a {
   position: relative;
@@ -330,13 +337,24 @@
 }
 @media (max-width: 1100px) {
   .lp-postcards {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    --in-a-row: 5;
+  }
+}
+@media (max-width: 900px) {
+  .lp-postcards {
+    --in-a-row: 4;
+  }
+}
+@media (max-width: 680px) {
+  .lp-postcards {
+    --in-a-row: 3;
   }
 }
 @media (max-width: 480px) {
   .lp-postcards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px 14px;
+    --in-a-row: 2;
+    --gap: 14px;
+    row-gap: 22px;
   }
 }
 

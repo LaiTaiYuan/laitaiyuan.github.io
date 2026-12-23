@@ -442,7 +442,7 @@
   border-radius: 48%;
   background: none;
 }
-/* White between two dark lines: the ring lies on a picture, any of fourteen */
+/* White between two dark lines: the ring lies on a picture, one per language */
 .lp-lion-poke:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 2px;
