@@ -15,12 +15,12 @@ export async function tabThrough(tab, desk) {
     await tab.keyboard.press("Tab");
     // The 3D world follows the page for two frames, then stands still
     await tab.evaluate(async () => {
-      if (!window.__go) return;
       window.__go();
-      const from = window.__frames;
-      const began = performance.now();
-      while (window.__frames < from + 2 && performance.now() - began < 2000)
-        await new Promise((done) => setTimeout(done, 40));
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      await Promise.race([
+        frame().then(frame),
+        new Promise((done) => setTimeout(done, 2000)),
+      ]);
       window.__still = true;
     });
     // What slides in or fades in with the focus has arrived
