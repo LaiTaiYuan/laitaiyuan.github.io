@@ -7,6 +7,7 @@ import {
   Quaternion,
   Skeleton,
   SkinnedMesh,
+  Sphere,
   SphereGeometry,
   Vector3,
 } from "three";
@@ -245,6 +246,8 @@ function assemble(pack: Pack, shape: BufferGeometry, material: Material) {
     const mesh = new SkinnedMesh(geometry, coat);
     mesh.bind(skeleton);
     mesh.frustumCulled = false;
+    // Or three bends every point of it once, to know what to draw first
+    mesh.boundingSphere = new Sphere(new Vector3(0, 1, 0), 1.3);
     mesh.receiveShadow = true;
     root.add(mesh);
     return mesh;
