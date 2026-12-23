@@ -3,6 +3,7 @@ import {
   DataTexture,
   LinearFilter,
   LinearMipmapLinearFilter,
+  MeshDepthMaterial,
   MeshStandardMaterial,
   RepeatWrapping,
   RGBAFormat,
@@ -105,6 +106,14 @@ const LAMPS = /* glsl */ `#include <lights_fragment_end>
       reflectedLight.directSpecular += light * material.specularColorBlended * min(dull * dull / (4.0 * PI * spread * spread), 40.0);
     }
   }`;
+
+// What casts the shadows. Three has one material for that, and would look for
+// another of its shaders each time a crowd (instances) follows a house, or
+// somebody with bones follows a crowd
+export const shade = {
+  crowd: new MeshDepthMaterial(),
+  body: new MeshDepthMaterial(),
+};
 
 type Patch = {
   name: string;

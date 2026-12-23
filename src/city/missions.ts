@@ -32,7 +32,7 @@ import {
 } from "../worldKit";
 import { centre, ground, KERB, MILE, MILE_END } from "./plan";
 import type { Spot } from "./plan";
-import { built } from "./skins";
+import { built, shared } from "./skins";
 import type { Person, World } from "./world";
 
 // What there is to do in LAI CITY. Each mission is written as what happens in
@@ -210,6 +210,25 @@ const shapes = {
 };
 type Shape = keyof typeof shapes;
 
+// Light in the air, added to what is behind it
+function haze(color: string, strength: number, map?: CanvasTexture) {
+  const material = new MeshBasicMaterial({
+    color,
+    ...(map && { map }),
+    transparent: true,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    side: DoubleSide,
+    forceSinglePass: true, // or three prepares both sides anew every time
+    fog: false,
+  });
+  // The darker it is, the more there is to see of it
+  material.onBeforeRender = () => {
+    material.opacity = strength * (1 + 0.45 * shared.uNight.value);
+  };
+  return material;
+}
+
 // A slab of a storey with its name on it
 function storey(name: string, tint: string) {
   const group = new Group();
@@ -303,15 +322,7 @@ export function makeGame(
     map.colorSpace = SRGBColorSpace;
     const mesh = new Mesh(
       new CylinderGeometry(1.5, 1.5, 14, 28, 1, true).translate(0, 7, 0),
-      new MeshBasicMaterial({
-        map,
-        blending: AdditiveBlending,
-        transparent: true,
-        opacity: 0.26,
-        depthWrite: false,
-        side: DoubleSide,
-        fog: false,
-      }),
+      haze("#ffffff", 0.26, map),
     );
     mesh.renderOrder = 4;
     mesh.visible = false;
@@ -525,7 +536,7 @@ export function makeGame(
     await blink(0.45);
     if (signal.aborted) throw new Left();
     during();
-    world.pace.rest();
+    world.pace.rest(world.draw);
     await blink(0.25);
     if (signal.aborted) throw new Left();
     tell({ fade: false });
@@ -584,14 +595,23 @@ export function makeGame(
       let shift = 0; // how far the storey below is from the middle
       let placed = 0;
       let time = 0;
+      // All of them are ready before the first one swings
+      const ready = names.map((name, k) => storey(name, tints[k]));
+      for (const { map } of ready.map(
+        (slab) => (slab.children[1] as Mesh).material as MeshBasicMaterial,
+      )) {
+        world.renderer.initTexture(map!);
+        leave.signal.addEventListener("abort", () => map!.dispose());
+      }
       while (placed < 4) {
         tell({ count: [placed, 4] });
-        const slab = storey(names[placed], tints[placed]);
+        const slab = ready[placed].clone();
         props.add(slab);
         const rest = KERB + 1.15 + placed * 2.3;
         const high = rest + 5.5;
         let dropped = false;
         const drop = pressed(t("放下")).then(() => (dropped = true));
+        drop.catch(() => undefined); // left meanwhile: until() says so as well
         await until<void>((done) => (dt) => {
           time += dt;
           slab.position.set(
@@ -726,14 +746,7 @@ export function makeGame(
         drone.scale.setScalar(1.7);
         const light = new Mesh(
           new CylinderGeometry(0.2, 2, 2.6, 24, 1, true).translate(0, -1.3, 0),
-          new MeshBasicMaterial({
-            color: "#ff3a2c",
-            transparent: true,
-            opacity: 0.13,
-            blending: AdditiveBlending,
-            depthWrite: false,
-            side: DoubleSide,
-          }),
+          haze("#ff3a2c", 0.13),
         );
         drone.add(light);
         return { drone, x: x + dx, z: z + dz, wide, pace, a: k * 2 };
@@ -1340,13 +1353,7 @@ export function makeGame(
     shine.add(mesh);
     const light = new Mesh(
       new SphereGeometry(0.75, 12, 9),
-      new MeshBasicMaterial({
-        color: "#ffb020",
-        transparent: true,
-        opacity: 0.14,
-        blending: AdditiveBlending,
-        depthWrite: false,
-      }),
+      haze("#ffb020", 0.07),
     );
     mesh.add(light);
     return mesh;

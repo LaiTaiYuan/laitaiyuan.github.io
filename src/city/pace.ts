@@ -67,15 +67,16 @@ export function makePace(
   let card: number[] = []; // milliseconds the graphics chip took
   let frames = 0;
   let late = 0;
-  let heavy = 0;
-  let spare = 0;
+  let heavy = 0; // times in a row that it was too much
+  let calm = 0; // times in a row that it was not
   let asked: WebGLQuery | null = null;
+  let waited = 0;
   let timing = false;
   const tooMuch = new Set<Look>();
 
   const put = (next: number) => {
     now = next;
-    frames = late = heavy = spare = 0;
+    frames = late = heavy = calm = 0;
     card = [];
     wear(looks[now]);
   };
@@ -113,20 +114,44 @@ export function makePace(
     }
   };
   const judge = () => {
-    const room = beat * every;
     const slips = late / frames;
-    const load = card.length > 4 ? at(card, 0.8) / room : null;
+    const load = card.length > 4 ? at(card, 0.8) / (beat * every) : null;
     if (
       load === null ? slips > 0.2 : load > 0.95 || (slips > 0.12 && load > 0.6)
     )
       heavy++;
     else heavy = 0;
-    if (load !== null && load < 0.45 && slips < 0.03) spare++;
-    else spare = 0;
+    calm = slips < 0.03 && (load ?? 0) < 0.8 ? calm + 1 : 0;
     frames = late = 0;
     card = [];
     if (heavy > 1 || (load ?? 0) > 1.3) down();
   };
+
+  // --- How long a picture takes -----------------------------------------------------
+  const dot = new Uint8Array(4);
+  const paint = (draw: () => void, count: number) => {
+    const from = performance.now();
+    for (let k = 0; k < count; k++) draw();
+    // Asking for a point of the last one waits for all of them
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+    return (performance.now() - from) / count;
+  };
+  // One after the other until it stays the same: a chip that had nothing to do
+  // starts slowly
+  const cost = (draw: () => void) => {
+    const from = performance.now();
+    let least = paint(draw, 1);
+    for (let same = 0; same < 2 && least < 60; ) {
+      const took = paint(draw, 4);
+      const early = performance.now() - from < 120;
+      same = early || took < least * 0.96 ? 0 : same + 1;
+      least = Math.min(least, took);
+    }
+    return least;
+  };
+  // Not all of the time there is: the rest is for the browser, and for places
+  // with more to see than this one
+  const room = () => Math.max(beat * Math.floor(LONG / beat), beat) * 0.62;
 
   return {
     get look() {
@@ -142,43 +167,33 @@ export function makePace(
       tooMuch.clear();
       put(0);
     },
-    // Paints a few pictures and waits for each: the finest look this machine
-    // has time for
+    // Finds the finest look this machine has time for, by painting
     weigh(draw: () => void) {
-      const dot = new Uint8Array(4);
-      const cost = () => {
-        const took: number[] = [];
-        for (let k = 0; k < 6; k++) {
-          const from = performance.now();
-          draw();
-          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
-          took.push(performance.now() - from);
-          if (took[k] > 120) break;
-        }
-        return at(took, 0.4);
-      };
-      const room = Math.max(beat * Math.floor(LONG / beat), beat) * 0.62;
-      let took = cost();
-      while (took > room && now < looks.length - 1) {
+      let took = cost(draw);
+      while (took > room() && now < looks.length - 1) {
         const from = weight(looks[now]);
         let next = now + 1;
         while (
           next < looks.length - 1 &&
-          (took * weight(looks[next])) / from > room
+          (took * weight(looks[next])) / from > room()
         )
           next++;
         put(next);
-        took = cost();
+        took = cost(draw);
       }
       every = 1;
       while (beat * every < took * 1.7 && beat * (every + 1) < LONG) every++;
       if (took > 45) every = Math.max(every, Math.round(33 / beat));
       return took;
     },
-    // Nobody sees the picture just now: the moment for a finer one
-    rest() {
-      const finer = now - 1;
-      if (spare > 9 && finer >= 0 && !tooMuch.has(looks[finer])) put(finer);
+    // Nobody sees the picture just now: the moment for a finer one, if the last
+    // seconds went smoothly and there is time for it
+    rest(draw: () => void) {
+      const finer = looks[now - 1];
+      if (!finer || calm < 10 || tooMuch.has(finer)) return;
+      calm = 0;
+      const more = weight(finer) / weight(looks[now]);
+      if (cost(draw) * more < room()) put(now - 1);
     },
     begin() {
       cancelAnimationFrame(listening);
@@ -209,18 +224,21 @@ export function makePace(
       if (frames >= 40) judge();
       return Math.min(passed, 100) / 1000;
     },
-    // Around the drawing of every fourth picture
+    // Around the drawing of every fifth picture (they take turns: one renews the
+    // shadows, the next the mirror)
     before() {
       if (!timer) return;
       if (asked) {
-        if (!gl.getQueryParameter(asked, gl.QUERY_RESULT_AVAILABLE)) return;
-        if (!gl.getParameter(timer.GPU_DISJOINT_EXT))
-          card.push(gl.getQueryParameter(asked, gl.QUERY_RESULT) / 1e6);
+        if (gl.getQueryParameter(asked, gl.QUERY_RESULT_AVAILABLE)) {
+          if (!gl.getParameter(timer.GPU_DISJOINT_EXT))
+            card.push(gl.getQueryParameter(asked, gl.QUERY_RESULT) / 1e6);
+        } else if (++waited < 60) return;
         gl.deleteQuery(asked);
         asked = null;
       }
-      if (frames % 4) return;
+      if (frames % 5) return;
       asked = gl.createQuery();
+      waited = 0;
       if (!asked) return;
       gl.beginQuery(timer.TIME_ELAPSED_EXT, asked);
       timing = true;

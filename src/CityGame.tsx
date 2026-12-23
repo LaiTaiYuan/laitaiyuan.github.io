@@ -315,6 +315,7 @@ export default function CityGame({
   const [hud, setHud] = useState<Hud | null>(null);
   const [loaded, setLoaded] = useState(0);
   const [broken, setBroken] = useState(false);
+  const [curtain, setCurtain] = useState(true); // over the city while it loads
   const [menu, setMenu] = useState(false);
   const [auto, setAuto] = useState(false);
   const [run, setRun] = useState(false);
@@ -353,6 +354,7 @@ export default function CityGame({
     setPlay(null);
     setHud(null);
     setLoaded(0);
+    setCurtain(true);
     const sound = makeSound();
     sound.set(kept().sound ?? true);
     sound.wake();
@@ -443,6 +445,13 @@ export default function CityGame({
 
   const { world, game } = play ?? {};
   const open = menu || Boolean(hud?.card || hud?.failed);
+
+  // The curtain rises once the city is there, and is taken away after that
+  useEffect(() => {
+    if (!world) return;
+    const timer = window.setTimeout(() => setCurtain(false), 700);
+    return () => window.clearTimeout(timer);
+  }, [world]);
 
   // The menu stops the city; so does going to another window
   useEffect(() => {
@@ -661,8 +670,11 @@ export default function CityGame({
         aria-hidden="true"
       />
 
-      {!play && (
-        <div className="city-loading">
+      {curtain && (
+        <div
+          className={play ? "city-loading is-over" : "city-loading"}
+          aria-hidden={Boolean(play)}
+        >
           {broken ? (
             <>
               <p role="alert">

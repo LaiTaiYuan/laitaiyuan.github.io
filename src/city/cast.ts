@@ -15,7 +15,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clamp, mix, TAU } from "../worldKit";
 import { coarsen, weld } from "./pack";
 import type { Pack } from "./pack";
-import { fur, LIMIT, sculpted } from "./skins";
+import { fur, LIMIT, sculpted, shade } from "./skins";
 
 // The lion and the others, on their bones: how they stand, walk, run, sit,
 // glide and wave. All of it is worked out from a few numbers, so that one way
@@ -259,6 +259,7 @@ function assemble(pack: Pack, shape: BufferGeometry, material: Material) {
   };
   const skin = wear(shape, material);
   skin.castShadow = true;
+  skin.customDepthMaterial = shade.body;
   skin.layers.enable(1);
   // The graphics chip only hears of the bones when they have moved
   let moved = true;

@@ -100,43 +100,43 @@ const paints = [
 ];
 
 // Around a block, with round corners: how far along, to a place and a heading
+type Box = [left: number, top: number, right: number, bottom: number];
+type Stand = { x: number; z: number; heading: number };
 function lap(
-  left: number,
-  top: number,
-  right: number,
-  bottom: number,
+  [left, top, right, bottom]: Box,
   r: number,
   s: number,
+  out: Stand,
 ) {
-  const w = right - left - r * 2;
-  const h = bottom - top - r * 2;
   const bow = (Math.PI / 2) * r;
-  const all = 2 * (w + h) + 4 * bow;
+  const all = 2 * (right - left + bottom - top - r * 4) + 4 * bow;
   s = ((s % all) + all) % all;
-  const legs: [number, number, number, number, number][] = [
-    [left + r, top, 1, 0, w],
-    [right, top + r, 0, 1, h],
-    [right - r, bottom, -1, 0, w],
-    [left, bottom - r, 0, -1, h],
-  ];
-  for (const [x, z, dx, dz, long] of legs) {
-    if (s < long)
-      return { x: x + dx * s, z: z + dz * s, heading: Math.atan2(dx, dz) };
+  // East, south, west and north again
+  for (let leg = 0; ; leg = (leg + 1) % 4) {
+    const dx = leg % 2 ? 0 : 1 - leg;
+    const dz = leg % 2 ? 2 - leg : 0;
+    const long = (leg % 2 ? bottom - top : right - left) - r * 2;
+    const x = leg < 1 ? left + r : leg < 2 ? right : leg < 3 ? right - r : left;
+    const z = leg < 1 ? top : leg < 2 ? top + r : leg < 3 ? bottom : bottom - r;
+    out.heading = Math.atan2(dx, dz);
+    if (s < long) {
+      out.x = x + dx * s;
+      out.z = z + dz * s;
+      return out;
+    }
     s -= long;
     if (s < bow) {
-      const a = s / r;
       // The corner turns to the right of where it was going
-      const [ex, ez] = [x + dx * long, z + dz * long];
-      const [rx, rz] = [-dz, dx];
-      return {
-        x: ex + dx * Math.sin(a) * r + rx * (1 - Math.cos(a)) * r,
-        z: ez + dz * Math.sin(a) * r + rz * (1 - Math.cos(a)) * r,
-        heading: Math.atan2(dx, dz) - a,
-      };
+      const a = s / r;
+      const ahead = long + Math.sin(a) * r;
+      const right2 = (1 - Math.cos(a)) * r;
+      out.x = x + dx * ahead - dz * right2;
+      out.z = z + dz * ahead + dx * right2;
+      out.heading -= a;
+      return out;
     }
     s -= bow;
   }
-  return { x: left, z: top, heading: 0 };
 }
 
 export type World = Awaited<ReturnType<typeof makeWorld>>;
@@ -314,7 +314,7 @@ export async function makeWorld(
   // --- Traffic -----------------------------------------------------------------------------
   type Driver = {
     car: Car;
-    box: [number, number, number, number];
+    box: Box;
     s: number;
     speed: number;
     want: number;
@@ -406,6 +406,8 @@ export async function makeWorld(
     });
     walkers.push(walker);
   }
+  const pavement: Box = [0, 0, 0, 0];
+  const onLap: Stand = { x: 0, z: 0, heading: 0 };
   const stroll = (walker: Walker, dt: number) => {
     const { block } = walker;
     let [x, z] = [blockAt(block[0]), blockAt(block[1])];
@@ -430,7 +432,11 @@ export async function makeWorld(
     if (!talking)
       walker.s += walker.way * walker.pace * dt * (walker.scared > 0 ? 3 : 1);
     walker.scared = Math.max(0, walker.scared - dt);
-    const spot = lap(x - 34.1, z - 34.1, x + 34.1, z + 34.1, 2, walker.s);
+    pavement[0] = x - 34.1;
+    pavement[1] = z - 34.1;
+    pavement[2] = x + 34.1;
+    pavement[3] = z + 34.1;
+    const spot = lap(pavement, 2, walker.s, onLap);
     walker.x += (spot.x - walker.x) * (talking ? 0 : Math.min(1, dt * 6));
     walker.z += (spot.z - walker.z) * (talking ? 0 : Math.min(1, dt * 6));
     if (Math.hypot(spot.x - walker.x, spot.z - walker.z) > 9 && !talking)
@@ -1049,12 +1055,13 @@ export async function makeWorld(
       [stood.x, stood.z] = [ex, ez];
       town.around(ex, ez, pace.look.reach);
     }
+    const who = at();
     for (const driver of traffic) {
       const { box, car } = driver;
-      const spot = lap(...box, 4.5, driver.s);
-      const [s, c] = [Math.sin(spot.heading), Math.cos(spot.heading)];
-      const inFront = (x: number, z: number, wide: number) => {
-        const [dx, dz] = [x - spot.x, z - spot.z];
+      const turn = lap(box, 4.5, driver.s + 3, onLap).heading;
+      const { x, z, heading } = lap(box, 4.5, driver.s, onLap);
+      const [s, c] = [Math.sin(heading), Math.cos(heading)];
+      const inFront = (dx: number, dz: number, wide: number) => {
         const ahead = dx * s + dz * c;
         return (
           ahead > 0 &&
@@ -1062,26 +1069,25 @@ export async function makeWorld(
           Math.abs(dx * c - dz * s) < wide
         );
       };
-      const who = at();
-      const blocked =
-        inFront(who.x, who.z, 1.8) ||
-        traffic.some(
-          (other) => other !== driver && inFront(other.x, other.z, 1.7),
-        );
-      if (blocked && driver.speed > 5 && inFront(who.x, who.z, 1.8))
-        sound.play("horn", 0.6, spot);
-      const wantSpeed = blocked ? 0 : driver.want;
-      driver.speed += clamp(wantSpeed - driver.speed, -20 * dt, 4 * dt);
+      const mine = inFront(who.x - x, who.z - z, 1.8);
+      let blocked = mine;
+      for (const other of traffic)
+        blocked ||= other !== driver && inFront(other.x - x, other.z - z, 1.7);
+      if (mine && driver.speed > 5) sound.play("horn", 0.6, { x, z });
+      driver.speed += clamp(
+        (blocked ? 0 : driver.want) - driver.speed,
+        -20 * dt,
+        4 * dt,
+      );
       driver.s += driver.speed * dt;
       driver.rolled += driver.speed * dt;
-      [driver.x, driver.z, driver.heading] = [spot.x, spot.z, spot.heading];
-      car.root.position.set(spot.x, 0, spot.z);
-      car.root.rotation.y = spot.heading;
+      driver.x = x;
+      driver.z = z;
+      driver.heading = heading;
+      car.root.position.set(x, 0, z);
+      car.root.rotation.y = heading;
       car.brake.value = blocked ? 1 : 0;
-      car.steer(
-        near(spot.heading, lap(...box, 4.5, driver.s + 3).heading) * 0.8,
-        driver.rolled,
-      );
+      car.steer(near(heading, turn) * 0.8, driver.rolled);
     }
     for (const walker of walkers) stroll(walker, dt);
     for (const person of people) {
@@ -1166,8 +1172,8 @@ export async function makeWorld(
     if (view.lights) {
       // On stage the lights are his
       const { x, y, z } = view.lights;
-      one.set(x + 2.4, y, z, 70);
-      two.set(x - 3, y, z, 70);
+      one.set(x + 2.4, y, z, 95);
+      two.set(x - 3, y, z, 95);
     } else if (night > 0) {
       let [first, second] = [24, 24];
       for (const { x, y, z } of town.lamps) {

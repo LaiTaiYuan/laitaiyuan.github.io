@@ -4,7 +4,6 @@ import {
   CanvasTexture,
   Color,
   CylinderGeometry,
-  DoubleSide,
   Group,
   InstancedMesh,
   Mesh,
@@ -47,7 +46,7 @@ import {
 } from "./plan";
 import { screen, Signs } from "./signs";
 import type { SignLook } from "./signs";
-import { built, shared } from "./skins";
+import { built, shade, shared } from "./skins";
 
 // LAI CITY, built: houses with their tanks and air conditioners, signs, lamps,
 // trees, scooters along the kerb, and the landmarks of the story.
@@ -939,7 +938,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
         { tint: "#14202c", gloss: 0.92, glow: 0.2 },
         at(0, -1.3, 0),
       );
-    const cabins = new InstancedMesh(cabin.build(), material, 18);
+    const cabins = new InstancedMesh(cabin.build(), built(), 18);
     for (let k = 0; k < 18; k++)
       cabins.setColorAt(
         k,
@@ -950,6 +949,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
         ),
       );
     cabins.castShadow = true;
+    cabins.customDepthMaterial = shade.crowd;
     cabins.frustumCulled = false;
     wheel.add(cabins);
     wheel.position.set(cx, cy, cz);
@@ -1199,7 +1199,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
       y + 3,
     );
   }
-  group.add(makeGreens(plants, material));
+  group.add(makeGreens(plants, built()));
 
   // Pools of lamplight on the ground
   const glow = document.createElement("canvas");
@@ -1217,7 +1217,6 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
     transparent: true,
     blending: AdditiveBlending,
     depthWrite: false,
-    side: DoubleSide,
     fog: false,
   });
   const pools = new InstancedMesh(
@@ -1303,7 +1302,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
       }
       cabins.instanceMatrix.needsUpdate = true;
       const on = Math.max(0, shared.uNight.value - 0.3);
-      pool.opacity = on;
+      pool.opacity = on * 0.75;
       halos.visible = pools.visible = on > 0.02;
     },
   };

@@ -235,6 +235,11 @@
 html.city-open,
 html.city-open body {
   overflow: hidden;
+  scrollbar-gutter: auto; /* the city goes right to the edge */
+}
+/* Nobody sees the page behind: the browser need not paint it either */
+html.city-open #root {
+  visibility: hidden;
 }
 .city-game {
   --pad: 14px;
@@ -291,11 +296,15 @@ html.city-open body {
   inset: 0;
   background: #05060f;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.35s ease;
+  transition:
+    opacity 0.35s ease,
+    visibility 0.35s;
 }
 .city-fade.is-on {
   opacity: 1;
+  visibility: visible;
 }
 .city-loading {
   position: absolute;
@@ -307,6 +316,11 @@ html.city-open body {
   padding: 24px;
   background: linear-gradient(180deg, #2a1650, #9c3b78 62%, #ff9a5a);
   text-align: center;
+  transition: opacity 0.6s ease;
+}
+.city-loading.is-over {
+  opacity: 0;
+  pointer-events: none;
 }
 .city-loading-name {
   color: #ffd070;
@@ -933,6 +947,7 @@ html.city-open body {
 @media (prefers-reduced-motion: reduce) {
   .city-play,
   .city-fade,
+  .city-loading,
   .city-bar i {
     transition: none;
   }

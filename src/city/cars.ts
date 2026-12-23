@@ -10,7 +10,7 @@ import {
 import type { BufferGeometry, Frustum, Material, Vector3 } from "three";
 import { coarsen, weld } from "./pack";
 import type { Pack } from "./pack";
-import { bodywork, darkGlass } from "./skins";
+import { bodywork, darkGlass, shade } from "./skins";
 
 // Cars from the sculpted parts (scripts/city/cars.py), and how each drives.
 
@@ -111,6 +111,7 @@ class Lot {
     this.mesh = new InstancedMesh(shape, material, most);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = cast;
+    this.mesh.customDepthMaterial = shade.crowd;
     this.mesh.receiveShadow = true;
     if (dyed) this.mesh.layers.enable(1);
     if (!dyed) return;
