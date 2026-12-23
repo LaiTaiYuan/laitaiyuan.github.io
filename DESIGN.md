@@ -26,7 +26,7 @@ typography:
   body:
     fontFamily: "Noto Sans TC, Microsoft JhengHei, system-ui, sans-serif"
   data:
-    fontFamily: "SFMono-Regular, Consolas, monospace"
+    fontFamily: "SFMono-Regular, Menlo, Consolas, sans-serif-monospace, DejaVu Sans Mono, Noto Sans TC, sans-serif"
 rounded:
   card: "20px"
   button: "999px"
@@ -79,7 +79,7 @@ Signature 是 3D 的獅子工作桌，以及從它飛進五個上線產品的那
 
 ## Typography
 
-標題採 `--tb-display` Noto Sans TC 700，正文 `--tb-body` 400–500；Microsoft JhengHei 與系統無襯線字為後援。900 只留給網點故事的大字。主標 44–72px，首頁區塊標題 34–66px、產品名 40–72px，正文 15–17px，輔助資訊 12–14px，最小 12px；中文正文行高 1.8，標題用 `text-wrap: balance`，避免最後一行只剩一兩個字。標題字型跟著國家走（`src/languages.ts` 的 `display`，例如臺灣的粉圓、俄羅斯的 Ruslan Display），要一個字一個字讀的小標題維持 `--tb-body`。文字陰影只有兩種：主題的招牌效果（霓虹、錯版），以及 3D 畫面上每段文字外圍一圈底色的光暈 `--halo`，確保背後是燈籠還是雪山都讀得清楚。版本、日期與英文旁註採 `--tb-mono`。頁首徽章是品牌標誌 LAI：白色漫畫框裡直接放 `public/brand/lai-logo.svg`。淺色底一律用 `lai-logo.svg`，深色底用 `lai-logo-reversed.svg`，不另外重畫。保留完整繁體中文字形，英文藝名不任意翻譯。
+標題採 `--tb-display` Noto Sans TC 700，正文 `--tb-body` 400–500；Microsoft JhengHei 與系統無襯線字為後援。900 只留給網點故事的大字。主標 44–72px，首頁區塊標題 34–66px、產品名 40–72px，正文 15–17px，輔助資訊 12–14px，最小 12px；中文正文行高 1.8，標題用 `text-wrap: balance`，避免最後一行只剩一兩個字。標題字型跟著國家走（`src/languages.ts` 的 `display`，例如臺灣的粉圓、俄羅斯的 Ruslan Display），要一個字一個字讀的小標題維持 `--tb-body`。文字陰影只有兩種：主題的招牌效果（霓虹、錯版），以及 3D 畫面上每段文字外圍一圈底色的光暈 `--halo`，確保背後是燈籠還是雪山都讀得清楚。版本、日期與英文旁註採 `--tb-mono`；等寬字型裡沒有的字（中文、日文、韓文、阿拉伯文、泰文）接著用內文的字型，不要寫 `monospace`：Windows 會拿出很舊的點陣字。頁首徽章是品牌標誌 LAI：白色漫畫框裡直接放 `public/brand/lai-logo.svg`。淺色底一律用 `lai-logo.svg`，深色底用 `lai-logo-reversed.svg`，不另外重畫。保留完整繁體中文字形，英文藝名不任意翻譯。
 
 ## Layout
 

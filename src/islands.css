@@ -705,12 +705,14 @@
   cursor: pointer;
 }
 .isl-zoom {
+  flex: none;
   padding: 1px 7px;
   background: var(--tb-white);
   border: 1px solid var(--tb-hairline);
   border-radius: 999px;
   font: 700 12px/1.5 var(--tb-mono);
   letter-spacing: 0.04em;
+  white-space: nowrap;
   transition: background-color 0.2s ease;
 }
 .isl-board:not([data-live]) .isl-zoom {
