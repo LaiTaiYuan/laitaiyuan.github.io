@@ -163,6 +163,16 @@ for (const { page: name, file } of pages) {
       !/noindex|undefined<|\{\d\}/.test(html.slice(html.indexOf("<body"))),
       `${route} renders cleanly`,
     );
+    // An iPhone draws these letters as blue emoji: such marks are pictures here
+    // (src/Marks.tsx)
+    const text = html
+      .slice(html.indexOf("<body"))
+      .replace(/<(script|style)\b.*?<\/\1>|<[^>]+>/gs, " ");
+    assert.doesNotMatch(
+      text,
+      /(?!\p{Emoji_Presentation}|[\d#*©®™])\p{Emoji}(?![\uFE0E\uFE0F])/u,
+      `${route} has no letter that turns into an emoji`,
+    );
     JSON.parse(
       html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1],
     );

@@ -637,8 +637,9 @@ async function reflow(language, page) {
   return "";
 }
 
-// Down the page, flat and then with what is there with the 3D only; or once,
-// with the 3D itself, which puts the names over the islands
+// Down the page, flat, then with what is there with the 3D only, then with every
+// question and an island open; or once, with the 3D itself, which puts the names
+// over the islands
 async function covered(language, page, screen) {
   const { tab, close } = await open(language, page, screen, live);
   await tab.addStyleTag({
@@ -665,7 +666,13 @@ async function covered(language, page, screen) {
   await tab.click(".lang summary");
   await tab.mouse.move(1, 1); // nothing is lifted under the mouse from here on
   await tab.addStyleTag({ content: nothingOver });
-  for (const way of live ? ["3D"] : ["flat", "laid out as in 3D"]) {
+  const ways = ["flat", "laid out as in 3D", "all open"];
+  for (const way of live ? ["3D"] : ways) {
+    if (way === "all open") {
+      if (!(await tab.$("details:not(.lang)"))) break;
+      await pose(tab, "on");
+      await tab.waitForTimeout(300);
+    }
     if (way === "laid out as in 3D") {
       const more = await tab.evaluate(() => {
         document.querySelector(".uv")?.classList.add("is-live");
@@ -675,9 +682,9 @@ async function covered(language, page, screen) {
         for (const thing of things) thing.classList.add("is-3d");
         return things.length;
       });
-      if (!more) break;
+      if (!more) continue;
       await tab.addStyleTag({
-        content: ".isl-tag { display: none !important }",
+        content: ":is(.isl-tag, .isl-pin) { display: none !important }",
       });
     }
     for (const y of await placesOn(tab, "contrast")) {

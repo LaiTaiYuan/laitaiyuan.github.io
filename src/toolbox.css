@@ -118,6 +118,31 @@ picture {
     navigation: none;
   }
 }
+/* An iPhone held sideways makes the letters larger by itself, but not the
+   boxes around them */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/* Marks between words, as high as a letter (Marks.tsx) */
+.play-mark,
+.turn-mark {
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.play-mark {
+  width: 0.86em;
+  height: 1em;
+  fill: currentColor;
+}
+.turn-mark {
+  width: 1.54em;
+  height: 0.7em;
+  fill: none;
+  stroke-linecap: round;
+}
 button,
 a,
 summary {

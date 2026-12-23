@@ -11,6 +11,7 @@ import { freshlyLanded, place } from "./data/places";
 import { lionMotto } from "./data/lionQuips";
 import { businessCard, profile, tracks } from "./data/profile";
 import { useLionHead } from "./lionHead";
+import { PlayMark, TurnMark } from "./Marks";
 import { MileGlyph } from "./MileGlyph";
 import {
   useCursorBadge,
@@ -427,7 +428,7 @@ function HeroArt({ daypart }: { daypart: Daypart }) {
             t("戳一下獅子，牠會回你話")
           ) : (
             <>
-              <b>↔</b>
+              <TurnMark />
               {t(" 拖曳轉動，桌上的東西都可以點")}
             </>
           )}
@@ -944,7 +945,7 @@ function StackGameSection() {
                     disabled={!game.ready}
                   >
                     {t("開始疊 ")}
-                    <span aria-hidden="true">▶</span>
+                    <PlayMark />
                   </button>
                   <p className="lp-game-nojs">
                     {t("需要開啟 JavaScript 才能遊玩。")}
@@ -1672,8 +1673,8 @@ export default function Home() {
                             loading="lazy"
                           />
                         </span>
-                        <span className="lp-play" aria-hidden="true">
-                          ▶
+                        <span className="lp-play">
+                          <PlayMark />
                         </span>
                       </span>
                     </a>
@@ -1760,7 +1761,7 @@ export default function Home() {
                     aria-expanded="false"
                   >
                     {t("在這裡開啟 Spotify 播放器 ")}
-                    <span aria-hidden="true">▶</span>
+                    <PlayMark />
                   </button>
                 )}
               </div>

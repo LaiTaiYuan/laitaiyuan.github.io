@@ -274,7 +274,12 @@ export function useCursorBadge(ref: RefObject<HTMLElement | null>) {
       over = target ?? null;
       if (over !== hushed) hushed = null;
       const next = !!target && !hushed && !reducedMotion();
-      if (next) badge.textContent = target.dataset.cursor ?? "";
+      // As letters, not as the emoji some systems have for them
+      if (next)
+        badge.textContent = (target.dataset.cursor ?? "").replace(
+          /[▶↔↗♥]/g,
+          "$&\uFE0E",
+        );
       if (next !== visible) {
         visible = next;
         badge.classList.toggle("is-on", next);

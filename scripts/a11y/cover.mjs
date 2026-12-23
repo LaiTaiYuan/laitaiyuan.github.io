@@ -263,6 +263,13 @@ export function overlaps(part = "body") {
         }
       if (shared < 2) continue;
       const last = first === one ? other : one;
+      // An empty area to turn a thing in may have a tab on its edge
+      const { width: wide, height: high } = last.getBoundingClientRect();
+      if (
+        !last.childNodes.length &&
+        (right - left) * (bottom - top) < (wide * high) / 10
+      )
+        continue;
       faults.add(
         `${name(last)}  lies under ${name(first)} (${Math.round(right - left)}×${Math.round(bottom - top)})`,
       );
