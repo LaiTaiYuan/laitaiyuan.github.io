@@ -1238,7 +1238,8 @@ html:not(.tb-js) .lp-lion-poke {
 .lp-evaluation-flow {
   list-style: none;
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap; /* the longest words of a language on the narrowest phone */
+  gap: 14px 10px;
   padding: 18px 0 0;
   margin-block: 22px;
   border-top: 1px solid var(--tb-line);
