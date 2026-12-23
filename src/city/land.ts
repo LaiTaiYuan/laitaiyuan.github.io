@@ -57,7 +57,8 @@ const street = () =>
           vec3 tar = vec3(0.052, 0.053, 0.057) * (0.72 + 0.4 * rough4.r + 0.35 * grit.b);
           // Tyre tracks, patches where it was dug up, cracks
           float lane = a.x < 7.0 && a.y > 7.0 ? a.x : a.y;
-          tar *= 1.0 - 0.22 * exp(-pow((abs(lane - 2.7) - 0.8) * 2.4, 2.0));
+          float track = (abs(lane - 2.7) - 0.8) * 2.4;
+          tar *= 1.0 - 0.22 * exp(-track * track);
           vec2 tile = floor(p / vec2(9.0, 6.0));
           tar *= hash1(tile) > 0.9 ? 0.7 : 1.0;
           float crack = abs(texture2D(uNoise, p * 0.045 + 0.3).g - 0.5);

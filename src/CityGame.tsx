@@ -56,10 +56,19 @@ const keep = (part: Partial<Kept>) => {
     // It lasts until the page is closed.
   }
 };
+// Graphics built into the processor get the lighter picture to begin with
+const chip = () => {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  const facts = gl?.getExtension("WEBGL_debug_renderer_info");
+  const name = facts && gl?.getParameter(facts.UNMASKED_RENDERER_WEBGL);
+  gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  return String(name);
+};
 const suits = (): Quality =>
   window.matchMedia("(pointer: fine)").matches &&
   window.innerWidth >= 1000 &&
-  (navigator.hardwareConcurrency ?? 4) >= 6
+  (navigator.hardwareConcurrency ?? 4) >= 6 &&
+  !/intel|swiftshader|llvmpipe|basic render/i.test(chip())
     ? "high"
     : "low";
 
@@ -359,7 +368,19 @@ export default function CityGame({
     setStation(0);
     const canvas = document.createElement("canvas");
     view.current!.replaceChildren(canvas);
+    // Rather a plainer city than a black one, and the stories in words if this
+    // machine shows neither
+    const lighter = () => {
+      if (gone) return;
+      if (quality === "high") return setQuality("low");
+      end();
+      end = () => {};
+      setPlay(null);
+      setHud(null);
+      setBroken(true);
+    };
     makeWorld(canvas, {
+      lost: lighter,
       quality,
       sound,
       hour: 0,
@@ -383,7 +404,7 @@ export default function CityGame({
           setAuto(world.auto);
         });
         const id = begun.current ?? (done.length ? null : "studio");
-        if (id) void game.start(id);
+        if (id) void game.start(id, "first");
         else {
           game.roam();
           world.setHour(
@@ -392,16 +413,18 @@ export default function CityGame({
             true,
           );
         }
-        setHud(game.hud);
-        setPlay({ world, game });
-        world.start();
-        if (import.meta.env.DEV) Object.assign(window, { world, game });
         end = () => {
           stop();
           game.dispose();
           world.stop();
           world.dispose();
         };
+        world.step(0.016);
+        if (world.light() < 3) return lighter();
+        setHud(game.hud);
+        setPlay({ world, game });
+        world.start();
+        if (import.meta.env.DEV) Object.assign(window, { world, game });
       })
       .catch((error) => {
         console.error(error);
