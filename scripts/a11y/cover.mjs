@@ -91,10 +91,24 @@ export function overlaps(part = "body") {
   const cut = (element, x, y) => {
     let { position } = getComputedStyle(element);
     for (let at = element.parentElement; at; at = at.parentElement) {
-      if (position === "fixed") return false;
       const style = getComputedStyle(at);
-      if (position === "absolute" && style.position === "static") continue;
       const { left, top, right, bottom } = at.getBoundingClientRect();
+      // The headline comes up from behind the lower edge of its lines
+      const inset = style.clipPath.match(/^inset\(([-\d.px ]+)\)/)?.[1];
+      if (inset) {
+        const [over, side = over, under = over] = inset
+          .split(" ")
+          .map(parseFloat);
+        if (
+          y < top + over ||
+          y > bottom - under ||
+          x < left + side ||
+          x > right - side
+        )
+          return true;
+      }
+      if (position === "fixed") return false;
+      if (position === "absolute" && style.position === "static") continue;
       if (
         style.overflowY !== "visible" &&
         at !== document.body &&
