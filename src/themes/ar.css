@@ -82,9 +82,11 @@
     max-width: min(29em, 90%);
   }
 }
+/* Its words run downhill: the first of a line stands high, the last hangs low */
 .uv .lp-section h2,
 .lp-story h2 {
   font-size: clamp(40px, 5.4vw, 80px);
+  line-height: 1.45;
 }
 .uv .lp-faq h2 {
   font-size: clamp(38px, 4vw, 58px);

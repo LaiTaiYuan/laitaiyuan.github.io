@@ -34,7 +34,7 @@ import { CardIcon } from "./CardIcon";
 import { IslandsSection } from "./Islands";
 import { MotionToggle } from "./MotionToggle";
 import { SiteLinks } from "./SiteLinks";
-import { Rows } from "./Rows";
+import { Dotted, Rows } from "./Rows";
 import { PostcardsSection, Whereabouts } from "./World";
 import { worldImage } from "./travel";
 import taiwanHexes from "./data/taiwanHexes.json";
@@ -1250,7 +1250,9 @@ export default function Home() {
                     )}
                   </p>
                   <p className="lp-source-note">
-                    {t("2026.04.23 台大癌醫官方消息 · 團隊獲獎紀錄")}
+                    <Dotted>
+                      {t("2026.04.23 台大癌醫官方消息 · 團隊獲獎紀錄")}
+                    </Dotted>
                   </p>
                   <External
                     href={links.hospital}
@@ -1351,7 +1353,7 @@ export default function Home() {
                     )}
                   </p>
                   <p className="lp-alumni" data-reveal="">
-                    {t("輔仁大學資訊管理學系 · 第 32 屆系友")}
+                    <Dotted>{t("輔仁大學資訊管理學系 · 第 32 屆系友")}</Dotted>
                   </p>
                   <div className="lp-actions" data-reveal="">
                     <External
@@ -1369,7 +1371,9 @@ export default function Home() {
                   <p className="lp-eyebrow" lang={english}>
                     CURRENT WORK
                   </p>
-                  <h3>{t("目前工作 · eGroupAI")}</h3>
+                  <h3>
+                    <Dotted>{t("目前工作 · eGroupAI")}</Dotted>
+                  </h3>
                 </div>
                 <p>
                   {t(
@@ -1539,7 +1543,9 @@ export default function Home() {
                   <li data-reveal="">
                     <time dateTime="2025-12">2025.12</time>
                     <div>
-                      <h3>{t("好理家在 · 社會影響力獎")}</h3>
+                      <h3>
+                        <Dotted>{t("好理家在 · 社會影響力獎")}</Dotted>
+                      </h3>
                       <p>
                         {t(
                           "投入系統開發與營運，專案獲 IT Matters AI Selected 社會影響力獎，並獲輔大資管系報導。",
@@ -1704,7 +1710,11 @@ export default function Home() {
                   ))}
                 </span>
                 <span className="lp-mile-copy">
-                  <small>{t("我的人生最後一哩路 · {0}", mileSubtitle)}</small>
+                  <small>
+                    <Dotted>
+                      {t("我的人生最後一哩路 · {0}", mileSubtitle)}
+                    </Dotted>
+                  </small>
                   <strong>{t("把身邊遇到的人、事、物，都寫成歌。")}</strong>
                   <span>
                     {t(

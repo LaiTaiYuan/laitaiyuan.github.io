@@ -85,6 +85,13 @@ export function overlaps(part = "body") {
     return false;
   };
 
+  const paragraph = (element) => {
+    let at = element;
+    while (getComputedStyle(at).display.startsWith("inline"))
+      at = at.parentElement;
+    return at;
+  };
+
   // Every line of text in the window
   const lines = [];
   const torn = []; // more than one line long
@@ -161,8 +168,10 @@ export function overlaps(part = "body") {
         Math.min(rect.right, other.rect.right) -
         Math.max(rect.left, other.rect.left);
       const apart = Math.abs(middle - other.middle);
-      if (across > 4 && apart < (tall + other.tall) / 2 - 1)
-        fault(`runs into “${other.text}”`);
+      if (apart > (tall + other.tall) / 2 - 1) continue;
+      if (across > 4) fault(`runs into “${other.text}”`);
+      else if (across > -4 && paragraph(element) !== paragraph(other.element))
+        fault(`stands against “${other.text}”`);
     }
     const box = plate(element);
     const half = slanted ? 0 : tall / 2;
@@ -208,6 +217,96 @@ export function overlaps(part = "body") {
           `${name(element)}  “${text}”  has “${letters}” torn into ${pieces.length}`,
         );
     }
+  }
+
+  // The lines of a title touch: each is drawn once more, and the foot of its
+  // letters compared with the head of the ones below, column by column.
+  const letters = new Intl.Segmenter();
+  const ink = new OffscreenCanvas(1, 1).getContext("2d", {
+    willReadFrequently: true,
+  });
+  const rowsOf = (title) => {
+    const rows = [];
+    const nodes = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+    while (nodes.nextNode()) {
+      const node = nodes.currentNode;
+      if (!shows(node.parentElement)) continue;
+      let row = null;
+      for (const { segment, index } of letters.segment(node.data)) {
+        range.setStart(node, index);
+        range.setEnd(node, index + segment.length);
+        const rect = [...range.getClientRects()].findLast((r) => r.width > 0);
+        if (!rect) continue;
+        const { left, right, top, height: high } = rect;
+        if (!row || Math.abs(row.top - top) > high / 3)
+          rows.push((row = { node, text: "", left, right, top }));
+        row.text += segment;
+        row.left = Math.min(row.left, left);
+        row.right = Math.max(row.right, right);
+      }
+    }
+    return rows.filter((row) => /[\p{L}\p{N}]/u.test(row.text));
+  };
+  const edges = ({ node, text, left, right }) => {
+    const style = getComputedStyle(node.parentElement);
+    const set = () => {
+      ink.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      ink.letterSpacing =
+        style.letterSpacing === "normal" ? "0px" : style.letterSpacing;
+      ink.direction = style.direction;
+      ink.textAlign = "left";
+    };
+    const cases = { uppercase: "toUpperCase", lowercase: "toLowerCase" };
+    const words = text[cases[style.textTransform] ?? "toString"]();
+    set();
+    const { width: drawn, fontBoundingBoxAscent: up } = ink.measureText(words);
+    const by = (right - left) / drawn;
+    const wide = Math.ceil(right - left);
+    const high = Math.ceil(parseFloat(style.fontSize) * by * 3);
+    ink.canvas.width = wide;
+    ink.canvas.height = high;
+    set();
+    ink.setTransform(by, 0, 0, by, 0, high / 3);
+    ink.fillText(words, 0, up);
+    const { data } = ink.getImageData(0, 0, wide, high);
+    const head = new Array(wide).fill(Infinity);
+    const foot = new Array(wide).fill(-Infinity);
+    for (let y = 0; y < high; y++)
+      for (let x = 0; x < wide; x++)
+        if (data[(y * wide + x) * 4 + 3] > 120) {
+          head[x] = Math.min(head[x], y - high / 3);
+          foot[x] = y + 1 - high / 3;
+        }
+    return { head, foot };
+  };
+  for (const title of document.querySelectorAll(
+    `${part} :is(h1, h2, h3, .lp-hero-statement, .uv-headline)`,
+  )) {
+    if (!inWindow(title.getBoundingClientRect()) || !shows(title)) continue;
+    if (!title.checkVisibility({ visibilityProperty: true })) continue;
+    if (title.closest(".toolbox-sr-only")) continue;
+    const rows = rowsOf(title);
+    if (rows.every(({ top }) => Math.abs(top - rows[0].top) < 5)) continue;
+    const drawn = rows.map((row) => ({ ...row, ...edges(row) }));
+    for (const over of drawn)
+      for (const under of drawn) {
+        if (under.top - over.top < 5) continue;
+        let gap = Infinity;
+        const from = Math.max(over.left, under.left);
+        const to = Math.min(over.right, under.right);
+        for (let x = Math.ceil(from); x < to; x++) {
+          const head = under.head[Math.floor(x - under.left)];
+          for (const by of [-1, 0, 1]) {
+            const foot = over.foot[Math.floor(x - over.left) + by];
+            if (foot > -Infinity)
+              gap = Math.min(gap, under.top + head - over.top - foot);
+          }
+        }
+        if (gap < 2)
+          faults.add(
+            `${name(title)}  “${over.text.trim()}”  touches “${under.text.trim()}” below (${Math.round(gap)}px)`,
+          );
+      }
   }
 
   for (const icon of document.querySelectorAll(

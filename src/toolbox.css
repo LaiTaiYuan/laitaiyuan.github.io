@@ -41,7 +41,12 @@
   --tb-brand-amber: #ffb020;
   --tb-body: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
   --tb-display: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
-  --tb-mono: "SFMono-Regular", Consolas, monospace;
+  /* Labels. What these fonts do not hold comes from the page's own font: the
+     browser's `monospace` gives Japanese, Korean and Arabic the bitmap letters
+     of old Windows. ("sans-serif-monospace" is Android's name for its own.) */
+  --tb-mono:
+    "SFMono-Regular", Menlo, Consolas, "sans-serif-monospace",
+    "DejaVu Sans Mono", var(--tb-body);
   --tb-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --tb-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --tb-ease-quint: cubic-bezier(0.22, 1, 0.36, 1);
