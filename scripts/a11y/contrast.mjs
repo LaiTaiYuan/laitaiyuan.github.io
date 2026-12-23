@@ -56,7 +56,12 @@ export function readTexts({ over, within }) {
     const { alpha, there } = look(element);
     if (!there) continue;
     range.selectNodeContents(node);
+    // A line cut off by the edge of the window is whole at the next stop
     const rects = [...range.getClientRects()]
+      .filter((r) => {
+        const cut = Math.max(-r.top, r.bottom - height, 0);
+        return cut < (r.bottom - r.top) * 0.3;
+      })
       .map(inWindow)
       .filter((r) => r.right - r.left > 2 && r.bottom - r.top > 4);
     if (!rects.length) continue;
@@ -161,9 +166,10 @@ export async function compare([before, after, texts, scale]) {
     const [r, g, b, a] = parse(item.color);
     const alpha = a * item.alpha;
     const ratios = [];
-    // The same word by word: a moon behind one of them is lost in the whole
-    const words = [];
-    const long = Math.max(24, item.size * 3 * scale);
+    // The same letter by letter, more or less: a moon or a stripe behind one of
+    // them is lost in the whole
+    const letterwise = [];
+    const long = Math.max(12, item.size * 0.7 * scale);
     let letters = 0;
     for (const rect of item.rects) {
       const x0 = Math.max(2, Math.round(rect.left * scale));
@@ -217,7 +223,7 @@ export async function compare([before, after, texts, scale]) {
           ratios.push(ratio);
           pieces[Math.floor((x / wide) * parts)].push(ratio);
         }
-      words.push(...pieces.filter((word) => word.length > 40));
+      letterwise.push(...pieces.filter((piece) => piece.length > 40));
     }
     const area = item.rects.reduce(
       (sum, q) => sum + (q.right - q.left) * (q.bottom - q.top) * scale ** 2,
@@ -230,7 +236,7 @@ export async function compare([before, after, texts, scale]) {
       continue;
     }
     // The worst twentieth is what counts (of a letter or two that is a pixel of
-    // chance), and the worst quarter of each word; painted letters fade at
+    // chance), and the worst third of each letter; painted letters fade at
     // their edge
     const least = (list, share) =>
       list.sort((one, other) => one - other)[
@@ -241,7 +247,7 @@ export async function compare([before, after, texts, scale]) {
       rects: item.rects[0],
       ratio: Math.min(
         least(ratios, ratios.length < 240 ? 0.15 : 0.05),
-        ...words.map((word) => least(word, 0.25)),
+        ...letterwise.map((piece) => least(piece, 0.33)),
       ),
       middle: ratios[Math.floor(ratios.length / 2)],
     });

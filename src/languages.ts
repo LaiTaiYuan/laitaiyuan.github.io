@@ -181,8 +181,8 @@ export function detectScript(base: string, page: string, here: string) {
   addEventListener("pagereveal", function (event) {
     var way = event.viewTransition;
     if (!way) return;
-    if (from && way.types && !root.dataset.motion) return way.types.add("travel");
     way.ready.catch(function () {});
+    if (from && way.types && !root.dataset.motion) return way.types.add("travel");
     way.skipTransition();
   });
   if (${JSON.stringify(here)} === "zh-Hant" && best !== "zh-Hant" &&

@@ -2526,10 +2526,13 @@ html:not(.tb-js) .lp-lion-poke {
   .lp-hero-eyebrow {
     font-size: 12px;
   }
+  /* The larger the desk, the further its city reaches over the words above and
+     below it (travel.css) */
   .lp-hero-art {
     width: min(560px, 100%);
     justify-self: center;
     padding: 42px 0 0;
+    margin-block: clamp(0px, 33vw - 129px, 70px) clamp(0px, 24vw - 94px, 50px);
   }
   .lp-art-note {
     bottom: calc(100% - 35px);
@@ -2656,8 +2659,9 @@ html:not(.tb-js) .lp-lion-poke {
     width: 90%;
     margin-inline: auto;
   }
+  /* The caption stands in front, so it hangs lower the larger the picture is */
   .lp-portrait {
-    margin-bottom: 22px;
+    margin-bottom: clamp(22px, 17vw - 44px, 85px);
   }
   .lp-portrait-figure {
     left: 38.4%;

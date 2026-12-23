@@ -503,9 +503,9 @@ const thailand: Country = {
       prang(set, place(x, z), h);
     });
     set.from(-9.4, y, -2.4, 0.8);
-    palm(set, place(-9.0, -2.2, 2.8), {
+    palm(set, place(-8.9, -2.6, 0.3), {
       h: 6.4,
-      lean: 1.1,
+      lean: 0.7,
       leaf: "#2f9e4f",
       tip: "#c9d94a",
       fruit: "#8fbf3a",

@@ -87,6 +87,12 @@
     linear-gradient(135deg, transparent calc(100% - 60px), #f5c400 0), #fff;
 }
 
+/* Its words fill it up to the corner */
+.cd-qr {
+  --slab:
+    radial-gradient(circle at 100% 0, #cf2a27 0 26px, transparent 26.6px), #fff;
+}
+
 :is(.uv, .cd-page) .lp-button:not(.lp-button-ghost) {
   box-shadow: 0 6px 0 var(--side);
 }
@@ -133,7 +139,8 @@
     linear-gradient(#f5c400, #f5c400) 62% 330px / 18px 400px no-repeat,
     #161616;
 }
-@media (max-width: 1000px) {
+/* Where the page is narrower the words reach as far as the bar */
+@media (max-width: 1150px) {
   .toolbox-page {
     background: #161616;
   }
