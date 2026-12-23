@@ -742,6 +742,7 @@ html:not(.tb-js) .lp-lion-poke {
   margin-bottom: 24px;
   font: 900 150px/1 var(--tb-display);
   color: transparent;
+  text-shadow: none; /* the sky's halo would be painted over the dots */
   background: radial-gradient(circle, var(--dot) 0 40%, transparent 44%) 0 0 /
     9px 9px;
   -webkit-background-clip: text;

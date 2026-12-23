@@ -1,6 +1,15 @@
 /* 「我的人生最後一哩路」(/last-mile/). Tokens come from toolbox.css (--tb-*);
    the film runs at night, so the page inverts the homepage: ink and deep blue
    grounds, paper text, yellow for finished songs and sky blue for rests. */
+/* Night as well past the ends of the page and under the scrollbar, as on
+   /tools/ (toolbox.css) */
+html:has(.mile-page) {
+  --tb-scrollbar-track: var(--tb-ink);
+  --tb-scrollbar-thumb: rgb(255 255 255 / 0.4);
+  --tb-scrollbar-hover: var(--tb-sky);
+  --tb-scrollbar-active: var(--tb-white);
+  background: var(--tb-scrollbar-track);
+}
 .mile-page {
   --mile-bar: clamp(30px, 7.5vh, 68px); /* the black bars of the film */
   --mile-note: var(--tb-yellow);
@@ -270,19 +279,23 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  align-items: center;
-  gap: 6px 10px;
+  gap: 6px 22px;
   margin: 22px 0 0;
   font-size: 13px;
   opacity: 0.85;
 }
+.mile-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-align: start;
+}
 .mile-legend .mile-glyph {
+  flex: none;
   height: 26px;
 }
-.mile-legend .mile-glyph:not(:first-child) {
-  margin-inline-start: 12px;
-}
 .mile-tally {
+  text-wrap: balance;
   margin: 16px 0 0;
   font: 700 13px var(--tb-mono);
   letter-spacing: 0.12em;
@@ -484,6 +497,7 @@
   text-shadow: none;
 }
 .mile-finale > p:not(.mile-stop-mark, .mile-wish) {
+  text-wrap: balance;
   margin: 0;
   font-size: 17px;
   font-weight: 700;
@@ -769,13 +783,14 @@
   display: inline-flex;
   gap: 8px;
   align-items: center;
-  padding: 6px 14px;
+  padding: clamp(3px, calc(var(--mile-bar) / 2 - 13px), 6px) 14px;
   background: transparent;
   border: 2px solid var(--tb-paper);
   border-radius: 999px;
   color: var(--tb-paper);
   font-size: 12px;
   font-weight: 700;
+  line-height: 1.5;
   pointer-events: auto;
 }
 .mile-sound[aria-pressed="true"] {
@@ -1004,6 +1019,17 @@
   .mile-stops {
     width: calc(100% - 40px);
   }
+  /* Set this wide, only Chinese, Japanese and Korean stay on one line */
+  .mile-presents:not(:lang(zh), :lang(ja), :lang(ko)) {
+    letter-spacing: 0.2em;
+  }
+  .mile-subtitle:not(:lang(zh), :lang(ja), :lang(ko)) {
+    gap: 12px;
+    letter-spacing: 0.05em;
+  }
+  .mile-subtitle:not(:lang(zh), :lang(ja), :lang(ko)) span {
+    margin-right: -0.05em;
+  }
   .mile-header-inner {
     min-height: 66px;
   }
@@ -1048,7 +1074,7 @@
     margin-top: 8px;
   }
 }
-@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+@media (max-width: 760px) and (max-aspect-ratio: 5/4), (max-aspect-ratio: 4/5) {
   .mile-film.is-live .mile-stop,
   .mile-film.is-live .mile-stop.on-left,
   .mile-film.is-live .mile-stop.on-right {
@@ -1105,6 +1131,162 @@
   }
   .mile-credits-list > div {
     gap: 16px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Low windows: small phones, phones on their side, a laptop zoomed in. Every
+   scene has to stay between the black bars; useLastMile measures them, and
+   where one does not fit the page goes without the film.
+   --------------------------------------------------------------------------- */
+@media (max-height: 640px) {
+  .mile-film.is-live :is(.mile-intro, .mile-prologue) {
+    top: calc(var(--mile-bar) + 2vh);
+  }
+  .mile-presents {
+    letter-spacing: 0.2em;
+  }
+  .mile-intro h1 {
+    margin: 10px 0 12px;
+    font-size: clamp(40px, min(6.8vw, 11.4vh), 104px);
+  }
+  .mile-subtitle {
+    margin-bottom: 10px;
+  }
+  .mile-dream {
+    font-size: clamp(16px, 1.9vw, 23px);
+    line-height: 1.5;
+  }
+  .mile-legend {
+    margin-top: 10px;
+    font-size: 12px;
+  }
+  .mile-tally {
+    margin-top: 8px;
+    letter-spacing: 0.04em;
+  }
+  .mile-cue {
+    margin-top: 14px;
+    padding-block: 9px;
+  }
+  .mile-prologue-lines {
+    margin-top: 12px;
+    font-size: clamp(17px, min(2.4vw, 4.4vh), 30px);
+    line-height: 1.7;
+  }
+  .mile-wish {
+    margin-top: 16px;
+  }
+  .mile-finale h2 {
+    font-size: clamp(24px, min(4.2vw, 7.6vh), 56px);
+  }
+  .mile-finale .mile-wish {
+    margin-block: 8px 16px;
+  }
+}
+@media (max-height: 480px) {
+  .mile-film.is-live .mile-finale {
+    top: calc(var(--mile-bar) + 2vh);
+  }
+  .mile-film.is-live .mile-intro h1 {
+    margin: 4px 0 10px;
+    font-size: min(12vh, 5.6vw);
+  }
+  .mile-film.is-live .mile-intro h1 br {
+    display: none;
+  }
+  .mile-film.is-live .mile-subtitle {
+    margin-bottom: 4px;
+    font-size: 15px;
+  }
+  .mile-film.is-live .mile-dream {
+    font-size: 15px;
+  }
+  .mile-film.is-live .mile-legend {
+    margin-top: 6px;
+  }
+  .mile-film.is-live .mile-legend .mile-glyph {
+    height: 20px;
+  }
+  .mile-film.is-live .mile-tally {
+    margin-top: 4px;
+  }
+  .mile-film.is-live .mile-tally b {
+    font-size: 16px;
+  }
+  .mile-film.is-live .mile-cue {
+    margin-top: 10px;
+    padding-block: 7px;
+    font-size: 13px;
+  }
+  .mile-film.is-live .mile-prologue-lines {
+    margin-top: 6px;
+    font-size: min(5vh, 2.6vw);
+    line-height: 1.6;
+  }
+  .mile-film.is-live .mile-wish {
+    margin-top: 8px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .mile-film.is-live .mile-stop {
+    width: min(430px, 47vw);
+    padding: 10px 16px 12px;
+  }
+  .mile-film.is-live .mile-stop.on-left {
+    left: 5vw;
+  }
+  .mile-film.is-live .mile-stop.on-right {
+    right: 5vw;
+  }
+  .mile-film.is-live .mile-stop h2 {
+    margin: 2px 0 4px;
+    font-size: min(6.6vh, 26px);
+  }
+  .mile-film.is-live .mile-stop-status {
+    font-size: 14px;
+  }
+  .mile-film.is-live .mile-stop-status .mile-glyph {
+    height: 26px;
+  }
+  .mile-film.is-live .mile-stop-story {
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .mile-film.is-live .mile-stop-note {
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .mile-film.is-live .mile-listen {
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .mile-film.is-live .mile-listen a {
+    gap: 5px;
+    padding: 3px 10px 3px 4px;
+    font-size: 12px;
+  }
+  .mile-film.is-live .mile-listen-play {
+    width: 18px;
+    height: 18px;
+  }
+  .mile-film.is-live .mile-listen small {
+    display: none;
+  }
+  .mile-film.is-live .mile-finale h2 {
+    margin: 4px 0 6px;
+    font-size: min(8vh, 4vw);
+  }
+  .mile-film.is-live .mile-finale > p:not(.mile-stop-mark, .mile-wish) {
+    font-size: 15px;
+  }
+  .mile-film.is-live .mile-finale .mile-wish {
+    margin-block: 4px 12px;
+  }
+  .mile-film.is-live .mile-button {
+    padding-block: 9px;
   }
 }
 

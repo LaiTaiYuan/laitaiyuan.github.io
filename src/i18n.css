@@ -76,6 +76,9 @@
   padding: 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* The page's own track would square off the round corners */
+  --tb-scrollbar-track: transparent;
+  --tb-scrollbar-thumb: var(--muted);
   border: 2px solid rgb(var(--edge) / 0.6);
   border-radius: min(20px, var(--tb-radius));
   background: var(--panel);

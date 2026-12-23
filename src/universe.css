@@ -168,7 +168,7 @@
   line-height: 1.25;
   letter-spacing: var(--title-space, 0.02em);
 }
-.uv :is(h2, h3, .uv-headline) {
+.uv :is(h2, h3, .uv-headline, .lp-hero-statement) {
   text-wrap: balance;
 }
 .uv p {
@@ -666,8 +666,9 @@ html:has(.is-home) {
   .is-home .lp-header {
     position: fixed;
   }
+  /* Titles pass under it: none of them may show between its own words */
   .is-home .lp-header.is-scrolled {
-    background: rgb(var(--bg) / 0.92);
+    background: rgb(var(--bg));
     border-color: var(--tb-hairline-dark);
   }
 }

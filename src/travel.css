@@ -453,11 +453,12 @@
    right-hand end of what shows of it */
 @media (max-width: 760px) {
   .toolbox-owner {
-    inset-block-end: 56%;
+    inset-block-end: 51%; /* behind the roofs, not in the air above them */
     right: 26%;
-    width: 138px;
+    width: max(138px, 16.7%);
   }
   .toolbox-owner:dir(rtl) {
+    inset-block-end: 54%;
     left: 53.5%;
   }
 }
