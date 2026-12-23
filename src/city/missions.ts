@@ -103,7 +103,7 @@ export const starts: Record<MissionId, Spot & { heading: number }> = (() => {
     hospital: by("campus", -31, 22, Math.PI),
     exam: by("exam", 0, 26, Math.PI),
     plaza: by("plaza", 0, 29, Math.PI),
-    wheel: by("wheel", 12, -31, 0),
+    wheel: by("wheel", 14, -31, -0.4),
     expo: by("expo", 0, 30, Math.PI),
     tools: by("tools", 0, 31, Math.PI),
     stage: by("stage", 0, -29, 0),
@@ -286,7 +286,7 @@ export function makeGame(
   let clockOver: (() => void) | null = null;
 
   // A column of light where to go
-  const beam = haze("#ffab1a", 0.5, 3);
+  const beam = haze("#ffab1a", 0.5, 1.8);
   const glow = new Mesh(
     new CylinderGeometry(1.5, 1.5, 14, 40, 1, true).translate(0, 7, 0),
     beam,
@@ -300,6 +300,9 @@ export function makeGame(
     if (spot)
       glow.position.set(spot.x, spot.y ?? ground(spot.x, spot.z), spot.z);
   };
+
+  // On the roof of a car: its light would end in hard lines on the sides
+  const pointAt = ({ x, z }: Spot, roof: number) => point({ x, z, y: roof });
 
   const clean = () => {
     leave.abort();
@@ -512,7 +515,7 @@ export function makeGame(
     async studio() {
       const { roadster } = world;
       await until<void>((done) => () => {
-        point(roadster);
+        pointAt(roadster, 1.2);
         if (me.ride) done();
       });
       point(null);
@@ -705,13 +708,14 @@ export function makeGame(
       const guards = [
         [-14, 8, 11, 0.55],
         [14, 14, 10, -0.6],
-        [0, 3, 21, 0.32],
+        [0, 11.5, 21, 0.32],
       ].map(([dx, dz, wide, pace], k) => {
         const drone = place("drone", { x: x + dx, z: z + dz });
         drone.scale.setScalar(1.7);
         const light = new Mesh(
-          new CylinderGeometry(0.2, 2, 2.6, 24, 1, true).translate(0, -1.3, 0),
-          haze("#ff3a2c", 0.8),
+          // As long as it is high above the square
+          new CylinderGeometry(0.2, 2, 2.5, 24, 1, true).translate(0, -1.25, 0),
+          haze("#ff3a2c", 0.8, 0, 0.1),
         );
         drone.add(light);
         return { drone, x: x + dx, z: z + dz, wide, pace, a: k * 2 };
@@ -761,7 +765,7 @@ export function makeGame(
         person(
           kinds[k],
           x + dx * 11.6,
-          spot.z + 1.3,
+          spot.z + 1.9,
           dx > 0 ? -Math.PI / 2 : Math.PI / 2,
           "talk",
         );
@@ -845,7 +849,7 @@ export function makeGame(
         );
       });
       await until<void>((done) => () => {
-        point(van);
+        pointAt(van, 2.4);
         if (me.ride === van) done();
         else if (me.ride) world.leave();
       });

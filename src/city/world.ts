@@ -497,7 +497,7 @@ export async function makeWorld(
       x = Math.sin(view.yaw - a);
       z = Math.cos(view.yaw - a);
     } else if (auto && target) {
-      const next = nextOnWay(3);
+      const next = nextOnWay(0.8);
       if (next) {
         const far = Math.hypot(next.x - me.x, next.z - me.z) || 1;
         x = (next.x - me.x) / far;
@@ -516,10 +516,15 @@ export async function makeWorld(
     return way[0];
   };
   const at = () => me.ride ?? me;
+  // Whether he finds the way himself just now
+  const led = () => auto && !input.x && !input.y;
   let stuck = 0;
+  // How little of the way was left at best, and for how long it has been that
+  let left = Infinity;
+  let idle = 0;
   const walk = (dt: number) => {
     const { x, z, push } = me.held ? { x: 0, z: 0, push: 0 } : steerTo(dt);
-    const run = input.run || (auto && !input.x && !input.y);
+    const run = input.run || led();
     const water = ground(me.x, me.z) < -1.2;
     const wanted = push * (run ? 6.6 : 3.4) * (water ? 0.5 : 1);
     me.speed +=
@@ -537,7 +542,7 @@ export async function makeWorld(
     fence(me);
     // Whoever is led against a wall steps aside
     if (
-      auto &&
+      led() &&
       push &&
       Math.hypot(me.x - before.x, me.z - before.z) < 0.35 * me.speed * dt
     ) {
@@ -547,11 +552,21 @@ export async function makeWorld(
         me.z -= Math.sin(me.heading) * dt * 4;
         solids.push(me, 0.36);
       }
-      if (stuck > 3) {
-        stuck = 0;
-        if (way[0]) [me.x, me.z] = [way[0].x, way[0].z];
-      }
+      // and looks for another way, if that does not help
+      if (stuck > 3) [stuck, wayAge] = [0, 9];
     } else stuck = 0;
+    // Wherever he ends up, he gets there: the last resort is a step further on
+    let more = 0;
+    if (led() && push)
+      way.reduce<Spot>((from, to) => {
+        more += Math.hypot(to.x - from.x, to.z - from.z);
+        return to;
+      }, me);
+    if (more < 1 || more < left - 0.5) [left, idle] = [more || Infinity, 0];
+    else if ((idle += dt) > 8) {
+      [me.x, me.z] = [way[0].x, way[0].z];
+      left = Infinity;
+    }
     const floor = solids.floor(me.x, me.y, me.z);
     if (me.mode === "glide") return;
     if (me.y > floor + 0.02 || me.fall > 0) {
@@ -835,6 +850,7 @@ export async function makeWorld(
     view.idle = 9;
     way = [];
     wayAge = 9;
+    left = Infinity;
     settle = true;
   };
 
@@ -850,11 +866,15 @@ export async function makeWorld(
     const face = me.ride
       ? me.ride.heading + (me.ride.ahead < -2 ? Math.PI : 0)
       : me.heading;
-    // It swings round behind him when nobody else moves it
+    // It swings round behind him when nobody else moves it. On foot one steers by
+    // what one sees: there it backs away from whoever comes towards it, or he
+    // would run in circles
+    const turn = near(view.yaw, face);
+    const swift = me.ride ? 2.6 : me.mode === "glide" ? 2.4 : led() ? 0.9 : 0;
     if (view.idle > (me.ride ? 0.9 : 1.6) && speed > 0.8 && !view.photo)
-      view.yaw +=
-        near(view.yaw, face) *
-        Math.min(1, dt * (me.ride ? 2.6 : me.mode === "glide" ? 2.4 : 0.9));
+      view.yaw += swift
+        ? turn * Math.min(1, dt * swift)
+        : Math.sin(turn) * (1 + Math.cos(turn)) * 0.65 * dt;
     if (view.idle > 2.5 && speed > 2)
       view.pitch +=
         ((me.mode === "glide" ? 0.34 : me.ride ? 0.15 : 0.18) - view.pitch) *
@@ -1067,7 +1087,9 @@ export async function makeWorld(
         !me.ride &&
         block(here.x) === block(target.x) &&
         block(here.z) === block(target.z);
-      way = same ? [target] : route(here, target).slice(1);
+      const legs = same ? [here, target] : route(here, target);
+      way = legs.slice(1);
+      if (!me.ride) way = way.flatMap((spot, i) => solids.round(legs[i], spot));
       if (me.ride && way.length > 2) way.pop();
     }
     if (me.mode === "glide") glide(dt);
@@ -1337,9 +1359,11 @@ export async function makeWorld(
       return target;
     },
     setTarget(next: (Spot & { y?: number }) | null) {
+      const same = next && target && next.x === target.x && next.z === target.z;
       target = next;
-      wayAge = 9;
-      way = [];
+      if (same) return;
+      [wayAge, way] = [9, []];
+      left = Infinity;
     },
     setHour(hour: number, now = false) {
       hourTo = hour;

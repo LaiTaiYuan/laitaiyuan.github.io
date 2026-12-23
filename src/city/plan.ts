@@ -1,4 +1,4 @@
-import { dice } from "../worldKit";
+import { clamp, dice } from "../worldKit";
 
 // The map of LAI CITY: where the streets run, what stands on each block, what
 // one bumps into, and the way from one place to another. x is east, z south,
@@ -46,6 +46,26 @@ export type Solid = {
   low: number;
 };
 const CELL = 16;
+// How far from a to b one gets before one enters it (0 to 1; 1: not at all),
+// with some room around it
+const enters = (s: Solid, a: Spot, b: Spot, room: number) => {
+  let [from, to] = [0, 1];
+  for (const [at, by, middle, half] of [
+    [a.x, b.x - a.x, s.x, s.w + room],
+    [a.z, b.z - a.z, s.z, s.d + room],
+  ]) {
+    if (Math.abs(by) < 1e-6) {
+      if (Math.abs(at - middle) >= half) return 1;
+      continue;
+    }
+    const [one, two] = [(middle - half - at) / by, (middle + half - at) / by];
+    from = Math.max(from, Math.min(one, two));
+    to = Math.min(to, Math.max(one, two));
+  }
+  return from < to ? from : 1;
+};
+const covers = (s: Solid, p: Spot, room: number) =>
+  Math.abs(p.x - s.x) < s.w + room && Math.abs(p.z - s.z) < s.d + room;
 export class Solids {
   private cells = new Map<number, Solid[]>();
   private key(i: number, j: number) {
@@ -130,6 +150,63 @@ export class Solids {
         high = s.top;
     return high;
   }
+  // The first thing that whoever walks from a to b would run into
+  private between(a: Spot, b: Spot) {
+    let first: Solid | null = null;
+    let least = 1;
+    const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2);
+    for (let k = 0; k <= steps; k++) {
+      const t = k / (steps || 1);
+      for (const s of this.near(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)) {
+        if (s.top < KERB + 0.5 || s.low > 1.7) continue;
+        if (covers(s, a, 0.3) || covers(s, b, 0.3)) continue;
+        const at = enters(s, a, b, 0.3);
+        if (at < least) [first, least] = [s, at];
+      }
+    }
+    return first;
+  }
+  // The way from a to b on foot: round the corners of what stands in between,
+  // the shorter way, one thing after another
+  round(a: Spot, b: Spot): Spot[] {
+    const way = [a, b];
+    for (let i = 0, tries = 0; i < way.length - 1 && tries < 16; tries++) {
+      const [from, to] = [way[i], way[i + 1]];
+      const wall = this.between(from, to);
+      const corners = wall
+        ? [
+            [-1, -1],
+            [1, -1],
+            [1, 1],
+            [-1, 1],
+          ].map(([w, d]) => ({
+            x: wall.x + w * (wall.w + 0.8),
+            z: wall.z + d * (wall.d + 0.8),
+          }))
+        : [];
+      let best: Spot[] = [];
+      let least = Infinity;
+      corners.forEach((corner, k) => {
+        for (const turn of [0, 1, 3]) {
+          const past = turn ? [corner, corners[(k + turn) % 4]] : [corner];
+          const legs = [from, ...past, to];
+          let long = 0;
+          for (let n = 1; n < legs.length; n++)
+            long +=
+              enters(wall!, legs[n - 1], legs[n], 0.3) < 1
+                ? Infinity
+                : Math.hypot(
+                    legs[n].x - legs[n - 1].x,
+                    legs[n].z - legs[n - 1].z,
+                  );
+          if (long < least) [best, least] = [past, long];
+        }
+      });
+      if (best.length) way.splice(i + 1, 0, ...best);
+      else i++;
+    }
+    return way.slice(1);
+  }
   // How far one sees from a to b before something is in the way (0 to 1)
   sight(
     ax: number,
@@ -172,23 +249,22 @@ export const onRoad = (x: number, z: number) =>
       (Math.abs(offLine(x)) < ROAD || Math.abs(offLine(z)) < ROAD);
 
 export function ground(x: number, z: number) {
-  if (x > 217) return 0;
+  if (x > 228) return 0;
   if (x < -236) return Math.max(-3.4, (x + 236) * 0.062);
   return onRoad(x, z) ? 0 : KERB;
 }
-// Keeps people and cars on the island
+// Keeps people and cars on the island, and between the rails of the bridge. Out
+// of the corner between the two it is the shorter way, so nobody hops
 export function fence(spot: { x: number; z: number }, margin = 0) {
   const { x, z } = spot;
-  if (x > 217 - margin && Math.abs(z - MILE) < ROAD + 2.4) {
-    if (x > 218)
-      spot.z = Math.max(
-        MILE - ROAD + margin,
-        Math.min(MILE + ROAD - margin, z),
-      );
+  const shore = 224 - margin;
+  const rail = ROAD - margin;
+  if (x > shore && x - shore > Math.abs(z - MILE) - rail) {
     spot.x = Math.min(x, MILE_END - 8);
+    spot.z = clamp(z, MILE - rail, MILE + rail);
   } else {
-    spot.x = Math.max(-263, Math.min(224 - margin, x));
-    spot.z = Math.max(-222 + margin, Math.min(224 - margin, z));
+    spot.x = clamp(x, -263, shore);
+    spot.z = clamp(z, -222 + margin, shore);
   }
   return spot.x !== x || spot.z !== z;
 }

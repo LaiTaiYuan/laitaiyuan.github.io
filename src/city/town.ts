@@ -759,12 +759,20 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
         "#8a3d2c",
         at(hx, 7.4, hz),
       );
-      block(hx - dx * 7.8, KERB, hz, 1.6, 0.25, 2.6, CONCRETE);
-      put(slab(0.14, 2.3, 1.2), "#6d3f24", at(hx - dx * 6.55, 1.5, hz));
+      // The way in: a step, a door in its frame, a roof over it and a lamp
+      block(hx - dx * 7.5, KERB, hz, 2.2, 0.25, 2.6, CONCRETE);
+      put(slab(0.24, 2.6, 1.7), "#efe6d6", at(hx - dx * 6.5, 1.65, hz));
+      put(slab(0.1, 2.3, 1.2), "#6d3f24", at(hx - dx * 6.62, 1.52, hz));
       put(
-        ball(0.2, 0.2, 0.2, 14, 10),
+        ball(0.05),
+        { tint: "#e0b050", gloss: 0.9 },
+        at(hx - dx * 6.72, 1.4, hz + 0.45),
+      );
+      put(slab(1.7, 0.12, 2.6), "#8a3d2c", at(hx - dx * 7.2, 3.05, hz));
+      put(
+        ball(0.16, 0.16, 0.16, 14, 10),
         { tint: "#ffcf7a", glow: 1 },
-        at(hx - dx * 6.75, 3.1, hz + 1),
+        at(hx - dx * 6.8, 2.5, hz + 1.1),
       );
       plants.push({
         x: hx - dx * 9,
@@ -959,7 +967,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
       "GOOLDAYS 海邊摩天輪",
       x + 12,
       3.6,
-      z - 29,
+      z - 21,
       9,
       1.3,
       Math.PI,
@@ -967,7 +975,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
       true,
     );
     for (const side of [-1, 1])
-      block(x + 12 + side * 4.2, KERB, z - 29, 0.2, 4.2, 0.2, DARK);
+      block(x + 12 + side * 4.2, KERB, z - 21, 0.2, 4.2, 0.2, DARK);
   }
   {
     // The open-air stage, looking north into the town
