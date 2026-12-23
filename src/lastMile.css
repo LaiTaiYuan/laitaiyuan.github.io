@@ -12,6 +12,8 @@ html:has(.mile-page) {
 }
 .mile-page {
   --mile-bar: clamp(30px, 7.5vh, 68px); /* the black bars of the film */
+  /* Where the title stands, on the page and in the film it turns into */
+  --mile-top: calc(var(--mile-bar) + 4vh);
   --mile-note: var(--tb-yellow);
   --mile-rest: var(--tb-sky);
   --mile-ink: var(--tb-ink);
@@ -126,7 +128,7 @@ html:has(.mile-page) {
 .mile-stage {
   position: relative;
   isolation: isolate;
-  padding: 72px 0 96px;
+  padding: var(--mile-top) 0 96px;
   overflow: clip;
 }
 .mile-sky {
@@ -574,6 +576,10 @@ html:has(.mile-page) {
 .mile-film.is-solid .mile-canvas {
   display: none;
 }
+/* The moment it starts (useLastMile): everything takes its place at once */
+.mile-film.is-cut * {
+  transition: none !important;
+}
 .mile-film.is-live .mile-stage {
   touch-action: pan-y pinch-zoom;
   user-select: none;
@@ -600,7 +606,7 @@ html:has(.mile-page) {
 .mile-film.is-live .mile-finale {
   position: absolute;
   left: 50%;
-  top: calc(var(--mile-bar) + 4vh);
+  top: var(--mile-top);
   z-index: 2;
   margin: 0;
   translate: -50% 0;
@@ -1099,8 +1105,8 @@ html:has(.mile-page) {
   .mile-film.is-live .mile-stop-status .mile-glyph {
     height: 32px;
   }
-  .mile-film.is-live .mile-intro {
-    top: calc(var(--mile-bar) + 3vh);
+  .mile-page {
+    --mile-top: calc(var(--mile-bar) + 3vh);
   }
   .mile-film.is-flat .mile-finale {
     top: auto;
@@ -1140,8 +1146,11 @@ html:has(.mile-page) {
    where one does not fit the page goes without the film.
    --------------------------------------------------------------------------- */
 @media (max-height: 640px) {
-  .mile-film.is-live :is(.mile-intro, .mile-prologue) {
-    top: calc(var(--mile-bar) + 2vh);
+  .mile-page {
+    --mile-top: calc(var(--mile-bar) + 2vh);
+  }
+  .mile-film.is-live .mile-prologue {
+    top: var(--mile-top);
   }
   .mile-presents {
     letter-spacing: 0.2em;
@@ -1188,33 +1197,33 @@ html:has(.mile-page) {
   .mile-film.is-live .mile-finale {
     top: calc(var(--mile-bar) + 2vh);
   }
-  .mile-film.is-live .mile-intro h1 {
+  .mile-intro h1 {
     margin: 4px 0 10px;
     font-size: min(12vh, 5.6vw);
   }
-  .mile-film.is-live .mile-intro h1 br {
+  .mile-intro h1 br {
     display: none;
   }
-  .mile-film.is-live .mile-subtitle {
+  .mile-subtitle {
     margin-bottom: 4px;
     font-size: 15px;
   }
-  .mile-film.is-live .mile-dream {
+  .mile-dream {
     font-size: 15px;
   }
-  .mile-film.is-live .mile-legend {
+  .mile-legend {
     margin-top: 6px;
   }
-  .mile-film.is-live .mile-legend .mile-glyph {
+  .mile-legend .mile-glyph {
     height: 20px;
   }
-  .mile-film.is-live .mile-tally {
+  .mile-tally {
     margin-top: 4px;
   }
-  .mile-film.is-live .mile-tally b {
+  .mile-tally b {
     font-size: 16px;
   }
-  .mile-film.is-live .mile-cue {
+  .mile-cue {
     margin-top: 10px;
     padding-block: 7px;
     font-size: 13px;
@@ -1295,7 +1304,7 @@ html:has(.mile-page) {
    --------------------------------------------------------------------------- */
 @keyframes mile-bars-in {
   from {
-    transform: scaleY(2.6);
+    transform: scaleY(0);
   }
 }
 @keyframes mile-grain {

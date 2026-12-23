@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { meetFocus, scrollThrough } from "./pinned";
 import { moves } from "./still";
 import { CLEAR, NEAR, wordBoxes } from "./storyWords";
 
@@ -597,6 +598,7 @@ export function useStoryDots(glyphs: readonly string[], flat: boolean) {
         : null;
     if (dots) setLive(true);
     let current = -1;
+    let progress = 0;
     let gathered = false;
     let frame = 0;
     const update = () => {
@@ -604,7 +606,7 @@ export function useStoryDots(glyphs: readonly string[], flat: boolean) {
       frame = requestAnimationFrame(() => {
         const rect = section.getBoundingClientRect();
         const travel = rect.height - window.innerHeight;
-        const progress = travel > 0 ? clamp(-rect.top / travel, 0, 1) : 0;
+        progress = travel > 0 ? clamp(-rect.top / travel, 0, 1) : 0;
         section.style.setProperty("--story-progress", progress.toFixed(4));
         const next = Math.min(
           glyphs.length - 1,
@@ -638,11 +640,13 @@ export function useStoryDots(glyphs: readonly string[], flat: boolean) {
     update();
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
+    const leave = meetFocus(section, stage, () => progress);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
+      leave();
       dots?.destroy();
       setLive(false);
     };
@@ -651,16 +655,12 @@ export function useStoryDots(glyphs: readonly string[], flat: boolean) {
   // Scroll to the middle of a chapter's stretch of the pinned section.
   const goTo = useCallback(
     (index: number) => {
-      const section = sectionRef.current;
-      if (!section) return;
-      const rect = section.getBoundingClientRect();
-      const travel = rect.height - window.innerHeight;
-      if (travel <= 0) return;
-      window.scrollTo({
-        top:
-          window.scrollY + rect.top + ((index + 0.5) / glyphs.length) * travel,
-        behavior: "smooth",
-      });
+      if (sectionRef.current)
+        scrollThrough(
+          sectionRef.current,
+          (index + 0.5) / glyphs.length,
+          "smooth",
+        );
     },
     [glyphs.length],
   );

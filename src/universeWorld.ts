@@ -379,7 +379,9 @@ export async function createWorld(
     piece.frustumCulled = frustumCulled;
   }
 
-  // A model is built when its box comes near, one at a time
+  // A model is built when its box comes near, one at a time. Its flat version
+  // steps aside after the next frame, not before the 3D can be seen.
+  const built: HTMLElement[] = [];
   let building = false;
   async function build(stand: Stand) {
     if (stand.asked || building || dead) return;
@@ -399,7 +401,7 @@ export async function createWorld(
       while (fresh.length && raf && !dead) await breathe();
       if (dead) return;
       stand.model = model;
-      stand.element.classList.add("is-3d");
+      built.push(stand.element);
     } catch {
       // Its flat version stays on the page.
     } finally {
@@ -813,6 +815,7 @@ export async function createWorld(
     const piece = fresh.shift();
     if (piece) introduce(piece);
     renderer.render(scene, camera);
+    while (built.length) built.pop()?.classList.add("is-3d");
   }
 
   // The letters part and the star flies out over the reader's head.

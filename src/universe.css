@@ -60,6 +60,11 @@
 .w3.is-3d:not([data-flat]) > .w3-flat *::after {
   animation: none;
 }
+/* The desk changes over right in front of the visitor: its picture stays until
+   the lion is there in 3D */
+.lp-hero-figure.is-3d:not([data-flat]) > .w3-flat {
+  transition-delay: 0.3s, 0.9s;
+}
 /* Back on stage: at once, while the 3D one folds away */
 .w3[data-flat] > .w3-flat {
   transition: opacity 0.45s ease 0.12s;
@@ -248,12 +253,14 @@ html:has(.is-home) {
   right: 0;
   z-index: 30;
   color: rgb(var(--fg));
-  /* Moons, towers and lanterns pass behind it: they fade into the sky there */
+  /* Moons, towers and lanterns pass behind it: they fade into the sky there,
+     as far down as its last line reaches */
   background: linear-gradient(
-    rgb(var(--bg) / 0.92),
-    rgb(var(--bg) / 0.78) 66%,
-    transparent
-  );
+      rgb(var(--bg) / 0.92),
+      rgb(var(--bg) / 0.78) var(--lines-end, 66%),
+      transparent
+    )
+    border-box;
   border-color: transparent;
   transition:
     background-color 0.35s ease,
@@ -673,6 +680,9 @@ html:has(.is-home) {
   }
 }
 @media (max-width: 760px) {
+  .is-home .lp-header {
+    --lines-end: calc(100% - 20px);
+  }
   .is-home .lp-hero-stage {
     padding-top: 124px;
   }

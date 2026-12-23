@@ -10,12 +10,30 @@ export async function tabThrough(tab, desk) {
   await tab.evaluate(() => {
     window.__stops = new Map();
     document.activeElement?.blur();
+    document.addEventListener("focusin", ({ target }) => {
+      window.__came = target;
+    });
   });
   for (let i = 0; i < 400; i++) {
+    await tab.evaluate(() => {
+      window.__came = null;
+    });
     await tab.keyboard.press("Tab");
-    // The 3D world follows the page for two frames, then stands still
+    // The page scrolls there, smoothly unless motion is on hold; the 3D world
+    // follows it for two frames, then stands still
     await tab.evaluate(async () => {
       window.__go();
+      const { scrollBehavior } = getComputedStyle(document.documentElement);
+      const there = () => {
+        const { top, bottom } = document.activeElement.getBoundingClientRect();
+        return bottom > 0 && top < innerHeight;
+      };
+      for (let from = -1, same = 0, i = 0; i < 100; i++) {
+        if (scrollBehavior !== "smooth" || (same > 3 && there())) break;
+        same = scrollY === from ? same + 1 : 0;
+        from = scrollY;
+        await new Promise((done) => setTimeout(done, 40));
+      }
       const frame = () => new Promise((done) => requestAnimationFrame(done));
       await Promise.race([
         frame().then(frame),
@@ -37,7 +55,16 @@ export async function tabThrough(tab, desk) {
     );
     const stop = await tab.evaluate(() => {
       const at = document.activeElement;
-      if (!at || at === document.body) return null;
+      // Pinned while its section scrolls past (src/pinned.ts)
+      const stage = [
+        ...document.querySelectorAll(".mile-stage, .lp-story-stage"),
+      ].find((one) => getComputedStyle(one).position === "sticky");
+      if (!at || at === document.body)
+        return (
+          window.__came && {
+            lost: `${window.__came.localName}.${window.__came.className} “${window.__came.textContent.trim().slice(0, 40)}”`,
+          }
+        );
       if (!window.__stops.has(at)) window.__stops.set(at, window.__stops.size);
       const r = at.getBoundingClientRect();
       const label = (at.getAttribute("aria-label") ?? at.textContent ?? "")
@@ -75,9 +102,15 @@ export async function tabThrough(tab, desk) {
         page: r.y + scrollY,
         shows,
         fixed,
+        staged: !!stage?.contains(at),
+        scene: stage?.querySelector(".is-active")?.textContent,
       };
     });
     if (!stop) break; // out of the page, back to the browser
+    if (stop.lost) {
+      faults.push(`gone as soon as it has the focus: ${stop.lost}`);
+      continue;
+    }
     if (seen.has(stop.id)) break;
     seen.add(stop.id);
     stops++;
@@ -89,6 +122,9 @@ export async function tabThrough(tab, desk) {
       faults.push(
         `order jumps up ${Math.round(last.page - stop.page)} px: ${last.name} → ${stop.name}`,
       );
+    // Only who presses a button gets to the next chapter, not who passes by
+    if (stop.staged && last && last.scene !== stop.scene)
+      faults.push(`it goes on by itself: ${last.name} → ${stop.name}`);
     last = stop;
     const clip = {
       x: Math.max(0, stop.box.x - 10),

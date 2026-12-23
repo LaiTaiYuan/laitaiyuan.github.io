@@ -137,7 +137,10 @@ export function overlaps(part = "body") {
       faults.add(`${name(element)}  “${label}”  leaves ${spare}px empty`);
   }
 
-  for (const { element, text, rect, middle, tall, slanted } of lines) {
+  const hidden = ({ element, rect: { left, right }, middle }, x) =>
+    cut(element, Math.min(Math.max(x, left + 1), right - 1), middle);
+  for (const line of lines) {
+    const { element, text, rect, middle, tall, slanted } = line;
     const fault = (what) => faults.add(`${name(element)}  “${text}”  ${what}`);
     const steps = Math.max(1, Math.round(rect.width / 12));
     // At three heights: half a letter gone is a letter gone
@@ -159,16 +162,18 @@ export function overlaps(part = "body") {
       fault(`is covered by ${name(lid)}`);
       break;
     }
-    // Two texts in one place: the letters of their lines meet
+    // Two texts in one place: the letters of their lines meet. A line that
+    // comes in from under an edge is not there yet.
     for (const other of lines) {
       if (other.element === element) continue;
       if (other.element.contains(element) || element.contains(other.element))
         continue;
-      const across =
-        Math.min(rect.right, other.rect.right) -
-        Math.max(rect.left, other.rect.left);
+      const from = Math.max(rect.left, other.rect.left);
+      const to = Math.min(rect.right, other.rect.right);
+      const across = to - from;
       const apart = Math.abs(middle - other.middle);
-      if (apart > (tall + other.tall) / 2 - 1) continue;
+      if (apart > (tall + other.tall) / 2 - 1 || across < -4) continue;
+      if ([line, other].some((one) => hidden(one, (from + to) / 2))) continue;
       if (across > 4) fault(`runs into “${other.text}”`);
       else if (across > -4 && paragraph(element) !== paragraph(other.element))
         fault(`stands against “${other.text}”`);

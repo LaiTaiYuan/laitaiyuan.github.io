@@ -200,7 +200,7 @@
 }
 /* On a phone on its side the title is one line */
 @media (max-height: 480px) {
-  :root .mile-film.is-live .mile-intro h1 {
+  :root .mile-intro h1 {
     font-size: min(9vh, 4.4vw);
   }
   :root .mile-film.is-live .mile-stop h2 {

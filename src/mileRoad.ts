@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { MileStop } from "./data/lastMile";
 import type { MileWorld } from "./mileWorld";
+import { meetFocus, scrollThrough } from "./pinned";
 import { moves } from "./still";
 
 // 「我的人生最後一哩路」: the last mile is a road made of a music staff, five
@@ -596,18 +603,12 @@ export function useLastMile(stops: readonly MileStop[]) {
   // Scroll to where the camera holds at a scene.
   const goTo = useCallback(
     (index: number) => {
-      const section = sectionRef.current;
-      if (!section) return;
-      const rect = section.getBoundingClientRect();
-      const travel = rect.height - window.innerHeight;
-      if (travel <= 0) return;
-      window.scrollTo({
-        top:
-          window.scrollY +
-          rect.top +
-          (index / sunriseScene(stops.length)) * travel,
-        behavior: "smooth",
-      });
+      if (sectionRef.current)
+        scrollThrough(
+          sectionRef.current,
+          index / sunriseScene(stops.length),
+          "smooth",
+        );
     },
     [stops.length],
   );
@@ -625,6 +626,24 @@ export function useLastMile(stops: readonly MileStop[]) {
   // To a stop; who is there already touches its statue.
   const visit = (stop: number) =>
     scene === sceneOfStop(stop) ? strike(stop) : goTo(sceneOfStop(stop));
+
+  // The page becomes the film in one cut: with their fades on, all its scenes
+  // would lie on top of each other for half a second first. The title is being
+  // read already, so it stays and does not come in once more.
+  useLayoutEffect(() => {
+    const section = sectionRef.current;
+    if (!section || !live) return;
+    section.classList.add("is-cut");
+    void section.offsetWidth;
+    if ("getAnimations" in section)
+      for (const entrance of section.getAnimations({ subtree: true }))
+        if (
+          "animationName" in entrance &&
+          entrance.animationName === "mile-rise"
+        )
+          entrance.finish();
+    section.classList.remove("is-cut");
+  }, [live]);
 
   // Where a scene is taller than the space between the bars (a phone on its
   // side, a window zoomed to 200%, larger letters) its last lines would be
@@ -799,18 +818,13 @@ export function useLastMile(stops: readonly MileStop[]) {
     // stays there
     let width = section.offsetWidth;
     const resize = () => {
-      if (width !== section.offsetWidth && progress > 0 && progress < 1) {
-        const { top, height } = section.getBoundingClientRect();
-        const travel = height - window.innerHeight;
-        window.scrollTo({
-          top: window.scrollY + top + progress * travel,
-          behavior: "instant",
-        });
-      }
+      if (width !== section.offsetWidth && progress > 0 && progress < 1)
+        scrollThrough(section, progress, "instant");
       width = section.offsetWidth;
       update();
     };
     window.addEventListener("resize", resize);
+    const leave = meetFocus(section, stage, () => progress);
     return () => {
       gone = true;
       cancelAnimationFrame(frame);
@@ -821,6 +835,7 @@ export function useLastMile(stops: readonly MileStop[]) {
       stage.removeEventListener("pointercancel", up);
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", resize);
+      leave();
       roadRef.current?.destroy();
       roadRef.current = null;
       chimeRef.current?.close();

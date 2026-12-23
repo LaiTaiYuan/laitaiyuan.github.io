@@ -139,7 +139,7 @@ function useCardSpin() {
         if (!entry.isIntersecting) return;
         hello.disconnect();
         if (still || isHeld()) return;
-        state.y = REST - 300;
+        state.y = REST - 360; // which looks the same as REST
         apply();
         wake();
       },

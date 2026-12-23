@@ -248,7 +248,8 @@ function Actor({ name, children }: { name: SceneLayer; children?: ReactNode }) {
   );
 }
 
-function ToolboxScene() {
+// Who is handed in stands between the clouds and the roofs
+function ToolboxScene({ children }: { children: ReactNode }) {
   return (
     <div
       className="toolbox-scene"
@@ -274,6 +275,7 @@ function ToolboxScene() {
           </svg>
         ))}
       </div>
+      {children}
       <div className="toolbox-scene-art">
         <picture>
           <source
@@ -885,18 +887,19 @@ export default function Toolbox() {
             </div>
           </div>
           <div className="toolbox-hero-visual" aria-hidden="true">
-            {/* The owner looks over the roofs, dressed for where he is */}
-            <div className="toolbox-owner">
-              <span lang={language.id}>{place.hello}</span>
-              <img
-                src={worldImage(language.id)}
-                alt=""
-                width="560"
-                height="560"
-                decoding="async"
-              />
-            </div>
-            <ToolboxScene />
+            <ToolboxScene>
+              {/* The owner looks over the roofs, dressed for where he is */}
+              <div className="toolbox-owner">
+                <span lang={language.id}>{place.hello}</span>
+                <img
+                  src={worldImage(language.id)}
+                  alt=""
+                  width="560"
+                  height="560"
+                  decoding="async"
+                />
+              </div>
+            </ToolboxScene>
           </div>
         </section>
 
