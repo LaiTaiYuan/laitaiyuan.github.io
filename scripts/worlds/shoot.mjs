@@ -43,6 +43,10 @@ const browser = await chromium.launch({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 
+// A globe is taller than a city: as much more of the picture above and below
+// (src/themes/ru.css puts it in its place, src/Home.tsx knows its height)
+const room = { ru: { over: 30, under: 228 } };
+
 async function save(name, bytes) {
   await writeFile(`${out}/${name}`, bytes);
   console.log(`${name}  ${Math.round(bytes.length / 1024)} KB`);
@@ -75,8 +79,12 @@ async function stage({ id }) {
       type: "image/webp",
     });
   if (doing.includes("desks")) {
-    await take(`${id}-desk-1200.webp`, "desk", {});
-    await take(`${id}-desk-640.webp`, "desk", { to: 640, quality: 0.78 });
+    await take(`${id}-desk-1200.webp`, "desk", { ...room[id] });
+    await take(`${id}-desk-640.webp`, "desk", {
+      to: 640,
+      quality: 0.78,
+      ...room[id],
+    });
   }
   if (doing.includes("figures")) {
     await take(`${id}.webp`, "lion", {});

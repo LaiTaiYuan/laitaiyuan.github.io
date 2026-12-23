@@ -55,24 +55,32 @@ html:has(.cd-page) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  row-gap: 4px;
   margin-top: 18px;
+  /* What starts a line has its dot outside the box, where it is not drawn */
+  margin-inline-start: -10px;
+  padding-inline-start: 10px;
+  overflow-x: clip;
   font-size: 16px;
   color: var(--tb-muted);
+}
+.cd-role > * {
+  position: relative;
+  inset-inline-start: -28px;
+  padding-inline-start: 28px;
 }
 .cd-role strong {
   color: var(--tb-ink);
 }
-.cd-role span::before {
+.cd-role > span::before {
   content: "";
-  display: inline-block;
+  position: absolute;
+  top: calc(50% - 2px);
+  inset-inline-start: 12px;
   width: 4px;
   height: 4px;
-  margin-block-end: 3px;
-  margin-inline-end: 12px;
   border-radius: 50%;
   background: var(--tb-hairline-strong);
-  vertical-align: middle;
 }
 /* His own words from the e-card, set like a quote */
 .cd-greeting {
@@ -295,7 +303,7 @@ html:has(.cd-page) {
 .cd-more-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 72px;
+  gap: clamp(40px, 5.6vw, 72px);
 }
 .cd-subhead {
   margin-bottom: 20px;
@@ -308,7 +316,7 @@ html:has(.cd-page) {
 }
 .cd-company > div {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: clamp(76px, 10.9vw, 96px) minmax(0, 1fr);
   gap: 16px;
   padding-block: 16px;
   border-top: 1px solid var(--tb-hairline);
@@ -366,6 +374,11 @@ html:has(.cd-page) {
     transform 0.35s var(--tb-ease-quint),
     border-color 0.2s ease,
     color 0.2s ease;
+}
+/* The name in one piece where it can be: the words beside it make way */
+.cd-links a strong {
+  flex: none;
+  max-width: 50%;
 }
 .cd-links a span {
   font-size: 13px;
@@ -457,11 +470,8 @@ html:has(.cd-page) {
   .cd-role {
     flex-direction: column;
     align-items: flex-start;
-    gap: 2px;
+    row-gap: 2px;
     font-size: 15px;
-  }
-  .cd-role span::before {
-    display: none;
   }
   .cd-greeting {
     font-size: 16px;
@@ -506,6 +516,9 @@ html:has(.cd-page) {
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
+  }
+  .cd-links a strong {
+    max-width: none;
   }
   .cd-links a span {
     text-align: start;

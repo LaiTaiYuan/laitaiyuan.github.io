@@ -101,7 +101,7 @@ export const mileStops: MileStop[] = [
     story: t("媽媽那邊的大家庭，每個人都有一段值得唱的故事。"),
   },
   {
-    who: t("媽媽那邊同一輩的表兄弟姊妹"),
+    who: t("媽媽那邊同一輩的\u200b表兄弟姊妹"), // a line may end there
     songs: 0,
     story: t("同一輩的我們，想用一首歌把大家唱在一起。"),
   },

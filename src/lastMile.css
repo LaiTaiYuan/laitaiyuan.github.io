@@ -946,6 +946,15 @@
   letter-spacing: 0.5em;
   color: var(--tb-yellow);
 }
+@media (max-width: 345px) {
+  .mile-subtitle {
+    gap: 10px;
+    letter-spacing: 0.2em;
+  }
+  .mile-tbc span {
+    letter-spacing: 0.32em;
+  }
+}
 .mile-credits-links {
   display: flex;
   flex-wrap: wrap;
@@ -955,10 +964,13 @@
   margin-top: 48px;
 }
 .mile-text-link {
-  border-bottom: 1px solid currentColor;
   padding-block: 4px;
   font-size: 14px;
   font-weight: 700;
+  text-wrap: balance;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 7px;
 }
 .mile-text-link:hover {
   color: var(--tb-yellow);

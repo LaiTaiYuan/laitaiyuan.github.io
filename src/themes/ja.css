@@ -134,6 +134,19 @@
 .toolbox-header {
   background: none;
 }
+/* アニメーション and チューニング in one piece, even here */
+@media (max-width: 345px) {
+  .toolbox-filters button {
+    gap: 4px;
+    padding-inline: 7px;
+  }
+  .lp-evaluation-flow {
+    gap: 6px;
+  }
+  .lp-evaluation-flow li {
+    font-size: 12px;
+  }
+}
 
 /* The names of the products are long in this lettering */
 :root .uv-copy h3 {
@@ -142,11 +155,12 @@
 }
 /* Room for whole phrases, which is where lines break if the browser can tell */
 .uv .lp-section h2 {
-  font-size: clamp(29px, 3.7vw, 56px);
+  font-size: clamp(min(29px, 7.5vw), 3.7vw, 56px);
 }
-:where(h1, h2, h3, .lp-hero-statement, .uv-headline, .lp-tool-signs span),
-:where(.lp-art-caption, .toolbox-owner span, .lang-landed p) {
-  word-break: auto-phrase;
+@media (min-width: 1001px) {
+  .uv .lp-faq h2 {
+    font-size: clamp(34px, 3.3vw, 50px);
+  }
 }
 
 /* The last mile, by night and into this country's morning */

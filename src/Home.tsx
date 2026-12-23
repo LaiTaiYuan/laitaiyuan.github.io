@@ -272,7 +272,7 @@ function LionScene({
             sizes="(max-width: 760px) 160vw, 1062px"
             alt={t("戴眼鏡與耳機的獅子 Leonard，在程式與音樂工作桌前創作")}
             width="1200"
-            height="904"
+            height={language.id === "ru" ? 1195 : 904} // a whole snow globe
             fetchPriority="high"
           />
           {poke()}
@@ -770,7 +770,9 @@ function ToolStreet() {
             >
               <small>{owner}</small>
               <span>
-                {name} <Arrow />
+                {name}
+                {"\u2060" /* the arrow stays with the last word */}
+                <Arrow />
               </span>
             </a>
           </li>
@@ -1473,7 +1475,7 @@ export default function Home() {
                   <p className="lp-eyebrow">
                     <span>
                       {withEnglish(
-                        t("TRUSTWORTHY AI · 實務經驗"),
+                        t("TRUSTWORTHY AI\u00a0· 實務經驗"),
                         "TRUSTWORTHY AI",
                       )}
                     </span>
@@ -1869,8 +1871,12 @@ export default function Home() {
               </div>
               <p className="lp-press-footnote" data-reveal="">
                 {t("也可閱讀輔大資管系的 ")}
-                <External href={links.facebook}>{t("Facebook 報導")}</External>
-                {t("。")}
+                <span>
+                  <External href={links.facebook}>
+                    {t("Facebook 報導")}
+                  </External>
+                  {t("。")}
+                </span>
               </p>
             </div>
           </section>
