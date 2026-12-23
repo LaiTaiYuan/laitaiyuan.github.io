@@ -33,6 +33,8 @@ export const shared = {
   // it is and how strong; and the way the headlights look
   uLamps: { value: [new Vector4(), new Vector4(), new Vector4()] },
   uAhead: { value: new Vector3(0, 0, 1) },
+  // What the sky sends down from each side (skylight in sky.ts)
+  uSky: { value: Array.from({ length: 9 }, () => new Color(0)) },
   // 1 where nothing glows by itself (glow.ts) and light has to be painted
   // around the sun and the lamps
   uGlare: { value: 1 },
@@ -114,25 +116,89 @@ export const LIMIT = `outgoingLight = min(max(outgoingLight, 0.0), 60.0);
   ${bright("outgoingLight")}
   #endif`;
 
-// Lamplight. Three's own lamps are worked out for every pixel of the day as
-// well; these only once it is dark
-const LAMPS = /* glsl */ `#include <lights_fragment_end>
-  if (uNight > 0.25) {
+// Light. Three's own sums reckon with everything a material could be, and look
+// up the sky five times for every point. Here there is one sun, one sky and
+// three lamps, which nobody works out by day; and most of a city is rough: what
+// the sky does to that are nine colours (skylight in sky.ts), not a picture
+const LIGHT_HEAD = /* glsl */ `
+  uniform vec3 uSky[9];
+  // What the whole sky sends to a side that looks this way
+  vec3 skylight(vec3 d) {
+    return max(uSky[0] + uSky[1] * d.x + uSky[2] * d.y + uSky[3] * d.z
+      + uSky[4] * (d.x * d.y) + uSky[5] * (d.y * d.z) + uSky[6] * (d.z * d.x)
+      + uSky[7] * (d.x * d.x - d.z * d.z) + uSky[8] * (3.0 * d.y * d.y - 1.0), 0.0);
+  }
+  // 1 in the sun, 0 where something stands before it
+  float sunlight() {
+    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    vec3 at = vDirectionalShadowCoord[0].xyz;
+    at.z += directionalLightShadows[0].shadowBias;
+    vec2 off = abs(at.xy - 0.5);
+    if (receiveShadow && max(off.x, off.y) < 0.499 && at.z < 1.0) {
+      // Four soft looks, turned against the grid: an edge without steps
+      vec2 dot1 = directionalLightShadows[0].shadowRadius / directionalLightShadows[0].shadowMapSize;
+      return 0.25 * (
+        textureLod(directionalShadowMap[0], at + vec3(vec2(-0.9, -0.3) * dot1, 0.0), 0.0) +
+        textureLod(directionalShadowMap[0], at + vec3(vec2(0.3, -0.9) * dot1, 0.0), 0.0) +
+        textureLod(directionalShadowMap[0], at + vec3(vec2(0.9, 0.3) * dot1, 0.0), 0.0) +
+        textureLod(directionalShadowMap[0], at + vec3(vec2(-0.3, 0.9) * dot1, 0.0), 0.0));
+    }
+    #endif
+    return 1.0;
+  }`;
+const LIGHTS = /* glsl */ `{
+    vec3 eye = normalize(vViewPosition);
+    // Where a surface bends within one dot it glitters less
+    vec3 bend = max(abs(dFdx(nonPerturbedNormal)), abs(dFdy(nonPerturbedNormal)));
+    float dull = min(max(roughnessFactor, 0.0525) + max(max(bend.x, bend.y), bend.z), 1.0);
+    float soft = dull * dull, soft2 = soft * soft;
+    vec3 dye = diffuseColor.rgb * (1.0 - metalnessFactor);
+    vec3 gloss = mix(vec3(0.04), diffuseColor.rgb, metalnessFactor);
+    float nv = clamp(dot(normal, eye), 0.0, 1.0);
     vec3 facing = inverseTransformDirection(normal, viewMatrix);
-    vec3 eye = normalize(cameraPosition - vWorld);
-    float dull = material.roughness * material.roughness;
-    for (int k = 0; k < 3; k++) {
-      vec3 to = uLamps[k].xyz - vWorld;
-      float far = max(length(to), 0.1);
-      to /= far;
-      float fade = clamp(1.0 - pow4(far / (k < 2 ? 22.0 : 46.0)), 0.0, 1.0);
-      float power = uLamps[k].w * fade * fade * pow(far, k < 2 ? -1.6 : -1.2) * clamp(dot(facing, to), 0.0, 1.0);
-      if (k == 2) power *= smoothstep(0.765, 1.0, -dot(to, uAhead));
-      vec3 light = power * (k < 2 ? vec3(1.0, 0.46, 0.13) : vec3(1.0, 0.87, 0.66));
-      float mirrored = clamp(dot(facing, normalize(to + eye + vec3(0.0, 1e-4, 0.0))), 0.0, 1.0);
-      float spread = mirrored * mirrored * (dull * dull - 1.0) + 1.0;
-      reflectedLight.directDiffuse += light * material.diffuseContribution * RECIPROCAL_PI;
-      reflectedLight.directSpecular += light * material.specularColorBlended * min(dull * dull / (4.0 * PI * spread * spread), 40.0);
+
+    vec3 sun = directionalLights[0].direction;
+    float nl = dot(normal, sun);
+    if (nl > 0.0) {
+      vec3 light = directionalLights[0].color * (nl * sunlight());
+      vec3 between = normalize(sun + eye);
+      float nh = clamp(dot(normal, between), 0.0, 1.0);
+      float away = 1.0 - clamp(dot(eye, between), 0.0, 1.0);
+      vec3 back = gloss + (1.0 - gloss) * (away * pow4(away));
+      float spread = nh * nh * (soft2 - 1.0) + 1.0;
+      float seen = 0.5 / max(nl * sqrt(soft2 + (1.0 - soft2) * nv * nv) + nv * sqrt(soft2 + (1.0 - soft2) * nl * nl), 1e-5);
+      reflectedLight.directDiffuse += light * dye * RECIPROCAL_PI * (1.0 - back);
+      reflectedLight.directSpecular += light * back * (seen * RECIPROCAL_PI * soft2 / (spread * spread));
+    }
+
+    // How much of what it mirrors comes back (a fit by B. Karis)
+    vec4 r = dull * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+    float edge = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+    vec3 back = gloss * (r.z - 1.04 * edge) + (r.w + 1.04 * edge);
+    vec3 way = normalize(mix(inverseTransformDirection(reflect(-eye, normal), viewMatrix), facing, soft2));
+    vec3 there = skylight(way);
+    #ifdef ENVMAP_TYPE_CUBE_UV
+    if (dull < 0.6)
+      there = mix(textureCubeUV(envMap, way, dull).rgb * envMapIntensity, there, smoothstep(0.4, 0.6, dull));
+    #endif
+    reflectedLight.indirectDiffuse += dye * (1.0 - back) * skylight(facing);
+    reflectedLight.indirectSpecular += back * there;
+
+    if (uNight > 0.25) {
+      vec3 look = normalize(cameraPosition - vWorld);
+      for (int k = 0; k < 3; k++) {
+        vec3 to = uLamps[k].xyz - vWorld;
+        float far = max(length(to), 0.1);
+        to /= far;
+        float fade = clamp(1.0 - pow4(far / (k < 2 ? 22.0 : 46.0)), 0.0, 1.0);
+        float power = uLamps[k].w * fade * fade * pow(far, k < 2 ? -1.6 : -1.2) * clamp(dot(facing, to), 0.0, 1.0);
+        if (k == 2) power *= smoothstep(0.765, 1.0, -dot(to, uAhead));
+        vec3 light = power * (k < 2 ? vec3(1.0, 0.46, 0.13) : vec3(1.0, 0.87, 0.66));
+        float mirrored = clamp(dot(facing, normalize(to + look + vec3(0.0, 1e-4, 0.0))), 0.0, 1.0);
+        float spread = mirrored * mirrored * (soft2 - 1.0) + 1.0;
+        reflectedLight.directDiffuse += light * dye * RECIPROCAL_PI;
+        reflectedLight.directSpecular += light * gloss * min(soft2 / (4.0 * PI * spread * spread), 40.0);
+      }
     }
   }`;
 
@@ -219,7 +285,13 @@ export function surface(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>\n${patch.emissive ?? ""}`,
       )
-      .replace("#include <lights_fragment_end>", LAMPS)
+      .replace("#include <envmap_physical_pars_fragment>", "")
+      .replace("#include <lights_physical_pars_fragment>", "")
+      .replace("#include <shadowmap_pars_fragment>", `$&\n${LIGHT_HEAD}`)
+      .replace("#include <lights_physical_fragment>", "")
+      .replace("#include <lights_fragment_begin>", LIGHTS)
+      .replace("#include <lights_fragment_maps>", "")
+      .replace("#include <lights_fragment_end>", "")
       .replace("#include <opaque_fragment>", LIMIT);
   };
   material.customProgramCacheKey = () => patch.name;

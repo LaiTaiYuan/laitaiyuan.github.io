@@ -98,6 +98,18 @@ export type Heaven = {
   dispose(): void;
 };
 
+// Directions spread evenly over a ball, and how much of the sky is cloud
+const ways = Array.from({ length: 160 }, (_, k) => {
+  const y = 1 - (k + 0.5) / 80;
+  const r = Math.sqrt(1 - y * y);
+  return [Math.cos(k * 2.39996) * r, y, Math.sin(k * 2.39996) * r];
+});
+const CLOUDY = 0.05;
+const smooth = (from: number, to: number, v: number) => {
+  const t = clamp((v - from) / (to - from));
+  return t * t * (3 - 2 * t);
+};
+
 export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
   const uniforms = {
     uTime: shared.uTime,
@@ -229,6 +241,63 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
     blend.render(renderer);
     renderer.setRenderTarget(before);
   };
+  // The same sky once more, in numbers: what it sends down from each side, as
+  // nine colours (spherical harmonics, dulled the way a rough surface does it).
+  // Its clouds are laid evenly over it
+  const skylight = (power: number) => {
+    const { uZenith, uMiddle, uLow, uSun, uCloud, uWay, uStars } = uniforms;
+    const [way, stars] = [uWay.value, uStars.value];
+    const flat = Math.hypot(way.x, way.z);
+    const sums = new Float32Array(27);
+    const c = [0, 0, 0];
+    const over = (share: number, color: (k: 0 | 1 | 2) => number) => {
+      for (const k of [0, 1, 2] as const) c[k] = mix(c[k], color(k), share);
+    };
+    const rgb = (color: Color) => color.toArray();
+    const [zenith, middle, low, sun, cloud] = [
+      uZenith,
+      uMiddle,
+      uLow,
+      uSun,
+      uCloud,
+    ].map(({ value }) => rgb(value));
+    for (const [x, y, z] of ways) {
+      const s = Math.max(0, x * way.x + y * way.y + z * way.z);
+      const beside = Math.max(
+        0,
+        (x * way.x + z * way.z) / (Math.hypot(x, z) * flat),
+      );
+      over(1, (k) => mix(low[k], middle[k], 0.55 * (1 - beside * beside)));
+      over(smooth(0, 0.26, y), (k) => middle[k]);
+      over(smooth(0.1, 0.75, y), (k) => zenith[k]);
+      const halo = (0.32 * s ** 9 + 0.9 * s ** 160) * (1 - stars * 0.7);
+      over(1, (k) => c[k] + sun[k] * halo);
+      over(
+        CLOUDY * smooth(0, 0.16, y),
+        (k) =>
+          mix(middle[k] * 0.7, cloud[k] * 1.12, 0.62) +
+          sun[k] * s ** 5 * 0.5 * (1 - stars),
+      );
+      over(clamp(-y * 3), (k) => low[k] * 0.5);
+      const shape = [
+        1,
+        2 * x,
+        2 * y,
+        2 * z,
+        3.75 * x * y,
+        3.75 * y * z,
+        3.75 * z * x,
+        0.9375 * (x * x - z * z),
+        0.3125 * (3 * y * y - 1),
+      ];
+      shape.forEach((share, i) => {
+        for (const k of [0, 1, 2]) sums[i * 3 + k] += share * c[k];
+      });
+    }
+    shared.uSky.value.forEach((color, i) =>
+      color.fromArray(sums, i * 3).multiplyScalar(power / ways.length),
+    );
+  };
   const one = new Color();
   const two = new Color();
   const glare = new Color();
@@ -270,6 +339,7 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
       .copy(sun.color)
       .multiplyScalar(now ? Math.abs(1 - 2 * t) : 1);
     sun.userData.way = uniforms.uWay.value;
+    skylight(scene.environmentIntensity);
   };
   const heaven: Heaven = {
     sun,

@@ -971,11 +971,24 @@ export async function makeWorld(
   };
   let detail: 0 | 1 | 2 = 0; // how fine the lion is just now
   const reflectStreet = () => {
-    below.projectionMatrix.copy(camera.projectionMatrix);
-    below.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     below.matrix.copy(flip).multiply(camera.matrixWorld).multiply(swap);
     below.matrixWorld.copy(below.matrix);
     below.matrixWorldInverse.copy(below.matrix).invert();
+    // Its view begins at the street: the piers of the bridge, which stand
+    // before it down there, are not in the picture (E. Lengyel's oblique near
+    // plane: the third row of the projection)
+    const lens = below.projectionMatrix.copy(camera.projectionMatrix).elements;
+    const [, a, , , , b, , , , c, , , , d] = below.matrix.elements;
+    const far =
+      a * ((Math.sign(a) + lens[8]) / lens[0]) +
+      b * ((Math.sign(b) + lens[9]) / lens[5]) -
+      c +
+      d * ((1 + lens[10]) / lens[14]);
+    [lens[2], lens[6], lens[10], lens[14]] = [a, b, c, d].map(
+      (part) => (part * 2) / far,
+    );
+    lens[10] += 1;
+    below.projectionMatrixInverse.copy(below.projectionMatrix).invert();
     mirror.uThrough.value.multiplyMatrices(
       below.projectionMatrix,
       below.matrixWorldInverse,
@@ -989,6 +1002,8 @@ export async function makeWorld(
   };
   renderer.shadowMap.autoUpdate = false;
   let picture = 0;
+  let drawn: (() => void) | null = null; // somebody waits for the next picture
+  const photos: string[] = [];
   const stood = { x: 1e4, z: 0 }; // where the small things were put out for
   const seen = new Frustum();
   const lens = new Matrix4();
@@ -1026,6 +1041,8 @@ export async function makeWorld(
     renderer.setRenderTarget(next);
     renderer.render(scene, camera);
     if (next) glow.develop(pace.look.glow ? 0.18 : 0, sky.glare);
+    drawn?.();
+    drawn = null;
   };
   fit();
   const observer = new ResizeObserver(fit);
@@ -1119,7 +1136,7 @@ export async function makeWorld(
       body.root.rotation.y +=
         near(body.root.rotation.y, person.heading) * Math.min(1, dt * 9);
       const size = far * zoom();
-      body.finer(size < 8 ? 0 : size < 28 ? 1 : 2);
+      body.finer(size < 5 ? 0 : size < 24 ? 1 : 2);
       // From afar nobody sees that they move their legs less often
       person.owed = (person.owed ?? 0) + dt;
       person.turn = (person.turn ?? 0) + 1;
@@ -1130,8 +1147,9 @@ export async function makeWorld(
     // The lion himself
     const { root } = lion;
     const close = camera.position.distanceTo(root.position) * zoom();
-    detail = close < 9 ? 0 : close < 30 ? 1 : 2;
+    detail = close < 3.4 ? 0 : close < 16 ? 1 : 2;
     lion.finer(detail);
+    lion.hair(Math.min(pace.look.hair, close < 3.4 ? 16 : 12));
     if (me.ride) {
       const { ride } = me;
       const [sx, sy, sz] = ride.car.make.seat;
@@ -1333,29 +1351,33 @@ export async function makeWorld(
     get time() {
       return time;
     },
-    // What the camera sees, as a photo
-    photo(wide = 640) {
-      draw();
+    // What the camera sees, as a photo. It is taken from the next picture, and
+    // developed while the city moves on
+    async photo(wide = 640) {
       const tall = Math.round(wide * 0.62);
       const paper = document.createElement("canvas");
       paper.width = wide;
       paper.height = tall;
+      const next = new Promise<void>((done) => (drawn = done));
+      if (!running) draw();
+      await next;
       const { width: w, height: h } = canvas;
       const cut = Math.min(w, h / 0.62);
-      paper
-        .getContext("2d")!
-        .drawImage(
-          canvas,
-          (w - cut) / 2,
-          (h - cut * 0.62) / 2,
-          cut,
-          cut * 0.62,
-          0,
-          0,
-          wide,
-          tall,
-        );
-      return paper.toDataURL("image/jpeg", 0.85);
+      const film = await createImageBitmap(
+        canvas,
+        (w - cut) / 2,
+        (h - cut * 0.62) / 2,
+        cut,
+        cut * 0.62,
+      );
+      paper.getContext("2d")!.drawImage(film, 0, 0, wide, tall);
+      film.close();
+      const file = await new Promise<Blob | null>((done) =>
+        paper.toBlob(done, "image/jpeg", 0.85),
+      );
+      if (!file) return paper.toDataURL("image/jpeg", 0.85);
+      photos.push(URL.createObjectURL(file));
+      return photos[photos.length - 1];
     },
     add: (thing: Object3D) => scene.add(thing),
     remove(thing: Object3D) {
@@ -1388,6 +1410,7 @@ export async function makeWorld(
     },
     dispose() {
       gone = true;
+      photos.forEach((url) => URL.revokeObjectURL(url));
       cancelAnimationFrame(frame);
       observer.disconnect();
       pace.dispose();

@@ -1023,9 +1023,10 @@ export function makeGame(
       while (photos.length < 3) {
         await pressed(t("拍照"));
         sound.play("shutter");
-        photos.push(world.photo());
-        tell({ photos: [...photos], count: [photos.length, 3] });
+        const photo = world.photo();
         await wait(0.35);
+        photos.push(await photo);
+        tell({ photos: [...photos], count: [photos.length, 3] });
       }
       view.photo = false;
       me.held = false;
@@ -1177,7 +1178,8 @@ export function makeGame(
               },
             ],
       );
-      const beats = { list, now: 0 };
+      // Time to read what to do, and to find the keys
+      const beats = { list, now: -2.5 };
       tell({ beats });
       me.act = "dance";
       const end = list[list.length - 1].at + 1;

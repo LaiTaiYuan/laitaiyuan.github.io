@@ -209,11 +209,13 @@ function Beats({
       if (!current) return;
       const tall = current.clientHeight;
       beats.list.forEach((beat, k) => {
-        const note = current.children[k + 1] as HTMLElement;
+        const { style } = current.children[k + 1] as HTMLElement;
         const y = 1 - (beat.at - beats.now) / 2.2;
-        note.style.opacity =
-          y < -0.05 || y > 1.16 || beat.hit === "good" ? "0" : "1";
-        note.style.transform = `translate3d(0, ${(y * (tall - 34)).toFixed(1)}px, 0)`;
+        const there = y > -0.05 && y < 1.16 && beat.hit !== "good";
+        // Those that are not on their way need no work
+        if (!there && style.opacity === "0") return;
+        style.opacity = there ? "1" : "0";
+        style.transform = `translate3d(0, ${(y * (tall - 34)).toFixed(1)}px, 0)`;
       });
     };
     move();
@@ -702,6 +704,14 @@ export default function CityGame({
 
       {/* What is seen while playing */}
       <div className="city-hud" hidden={!play || open}>
+        {hud?.photo && (
+          <div className="city-frame" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+        )}
         <div className="city-top">
           <div className="city-side">
             <div className="city-goal">
@@ -794,11 +804,10 @@ export default function CityGame({
           {hud?.line && <p className="city-line">{hud.line}</p>}
         </div>
 
-        {hud?.photo && <div className="city-frame" aria-hidden="true" />}
         {hud?.photo && hud.photos.length > 0 && (
           <div className="city-roll" aria-hidden="true">
             {hud.photos.map((src) => (
-              <img key={src.length} src={src} alt="" />
+              <img key={src} src={src} alt="" />
             ))}
           </div>
         )}

@@ -655,6 +655,7 @@ async function watchLive() {
         from: from.at,
         state,
         pixels: [gl.canvas.width, gl.canvas.height].join("x"),
+        look: window.world?.pace.look, // only the dev server lets one see it
       };
     });
     const gaps = got.frames
@@ -687,6 +688,7 @@ async function watchLive() {
       links: got.links,
       lost: got.lost,
       pixels: got.pixels,
+      look: got.look,
       change: wait && [Math.round(wait), covered(when - 1)],
     };
   };
@@ -757,8 +759,9 @@ async function watchLive() {
     await page.keyboard.press("KeyG");
     for (let s = 0; s < seconds; s++) {
       await pause(1000);
-      if (name === "studio" && s > 2 && s < 9) {
-        // Into the car as soon as there is a button for it
+      if ((name === "studio" && s > 2 && s < 9) || name === "wheel") {
+        // Into the car, and the photos from the wheel, as soon as there is a
+        // button for it
         const button = await page.evaluate(() =>
           Boolean(document.querySelector(".city-acts > .city-key")),
         );
@@ -782,7 +785,7 @@ async function watchLive() {
     console.log(
       one.missing
         ? `${one.name}: not there`
-        : `${one.name.padEnd(8)} ${one.perSecond} a second, ${one.late}% late, ${one.stops.length} stops over 50 ms (${one.stops.slice(0, 8).join(" ") || "none"}); between frames ${one.gap.join(" / ")}, page ${one.page.join(" / ")}, card ${one.card?.join(" / ") ?? "unknown"}; ${one.pixels}, ${one.draws} draws, ${Math.round(one.triangles / 1000)}k triangles, ${one.links} shaders${one.change ? `; getting there ${one.change.join(" ms, ")}` : ""}`,
+        : `${one.name.padEnd(8)} ${one.perSecond} a second, ${one.late}% late, ${one.stops.length} stops over 50 ms (${one.stops.slice(0, 8).join(" ") || "none"}); between frames ${one.gap.join(" / ")}, page ${one.page.join(" / ")}, card ${one.card?.join(" / ") ?? "unknown"}; ${one.pixels}, ${one.draws} draws, ${Math.round(one.triangles / 1000)}k triangles, ${one.links} shaders${one.look ? `, ${one.look.glow ? "with" : "without"} mirror and glow` : ""}${one.change ? `; getting there ${one.change.join(" ms, ")}` : ""}`,
     );
 }
 

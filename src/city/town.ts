@@ -762,7 +762,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
       block(hx - dx * 7.8, KERB, hz, 1.6, 0.25, 2.6, CONCRETE);
       put(slab(0.14, 2.3, 1.2), "#6d3f24", at(hx - dx * 6.55, 1.5, hz));
       put(
-        ball(0.2, 0.2, 0.2, 8, 6),
+        ball(0.2, 0.2, 0.2, 14, 10),
         { tint: "#ffcf7a", glow: 1 },
         at(hx - dx * 6.75, 3.1, hz + 1),
       );
@@ -1034,11 +1034,12 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
       const lz = z - 26 + k * 6.5;
       detail(pole(v3(x - 6, 5.6, lz), v3(x + 6, 5.6, lz), 0.02, 0.02, 4), DARK);
       for (const dx of [-3.6, 0, 3.6])
-        put(
-          ball(0.38, 0.48, 0.38, 10, 7),
-          { tint: "#e8402c", glow: 0.9 },
-          at(x + dx, 5.05, lz),
-        );
+        for (const [shape, coat, y] of [
+          [ball(0.38, 0.48, 0.38, 16, 11), { tint: "#e8402c", glow: 0.6 }, 0],
+          [drum(0.17, 0.12, 12), { tint: "#d8a04a", gloss: 0.5 }, 0.42],
+          [drum(0.17, 0.12, 12), { tint: "#d8a04a", gloss: 0.5 }, -0.54],
+        ] as const)
+          put(shape, coat, at(x + dx, 5.05 + y, lz));
     }
   }
   {
@@ -1180,13 +1181,21 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
     );
     picture.rotation.y = turn;
     add(picture, 2, false);
-    const back = new Clay().add(slab(10, 6.4, 0.6), { tint: DARK, gloss: 0.3 });
-    for (const dx of [-3.4, 3.4])
-      back.add(
-        slab(0.4, y - 3, 0.4),
-        { tint: DARK, gloss: 0.3 },
-        at(dx, -3 - (y - 3) / 2, 0),
+    // Whoever comes from behind sees the frame that holds it
+    const frame = { tint: DARK, gloss: 0.3 };
+    const back = new Clay()
+      .add(slab(10, 6.4, 0.4), frame, at(0, 0, 0.1))
+      .add(
+        slab(9.7, 6.1, 0.1),
+        { tint: "#79828a", gloss: 0.35 },
+        at(0, 0, -0.1),
       );
+    for (const dx of [-4.8, -2.4, 0, 2.4, 4.8])
+      back.add(slab(0.16, 6.4, 0.2), frame, at(dx, 0, -0.2));
+    for (const dy of [-3.1, -1, 1, 3.1])
+      back.add(slab(10, 0.16, 0.16), frame, at(0, dy, -0.2));
+    for (const dx of [-3.4, 3.4])
+      back.add(slab(0.4, y - 3, 0.4), frame, at(dx, -3 - (y - 3) / 2, 0));
     const stand = add(new Mesh(back.build(), material), 1);
     stand.position.set(x, y, z);
     stand.rotation.y = turn;

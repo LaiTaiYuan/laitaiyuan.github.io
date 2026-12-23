@@ -190,13 +190,15 @@ export function makePace(
       return took;
     },
     // Nobody sees the picture just now: the moment for a finer one, if the last
-    // seconds went smoothly and there is time for it
+    // seconds went smoothly and there is time for it. Finding out takes a fifth
+    // of a second, so each is only tried once
     rest(draw: () => void) {
       const finer = looks[now - 1];
       if (!finer || calm < 10 || tooMuch.has(finer)) return;
-      calm = 0;
-      const more = weight(finer) / weight(looks[now]);
-      if (cost(draw) * more < room()) put(now - 1);
+      put(now - 1);
+      if (cost(draw) < room()) return;
+      tooMuch.add(finer);
+      put(now + 1);
     },
     begin() {
       cancelAnimationFrame(listening);
