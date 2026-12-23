@@ -5,9 +5,10 @@ Leonard 的個人網站，託管於自己的 GitHub 帳號。
 - 網站：https://laitaiyuan.github.io/
 - 工具小舖：https://laitaiyuan.github.io/tools/
 - 我的人生最後一哩路：https://laitaiyuan.github.io/last-mile/
+- LAI CITY（開放世界遊戲）：https://laitaiyuan.github.io/city/
 - 原始碼：https://github.com/LaiTaiYuan/laitaiyuan.github.io
 
-獅子環遊世界：網站有 13 種語言，每種語言是一座城市，同一隻獅子換上當地的服裝、天色與畫風。首頁是一個可以飛進去的 3D 空間：獅子工作桌、和 eGroupAI 團隊一起做的五個上線產品、軟體工程、AI 應用、音樂創作、實作經歷與 AWS 認證，頁面上的元素大多可以轉、可以點；`/card/` 是電子名片；`/tools/` 保留完整的漫畫工具小舖；`/last-mile/` 是「我的人生最後一哩路」：把身邊遇到的人、事、物都寫成歌的夢想。此 repo 獨立部署，與工作日誌的 Vercel 專案沒有連動。
+獅子環遊世界：網站有 13 種語言，每種語言是一座城市，同一隻獅子換上當地的服裝、天色與畫風。首頁是一個可以飛進去的 3D 空間：獅子工作桌、和 eGroupAI 團隊一起做的五個上線產品、軟體工程、AI 應用、音樂創作、實作經歷與 AWS 認證，頁面上的元素大多可以轉、可以點；`/card/` 是電子名片；`/tools/` 保留完整的漫畫工具小舖；`/last-mile/` 是「我的人生最後一哩路」：把身邊遇到的人、事、物都寫成歌的夢想；`/city/` 是 3D 開放世界遊戲「LAI CITY」：跟著獅子過 14 關，每一關是一件賴泰元做過的事。此 repo 獨立部署，與工作日誌的 Vercel 專案沒有連動。
 
 ## 開發
 
@@ -48,6 +49,11 @@ npm run preview
 - `scripts/build-brand-icons.py`：由 App 圖示產生 `public/favicon.svg`、`favicon.ico`（16／32／48）、`favicon-16.png`、`favicon-32.png`、`apple-touch-icon.png`（180，方形滿版，讓 iOS 自己裁圓角），以及 `site.webmanifest` 用的 `icon-192.png`、`icon-512.png`；需要 Pillow 與 Playwright。工具頁保留自己的 `tools-favicon.svg`。
 - `scripts/build-lion-scene.py`、`scripts/build-images.py`：由原始插畫與照片產生首頁獅子場景圖層與 WebP／AVIF 響應式圖片，見 `docs/lion-art.md`。
 - `last-mile/index.html`、`src/LastMile.tsx`、`src/lastMile.css`：「我的人生最後一哩路」頁，一部用歌寫成的人生電影；`src/mileWorld.ts` 是 3D 版（鏡頭、倒影、點擊與拖曳、效能調節），`src/mileScenery.ts` 是天空、湖、山林、燈與公路，`src/mileModels.ts` 是音符、水晶休止符、唱片與引路的光；`src/mileRoad.ts` 是捲動場景、手勢與 Web Audio 鈴聲，以及不支援 3D 時的 2D canvas 公路，`src/MileGlyph.tsx` 以同一組形狀畫出音符與休止符（首頁音樂區的入口也用它）。
+- `city/index.html`、`src/City.tsx`、`src/city.css`：「LAI CITY」頁。頁面本身是文字與圖片；按下開始才下載遊戲（`src/CityGame.tsx`：畫面上的按鈕、地圖、選單與鍵盤）。每一關的名稱、台詞與介紹在 `src/data/city.ts`。遊戲在 `src/city/`：
+  - `missions.ts` 是 14 關的流程；`world.ts` 是鏡頭、走路、開車、滑翔、碰撞與效能調節；`plan.ts` 是街道與地標的位置。
+  - `town.ts`、`facades.ts`、`signs.ts`、`land.ts`、`greens.ts`、`sky.ts` 是街屋、招牌、地面、樹與天空；`sound.ts` 是音效與電台，全部用 Web Audio 合成。
+  - `cast.bin`、`fleet.bin` 是獅子、路人與車子的模型，由 `scripts/city/build.py`（Python，套件在 `requirements.txt`）用數學式做出來，`pack.ts` 讀取。
+  - `scripts/city/play.mjs` 從頭玩到尾檢查每一關過得了；`scripts/city/shoot.mjs` 拍海報、分享圖與每關的圖片到 `public/images/city/`。改了造型、街景或光線要重拍。兩個都要先開 `npm run dev`。
 - `src/data/lastMile.ts`：這一哩路上的每一站。寫好一首新歌時，把那一站的 `songs` 改成首數，休止符就會變成音符、首頁與片尾名單的數字一起更新；每站的 `story` 可以直接改成自己的話。
 - `src/Islands.tsx`、`src/islands.css`：首頁「LAI 群島」區塊（舞台、島嶼導覽、平面地圖後備）；`src/islandWorld.ts` 是 three.js 的群島世界（島形取自品牌標誌、擺放、動物路線、鏡頭、近看與晨昏），`src/islandLand.ts` 是地形、海岸、地面貼圖與黏土質感的材質，`src/islandFlora.ts` 是樹、花、礁石與貝殼，`src/islandModels.ts` 是地標與動物模型，都只在區塊接近畫面時以獨立 chunk 載入；島、地標與說明文字在 `src/data/islands.ts`，地標連到網站上對應的作品或頁面；點地標、抱動物與彩蛋的對白在 `src/data/islandPlay.ts`。
 - `card/index.html`、`src/Card.tsx`、`src/card.css`：電子名片頁（`/card/`），打開 LynkYou 電子名片、一鍵存進通訊錄（官方 vCard）、LINE、LinkedIn、分享與 QR code。名片文字與連結在 `src/data/profile.ts` 的 `businessCard`。
@@ -55,7 +61,7 @@ npm run preview
 - `src/data/profile.ts`：姓名、平台連結、音樂作品與名片資料。
 - `docs/content-sources.md`：公開事實來源、角色歸屬、本人提供的照片與插畫出處。
 - `src/entry-server.tsx` 與 `scripts/prerender.mjs`：建置時產生各頁完整 HTML 與 JSON-LD，瀏覽器再 hydrate；停用 JavaScript 仍可閱讀及使用連結。
-- `index.html`、`tools/index.html`、`last-mile/index.html`、`card/index.html`：各自的 title、description、canonical、Open Graph 與社群分享資訊。
+- `index.html`、`tools/index.html`、`last-mile/index.html`、`city/index.html`、`card/index.html`：各自的 title、description、canonical、Open Graph 與社群分享資訊。
 - `public/robots.txt`、`public/og-image.png`、`public/og-card.png`：爬蟲入口與分享圖片；網站地圖 `sitemap.xml` 由 `scripts/prerender.mjs` 在建置時產生，含各語言對應網址與圖片。分享圖片的原稿是 `scripts/social-card.html`（首頁）與 `scripts/social-card-card.html`（名片頁，直接引用網站的名片 CSS），以 1200×630 截圖產生。
 - `scripts/check-site.mjs`：建置後檢查可索引性、身分與內容、結構化資料和公開檔案範圍。
 - `DESIGN.md`：視覺規則、元件行為與來源映射；tokens 以 `src/toolbox.css` 為唯一實際來源。
@@ -79,7 +85,7 @@ SEO 提供搜尋引擎所需的基礎內容與標記，不代表已被收錄或�
 
 ## 無障礙
 
-目標是 WCAG 2.2 AA，13 種語言、四個頁面、3D 與平面版都算在內。規則寫在 `DESIGN.md` 的「無障礙」。
+目標是 WCAG 2.2 AA，13 種語言、五個頁面、3D 與平面版都算在內。規則寫在 `DESIGN.md` 的「無障礙」。
 
 - `npm test` 會算出每套主題配色的對比，不合格就失敗。
 - `scripts/a11y/check.mjs` 用真的瀏覽器檢查建置好的網站：axe-core 的規則、文字、只有圖示的按鈕與背後畫面的實際對比（含 3D、滑鼠移上去與展開後的樣子、天空裡的日月飄到字後面時）、只用鍵盤走完整頁、400% 放大與加大字距、暫停鈕按下後是否全部停住。需要 Playwright 與 axe-core（用 `NODE_PATH` 指過去），用法寫在檔頭：

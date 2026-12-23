@@ -4,19 +4,27 @@ import tools from "./data/toolbox.json";
 import { language, t } from "./i18n";
 import { languages } from "./languages";
 import Card from "./Card";
+import City from "./City";
 import Home from "./Home";
 import LastMile from "./LastMile";
 import Toolbox from "./Toolbox";
 import { mileRests, mileSongs, mileSubtitle } from "./data/lastMile";
+import { missions } from "./data/city";
 import { works } from "./data/works";
 import { businessCard, profile, publicEvidence, tracks } from "./data/profile";
 
 export { languages, t };
 export { detectScript } from "./languages";
 
-type Page = "home" | "tools" | "lastMile" | "card";
+type Page = "home" | "tools" | "lastMile" | "city" | "card";
 
-const pages = { home: Home, tools: Toolbox, lastMile: LastMile, card: Card };
+const pages = {
+  home: Home,
+  tools: Toolbox,
+  lastMile: LastMile,
+  city: City,
+  card: Card,
+};
 
 export function render(page: Page) {
   const Page = pages[page];
@@ -28,6 +36,7 @@ export function render(page: Page) {
 const home = `${profile.url}${language.path}`;
 const toolsUrl = `${home}tools/`;
 const mileUrl = `${home}last-mile/`;
+const cityUrl = `${home}city/`;
 const cardUrl = `${home}card/`;
 const inLanguage = language.id;
 const name = `${profile.nameZh} ${profile.name}`;
@@ -242,38 +251,63 @@ export function structuredData(page: Page) {
                 isPartOf: { "@id": `${profile.url}#website` },
                 breadcrumb: { "@id": `${mileUrl}#breadcrumb` },
               }
-            : {
-                "@type": "CollectionPage",
-                "@id": `${toolsUrl}#collection`,
-                url: toolsUrl,
-                name: toolTitle,
-                description: t(
-                  "{0}（{1}）分享親自使用的開源與原始碼公開工具、入門資源與版本更新。",
-                  profile.chineseName,
-                  profile.name,
-                ),
-                inLanguage,
-                author: { "@id": personId },
-                isPartOf: { "@id": `${profile.url}#website` },
-                breadcrumb: { "@id": `${toolsUrl}#breadcrumb` },
-                mainEntity: {
-                  "@type": "ItemList",
-                  numberOfItems: tools.length,
-                  itemListElement: tools.map((tool, index) => ({
-                    "@type": "ListItem",
-                    position: index + 1,
-                    item: {
-                      "@type": "SoftwareApplication",
-                      name: tool.name,
-                      description: t(tool.description),
-                      applicationCategory: "DeveloperApplication",
-                      url: tool.website,
-                      sameAs: `https://github.com/${tool.repository}`,
-                      license: tool.licenseUrl,
-                    },
+            : page === "city"
+              ? {
+                  "@type": ["WebPage", "VideoGame"],
+                  "@id": `${cityUrl}#page`,
+                  url: cityUrl,
+                  name: `${t("賴泰元的開放世界")} LAI CITY`,
+                  description: t(
+                    "跟著獅子走進一座海邊城市。開車、滑翔、上台唱歌，過完每一關，就認識我做過的每一件事。",
+                  ),
+                  image: `${profile.url}images/city/share.jpg`,
+                  genre: "Open world",
+                  gamePlatform: "Web browser",
+                  isAccessibleForFree: true,
+                  inLanguage,
+                  author: { "@id": personId },
+                  about: { "@id": personId },
+                  isPartOf: { "@id": `${profile.url}#website` },
+                  breadcrumb: { "@id": `${cityUrl}#breadcrumb` },
+                  hasPart: missions.map(({ id, title, deed }) => ({
+                    "@type": "WebPageElement",
+                    "@id": `${cityUrl}#mission-${id}`,
+                    name: title,
+                    description: deed.title,
                   })),
+                }
+              : {
+                  "@type": "CollectionPage",
+                  "@id": `${toolsUrl}#collection`,
+                  url: toolsUrl,
+                  name: toolTitle,
+                  description: t(
+                    "{0}（{1}）分享親自使用的開源與原始碼公開工具、入門資源與版本更新。",
+                    profile.chineseName,
+                    profile.name,
+                  ),
+                  inLanguage,
+                  author: { "@id": personId },
+                  isPartOf: { "@id": `${profile.url}#website` },
+                  breadcrumb: { "@id": `${toolsUrl}#breadcrumb` },
+                  mainEntity: {
+                    "@type": "ItemList",
+                    numberOfItems: tools.length,
+                    itemListElement: tools.map((tool, index) => ({
+                      "@type": "ListItem",
+                      position: index + 1,
+                      item: {
+                        "@type": "SoftwareApplication",
+                        name: tool.name,
+                        description: t(tool.description),
+                        applicationCategory: "DeveloperApplication",
+                        url: tool.website,
+                        sameAs: `https://github.com/${tool.repository}`,
+                        license: tool.licenseUrl,
+                      },
+                    })),
+                  },
                 },
-              },
       ...(page === "home"
         ? [
             {
@@ -292,9 +326,11 @@ export function structuredData(page: Page) {
           ]
         : page === "lastMile"
           ? [breadcrumb(mileUrl, t("我的人生最後一哩路"))]
-          : page === "card"
-            ? [breadcrumb(cardUrl, t("電子名片"))]
-            : [breadcrumb(toolsUrl, t("工具小舖"))]),
+          : page === "city"
+            ? [breadcrumb(cityUrl, "LAI CITY")]
+            : page === "card"
+              ? [breadcrumb(cardUrl, t("電子名片"))]
+              : [breadcrumb(toolsUrl, t("工具小舖"))]),
     ],
   };
 }

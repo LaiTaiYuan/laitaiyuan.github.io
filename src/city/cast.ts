@@ -1,0 +1,394 @@
+import {
+  Bone,
+  Color,
+  Group,
+  InstancedBufferGeometry,
+  Mesh,
+  MeshStandardMaterial,
+  Quaternion,
+  Skeleton,
+  SkinnedMesh,
+  SphereGeometry,
+  Vector3,
+} from "three";
+import type { BufferGeometry, Material, Object3D } from "three";
+import { clamp, mix, TAU } from "../worldKit";
+import type { Pack } from "./pack";
+import { fur, sculpted } from "./skins";
+
+// The lion and the others, on their bones: how they stand, walk, run, sit,
+// glide and wave. All of it is worked out from a few numbers, so that one way
+// of moving always runs over into the next.
+
+export type Animal = "bear" | "cat" | "rabbit";
+type Joint =
+  | "hips"
+  | "spine"
+  | "chest"
+  | "neck"
+  | "head"
+  | "armL"
+  | "foreL"
+  | "handL"
+  | "armR"
+  | "foreR"
+  | "handR"
+  | "thighL"
+  | "shinL"
+  | "footL"
+  | "thighR"
+  | "shinR"
+  | "footR"
+  | "tail1"
+  | "tail2"
+  | "tail3";
+type Turn = [x: number, y?: number, z?: number];
+type Pose = Partial<Record<Joint, Turn>> & { drop?: number };
+
+export type Body = {
+  root: Group; // stands on the ground
+  joints: Record<Joint, Object3D>;
+  // Called every frame: metres a second along the ground, what it is doing,
+  // and where it looks (a turn of the head)
+  move(dt: number, speed: number, act: Act, look?: number): void;
+  dispose(): void;
+};
+export type Act =
+  | "walk"
+  | "air"
+  | "glide"
+  | "drive"
+  | "ride"
+  | "wave"
+  | "dance"
+  | "photo"
+  | "talk";
+
+const HIPS = 0.95;
+
+const poses: Record<Exclude<Act, "walk" | "dance">, (t: number) => Pose> = {
+  air: () => ({
+    thighL: [-0.75],
+    shinL: [0.9],
+    thighR: [0.15],
+    shinR: [0.7],
+    armL: [-0.5, 0, 0.55],
+    armR: [-0.3, 0, -0.55],
+    foreL: [-0.6],
+    foreR: [-0.6],
+    chest: [0.1],
+  }),
+  glide: (t) => ({
+    hips: [0.62],
+    chest: [-0.15],
+    head: [-0.4],
+    thighL: [0.12 + Math.sin(t * 1.7) * 0.06],
+    thighR: [0.2 - Math.sin(t * 1.7) * 0.06],
+    shinL: [0.35],
+    shinR: [0.45],
+    armL: [-2.75, 0, -0.1],
+    armR: [-2.75, 0, 0.1],
+    foreL: [-0.25],
+    foreR: [-0.25],
+  }),
+  drive: () => ({
+    drop: 0.42,
+    spine: [-0.14],
+    chest: [-0.06],
+    head: [0.12],
+    thighL: [-1.42, 0, 0.1],
+    thighR: [-1.42, 0, -0.1],
+    shinL: [0.95],
+    shinR: [0.95],
+    armL: [-0.95, 0, -0.42],
+    armR: [-0.95, 0, 0.42],
+    foreL: [-0.62],
+    foreR: [-0.62],
+  }),
+  ride: () => ({
+    drop: 0.12,
+    spine: [0.08],
+    chest: [0.1],
+    head: [-0.15],
+    thighL: [-1.25, 0, 0.12],
+    thighR: [-1.25, 0, -0.12],
+    shinL: [1.3],
+    shinR: [1.3],
+    armL: [-0.85, 0, -0.25],
+    armR: [-0.85, 0, 0.25],
+    foreL: [-0.35],
+    foreR: [-0.35],
+  }),
+  wave: (t) => ({
+    armR: [-0.5, 0, -1.9],
+    foreR: [-0.3, 0, -0.6 + Math.sin(t * 9) * 0.4],
+    armL: [0, 0, -0.22],
+    foreL: [-0.2],
+    head: [0, 0, 0.08],
+  }),
+  photo: () => ({
+    armL: [-1.25, 0, -0.55],
+    armR: [-1.25, 0, 0.55],
+    foreL: [-1.05, 0, -0.3],
+    foreR: [-1.05, 0, 0.3],
+    head: [0.05],
+  }),
+  talk: (t) => ({
+    armL: [-0.25 + Math.sin(t * 2.3) * 0.12, 0, -0.2],
+    foreL: [-1.0 + Math.sin(t * 3.1) * 0.3],
+    armR: [-0.2 + Math.sin(t * 1.9 + 2) * 0.14, 0, 0.2],
+    foreR: [-0.9 + Math.sin(t * 2.7) * 0.35],
+    head: [Math.sin(t * 2.2) * 0.05, Math.sin(t * 1.1) * 0.12],
+  }),
+};
+
+// One stride of a walk or a run; `go` 0 stands, 1 walks, 2 runs
+function stride(phase: number, go: number, t: number): Pose {
+  const walk = clamp(go);
+  const run = clamp(go - 1);
+  const swing = walk * mix(0.52, 0.92, run);
+  const leg = (p: number): [Turn, Turn, Turn] => {
+    const s = Math.sin(p);
+    const lift = Math.max(0, Math.sin(p - 1.05));
+    return [
+      [-s * swing - run * 0.12],
+      [walk * (0.12 + lift * mix(0.95, 1.75, run)) + run * 0.12],
+      [walk * (0.28 * Math.sin(p + 2.2) - 0.05)],
+    ];
+  };
+  const [thighL, shinL, footL] = leg(phase);
+  const [thighR, shinR, footR] = leg(phase + Math.PI);
+  const s = Math.sin(phase);
+  const breath = Math.sin(t * 1.6) * 0.018 * (1 - walk);
+  return {
+    drop:
+      walk * mix(0.018, 0.05, run) -
+      Math.abs(Math.cos(phase)) * walk * mix(0.025, 0.075, run),
+    hips: [0, -s * 0.1 * walk, Math.cos(phase) * 0.03 * walk],
+    spine: [0.02 + run * 0.12 + breath, s * 0.08 * walk],
+    chest: [0.02 + run * 0.1 - breath, s * 0.14 * walk],
+    head: [
+      -0.03 - run * 0.18,
+      -s * 0.08 * walk + Math.sin(t * 0.5) * 0.12 * (1 - walk),
+    ],
+    armL: [s * swing * 0.85, 0, -0.2 + run * 0.08],
+    armR: [-s * swing * 0.85, 0, 0.2 - run * 0.08],
+    foreL: [-0.18 - walk * 0.15 - run * 1.05 + Math.min(0, s) * 0.3 * walk],
+    foreR: [-0.18 - walk * 0.15 - run * 1.05 - Math.max(0, s) * 0.3 * walk],
+    thighL,
+    shinL,
+    footL,
+    thighR,
+    shinR,
+    footR,
+  };
+}
+const dance = (t: number): Pose => {
+  const s = Math.sin(t * 6.3);
+  return {
+    drop: Math.abs(s) * 0.05,
+    hips: [0, s * 0.16, s * 0.08],
+    chest: [0, -s * 0.2, -s * 0.06],
+    thighL: [-0.12 - s * 0.14],
+    shinL: [0.25 + s * 0.2],
+    thighR: [-0.12 + s * 0.14],
+    shinR: [0.25 - s * 0.2],
+    armL: [-1.3 - s * 0.5, 0, 0.7],
+    armR: [-1.3 + s * 0.5, 0, -0.7],
+    foreL: [-1.3],
+    foreR: [-1.3],
+    head: [Math.abs(s) * 0.12, 0, s * 0.08],
+  };
+};
+
+function rig(pack: Pack) {
+  const bones = pack.bones.map((bone) => {
+    const joint = new Bone();
+    joint.name = bone.name;
+    return joint;
+  });
+  const places = pack.bones.map(({ at }) => new Vector3(...at));
+  pack.bones.forEach(({ up }, i) => {
+    const parent = pack.bones.findIndex(({ name }) => name === up);
+    bones[i].position.copy(places[i]);
+    if (parent < 0) return;
+    bones[i].position.sub(places[parent]);
+    bones[parent].add(bones[i]);
+  });
+  const joints = Object.fromEntries(
+    bones.map((bone) => [bone.name, bone]),
+  ) as unknown as Record<Joint, Object3D>;
+  return { bones, joints };
+}
+
+function assemble(
+  pack: Pack,
+  parts: [geometry: BufferGeometry, material: Material][],
+) {
+  const root = new Group();
+  const { bones, joints } = rig(pack);
+  root.add(joints.hips);
+  root.updateMatrixWorld(true);
+  const skeleton = new Skeleton(bones);
+  for (const [geometry, material] of parts) {
+    const mesh = new SkinnedMesh(geometry, material);
+    mesh.bind(skeleton);
+    mesh.frustumCulled = false;
+    mesh.castShadow = !(geometry instanceof InstancedBufferGeometry);
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+  return { root, joints, skeleton };
+}
+
+const q = new Quaternion();
+const step = new Quaternion();
+const X = new Vector3(1, 0, 0);
+const Y = new Vector3(0, 1, 0);
+const Z = new Vector3(0, 0, 1);
+function animate({
+  root,
+  joints,
+  skeleton,
+}: ReturnType<typeof assemble>): Body {
+  let phase = Math.random() * TAU;
+  let time = Math.random() * 20;
+  let go = 0;
+  const names = Object.keys(joints) as Joint[];
+  return {
+    root,
+    joints,
+    move(dt, speed, act, look = 0) {
+      time += dt;
+      const wanted =
+        speed < 0.15
+          ? 0
+          : speed < 2.2
+            ? clamp(speed / 1.5)
+            : 1 + clamp((speed - 2.2) / 3.4);
+      go += (wanted - go) * Math.min(1, dt * 9);
+      phase += dt * (speed < 0.15 ? 0 : 2.6 + speed * 1.42);
+      const base = stride(
+        phase,
+        act === "walk" || act === "wave" || act === "talk" ? go : 0,
+        time,
+      );
+      const pose: Pose =
+        act === "walk"
+          ? base
+          : act === "dance"
+            ? dance(time)
+            : { ...base, ...poses[act](time) };
+      const soon = 1 - Math.exp(-dt * 14);
+      for (const name of names) {
+        const [x, y = 0, z = 0] = pose[name] ?? [0];
+        q.setFromAxisAngle(Y, y + (name === "head" ? look : 0));
+        q.multiply(step.setFromAxisAngle(X, x));
+        q.multiply(step.setFromAxisAngle(Z, z));
+        joints[name].quaternion.slerp(q, soon);
+      }
+      // The tail hangs behind the walk by a moment
+      const sway = Math.sin(time * 2.1) * 0.16 + Math.sin(phase) * 0.14 * go;
+      joints.tail1.rotation.set(-0.18 - 0.3 * clamp(go - 1), 0, sway);
+      joints.tail2.rotation.set(-0.12 - 0.35 * clamp(go - 1), 0, sway * 1.3);
+      joints.tail3.rotation.set(-0.1, 0, sway * 1.6);
+      const { position } = joints.hips;
+      position.y += (HIPS - (pose.drop ?? 0) - position.y) * soon;
+    },
+    dispose() {
+      skeleton.dispose();
+    },
+  };
+}
+
+function shells(geometry: BufferGeometry, count: number) {
+  const out = new InstancedBufferGeometry();
+  out.index = geometry.index;
+  for (const [name, attribute] of Object.entries(geometry.attributes))
+    out.setAttribute(name, attribute);
+  out.instanceCount = count;
+  return out;
+}
+
+export function makeLion(pack: Pack, coats: number): Body {
+  const plain = sculpted();
+  const get = (name: string) => pack.meshes.get(name)!;
+  const parts: [BufferGeometry, Material][] = [
+    "head",
+    "mane",
+    "gear",
+    "tee",
+    "denim",
+    "arms",
+    "tail",
+    "shoes",
+  ].map((name) => [get(name), plain]);
+  if (coats) {
+    parts.push([shells(get("mane"), coats), fur(coats, 0.085)]);
+    const short = fur(Math.ceil(coats / 2), 0.05);
+    for (const name of ["head", "arms", "tail"])
+      parts.push([shells(get(name), Math.ceil(coats / 2)), short]);
+  }
+  const body = assemble(pack, parts);
+  // Eyes: amber, wet, a little shaded by the brow
+  const [x, y, z, r] = pack.eye;
+  const [, , , , head] = pack.bones;
+  const ball = new SphereGeometry(r, 20, 14).rotateX(Math.PI / 2);
+  const eye = new MeshStandardMaterial({
+    roughness: 0.04,
+    envMapIntensity: 1.4,
+  });
+  eye.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vBall;")
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvBall = normalize(position);",
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vBall;")
+      .replace(
+        "#include <color_fragment>",
+        `float r = length(vBall.xy) / 0.62;
+        vec3 iris = mix(vec3(0.95, 0.55, 0.1), vec3(0.32, 0.12, 0.01), smoothstep(0.4, 1.0, r));
+        vec3 white = vec3(0.8, 0.74, 0.66);
+        diffuseColor.rgb = vBall.z < 0.0 ? white : mix(mix(vec3(0.005), iris, smoothstep(0.36, 0.44, r)), white, smoothstep(0.95, 1.05, r));
+        diffuseColor.rgb *= smoothstep(0.75, 0.2, vBall.y);`,
+      );
+  };
+  for (const side of [-1, 1]) {
+    const mesh = new Mesh(ball, eye);
+    mesh.position.set(side * x - head.at[0], y - head.at[1], z - head.at[2]);
+    body.joints.head.add(mesh);
+  }
+  return animate(body);
+}
+
+export function makeAnimal(
+  pack: Pack,
+  kind: Animal,
+  shirt: string,
+  slacks: string,
+): Body {
+  const get = (name: string) => pack.meshes.get(name)!;
+  const skin = { bear: "#211a18", cat: "#b98a55", rabbit: "#e8e0d4" }[kind];
+  const cloth = (color: string) =>
+    sculpted(`#${new Color(color).getHexString()}`);
+  const plain = sculpted();
+  // Their necks are shorter than what the lion hides under his mane
+  const face = get(kind);
+  if (!face.userData.low) {
+    face.translate(0, -0.1, 0.01);
+    face.userData.low = true;
+  }
+  const body = animate(
+    assemble(pack, [
+      [face, plain],
+      [get("shirt"), cloth(shirt)],
+      [get("slacks"), cloth(slacks)],
+      [get("limbs"), cloth(skin)],
+      [get("kicks"), plain],
+    ]),
+  );
+  return body;
+}

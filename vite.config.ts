@@ -67,6 +67,7 @@ export default defineConfig({
         home: path.join(root, "index.html"),
         tools: path.join(root, "tools/index.html"),
         lastMile: path.join(root, "last-mile/index.html"),
+        city: path.join(root, "city/index.html"),
         card: path.join(root, "card/index.html"),
       },
     },

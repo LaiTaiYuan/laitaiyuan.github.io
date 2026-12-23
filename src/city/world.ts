@@ -1,0 +1,1364 @@
+import {
+  ACESFilmicToneMapping,
+  BufferGeometry,
+  Clock,
+  Float32BufferAttribute,
+  Group,
+  HalfFloatType,
+  Matrix4,
+  Mesh,
+  PCFShadowMap,
+  PerspectiveCamera,
+  PointLight,
+  Scene,
+  SpotLight,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+  WebGLRenderTarget,
+} from "three";
+import type { Object3D } from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { Clay, clamp, dice, limb, mix, TAU, v3 } from "../worldKit";
+import castFile from "./cast.bin?url";
+import { makeAnimal, makeLion } from "./cast";
+import type { Act, Animal, Body } from "./cast";
+import { makeCar, readFleet } from "./cars";
+import type { Car, CarKind } from "./cars";
+import fleetFile from "./fleet.bin?url";
+import { mirror } from "./land";
+import { unpack } from "./pack";
+import type { Pack } from "./pack";
+import { blockAt, centre, fence, ground, LINES, onRoad, route } from "./plan";
+import type { Spot } from "./plan";
+import { makeSky } from "./sky";
+import { built, makeNoise, shared } from "./skins";
+import type { Sound } from "./sound";
+import { makeTown } from "./town";
+
+// LAI CITY as it runs: the lion on foot, at the wheel and in the air, traffic
+// and passers-by, the camera behind him, and the picture itself. What there is
+// to do in it is in missions.ts.
+
+export type Quality = "low" | "high";
+export type Input = {
+  x: number; // to the right, -1 to 1
+  y: number; // ahead
+  run: boolean;
+  jump: boolean;
+  brake: boolean;
+};
+export type Ride = {
+  car: Car;
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  ahead: number; // speed along the car, and sideways
+  side: number;
+  turned: number;
+  rolled: number;
+  lean: number;
+};
+export type Person = {
+  body: Body;
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  speed: number;
+  act: Act;
+  kind: Animal;
+  tick?: (dt: number) => void;
+};
+
+const near = (from: number, to: number) => {
+  let d = (to - from) % TAU;
+  if (d > Math.PI) d -= TAU;
+  if (d < -Math.PI) d += TAU;
+  return d;
+};
+const shirts = [
+  "#c9503c",
+  "#2f6f9e",
+  "#e0b040",
+  "#4f8a63",
+  "#7a5a9a",
+  "#e8e2d4",
+  "#26314a",
+  "#d98a9a",
+];
+const trousers = ["#27324a", "#4a4238", "#6d7480", "#1d1f26", "#8a7a5e"];
+const paints = [
+  "#e9b11c",
+  "#e9b11c",
+  "#e9b11c",
+  "#d9dbdc",
+  "#23272e",
+  "#7c1f22",
+  "#44607c",
+  "#b9bcc0",
+];
+
+// Around a block, with round corners: how far along, to a place and a heading
+function lap(
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+  r: number,
+  s: number,
+) {
+  const w = right - left - r * 2;
+  const h = bottom - top - r * 2;
+  const bow = (Math.PI / 2) * r;
+  const all = 2 * (w + h) + 4 * bow;
+  s = ((s % all) + all) % all;
+  const legs: [number, number, number, number, number][] = [
+    [left + r, top, 1, 0, w],
+    [right, top + r, 0, 1, h],
+    [right - r, bottom, -1, 0, w],
+    [left, bottom - r, 0, -1, h],
+  ];
+  for (const [x, z, dx, dz, long] of legs) {
+    if (s < long)
+      return { x: x + dx * s, z: z + dz * s, heading: Math.atan2(dx, dz) };
+    s -= long;
+    if (s < bow) {
+      const a = s / r;
+      // The corner turns to the right of where it was going
+      const [ex, ez] = [x + dx * long, z + dz * long];
+      const [rx, rz] = [-dz, dx];
+      return {
+        x: ex + dx * Math.sin(a) * r + rx * (1 - Math.cos(a)) * r,
+        z: ez + dz * Math.sin(a) * r + rz * (1 - Math.cos(a)) * r,
+        heading: Math.atan2(dx, dz) - a,
+      };
+    }
+    s -= bow;
+  }
+  return { x: left, z: top, heading: 0 };
+}
+
+export type World = Awaited<ReturnType<typeof makeWorld>>;
+
+export async function makeWorld(
+  canvas: HTMLCanvasElement,
+  options: {
+    quality: Quality;
+    sound: Sound;
+    progress(done: number): void;
+    hour: number;
+    still: boolean; // the visitor asked for less motion
+  },
+) {
+  const { quality, sound, progress } = options;
+  const high = quality === "high";
+  const breathe = () => new Promise((resolve) => setTimeout(resolve));
+  const [cast, fleetPack] = await Promise.all([
+    unpack(castFile),
+    unpack(fleetFile),
+  ]);
+  const fleet = readFleet(fleetPack);
+  progress(0.3);
+  await breathe();
+  const renderer = new WebGLRenderer({
+    canvas,
+    antialias: !high,
+    powerPreference: "high-performance",
+  });
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.92;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  renderer.info.autoReset = false;
+  makeNoise();
+  await document.fonts
+    ?.load?.('900 40px "Noto Sans TC"', "獅子城")
+    .catch(() => []);
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(58, 1, 0.12, 2800);
+  const sky = makeSky(scene, renderer);
+  progress(0.4);
+  await breathe();
+  const town = makeTown(fleet, !high);
+  scene.add(town.group);
+  const { solids } = town;
+  progress(0.7);
+  await breathe();
+  const { sun } = sky;
+  sun.castShadow = true;
+  const shade = high ? 2048 : 1024;
+  const reach = high ? 58 : 34;
+  sun.shadow.mapSize.set(shade, shade);
+  Object.assign(sun.shadow.camera, {
+    left: -reach,
+    right: reach,
+    top: reach,
+    bottom: -reach,
+    near: 1,
+    far: 420,
+  });
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.05;
+  // The two lamps he is closest to, and the headlights of what he drives
+  const lamps = [
+    new PointLight("#ffb566", 0, 22, 1.6),
+    new PointLight("#ffb566", 0, 22, 1.6),
+  ].slice(0, high ? 2 : 1);
+  scene.add(...lamps);
+  const beam = new SpotLight("#fff0d4", 0, 46, 0.7, 1, 1.2);
+  if (high) scene.add(beam, beam.target);
+
+  // --- The lion ---------------------------------------------------------------------
+  const lion = makeLion(cast, high ? 18 : 8);
+  scene.add(lion.root);
+  const home = centre("studio");
+  const me = {
+    x: home.x - 12,
+    y: 0,
+    z: home.z + 25,
+    heading: Math.PI / 2,
+    speed: 0,
+    fall: 0,
+    mode: "foot" as "foot" | "car" | "glide",
+    act: null as Act | null,
+    ride: null as Ride | null,
+    held: false, // the story has him: no steering
+    safe: { x: home.x, z: home.z + 25 },
+  };
+  // His glider: a sail in two halves, a keel and the bar he holds on to
+  const wing = new Group();
+  {
+    const sail = new Clay();
+    for (const side of [-1, 1]) {
+      const half = new BufferGeometry();
+      const corners = [
+        [0, 0.62, 1.5],
+        [side * 4.4, 0.3, -0.7],
+        [side * 2, 0.34, -1],
+        [0, 0.5, -1.3],
+      ];
+      half.setAttribute(
+        "position",
+        new Float32BufferAttribute(corners.flat(), 3),
+      );
+      half.setIndex(side > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]);
+      half.computeVertexNormals();
+      const under = half.clone();
+      under.setIndex(side > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]);
+      under.computeVertexNormals();
+      const coat = { tint: side > 0 ? "#ffb020" : "#1b5be0", gloss: 0.35 };
+      sail.add(half, coat).add(under, coat);
+      sail.add(
+        limb(v3(0, 0.62, 1.5), v3(side * 4.4, 0.3, -0.7), 0.035, 0.03, 6),
+        "#dfe4ea",
+      );
+      sail.add(
+        limb(v3(0, 0.5, 0.1), v3(side * 0.5, -0.42, 0.35), 0.022, 0.022, 6),
+        "#dfe4ea",
+      );
+    }
+    sail.add(
+      limb(v3(0, 0.6, 1.5), v3(0, 0.5, -1.4), 0.035, 0.035, 6),
+      "#dfe4ea",
+    );
+    sail.add(
+      limb(v3(-0.5, -0.42, 0.35), v3(0.5, -0.42, 0.35), 0.026, 0.026, 6),
+      "#23262b",
+    );
+    const mesh = new Mesh(sail.build(), built());
+    mesh.castShadow = true;
+    mesh.position.set(0, 2.25, 0.45);
+    wing.add(mesh);
+    wing.visible = false;
+    lion.root.add(wing);
+  }
+
+  // --- What he can drive ----------------------------------------------------------------
+  const rides: Ride[] = [];
+  const addRide = (
+    kind: CarKind,
+    dye: string,
+    x: number,
+    z: number,
+    heading: number,
+  ) => {
+    const car = makeCar(fleet, kind, dye, high);
+    scene.add(car.root);
+    const ride: Ride = {
+      car,
+      x,
+      y: ground(x, z),
+      z,
+      heading,
+      ahead: 0,
+      side: 0,
+      turned: 0,
+      rolled: 0,
+      lean: 0,
+    };
+    rides.push(ride);
+    return ride;
+  };
+  const roadster = addRide(
+    "roadster",
+    "#1450d2",
+    home.x + 4,
+    home.z + 39.2,
+    -Math.PI / 2,
+  );
+  addRide("scooter", "#e9e2d0", home.x + 22, home.z + 37.4, -Math.PI / 2);
+  addRide("roadster", "#c22a20", 47, -47, Math.PI);
+  addRide("scooter", "#d9482e", -46.5, 60, 0);
+  addRide("roadster", "#e8c02a", 47.5, 120, Math.PI);
+  addRide("scooter", "#3f8a78", 121, -110, 0);
+  const van = addRide("van", "#eef2f2", 62, 37, -Math.PI / 2);
+
+  // --- Traffic -----------------------------------------------------------------------------
+  type Driver = {
+    car: Car;
+    box: [number, number, number, number];
+    s: number;
+    speed: number;
+    want: number;
+    x: number;
+    z: number;
+    heading: number;
+    rolled: number;
+  };
+  const traffic: Driver[] = [];
+  const roll = dice(815);
+  for (let k = 0; k < (high ? 16 : 8); k++) {
+    const i = Math.floor(roll() * 4);
+    const j = Math.floor(roll() * 4);
+    const [w, h] = [1 + Math.floor(roll() * 2), 1 + Math.floor(roll() * 2)];
+    const van2 = roll() < 0.2;
+    const car = makeCar(
+      fleet,
+      van2 ? "van" : "taxi",
+      van2 ? "#dfe3e6" : paints[Math.floor(roll() * paints.length)],
+      false,
+    );
+    scene.add(car.root);
+    traffic.push({
+      car,
+      box: [
+        LINES[i] + 2.8,
+        LINES[j] + 2.8,
+        LINES[Math.min(5, i + w)] - 2.8,
+        LINES[Math.min(5, j + h)] - 2.8,
+      ],
+      s: roll() * 600,
+      speed: 0,
+      want: 8 + roll() * 5,
+      x: 0,
+      z: 0,
+      heading: 0,
+      rolled: 0,
+    });
+  }
+
+  // --- People -------------------------------------------------------------------------------
+  const people: Person[] = [];
+  const addPerson = (
+    kind: Animal,
+    x: number,
+    z: number,
+    heading: number,
+    act: Act = "walk",
+  ) => {
+    const body = makeAnimal(
+      cast,
+      kind,
+      shirts[Math.floor(roll() * shirts.length)],
+      trousers[Math.floor(roll() * trousers.length)],
+    );
+    scene.add(body.root);
+    const person: Person = {
+      body,
+      x,
+      y: ground(x, z),
+      z,
+      heading,
+      speed: 0,
+      act,
+      kind,
+    };
+    people.push(person);
+    return person;
+  };
+  const dropPerson = (person: Person) => {
+    scene.remove(person.body.root);
+    person.body.dispose();
+    people.splice(people.indexOf(person), 1);
+  };
+  const kinds: Animal[] = ["bear", "cat", "rabbit"];
+  type Walker = Person & {
+    block: [number, number];
+    s: number;
+    way: number;
+    pace: number;
+    scared: number;
+  };
+  const walkers: Walker[] = [];
+  for (let k = 0; k < (high ? 16 : 7); k++) {
+    const walker = addPerson(kinds[k % 3], 0, 0, 0) as Walker;
+    Object.assign(walker, {
+      block: [k % 5, 2],
+      s: roll() * 250,
+      way: k % 2 ? 1 : -1,
+      pace: 1 + roll() * 0.6,
+      scared: 0,
+    });
+    walkers.push(walker);
+  }
+  const stroll = (walker: Walker, dt: number) => {
+    const { block } = walker;
+    let [x, z] = [blockAt(block[0]), blockAt(block[1])];
+    if (Math.hypot(x - me.x, z - me.z) > 118) {
+      // Around the next corner, there is always somebody
+      const i = clamp(
+        Math.round((me.x + 168) / 84) + Math.floor(Math.random() * 3) - 1,
+        0,
+        4,
+      );
+      const j = clamp(
+        Math.round((me.z + 168) / 84) + Math.floor(Math.random() * 3) - 1,
+        0,
+        4,
+      );
+      block[0] = i;
+      block[1] = j;
+      walker.s = Math.random() * 250;
+      [x, z] = [blockAt(i), blockAt(j)];
+    }
+    const talking = walker.act !== "walk";
+    if (!talking)
+      walker.s += walker.way * walker.pace * dt * (walker.scared > 0 ? 3 : 1);
+    walker.scared = Math.max(0, walker.scared - dt);
+    const spot = lap(x - 34.1, z - 34.1, x + 34.1, z + 34.1, 2, walker.s);
+    walker.x += (spot.x - walker.x) * (talking ? 0 : Math.min(1, dt * 6));
+    walker.z += (spot.z - walker.z) * (talking ? 0 : Math.min(1, dt * 6));
+    if (Math.hypot(spot.x - walker.x, spot.z - walker.z) > 9 && !talking)
+      [walker.x, walker.z] = [spot.x, spot.z];
+    if (!talking)
+      walker.heading = spot.heading + (walker.way < 0 ? Math.PI : 0);
+    walker.speed = talking ? 0 : walker.pace * (walker.scared > 0 ? 3 : 1);
+    // Out of the way of whoever drives like that
+    const ride = me.ride;
+    if (ride && Math.abs(ride.ahead) > 5 && !onRoad(ride.x, ride.z)) {
+      const far = Math.hypot(ride.x - walker.x, ride.z - walker.z);
+      if (far < 9) {
+        if (!walker.scared) sound.play("yelp");
+        walker.scared = 1.5;
+        walker.x += ((walker.x - ride.x) / far) * dt * 11;
+        walker.z += ((walker.z - ride.z) / far) * dt * 11;
+      }
+    }
+  };
+
+  // --- Input and camera -------------------------------------------------------------------------
+  const input: Input = { x: 0, y: 0, run: false, jump: false, brake: false };
+  const view = {
+    yaw: Math.PI / 2 + 0.5,
+    pitch: 0.16,
+    idle: 9,
+    far: 5,
+    shake: 0,
+    shot: null as null | { from: Vector3; to: Vector3 },
+    photo: false,
+    lights: null as null | Vector3,
+  };
+  const look = (dx: number, dy: number) => {
+    view.yaw -= dx;
+    view.pitch = clamp(view.pitch + dy, view.photo ? -0.9 : -0.42, 1.15);
+    view.idle = 0;
+  };
+  let auto = false; // he finds the way himself
+  let target: (Spot & { y?: number }) | null = null;
+  let way: Spot[] = [];
+  let wayAge = 9;
+  const listeners = {
+    hit: new Set<(power: number) => void>(),
+    land: new Set<() => void>(),
+    tick: new Set<(dt: number, time: number) => void>(),
+  };
+
+  // --- Moving on foot ---------------------------------------------------------------------------
+  const steerTo = (dt: number) => {
+    // Where the stick points, seen from the camera; or the way to the target
+    let x = 0;
+    let z = 0;
+    let push = Math.min(1, Math.hypot(input.x, input.y));
+    if (push > 0.12) {
+      const a = Math.atan2(input.x, input.y);
+      x = Math.sin(view.yaw - a);
+      z = Math.cos(view.yaw - a);
+    } else if (auto && target) {
+      const next = nextOnWay(3);
+      if (next) {
+        const far = Math.hypot(next.x - me.x, next.z - me.z) || 1;
+        x = (next.x - me.x) / far;
+        z = (next.z - me.z) / far;
+        push = 1;
+      }
+    } else push = 0;
+    return { x, z, push, dt };
+  };
+  const nextOnWay = (close: number) => {
+    while (
+      way.length > 1 &&
+      Math.hypot(way[0].x - at().x, way[0].z - at().z) < close
+    )
+      way.shift();
+    return way[0];
+  };
+  const at = () => me.ride ?? me;
+  let stuck = 0;
+  const walk = (dt: number) => {
+    const { x, z, push } = me.held ? { x: 0, z: 0, push: 0 } : steerTo(dt);
+    const run = input.run || (auto && !input.x && !input.y);
+    const water = ground(me.x, me.z) < -1.2;
+    const wanted = push * (run ? 6.6 : 3.4) * (water ? 0.5 : 1);
+    me.speed +=
+      (wanted - me.speed) * Math.min(1, dt * (wanted > me.speed ? 7 : 11));
+    if (push) {
+      const turn = near(me.heading, Math.atan2(x, z));
+      me.heading += turn * Math.min(1, dt * 11);
+    }
+    const before = { x: me.x, z: me.z };
+    me.x += Math.sin(me.heading) * me.speed * dt;
+    me.z += Math.cos(me.heading) * me.speed * dt;
+    solids.push(me, 0.36);
+    for (const ride of [...rides, ...traffic]) shove(ride, 0.4);
+    fence(me);
+    // Whoever is led against a wall steps aside
+    if (
+      auto &&
+      push &&
+      Math.hypot(me.x - before.x, me.z - before.z) < 0.35 * me.speed * dt
+    ) {
+      stuck += dt;
+      if (stuck > 0.5) {
+        me.x += Math.cos(me.heading) * dt * 4;
+        me.z -= Math.sin(me.heading) * dt * 4;
+        solids.push(me, 0.36);
+      }
+      if (stuck > 3) {
+        stuck = 0;
+        if (way[0]) [me.x, me.z] = [way[0].x, way[0].z];
+      }
+    } else stuck = 0;
+    const floor = solids.floor(me.x, me.y, me.z);
+    if (me.mode === "glide") return;
+    if (me.y > floor + 0.02 || me.fall > 0) {
+      me.fall -= 21 * dt;
+      me.y += me.fall * dt;
+      if (me.y <= floor) {
+        if (me.fall < -9) view.shake = 0.25;
+        me.y = floor;
+        me.fall = 0;
+        sound.play("step");
+      }
+    } else {
+      me.y += (floor - me.y) * Math.min(1, dt * 18);
+      me.fall = 0;
+      if (input.jump && !me.held) {
+        me.fall = 7.4;
+        me.y += 0.05;
+        sound.play("jump");
+      }
+    }
+    input.jump = false;
+  };
+  // Nobody walks through a car
+  const shove = (
+    car: { x: number; z: number; heading: number; car: Car },
+    radius: number,
+  ) => {
+    const { make } = car.car;
+    const [dx, dz] = [me.x - car.x, me.z - car.z];
+    if (Math.abs(dx) > 4 || Math.abs(dz) > 4 || me.y > 1.4) return;
+    const [s, c] = [Math.sin(car.heading), Math.cos(car.heading)];
+    const along = dx * s + dz * c;
+    const across = dx * c - dz * s;
+    const a = make.length + radius - Math.abs(along);
+    const b = make.width + radius - Math.abs(across);
+    if (a <= 0 || b <= 0) return;
+    if (a < b) {
+      me.x += s * Math.sign(along) * a;
+      me.z += c * Math.sign(along) * a;
+    } else {
+      me.x += c * Math.sign(across) * b;
+      me.z -= s * Math.sign(across) * b;
+    }
+  };
+  const glide = (dt: number) => {
+    const turn =
+      auto && target && !input.x
+        ? clamp(
+            near(me.heading, Math.atan2(target.x - me.x, target.z - me.z)) *
+              1.6,
+            -1,
+            1,
+          )
+        : -input.x;
+    me.heading += turn * dt * 1.25;
+    let dive = clamp(input.y, -0.8, 1);
+    if (auto && target && !input.y) {
+      // Aim for the height of the next ring
+      const far = Math.hypot(target.x - me.x, target.z - me.z);
+      dive = clamp(
+        ((me.y - (target.y ?? 0)) / Math.max(far, 1)) * 4 - 1.2,
+        -0.8,
+        1,
+      );
+    }
+    me.speed += (15 + dive * 6 - me.speed) * Math.min(1, dt * 1.5);
+    const sink = 3.4 + dive * 5.4;
+    me.fall += (-sink - me.fall) * Math.min(1, dt * 2);
+    me.x += Math.sin(me.heading) * me.speed * dt;
+    me.z += Math.cos(me.heading) * me.speed * dt;
+    me.y += me.fall * dt;
+    if (solids.push(me, 0.8)) me.speed *= 0.4;
+    me.x = clamp(me.x, -262, 224);
+    me.z = clamp(me.z, -220, 224);
+    const floor = solids.floor(me.x, me.y, me.z);
+    if (me.y <= floor + 0.05) {
+      me.y = floor;
+      me.fall = 0;
+      me.mode = "foot";
+      sound.play("land");
+      listeners.land.forEach((tell) => tell());
+    }
+  };
+
+  // --- Driving -------------------------------------------------------------------------------------
+  const drive = (ride: Ride, dt: number, mine: boolean) => {
+    const { make } = ride.car;
+    let gas = 0;
+    let turn = 0;
+    let brake = false;
+    if (mine && !me.held) {
+      gas = input.y;
+      turn = input.x;
+      brake = input.brake || input.jump;
+      if (auto && target && Math.abs(gas) < 0.1 && Math.abs(turn) < 0.1) {
+        const next = nextOnWay(9);
+        if (next) {
+          const off = near(
+            ride.heading,
+            Math.atan2(next.x - ride.x, next.z - ride.z),
+          );
+          const left = Math.hypot(next.x - ride.x, next.z - ride.z);
+          turn = clamp(-off * 2.4, -1, 1);
+          const limit =
+            Math.abs(off) > 0.5 ? 5 : mix(6, 19, clamp((left - 8) / 40));
+          const blocked = traffic.some((other) => {
+            const [dx, dz] = [other.x - ride.x, other.z - ride.z];
+            const ahead =
+              dx * Math.sin(ride.heading) + dz * Math.cos(ride.heading);
+            return (
+              ahead > 0 &&
+              ahead < 5 + ride.ahead &&
+              Math.abs(
+                dx * Math.cos(ride.heading) - dz * Math.sin(ride.heading),
+              ) < 2
+            );
+          });
+          gas =
+            ride.ahead < (blocked ? 0 : limit)
+              ? 0.8
+              : ride.ahead > limit + 2 || blocked
+                ? -0.8
+                : 0;
+          if (Math.abs(ride.ahead) < 0.6 && gas > 0) stuck += dt;
+          else stuck = 0;
+          if (stuck > 2.2) {
+            // Back onto the street, and on
+            stuck = 0;
+            [ride.x, ride.z] = [
+              next.x - Math.sin(ride.heading) * 2,
+              next.z - Math.cos(ride.heading) * 2,
+            ];
+          }
+        }
+      }
+    }
+    const v = ride.ahead;
+    if (gas > 0)
+      ride.ahead +=
+        (v < 0 ? 24 : make.pull * Math.max(0, 1 - v / make.top)) * gas * dt;
+    else if (gas < 0)
+      ride.ahead +=
+        (v > 0.4 ? 26 : make.pull * 0.7 * Math.max(0, 1 + v / 9)) * gas * dt;
+    ride.ahead -= ride.ahead * (gas ? 0.05 : 0.55) * dt;
+    if (brake)
+      ride.ahead -=
+        Math.sign(ride.ahead) * Math.min(Math.abs(ride.ahead), 15 * dt);
+    if (!mine) ride.ahead *= Math.exp(-dt * 2);
+    ride.turned +=
+      (-turn * mix(0.62, 0.13, clamp(Math.abs(v) / 30)) - ride.turned) *
+      Math.min(1, dt * 8);
+    const spin =
+      (ride.ahead / (make.front - make.back)) *
+      Math.tan(ride.turned) *
+      (brake ? 1.5 : 1);
+    ride.heading += spin * dt;
+    // The back steps out, and the tyres pull it in again
+    ride.side += -spin * ride.ahead * dt * (brake ? 0.85 : 0.42);
+    ride.side *= Math.exp(-make.grip * (brake ? 0.35 : 1) * dt);
+    const [s, c] = [Math.sin(ride.heading), Math.cos(ride.heading)];
+    let vx = s * ride.ahead + c * ride.side;
+    let vz = c * ride.ahead - s * ride.side;
+    ride.x += vx * dt;
+    ride.z += vz * dt;
+    if (mine || Math.abs(ride.ahead) > 0.2) {
+      const ends = make.length - make.width;
+      let struck = 0;
+      const bump = (nx: number, nz: number) => {
+        const into = vx * nx + vz * nz;
+        if (into >= 0) return;
+        struck = Math.max(struck, -into);
+        vx -= into * nx * 1.25;
+        vz -= into * nz * 1.25;
+      };
+      for (const t of [ends, 0, -ends]) {
+        const spot = { x: ride.x + s * t, y: ride.y, z: ride.z + c * t };
+        const from = { ...spot };
+        const pushed = solids.push(spot, make.width, 0.5);
+        const fenced = fence(spot, 1);
+        if (pushed || fenced) {
+          ride.x += spot.x - from.x;
+          ride.z += spot.z - from.z;
+          const [dx, dz] = [spot.x - from.x, spot.z - from.z];
+          const far = Math.hypot(dx, dz) || 1;
+          if (pushed) bump(pushed.x, pushed.z);
+          else bump(dx / far, dz / far);
+        }
+        for (const other of traffic) {
+          const [dx, dz] = [spot.x - other.x, spot.z - other.z];
+          const far = Math.hypot(dx, dz);
+          if (far < make.width + 1.7 && far > 0.01) {
+            ride.x += (dx / far) * (make.width + 1.7 - far);
+            ride.z += (dz / far) * (make.width + 1.7 - far);
+            bump(dx / far, dz / far);
+            other.speed = 0;
+          }
+        }
+      }
+      if (struck > 1.2) {
+        ride.ahead = vx * s + vz * c;
+        ride.side = vx * c - vz * s;
+        if (mine) {
+          view.shake = Math.min(0.5, struck * 0.03);
+          sound.play("crash", Math.min(1, struck / 14));
+          listeners.hit.forEach((tell) => tell(struck));
+        }
+      }
+    }
+    const floor = Math.max(ground(ride.x, ride.z), ride.x < -236 ? -9 : 0);
+    ride.y += (floor - ride.y) * Math.min(1, dt * 12);
+    ride.rolled += ride.ahead * dt;
+    ride.car.brake.value = mine && (gas < 0 || brake) ? 1 : 0;
+    const wantLean =
+      ride.car.kind === "scooter"
+        ? clamp(-spin * ride.ahead * 0.055, -0.6, 0.6)
+        : clamp(spin * ride.ahead * 0.0055, -0.07, 0.07);
+    ride.lean += (wantLean - ride.lean) * Math.min(1, dt * 7);
+  };
+  const placeRide = (ride: Ride) => {
+    const { root, frame, steer, kind } = ride.car;
+    root.position.set(ride.x, ride.y, ride.z);
+    root.rotation.set(0, ride.heading, 0);
+    if (kind === "scooter")
+      root.rotation.z = ride === me.ride ? ride.lean : 0.1;
+    else
+      frame.rotation.set(
+        -ride.car.brake.value *
+          Math.min(0.02, Math.abs(ride.ahead) * 0.002) *
+          -1,
+        0,
+        ride.lean,
+      );
+    steer(ride.turned, ride.rolled);
+  };
+
+  const nearestRide = () => {
+    if (me.mode !== "foot" || me.held || me.y > 2) return null;
+    let best: Ride | null = null;
+    let closest = 3.6;
+    for (const ride of rides) {
+      const far = Math.hypot(ride.x - me.x, ride.z - me.z);
+      if (far < closest) [best, closest] = [ride, far];
+    }
+    return best;
+  };
+  const enter = (ride: Ride) => {
+    me.ride = ride;
+    me.mode = "car";
+    me.speed = 0;
+    view.idle = 9;
+    way = [];
+    wayAge = 9;
+    sound.play("door");
+    sound.engine(true);
+  };
+  const leave = () => {
+    const { ride } = me;
+    if (!ride) return;
+    const spot = { x: ride.x, y: ride.y, z: ride.z };
+    const out = ride.car.make.width + 0.7;
+    // On the side that has room
+    for (const side of [1, -1]) {
+      spot.x = ride.x + Math.cos(ride.heading) * out * side;
+      spot.z = ride.z - Math.sin(ride.heading) * out * side;
+      const wanted = { x: spot.x, z: spot.z };
+      solids.push(spot, 0.4);
+      if (Math.hypot(spot.x - wanted.x, spot.z - wanted.z) < 0.2) break;
+    }
+    [me.x, me.y, me.z, me.heading] = [spot.x, ride.y, spot.z, ride.heading];
+    me.ride = null;
+    me.mode = "foot";
+    ride.ahead = 0;
+    ride.side = 0;
+    sound.play("door");
+    sound.engine(false);
+  };
+  const moveTo = (x: number, z: number, heading: number, y = ground(x, z)) => {
+    if (me.ride) leave();
+    Object.assign(me, { x, y, z, heading, speed: 0, fall: 0, mode: "foot" });
+    view.yaw = heading;
+    view.idle = 9;
+    way = [];
+    wayAge = 9;
+    settle = true;
+  };
+
+  // --- The camera ------------------------------------------------------------------------------------
+  const eye = new Vector3();
+  const aim = new Vector3();
+  const want = new Vector3();
+  let settle = true;
+  const film = (dt: number) => {
+    const spot = at();
+    const speed = me.ride ? Math.abs(me.ride.ahead) : me.speed;
+    view.idle += dt;
+    const face = me.ride
+      ? me.ride.heading + (me.ride.ahead < -2 ? Math.PI : 0)
+      : me.heading;
+    // It swings round behind him when nobody else moves it
+    if (view.idle > (me.ride ? 0.9 : 1.6) && speed > 0.8 && !view.photo)
+      view.yaw +=
+        near(view.yaw, face) *
+        Math.min(1, dt * (me.ride ? 2.6 : me.mode === "glide" ? 2.4 : 0.9));
+    if (view.idle > 2.5 && speed > 2)
+      view.pitch +=
+        ((me.mode === "glide" ? 0.34 : me.ride ? 0.15 : 0.18) - view.pitch) *
+        Math.min(1, dt * 0.9);
+    const wide = camera.aspect < 0.8;
+    const base = view.photo
+      ? 0.1
+      : me.mode === "glide"
+        ? 7
+        : me.ride
+          ? me.ride.car.kind === "scooter"
+            ? 5
+            : me.ride.car.kind === "van"
+              ? 8.4
+              : 6.6
+          : 4.3;
+    view.far +=
+      (base * (wide ? 1.25 : 1) + (me.ride ? speed * 0.05 : 0) - view.far) *
+      Math.min(1, dt * 4);
+    const tall = view.photo ? 1.75 : me.ride ? 1.25 : 1.52;
+    const cp = Math.cos(view.pitch);
+    // Over his right shoulder, a little
+    const side = view.photo
+      ? 0
+      : me.ride || me.mode === "glide" || wide
+        ? 0
+        : 0.42;
+    aim.set(
+      spot.x - Math.cos(view.yaw) * side,
+      spot.y + tall,
+      spot.z + Math.sin(view.yaw) * side,
+    );
+    want.set(
+      aim.x - Math.sin(view.yaw) * cp * view.far,
+      aim.y + Math.sin(view.pitch) * view.far + (me.ride ? 0.55 : 0.12),
+      aim.z - Math.cos(view.yaw) * cp * view.far,
+    );
+    const free = view.photo
+      ? 1
+      : solids.sight(aim.x, aim.y, aim.z, want.x, want.y, want.z);
+    if (free < 1) want.lerpVectors(aim, want, Math.max(0.12, free));
+    want.y = Math.max(want.y, ground(want.x, want.z) + 0.35, -1);
+    if (view.shot) {
+      want.copy(view.shot.from);
+      aim.copy(view.shot.to);
+    }
+    eye.lerp(
+      want,
+      settle || view.photo ? 1 : 1 - Math.exp(-dt * (view.shot ? 2.2 : 16)),
+    );
+    camera.position.copy(eye);
+    if (view.shake > 0 && !options.still) {
+      view.shake = Math.max(0, view.shake - dt);
+      camera.position.x += (Math.random() - 0.5) * view.shake * 0.3;
+      camera.position.y += (Math.random() - 0.5) * view.shake * 0.3;
+    }
+    if (settle) gaze.copy(aim);
+    gaze.lerp(
+      aim,
+      settle || view.photo ? 1 : 1 - Math.exp(-dt * (view.shot ? 2.6 : 20)),
+    );
+    settle = false;
+    if (view.photo)
+      gaze.set(
+        eye.x + Math.sin(view.yaw) * cp,
+        eye.y - Math.sin(view.pitch),
+        eye.z + Math.cos(view.yaw) * cp,
+      );
+    camera.lookAt(gaze);
+    const fov =
+      (wide ? 68 : 55) +
+      (options.still
+        ? 0
+        : me.ride
+          ? speed * 0.36
+          : me.mode === "glide"
+            ? 8
+            : 0) -
+      (view.photo ? 8 : 0);
+    if (Math.abs(fov - camera.fov) > 0.05) {
+      camera.fov += (fov - camera.fov) * Math.min(1, dt * 4);
+      camera.updateProjectionMatrix();
+    }
+  };
+  const gaze = new Vector3();
+
+  // --- The picture ---------------------------------------------------------------------------------------
+  let composer: EffectComposer | null = null;
+  let bloom: UnrealBloomPass | null = null;
+  const size = new Vector2();
+  let ratio = Math.min(window.devicePixelRatio, high ? 1.5 : 1.35);
+  const floorTarget = high
+    ? new WebGLRenderTarget(16, 16, { type: HalfFloatType })
+    : null;
+  const below = new PerspectiveCamera();
+  below.matrixAutoUpdate = false;
+  const flip = new Matrix4().makeScale(1, -1, 1);
+  const swap = new Matrix4().makeScale(-1, 1, 1);
+  mirror.uMirror.value = floorTarget?.texture ?? null;
+  mirror.uShine.value = high ? 1 : 0;
+  if (high) {
+    composer = new EffectComposer(
+      renderer,
+      new WebGLRenderTarget(16, 16, { type: HalfFloatType, samples: 4 }),
+    );
+    composer.addPass(new RenderPass(scene, camera));
+    bloom = new UnrealBloomPass(new Vector2(256, 256), 0.22, 0.5, 1.4);
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+  }
+  const resize = () => {
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight;
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(w, h, false);
+    composer?.setPixelRatio(ratio);
+    composer?.setSize(w, h);
+    renderer.getDrawingBufferSize(size);
+    mirror.uScreen.value.copy(size);
+    floorTarget?.setSize(Math.ceil(size.x / 2.5), Math.ceil(size.y / 2.5));
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+  resize();
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  const reflectStreet = () => {
+    if (!floorTarget || camera.position.y > 40) {
+      mirror.uShine.value = 0;
+      return;
+    }
+    mirror.uShine.value = 1;
+    camera.updateMatrixWorld();
+    below.projectionMatrix.copy(camera.projectionMatrix);
+    below.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    below.matrix.copy(flip).multiply(camera.matrixWorld).multiply(swap);
+    below.matrixWorld.copy(below.matrix);
+    below.matrixWorldInverse.copy(below.matrix).invert();
+    town.roads.visible = false;
+    renderer.setRenderTarget(floorTarget);
+    renderer.clear();
+    renderer.render(scene, below);
+    renderer.setRenderTarget(null);
+    // The shadows it cast serve the picture itself as well
+    renderer.shadowMap.autoUpdate = false;
+    town.roads.visible = true;
+  };
+  below.matrixWorldAutoUpdate = false;
+  const draw = () => {
+    renderer.info.reset();
+    // The sun stands over whatever is being looked at, in whole steps of its map
+    const spot = at();
+    const step = (reach * 2) / shade;
+    const cx =
+      Math.round((spot.x + Math.sin(view.yaw) * reach * 0.45) / step) * step;
+    const cz =
+      Math.round((spot.z + Math.cos(view.yaw) * reach * 0.45) / step) * step;
+    sun.target.position.set(cx, spot.y > 20 ? spot.y : 0, cz);
+    sun.position
+      .copy(sun.target.position)
+      .addScaledVector(sun.userData.way as Vector3, 200);
+    renderer.shadowMap.autoUpdate = true;
+    reflectStreet();
+    if (composer) composer.render();
+    else renderer.render(scene, camera);
+  };
+
+  // --- Each moment ----------------------------------------------------------------------------------------------
+  let time = 0;
+  const parkedAt = { x: 1e4, z: 0 };
+  let hourTo = options.hour;
+  sky.set(options.hour);
+  const step = (dt: number) => {
+    time += dt;
+    shared.uTime.value = time;
+    if (Math.abs(hourTo - sky.hour) > 0.001)
+      sky.set(sky.hour + clamp(hourTo - sky.hour, -dt * 0.22, dt * 0.22));
+    // The way to where he is wanted
+    wayAge += dt;
+    if (target && wayAge > (auto ? 4 : 1.2)) {
+      wayAge = 0;
+      // On foot he goes straight across the block he is on
+      const [here, block] = [at(), (v: number) => Math.round((v + 168) / 84)];
+      const same =
+        !me.ride &&
+        block(here.x) === block(target.x) &&
+        block(here.z) === block(target.z);
+      way = same ? [target] : route(here, target).slice(1);
+      if (me.ride && way.length > 2) way.pop();
+    }
+    if (me.mode === "glide") glide(dt);
+    else if (me.ride) drive(me.ride, dt, true);
+    else walk(dt);
+    for (const ride of rides) {
+      if (ride !== me.ride) {
+        if (Math.abs(ride.ahead) > 0.05) drive(ride, dt, false);
+        else ride.ahead = 0;
+      }
+      placeRide(ride);
+      const far = Math.hypot(
+        ride.x - camera.position.x,
+        ride.z - camera.position.z,
+      );
+      ride.car.root.visible = far < 260;
+      ride.car.away(far > (high ? 34 : 16));
+    }
+    if (
+      Math.hypot(
+        camera.position.x - parkedAt.x,
+        camera.position.z - parkedAt.z,
+      ) > 5
+    ) {
+      parkedAt.x = camera.position.x;
+      parkedAt.z = camera.position.z;
+      town.park(parkedAt.x, parkedAt.z);
+    }
+    for (const driver of traffic) {
+      const { box, car } = driver;
+      const spot = lap(...box, 4.5, driver.s);
+      const [s, c] = [Math.sin(spot.heading), Math.cos(spot.heading)];
+      const inFront = (x: number, z: number, wide: number) => {
+        const [dx, dz] = [x - spot.x, z - spot.z];
+        const ahead = dx * s + dz * c;
+        return (
+          ahead > 0 &&
+          ahead < 5 + driver.speed &&
+          Math.abs(dx * c - dz * s) < wide
+        );
+      };
+      const who = at();
+      const blocked =
+        inFront(who.x, who.z, 1.8) ||
+        traffic.some(
+          (other) => other !== driver && inFront(other.x, other.z, 1.7),
+        );
+      if (blocked && driver.speed > 5 && inFront(who.x, who.z, 1.8))
+        sound.play("horn", 0.6, spot);
+      const wantSpeed = blocked ? 0 : driver.want;
+      driver.speed += clamp(wantSpeed - driver.speed, -20 * dt, 4 * dt);
+      driver.s += driver.speed * dt;
+      driver.rolled += driver.speed * dt;
+      [driver.x, driver.z, driver.heading] = [spot.x, spot.z, spot.heading];
+      car.root.position.set(spot.x, 0, spot.z);
+      car.root.rotation.y = spot.heading;
+      car.brake.value = blocked ? 1 : 0;
+      car.steer(
+        near(spot.heading, lap(...box, 4.5, driver.s + 3).heading) * 0.8,
+        driver.rolled,
+      );
+      const far = Math.hypot(
+        spot.x - camera.position.x,
+        spot.z - camera.position.z,
+      );
+      car.root.visible = far < 260;
+      car.away(far > (high ? 34 : 16));
+    }
+    for (const walker of walkers) stroll(walker, dt);
+    for (const person of people) {
+      person.tick?.(dt);
+      const { body } = person;
+      const far = Math.hypot(
+        person.x - camera.position.x,
+        person.z - camera.position.z,
+      );
+      body.root.visible = far < 95;
+      if (!body.root.visible) continue;
+      person.y +=
+        (solids.floor(person.x, person.y + 0.3, person.z) - person.y) *
+        Math.min(1, dt * 14);
+      body.root.position.set(person.x, person.y, person.z);
+      body.root.rotation.y +=
+        near(body.root.rotation.y, person.heading) * Math.min(1, dt * 9);
+      body.move(dt, person.speed, person.act);
+    }
+    // The lion himself
+    const { root } = lion;
+    if (me.ride) {
+      const { ride } = me;
+      const [sx, sy, sz] = ride.car.make.seat;
+      const [s, c] = [Math.sin(ride.heading), Math.cos(ride.heading)];
+      root.position.set(
+        ride.x + c * sx + s * sz,
+        ride.y + sy,
+        ride.z - s * sx + c * sz,
+      );
+      root.rotation.set(
+        0,
+        ride.heading,
+        ride.car.kind === "scooter" ? ride.lean : 0,
+      );
+      lion.move(
+        dt,
+        0,
+        ride.car.kind === "scooter" ? "ride" : "drive",
+        ride.turned * 0.7,
+      );
+      root.visible = ride.car.kind !== "van" || !view.photo;
+      sound.pitch(
+        Math.abs(ride.ahead) / ride.car.make.top,
+        input.y > 0 || auto,
+      );
+    } else {
+      root.visible = !view.photo;
+      root.position.set(me.x, me.y, me.z);
+      root.rotation.set(
+        0,
+        me.heading,
+        me.mode === "glide" ? clamp(input.x * 0.4, -0.4, 0.4) : 0,
+      );
+      const air =
+        me.mode === "glide" ? "glide" : Math.abs(me.fall) > 2.5 ? "air" : null;
+      lion.move(
+        dt,
+        me.speed,
+        air ?? me.act ?? "walk",
+        clamp(near(me.heading, view.yaw), -0.9, 0.9) *
+          (me.speed < 1 ? 0.5 : 0.2),
+      );
+      if (me.speed > 1 && me.mode === "foot" && !me.fall)
+        sound.steps(me.speed, dt);
+    }
+    wing.visible = me.mode === "glide";
+    town.tick(time);
+    // Lamps
+    const spot = at();
+    const night = Math.max(0, shared.uNight.value - 0.25);
+    if (night > 0) {
+      const closest = town.lamps
+        .map((lamp) => ({
+          lamp,
+          far: Math.hypot(lamp.x - spot.x, lamp.z - spot.z),
+        }))
+        .sort((a, b) => a.far - b.far);
+      lamps.forEach((light, k) => {
+        const { lamp, far } = closest[k];
+        light.position.set(lamp.x, lamp.y - 0.4, lamp.z);
+        light.intensity = 90 * night * clamp((24 - far) / 8);
+        // On stage the lights are his
+        if (view.lights) {
+          light.position.set(
+            view.lights.x + (k ? -3 : 2.4),
+            view.lights.y,
+            view.lights.z,
+          );
+          light.intensity = 70;
+        }
+      });
+    } else for (const light of lamps) light.intensity = 0;
+    beam.intensity = me.ride ? 150 * night * night : 0;
+    if (me.ride && night > 0) {
+      const [s, c] = [Math.sin(me.ride.heading), Math.cos(me.ride.heading)];
+      beam.position.set(spot.x + s * 2.4, 0.9, spot.z + c * 2.4);
+      beam.target.position.set(spot.x + s * 20, -1, spot.z + c * 20);
+    }
+    listeners.tick.forEach((tell) => tell(dt, time));
+    film(dt);
+    sound.ear(spot.x, spot.z, view.yaw);
+  };
+
+  // --- The clock ------------------------------------------------------------------------------------------------
+  const clock = new Clock();
+  let running = false;
+  let frame = 0;
+  let slow = 0;
+  let quick = 0;
+  const lowest = 0.62;
+  const loop = () => {
+    frame = requestAnimationFrame(loop);
+    const real = clock.getDelta();
+    if (document.hidden) return;
+    step(Math.min(real, 0.05));
+    draw();
+    // Fewer pixels when the machine falls behind
+    if (real > 1 / 42 && real < 0.4) slow++;
+    else quick++;
+    if (slow + quick >= 70) {
+      if (slow > 40 && ratio > lowest) {
+        ratio = Math.max(lowest, ratio * 0.84);
+        resize();
+      }
+      slow = quick = 0;
+    }
+  };
+  progress(0.85);
+  await breathe();
+  step(0.016);
+  await renderer.compileAsync(scene, camera).catch(() => undefined);
+  draw();
+  progress(1);
+
+  return {
+    scene,
+    camera,
+    renderer,
+    solids,
+    town,
+    me,
+    lion,
+    input,
+    view,
+    rides,
+    roadster,
+    van,
+    traffic,
+    people,
+    walkers,
+    listeners,
+    sound,
+    cast: cast as Pack,
+    quality,
+    look,
+    at,
+    enter,
+    leave,
+    nearestRide,
+    moveTo,
+    addPerson,
+    dropPerson,
+    step,
+    draw,
+    get way() {
+      return way;
+    },
+    get auto() {
+      return auto;
+    },
+    setAuto(on: boolean) {
+      auto = on;
+      wayAge = 9;
+      stuck = 0;
+    },
+    get target() {
+      return target;
+    },
+    setTarget(next: (Spot & { y?: number }) | null) {
+      target = next;
+      wayAge = 9;
+      way = [];
+    },
+    setHour(hour: number, now = false) {
+      hourTo = hour;
+      if (now) sky.set(hour);
+    },
+    get hour() {
+      return sky.hour;
+    },
+    get time() {
+      return time;
+    },
+    // What the camera sees, as a photo
+    photo(wide = 640) {
+      draw();
+      const tall = Math.round(wide * 0.62);
+      const paper = document.createElement("canvas");
+      paper.width = wide;
+      paper.height = tall;
+      const { width: w, height: h } = canvas;
+      const cut = Math.min(w, h / 0.62);
+      paper
+        .getContext("2d")!
+        .drawImage(
+          canvas,
+          (w - cut) / 2,
+          (h - cut * 0.62) / 2,
+          cut,
+          cut * 0.62,
+          0,
+          0,
+          wide,
+          tall,
+        );
+      return paper.toDataURL("image/jpeg", 0.85);
+    },
+    add: (thing: Object3D) => scene.add(thing),
+    remove(thing: Object3D) {
+      scene.remove(thing);
+      thing.traverse((part) => {
+        if (part instanceof Mesh) part.geometry.dispose();
+      });
+    },
+    start() {
+      if (running) return;
+      running = true;
+      clock.getDelta();
+      loop();
+    },
+    stop() {
+      running = false;
+      cancelAnimationFrame(frame);
+    },
+    dispose() {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      sky.dispose();
+      floorTarget?.dispose();
+      composer?.dispose();
+      bloom?.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      for (const thing of scene.children)
+        thing.traverse(
+          (part) => part instanceof Mesh && part.geometry.dispose(),
+        );
+    },
+  };
+}

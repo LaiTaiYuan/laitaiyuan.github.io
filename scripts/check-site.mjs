@@ -7,6 +7,7 @@ for (const route of [
   "index.html",
   "tools/index.html",
   "last-mile/index.html",
+  "city/index.html",
   "card/index.html",
 ]) {
   const html = await readFile(`dist/${route}`, "utf8");
@@ -200,7 +201,7 @@ for (const { page: name, file } of pages) {
       assert.match(
         html,
         new RegExp(
-          `property="og:image"\\s+content="${site}images/world/${id}-share\\.jpg"`,
+          `property="og:image"\\s+content="${site}images/${route.includes("city/") ? "city/" : `world/${id}-`}share\\.jpg"`,
         ),
         `${route} shares a picture of its own`,
       );
@@ -246,6 +247,19 @@ assert(sitemap.includes("https://laitaiyuan.github.io/last-mile/"));
 const mile = await readFile("dist/last-mile/index.html", "utf8");
 assert(mile.includes("我的人生"), "Last mile page renders its title");
 assert(home.includes("last-mile/"), "Homepage links to the last mile page");
+// LAI CITY says everything in words; the game and its models are only asked
+// for once somebody presses play.
+const city = await readFile("dist/city/index.html", "utf8");
+assert.equal(
+  (city.match(/id="mission-/g) ?? []).length,
+  14,
+  "The city page tells the story of every mission",
+);
+assert(home.includes('href="/city/"'), "Homepage links to LAI CITY");
+assert(
+  !/<(script|link)[^>]*(CityGame|three)/.test(city),
+  "The city page does not load the game by itself",
+);
 const files = await readdir("dist", { recursive: true });
 const bundles = await Promise.all(
   files

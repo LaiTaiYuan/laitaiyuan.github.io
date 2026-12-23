@@ -13,3 +13,12 @@ export function TurnMark() {
     </svg>
   );
 }
+
+// Leads out of the site
+export function OutMark() {
+  return (
+    <svg className="out-mark" viewBox="0 0 10 10" aria-hidden="true">
+      <path d="M1.5 8.5l7-7M3 1.5h5.5V7" />
+    </svg>
+  );
+}

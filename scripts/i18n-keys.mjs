@@ -43,6 +43,13 @@ export const pages = [
     images: ["og-image.png"],
   },
   {
+    page: "city",
+    file: "city/index.html",
+    entry: "src/city-main.tsx",
+    updated: "2026-12-23",
+    images: ["images/city/share.jpg", "images/city/poster-1600.webp"],
+  },
+  {
     page: "card",
     file: "card/index.html",
     entry: "src/card-main.tsx",
