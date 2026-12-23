@@ -33,6 +33,7 @@ import {
   prints,
   pulse,
   rock,
+  skyline,
   roof,
   swarm,
   thing,
@@ -424,18 +425,20 @@ const vietnam: Country = {
       });
 
     // Limestone from the bay, a junk between it
-    for (const [x, z, w, h, seed] of [
-      [3.0, -9.8, 1.3, 7.0, 3],
-      [8.6, -8.4, 1.5, 8.4, 7],
-      [5.6, -10.4, 1.2, 9.6, 12],
-    ]) {
-      set.from(x, y, z, 0.5);
-      set.add(
-        rock(seed, w, h, w, 3, 0.28),
-        { tint: "#2a3a34", to: "#5f7a58", gloss: 0.1 },
-        at(x, y + h * 0.1, z, 0, seed),
-      );
-    }
+    const highest = skyline(stage, 0.86, (clay) => {
+      for (const [x, z, w, h, seed] of [
+        [3.0, -9.8, 1.3, 7.0, 3],
+        [8.6, -8.4, 1.5, 8.4, 7],
+        [5.6, -10.4, 1.2, 9.6, 12],
+      ]) {
+        clay.from(x, y, z, 0.5);
+        clay.add(
+          rock(seed, w, h, w, 3, 0.28),
+          { tint: "#2a3a34", to: "#5f7a58", gloss: 0.1 },
+          at(x, y + h * 0.1, z, 0, seed),
+        );
+      }
+    });
     // Banana leaves, a frangipani in a pot
     set.from(-9.2, y, -2.0, 0.75);
     for (let i = 0; i < 9; i++) {
@@ -1325,6 +1328,7 @@ const vietnam: Country = {
         },
       ],
       tick(time, dt) {
+        highest();
         const fast = honk.tick(dt);
         turn -= dt * (0.24 + fast * 1.1);
         circle(

@@ -1389,7 +1389,7 @@ const thailand: Country = {
           },
         },
         {
-          at: v3(0, 5.4, -6),
+          at: tuktuk.position,
           r: 1.8,
           say: "ตุ๊กตุ๊กบินได้! รถไม่ติด มีแต่เมฆติด 🛺",
           go() {
@@ -1414,7 +1414,9 @@ const thailand: Country = {
         const fast = loopy.tick(dt);
         fly += dt * (0.32 + fast * 1.6);
         const [fx, fz] = [Math.cos(fly) * 8.4, -5.4 + Math.sin(fly) * 2.6];
-        tuktuk.position.set(fx, 5.0 + Math.sin(fly * 2) * 0.7, fz);
+        // On a phone it stays under the headline
+        const [high, swell] = stage.narrow ? [2.3, 0.4] : [5.0, 0.7];
+        tuktuk.position.set(fx, high + Math.sin(fly * 2) * swell, fz);
         tuktuk.rotation.set(
           -0.1 - Math.cos(fly * 2) * 0.14,
           Math.atan2(-Math.sin(fly) * 8.4, Math.cos(fly) * 2.6),

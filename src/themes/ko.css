@@ -71,7 +71,18 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  text-shadow: none;
+  text-shadow: none; /* it would lie over the gradient: the halo goes below */
+}
+.uv.is-live
+  :is(.lp-hero-statement .lp-line + .lp-line > span, .uv-intro h2 span) {
+  filter: drop-shadow(0 0 1px rgb(var(--bg)))
+    drop-shadow(0 0 2px rgb(var(--bg))) drop-shadow(0 0 8px rgb(var(--bg)));
+}
+/* On a phone the moon comes up below the headline, not behind it */
+@media (max-width: 760px) {
+  .lp-hero-art {
+    margin-top: clamp(12px, 33vw - 117px, 82px);
+  }
 }
 .uv-screen img {
   border-color: #3a2386;

@@ -28,6 +28,7 @@ import {
   prints,
   pulse,
   segment,
+  skyline,
   thing,
   upon,
   write,
@@ -138,6 +139,52 @@ function brandenburg(clay: Clay, on: Matrix4) {
   );
 }
 
+function televisionTower(clay: Clay, x: number, z: number) {
+  clay.from(x, GROUND, z, 0.6);
+  clay.add(
+    lathe(
+      [
+        [1.0, 0],
+        [0.4, 1.3],
+        [0.27, 4],
+        [0.22, 8.4],
+        [0, 8.4],
+      ],
+      20,
+    ),
+    { tint: CREAM, gloss: 0 },
+    at(x, GROUND, z),
+  );
+  clay.from(x, GROUND + 8, z, 0.9);
+  clay.add(
+    ball(1.16, 1.16, 1.16, 26, 18),
+    { tint: GREY, gloss: 0 },
+    at(x, GROUND + 8.9, z),
+  );
+  for (let j = 0; j < 5; j++)
+    for (let i = 0; i < 18; i++) {
+      const v = (j - 2) * 0.42;
+      const a = (i / 18) * TAU + (j % 2) * 0.17;
+      clay.add(
+        brick(0.24, 0.24, 0.06),
+        { tint: j === 2 ? RED : "#e9e5da", gloss: 0 },
+        at(
+          x + Math.sin(a) * Math.cos(v) * 1.16,
+          GROUND + 8.9 + Math.sin(v) * 1.16,
+          z + Math.cos(a) * Math.cos(v) * 1.16,
+          0,
+          a,
+        ).multiply(at(0, 0, 0, -v)),
+      );
+    }
+  for (let i = 0; i < 7; i++)
+    clay.add(
+      drum(0.15 - i * 0.012, 0.62, 10, 0),
+      { tint: i % 2 ? CREAM : RED, gloss: 0 },
+      at(x, GROUND + 10.0 + i * 0.62, z),
+    );
+}
+
 // Beams and plaster, with a roof that means it
 function halfTimbered(clay: Clay, on: Matrix4) {
   cube(clay, on, 3.0, 3.6, 2.2, CREAM);
@@ -235,7 +282,10 @@ const germany: Country = {
         q = p - vec2(0.36, 0.17);
         d = abs(length(q) - 0.155) - 0.036;
         c = mix(c, mix(vec3(0.93, 0.83, 0.79), vec3(0.8, 0.86, 0.93), step(0.0, dot(q, vec2(cos(t * 1.2), sin(t * 1.2))))), smoothstep(e, -e, d));
-        q = mat2(0.819, 0.574, -0.574, 0.819) * (p - vec2(-0.12, 0.16));
+        // Five lines across; on a phone they start to the right of the headline
+        vec2 from = vec2(max(262.0, uSize.x * 0.6), 192.0);
+        vec2 mid = uSize.x < 761.0 ? vec2(from.x - uSize.x * 0.5, uSize.y * 0.5 - from.y) / max(uSize.x, uSize.y) + vec2(0.197, -0.138) : vec2(-0.12, 0.16);
+        q = mat2(0.819, 0.574, -0.574, 0.819) * (p - mid);
         for (int i = 0; i < 5; i++) {
           float y = q.y - float(i) * 0.017;
           c = mix(c, vec3(0.86, 0.84, 0.8), smoothstep(e, -e, abs(y) - 0.0032) * step(abs(q.x + 0.05 * sin(t * 2.0 + float(i))), 0.24));
@@ -472,53 +522,13 @@ const germany: Country = {
       set.add(brick(1.2, 0.05, 0.2), { tint: "#8f8a7e", gloss: 0 }, on),
     );
 
-    set.from(-5.2, y, -7.0, 0.5);
-    brandenburg(set, place(-5.0, -7.2, 0.14, 1.02));
-    // The television tower
-    const [tx, tz] = [6.0, -8.0];
-    set.from(tx, y, tz, 0.6);
-    set.add(
-      lathe(
-        [
-          [1.0, 0],
-          [0.4, 1.3],
-          [0.27, 4],
-          [0.22, 8.4],
-          [0, 8.4],
-        ],
-        20,
-      ),
-      { tint: CREAM, gloss: 0 },
-      at(tx, y, tz),
-    );
-    set.from(tx, y + 8, tz, 0.9);
-    set.add(
-      ball(1.16, 1.16, 1.16, 26, 18),
-      { tint: GREY, gloss: 0 },
-      at(tx, y + 8.9, tz),
-    );
-    for (let j = 0; j < 5; j++)
-      for (let i = 0; i < 18; i++) {
-        const v = (j - 2) * 0.42;
-        const a = (i / 18) * TAU + (j % 2) * 0.17;
-        set.add(
-          brick(0.24, 0.24, 0.06),
-          { tint: j === 2 ? RED : "#e9e5da", gloss: 0 },
-          at(
-            tx + Math.sin(a) * Math.cos(v) * 1.16,
-            y + 8.9 + Math.sin(v) * 1.16,
-            tz + Math.cos(a) * Math.cos(v) * 1.16,
-            0,
-            a,
-          ).multiply(at(0, 0, 0, -v)),
-        );
-      }
-    for (let i = 0; i < 7; i++)
-      set.add(
-        drum(0.15 - i * 0.012, 0.62, 10, 0),
-        { tint: i % 2 ? CREAM : RED, gloss: 0 },
-        at(tx, y + 10.0 + i * 0.62, tz),
-      );
+    const highest = [
+      skyline(stage, 0.88, (clay) => {
+        clay.from(-5.2, y, -7.0, 0.5);
+        brandenburg(clay, place(-5.0, -7.2, 0.14, 1.02));
+      }),
+      skyline(stage, 0.8, (clay) => televisionTower(clay, 6.0, -8.0), [6, -8]),
+    ];
     set.from(8.3, y, -4.4, 0.7);
     halfTimbered(set, place(8.2, -4.6, -0.42));
     // A slab block, windows in rows, its name down the side
@@ -1224,6 +1234,7 @@ const germany: Country = {
         },
       ],
       tick(time, dt) {
+        for (const fit of highest) fit();
         turn -= dt * (0.2 + rush.tick(dt) * 1.2);
         cars.forEach((car, i) => {
           circle(car, 7.7, turn + i * 0.226, y + 0.1);

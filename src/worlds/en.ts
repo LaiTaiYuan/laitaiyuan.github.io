@@ -29,6 +29,7 @@ import {
   prints,
   pulse,
   segment,
+  skyline,
   thing,
   upon,
   write,
@@ -115,6 +116,37 @@ function tower(
     at(x, GROUND + h, z),
   );
   windows(clay, x, z, w, h - 0.7, d, GROUND + 0.3, lit, seed + 11);
+}
+
+function empireState(clay: Clay, x: number, z: number) {
+  clay.from(x, GROUND, z, 0.8);
+  for (const [w, y, h] of [
+    [2.9, 0, 2.2],
+    [2.4, 2.2, 5.6],
+    [1.9, 7.8, 1.5],
+    [1.3, 9.3, 0.9],
+    [0.8, 10.2, 0.7],
+  ]) {
+    clay.add(
+      brick(w, h, w * 0.8),
+      { tint: "#ffe08a", to: "#ffc13b", gloss: 0.3 },
+      at(x, GROUND + y + h / 2, z),
+    );
+    for (let i = 0; i < Math.round(w / 0.4); i++)
+      clay.add(
+        brick(0.14, h - 0.24, 0.06),
+        { tint: "#3a5cc9", gloss: 0.7, glow: 0.15 },
+        at(
+          x + (i - (Math.round(w / 0.4) - 1) / 2) * 0.36,
+          GROUND + y + h / 2,
+          z + w * 0.4 + 0.01,
+        ),
+      );
+  }
+  clay.add(
+    limb(v3(x, GROUND + 10.8, z), v3(x, GROUND + 13.4, z), 0.2, 0.03, 8),
+    { tint: "#dfe6f2", gloss: 0.9 },
+  );
 }
 
 function liberty(clay: Clay, on: Matrix4) {
@@ -356,39 +388,14 @@ const usa: Country = {
     tower(set, -8.1, -6.6, 1.7, 7.2, 1.6, PINK, YELLOW, 1);
     tower(set, -6.2, -7.6, 2.0, 9.6, 1.8, CYAN, "#fff6b0", 2);
     tower(set, -4.1, -6.8, 1.9, 8.0, 1.7, "#7a3df0", YELLOW, 3);
-    tower(set, -2.2, -8.2, 1.7, 11.2, 1.5, "#ff8a2a", "#fff6b0", 4);
     tower(set, 2.7, -8.1, 1.8, 10.0, 1.5, RED, YELLOW, 6);
     tower(set, 8.0, -6.6, 1.8, 7.8, 1.7, CYAN, "#fff6b0", 8);
-    // Empire State
-    const [ex, ez] = [5.4, -7.2];
-    set.from(ex, GROUND, ez, 0.8);
-    for (const [w, y, h] of [
-      [2.9, 0, 2.2],
-      [2.4, 2.2, 5.6],
-      [1.9, 7.8, 1.5],
-      [1.3, 9.3, 0.9],
-      [0.8, 10.2, 0.7],
-    ]) {
-      set.add(
-        brick(w, h, w * 0.8),
-        { tint: "#ffe08a", to: "#ffc13b", gloss: 0.3 },
-        at(ex, GROUND + y + h / 2, ez),
-      );
-      for (let i = 0; i < Math.round(w / 0.4); i++)
-        set.add(
-          brick(0.14, h - 0.24, 0.06),
-          { tint: "#3a5cc9", gloss: 0.7, glow: 0.15 },
-          at(
-            ex + (i - (Math.round(w / 0.4) - 1) / 2) * 0.36,
-            GROUND + y + h / 2,
-            ez + w * 0.4 + 0.01,
-          ),
-        );
-    }
-    set.add(
-      limb(v3(ex, GROUND + 10.8, ez), v3(ex, GROUND + 13.4, ez), 0.2, 0.03, 8),
-      { tint: "#dfe6f2", gloss: 0.9 },
-    );
+    const highest = [
+      skyline(stage, 0.78, (clay) =>
+        tower(clay, -2.2, -8.2, 1.7, 11.2, 1.5, "#ff8a2a", "#fff6b0", 4),
+      ),
+      skyline(stage, 0.9, (clay) => empireState(clay, 5.4, -7.2)),
+    ];
     // Water tanks on two of the roofs
     for (const [x, y, z] of [
       [-8.1, 3.1, -6.6],
@@ -1040,6 +1047,7 @@ const usa: Country = {
         },
       ],
       tick(time, dt) {
+        for (const fit of highest) fit();
         const hurry = honk.tick(dt);
         turn -= dt * (0.42 + hurry * 1.4);
         cabs.forEach((node, i) => {

@@ -828,7 +828,7 @@ export async function createWorld(
     const go = ease(clamp(q * 1.25));
     const narrow = width < 761;
     const mx = spot.x;
-    const my = spot.y - canvasTop - spot.h * (narrow ? 0.34 : 0.3);
+    const my = spot.y - canvasTop - spot.h * (narrow ? 0.28 : 0.3);
     const z = mix(-760, depth * 0.72, go);
     const rise = ease(clamp(q * 2.4));
     const out = ease(clamp(q * 2.6 - 0.95));
