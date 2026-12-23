@@ -257,7 +257,7 @@ html:has(.is-home) {
      as far down as its last line reaches */
   background: linear-gradient(
       rgb(var(--bg) / 0.92),
-      rgb(var(--bg) / 0.78) var(--lines-end, 66%),
+      rgb(var(--bg) / 0.78) calc(100% - 20px),
       transparent
     )
     border-box;
@@ -267,7 +267,7 @@ html:has(.is-home) {
     border-color 0.35s ease;
 }
 .is-home .lp-header .lp-brand small {
-  color: rgb(var(--fg) / 0.76);
+  color: rgb(var(--fg) / 0.8);
 }
 .is-home .lp-header nav a[aria-current],
 .is-home .lp-header nav a:not(.lp-nav-card):hover {
@@ -290,7 +290,7 @@ html:has(.is-home) {
   display: none; /* the sky is lit by the world now */
 }
 .uv .lp-interest-strip {
-  background: rgb(var(--bg) / 0.66);
+  background: rgb(var(--bg) / 0.76);
   border-block: 1px solid var(--tb-hairline-dark);
 }
 /* The desk is anchored to the layout: nothing may slide its box about */
@@ -680,9 +680,6 @@ html:has(.is-home) {
   }
 }
 @media (max-width: 760px) {
-  .is-home .lp-header {
-    --lines-end: calc(100% - 20px);
-  }
   .is-home .lp-hero-stage {
     padding-top: 124px;
   }
