@@ -1,9 +1,12 @@
 import {
   CatmullRomCurve3,
   Color,
+  ConstantAlphaFactor,
+  CustomBlending,
   Group,
   Mesh,
   MeshBasicMaterial,
+  OneMinusConstantAlphaFactor,
   PerspectiveCamera,
   Raycaster,
   Scene,
@@ -237,6 +240,11 @@ export async function createWorld(
     ),
   );
   const gateSkin = keep(toy());
+  // As it comes past it dissolves: close by it would cover the work before it
+  gateSkin.transparent = true;
+  gateSkin.blending = CustomBlending;
+  gateSkin.blendSrc = ConstantAlphaFactor;
+  gateSkin.blendDst = OneMinusConstantAlphaFactor;
   const gateModel = new Clay();
   country.gate?.(gateModel);
   const ownGate = country.gate && keep(gateModel.build());
@@ -407,6 +415,7 @@ export async function createWorld(
   let rootTop = 0;
   let rootHeight = 1;
   let heroHeight = 1;
+  let words = 0; // from the middle of the desk to the words beside it, or 0
   let skies: { from: number; to: number; a: Color; b: Color }[] = [];
   let guests: { from: number; to: number }[] = []; // they draw 3D themselves
   // Layout boxes, not getBoundingClientRect: entrance and scroll animations
@@ -461,6 +470,13 @@ export async function createWorld(
     rootHeight = root.offsetHeight;
     heroHeight = hero?.offsetHeight ?? view;
     stands.forEach(locate);
+    const copy = hero?.querySelector<HTMLElement>(".lp-hero-copy");
+    words = 0;
+    if (desk && copy && width > 760) {
+      // They end to its left, or in Arabic begin to its right
+      const from = offset(copy, root)[0] - desk.spot.x;
+      words = from > 0 ? from : from + copy.offsetWidth;
+    }
     skies = [...root.querySelectorAll<HTMLElement>("[data-sky]")].map(
       (element) => {
         const from = offset(element, root)[1];
@@ -851,8 +867,9 @@ export async function createWorld(
       const uy = Math.sin(a) * rx * spread;
       const py = uy * Math.cos(pitch);
       const pz = -uy * Math.sin(pitch);
+      const dx = ux * Math.cos(roll) - py * Math.sin(roll);
       moon.position.set(
-        orbit.position.x + ux * Math.cos(roll) - py * Math.sin(roll),
+        orbit.position.x + dx,
         orbit.position.y + ux * Math.sin(roll) + py * Math.cos(roll),
         pz - go * 900,
       );
@@ -861,9 +878,12 @@ export async function createWorld(
         Math.cos(a) * 0.55 + lean.x * 0.2,
         bob(i + 2) * 0.04,
       );
-      moon.scale.setScalar(
-        spot.w * (narrow ? 0.17 : 0.15) * (1.001 - ease(clamp(q * 4 - 2.6))),
-      );
+      const size = spot.w * (narrow ? 0.17 : 0.15);
+      // It never passes behind the words: on their side it is away for a while
+      const room = Math.abs(words) - Math.sign(words) * dx - size * 0.56;
+      const shown = words ? ease(clamp(room / (spot.w * 0.1))) : 1;
+      moon.visible = shown > 0.01;
+      moon.scale.setScalar(size * shown * (1.001 - ease(clamp(q * 4 - 2.6))));
     });
   }
 
@@ -946,6 +966,8 @@ export async function createWorld(
         gate.scale.setScalar(Math.max(width * 0.5, height * 0.62));
         gate.rotation.set(0, p * (i % 2 ? 0.9 : -0.9), 0);
         gateSkin.uniforms.uDim.value = 1 - ease(clamp((0.52 - p) * 3.4));
+        gateSkin.blendAlpha = ease(clamp((p - 0.06) * 6));
+        gate.visible = p > 0.06;
         return;
       }
       gate.scale.setScalar(Math.max(width, height) * 0.62);

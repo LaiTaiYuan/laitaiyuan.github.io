@@ -127,6 +127,24 @@ export function readTexts({ over, within }) {
       rects: [rect],
     });
   }
+  // The plus or minus of a question that unfolds: neither a letter nor an svg
+  for (const sign of document.querySelectorAll("summary > span:empty")) {
+    if (within && !sign.closest(within)) continue;
+    if (!sign.checkVisibility({ visibilityProperty: true })) continue;
+    const rect = inWindow(sign.getBoundingClientRect());
+    if (rect.right - rect.left < 8 || rect.bottom - rect.top < 8) continue;
+    sign.dataset.icon = "";
+    texts.push({
+      text: sign.parentElement.textContent.trim().slice(0, 40),
+      name: `${name(sign)} (icon)`,
+      color: "#000",
+      alpha: 1,
+      large: true,
+      size: rect.right - rect.left,
+      painted: true,
+      rects: [rect],
+    });
+  }
   return texts;
 }
 
@@ -267,5 +285,5 @@ export const lettersOff = `*, *::before, *::after {
   text-emphasis-color: transparent !important;
 }
 a { border-color: transparent !important }
-svg[data-icon] { visibility: hidden !important }
+[data-icon] { visibility: hidden !important }
 svg text { fill: transparent !important; stroke: transparent !important }`;

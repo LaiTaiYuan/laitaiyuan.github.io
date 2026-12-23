@@ -80,6 +80,10 @@
 .uv .lp-evaluation.uv-slab {
   --slab-shadow: 14px 14px 0 #1c4f9c;
 }
+/* The first question has its sign where the quarter disc would be */
+.uv .lp-faq-list.uv-slab {
+  --slab: #fff;
+}
 .uv .lp-certificate.uv-slab,
 .uv .lp-medical-copy.uv-slab {
   --slab-shadow: 14px 14px 0 #cf2a27;

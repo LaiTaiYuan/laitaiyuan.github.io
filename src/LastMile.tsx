@@ -12,6 +12,7 @@ import {
   mileWish,
 } from "./data/lastMile";
 import type { MileStop } from "./data/lastMile";
+import { PlayMark } from "./Marks";
 import { MileGlyph } from "./MileGlyph";
 import { MotionToggle } from "./MotionToggle";
 import { SiteLinks } from "./SiteLinks";
@@ -38,8 +39,8 @@ function Listen({ stop }: { stop: MileStop }) {
       {stop.listen?.map((song) => (
         <li key={song.url}>
           <a href={song.url} target="_blank" rel="noopener noreferrer">
-            <span className="mile-listen-play" aria-hidden="true">
-              ▶
+            <span className="mile-listen-play">
+              <PlayMark />
             </span>
             <span lang={langOf(song.title)}>{song.title}</span>
             <small>{song.on}</small>

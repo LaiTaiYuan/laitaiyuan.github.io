@@ -279,8 +279,15 @@
 .lp-line > span {
   display: block;
 }
+/* The words end before the picture beside them begins, at every width; where
+   the two should meet after all, the words lie on top */
+.lp-hero-copy,
+.lp-hero-more {
+  position: relative;
+  z-index: 1;
+}
 .lp-hero-intro {
-  max-width: 34em;
+  max-width: min(34em, 90%);
   font-size: 16px;
   line-height: 1.9;
   color: rgb(var(--fg) / 0.84);
@@ -891,13 +898,15 @@ html:not(.tb-js) .lp-lion-poke {
   position: absolute;
   bottom: 6px;
   left: 50%;
+  width: max-content;
+  max-width: calc(100% - 8px);
   padding: 11px 22px;
   border-radius: 999px;
   background: linear-gradient(180deg, #ffd68a, #ffae24);
   color: #2b1700;
   font-weight: 700;
   font-size: 14px;
-  white-space: nowrap;
+  text-align: center;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.7),
     0 6px 0 #a35c04,
@@ -2359,6 +2368,29 @@ html:not(.tb-js) .lp-lion-poke {
   .lp-container {
     width: calc(100% - 64px);
   }
+  .lp-eyebrow {
+    letter-spacing: 0.08em;
+  }
+  /* Side by side only where both have room for their lines: squeezed, a long
+     title would come apart letter by letter */
+  .lp-section-heading {
+    flex-wrap: wrap;
+    row-gap: 14px;
+  }
+  /* Higher, so that the card leaves the foot of the tower in sight. It is
+     nearly as wide as the panel: the lion leans on its corner */
+  .lp-game-stage {
+    aspect-ratio: 2 / 3;
+  }
+  .lp-game-lion {
+    z-index: 1;
+    right: -6px;
+    bottom: -14px;
+    width: clamp(66px, 19%, 84px);
+  }
+  .lp-contact-grid {
+    gap: 40px;
+  }
   .lp-hero-grid {
     min-height: 580px;
     column-gap: 20px;
@@ -2606,7 +2638,7 @@ html:not(.tb-js) .lp-lion-poke {
     margin-top: 34px;
   }
   .lp-section-heading {
-    flex-direction: column;
+    flex-flow: column nowrap;
     align-items: flex-start;
     gap: 14px;
     margin-bottom: 27px;
@@ -2722,13 +2754,6 @@ html:not(.tb-js) .lp-lion-poke {
     aspect-ratio: auto;
     height: min(80vh, 600px);
     height: min(80svh, 600px);
-  }
-  /* The card is nearly as wide as the panel: the lion leans on its corner */
-  .lp-game-lion {
-    z-index: 1;
-    right: -6px;
-    bottom: -14px;
-    width: 66px;
   }
   .lp-game-score b {
     font-size: 42px;
@@ -3003,16 +3028,9 @@ html:not(.tb-js) .lp-lion-poke {
     transform: scaleY(0.1);
   }
 }
-@keyframes lp-hero-copy-scroll {
-  to {
-    transform: translate3d(0, 110px, 0);
-    opacity: 0;
-  }
-}
 @keyframes lp-hero-art-scroll {
   to {
-    transform: translate3d(0, 56px, 0) scale(0.94);
-    opacity: 0.35;
+    transform: scale(0.94);
   }
 }
 @keyframes lp-head-bob {
@@ -3404,27 +3422,26 @@ html:not(.tb-js) .lp-lion-poke {
     transition: transform 1s var(--tb-ease-out);
   }
 
-  /* Scroll parallax: the hero settles away as the page scrolls */
-  @supports (animation-timeline: scroll()) {
-    .lp-hero-copy,
+  /* Scroll parallax: the lion draws back from the words beside it as the page
+     scrolls. Nothing fades: whoever stops halfway reads on. */
+  @media (min-width: 761px) {
     .lp-hero-art {
-      animation: lp-hero-copy-scroll linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 100vh;
+      transform-origin: 100% 50%;
     }
-    .lp-hero-art {
-      animation-name: lp-hero-art-scroll;
+    .lp-hero-art:dir(rtl) {
+      transform-origin: 0 50%;
     }
-  }
-  @supports not (animation-timeline: scroll()) {
-    .lp-hero-copy {
-      transform: translate3d(0, calc(var(--lp-scroll, 0) * 110px), 0);
-      opacity: calc(1 - var(--lp-scroll, 0));
+    @supports (animation-timeline: scroll()) {
+      .lp-hero-art {
+        animation: lp-hero-art-scroll linear both;
+        animation-timeline: scroll(root);
+        animation-range: 0 100vh;
+      }
     }
-    .lp-hero-art {
-      transform: translate3d(0, calc(var(--lp-scroll, 0) * 56px), 0)
-        scale(calc(1 - var(--lp-scroll, 0) * 0.06));
-      opacity: calc(1 - var(--lp-scroll, 0) * 0.65);
+    @supports not (animation-timeline: scroll()) {
+      .lp-hero-art {
+        transform: scale(calc(1 - var(--lp-scroll, 0) * 0.06));
+      }
     }
   }
 
@@ -3551,6 +3568,10 @@ html:not(.tb-js) .lp-lion-poke {
     column-gap: 48px;
     padding-block: 124px 8vh;
   }
+  /* No wider than their words: the dots keep clear of them (storyWords.ts) */
+  .tb-js :is(.lp-story-head, .lp-story-chapters, .lp-story-foot) {
+    justify-self: start;
+  }
   .tb-js .lp-story-head {
     grid-area: 1 / 1;
   }
@@ -3589,7 +3610,7 @@ html:not(.tb-js) .lp-lion-poke {
     place-items: center;
     position: relative;
     grid-area: 1 / 2 / 4 / 3;
-    padding-bottom: 30px;
+    margin-bottom: 34px; /* the hint has a line of its own */
     font-family: var(--tb-display);
   }
   .tb-js .lp-story-glyph .lp-story-mark {
@@ -3604,8 +3625,8 @@ html:not(.tb-js) .lp-lion-poke {
   }
   .tb-js .lp-story-hint {
     position: absolute;
-    right: 0;
-    bottom: 0;
+    inset-inline-end: 0;
+    bottom: -31px;
   }
   .tb-js .lp-story-foot {
     grid-area: 3 / 1;
@@ -3675,8 +3696,10 @@ html:not(.tb-js) .lp-lion-poke {
     row-gap: 12px;
     padding-block: 40px 30px;
   }
+  /* The hint shares a line with the number of the chapter */
   .tb-js .lp-story-glyph {
     grid-area: 2 / 1;
+    margin-bottom: 0;
   }
   .tb-js .lp-story-chapters {
     grid-area: 3 / 1;
@@ -3711,6 +3734,11 @@ html:not(.tb-js) .lp-lion-poke {
   .lp-story-steps button {
     padding: 6px 12px 6px 10px;
     font-size: 14px;
+  }
+}
+@media (max-width: 345px) {
+  .tb-js .lp-story-hint {
+    display: none; /* no room beside the number of the chapter */
   }
 }
 /* Game: the lion bobs while it watches, cheers on a perfect drop and
@@ -3757,6 +3785,16 @@ html:not(.tb-js) .lp-lion-poke {
   }
   .lp-game-stage {
     transition: box-shadow 0.4s var(--tb-ease-quint);
+  }
+}
+/* A phone on its side: the panel is as wide as its column and low enough to be
+   seen whole, and its card leaves the score in sight */
+@media (min-width: 761px) and (max-height: 560px) {
+  .lp-game-stage {
+    aspect-ratio: auto;
+    height: max(270px, calc(100vh - 110px));
+    height: max(270px, calc(100svh - 110px));
+    max-height: none;
   }
 }
 /* Brand mark story: the show only runs once it is on screen (data-phase is
@@ -4053,13 +4091,15 @@ html:not(.tb-js) .lp-lion-poke {
     display: none;
   }
   .lp-marquee-track {
-    width: min(1260px, calc(100% - 96px));
+    width: min(1260px, calc(100% - 40px));
     margin-inline: auto;
   }
   .lp-marquee-group {
     width: 100%;
     justify-content: center;
     flex-wrap: wrap;
+    row-gap: 6px;
+    padding-block: 14px;
   }
   .lp-marquee-group li:last-child b {
     display: none;

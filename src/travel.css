@@ -145,7 +145,7 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 12px;
     /* Beside the button that holds things still (access.css) */
-    width: min(420px, calc(100vw - 60px));
+    width: min(420px, calc(100vw - 44px));
     padding: 8px 10px;
     font-size: 14px;
     line-height: 1.4;
@@ -163,6 +163,14 @@
   .lang-seal {
     --seal: 60px;
     font-size: clamp(8px, calc(var(--seal) * 0.95 / var(--letters)), 16px);
+  }
+}
+@media (max-width: 345px) {
+  .lang-landed {
+    gap: 8px;
+  }
+  .lang-seal {
+    --seal: 46px;
   }
 }
 
@@ -188,6 +196,7 @@
   color: var(--pop);
 }
 .lp-where time {
+  flex: none;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
@@ -236,8 +245,11 @@
 }
 
 /* --- The wall of postcards ----------------------------------------------------- */
-.lp-world .lp-section-heading > p {
-  flex: 0 1 34em;
+/* Beside its title; on a phone, below it, this would be a height */
+@media (min-width: 761px) {
+  .lp-world .lp-section-heading > p {
+    flex: 0 1 34em;
+  }
 }
 .lp-postcards {
   --in-a-row: 7;
@@ -364,7 +376,8 @@
   position: absolute;
   inset-block-end: 58%;
   right: 7%;
-  width: clamp(170px, 25%, 330px);
+  /* He grows with the street, or a tree would hide what he says */
+  width: max(170px, 25%);
 }
 .toolbox-owner img {
   display: block;
@@ -377,13 +390,13 @@
   right: 88%;
   bottom: 40%; /* below the longest line of the greeting beside it */
   width: max-content;
-  max-width: 210px;
+  max-width: 15em;
   padding: 10px 16px;
   border-radius: 18px;
   background: #fffdf7;
   box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.5);
   color: #1b1a20;
-  font-size: 14px;
+  font-size: clamp(14px, 1vw, 24px);
   font-weight: 700;
   line-height: 1.5;
   text-wrap: balance;
@@ -423,6 +436,7 @@
 .toolbox-owner:dir(rtl) span {
   right: auto;
   left: 88%;
+  bottom: 56%; /* above the reel on the roof, which is on this side */
 }
 .toolbox-owner:dir(rtl) span::after {
   right: auto;
@@ -474,7 +488,19 @@
   left: 71%;
   rotate: 26deg;
 }
-@media (max-width: 760px) {
+/* Smaller, and not so far out, where the words are close by */
+@media (max-width: 1180px) {
+  .cd-lion {
+    top: 28%;
+    right: 76%;
+    width: 34%;
+  }
+  .cd-lion:dir(rtl) {
+    left: 76%;
+  }
+}
+/* Over its upper edge, where next to nothing of him would show at the side */
+@media (max-width: 1100px) {
   .cd-card {
     margin-top: 76px;
   }

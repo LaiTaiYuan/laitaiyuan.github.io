@@ -108,6 +108,14 @@
   mask: none;
   rotate: -4deg;
 }
+/* A gate comes past right behind this one: it stands on a strip of paper */
+.uv.is-live .uv-intro .lp-eyebrow {
+  width: fit-content;
+  margin-inline: auto;
+  padding: 6px 16px 6px 7px;
+  background: rgb(var(--bg) / 0.88);
+  text-shadow: none;
+}
 
 /* A print has a margin and a dark line around it */
 .uv :is(.lp-game-stage, .isl-stage, .lp-browser-card, .lp-mark-stage),

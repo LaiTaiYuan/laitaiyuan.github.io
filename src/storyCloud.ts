@@ -7,17 +7,21 @@ import {
   Points,
   ShaderMaterial,
   Vector3,
+  Vector4,
 } from "three";
+import { CLEAR, NEAR, wordBoxes } from "./storyWords";
 import { clamp, TAU, v3 } from "./worldKit";
 import type { Model, Shop } from "./worldKit";
 
 // "Dot by dot, story by story" in 3D: a few thousand little balls that gather
 // into one thick character per chapter, swirl into the next as the page
-// scrolls, make way for the pointer and burst on a tap. All of it is worked
-// out in the vertex shader; the CPU only says which chapter it is.
+// scrolls, make way for the pointer and for the words around them, and burst on
+// a tap. All of it is worked out in the vertex shader; the CPU only says which
+// chapter it is and where the words are.
 
 const SIZE = 4; // the character's height in model units
 const THICK = 0.62;
+const WORDS = [0, 1, 2]; // the boxes with words around it (storyWords.ts)
 // The chapters' tones on the dark stage (see --dot-* in portfolio.css)
 const TONES = ["#ffc42e", "#ffa287", "#6fd88a"];
 
@@ -126,6 +130,7 @@ export async function story(
     uFinger: { value: v3(0, 0, 0) },
     uToneA: { value: tones[0].clone() },
     uToneB: { value: tones[0].clone() },
+    uWords: { value: WORDS.map(() => new Vector4()) },
   };
   const cloud = new Points(
     geometry,
@@ -136,6 +141,7 @@ export async function story(
           attribute vec3 t1, t2; attribute vec4 seed;
           uniform float uFrom, uTo, uMorph, uGather, uTime, uPixels, uBall;
           uniform vec3 uTouch, uFinger, uToneA, uToneB;
+          uniform vec4 uWords[${WORDS.length}];
           varying vec3 vTint; varying float vShade;
           vec3 pick(float i) { return i < 0.5 ? position : i < 1.5 ? t1 : t2; }
           float ease(float t) { return t * t * (3.0 - 2.0 * t); }
@@ -167,6 +173,18 @@ export async function story(
             float unit = length(modelViewMatrix[0].xyz);
             float size = uBall * (0.72 + seed.z * 0.56) * mix(0.6, 1.0, in_);
             gl_PointSize = max(1.5, 2.0 * size * unit * uPixels / -view.z);
+            // On the screen a unit of the world is a pixel of the page, at the
+            // depth of the character's middle
+            vec4 middle = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+            vec2 at = view.xy * (middle.z / view.z) - middle.xy;
+            float room = ${CLEAR.toFixed(1)};
+            for (int i = 0; i < ${WORDS.length}; i++) {
+              vec2 off = max(max(uWords[i].xy - at, at - uWords[i].zw), 0.0);
+              room = min(room, length(off));
+            }
+            room = smoothstep(${NEAR.toFixed(1)}, ${CLEAR.toFixed(1)}, room);
+            gl_PointSize *= room;
+            if (room < 0.05) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
             vTint = mix(uToneA, uToneB, k);
             vTint = seed.w > 0.93 ? vec3(1.0) : seed.w > 0.84 ? vec3(0.42, 0.7, 1.0) : vTint * (0.82 + seed.x * 0.3);
             vShade = 0.55 + 0.45 * smoothstep(-0.9, 0.6, (modelMatrix * vec4(p, 0.0)).z / unit);
@@ -189,6 +207,15 @@ export async function story(
   );
   cloud.frustumCulled = false;
   group.add(cloud);
+  // The shader's y goes up, the page's goes down
+  const find = () =>
+    wordBoxes(element).forEach(([left, top, right, bottom], i) =>
+      uniforms.uWords.value[i]?.set(left, -bottom, right, -top),
+    );
+  const observer = new ResizeObserver(find);
+  for (const part of element.parentElement?.children ?? [])
+    observer.observe(part);
+  keep({ dispose: () => observer.disconnect() });
 
   const inverse = new Matrix4();
   const o = v3(0, 0, 0);

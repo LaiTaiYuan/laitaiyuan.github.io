@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { moves } from "./still";
+import { CLEAR, NEAR, wordBoxes } from "./storyWords";
 
 // Halftone story: a canvas of comic-print dots that gathers into one big
-// glyph per chapter as the section scrolls, scatters away from the pointer and
-// bursts on a click or tap. The chapter copy stays plain HTML (the canvas is
-// decoration); the dots only animate while the stage is on screen, and never
-// under reduced motion, where the CSS shows static halftone glyphs instead.
+// glyph per chapter as the section scrolls, scatters away from the pointer,
+// makes way for the words and bursts on a click or tap. The chapter copy stays
+// plain HTML (the canvas is decoration); the dots only animate while the stage
+// is on screen, and never under reduced motion, where the CSS shows static
+// halftone glyphs instead.
 
 const TAU = Math.PI * 2;
 const DUST = 255;
@@ -143,6 +145,7 @@ export function createStoryDots(
   let centerX = 0;
   let centerY = 0;
   let targets: Float32Array[] = [];
+  let words: number[][] = []; // their boxes, from the corner of the stage
   let chapter: number | null = null;
   let pending: number | null = null;
   let order = new Uint32Array(0);
@@ -239,8 +242,7 @@ export function createStoryDots(
 
   function layout(force = false) {
     const stageRect = canvas.getBoundingClientRect();
-    // The glyph fills the box's content area; its padding stays clear (the
-    // hint sits there).
+    // The glyph fills the box's content area
     const box = glyphBox.getBoundingClientRect();
     const style = getComputedStyle(glyphBox);
     const pad = (side: string) =>
@@ -279,6 +281,14 @@ export function createStoryDots(
     step = clamp(Math.min(boxRect.width, boxRect.height) / 52, 6, 11);
     centerX = boxRect.left - stageRect.left + boxRect.width / 2;
     centerY = boxRect.top - stageRect.top + boxRect.height / 2;
+    const middleX = box.left - stageRect.left + box.width / 2;
+    const middleY = box.top - stageRect.top + box.height / 2;
+    words = wordBoxes(glyphBox).map(([left, top, right, bottom]) => [
+      left + middleX,
+      top + middleY,
+      right + middleX,
+      bottom + middleY,
+    ]);
     const family = style.fontFamily;
     targets = glyphs.map((glyph) =>
       sampleGlyph(glyph, boxRect, stageRect, step, family),
@@ -308,6 +318,20 @@ export function createStoryDots(
       vy[i] += (dy / d) * force;
     }
     rings.push({ x: px, y: py, born: now });
+  }
+
+  // 0 at the words, 1 where a dot does not come near them
+  function room(px: number, py: number) {
+    let near = CLEAR;
+    for (const [left, top, right, bottom] of words)
+      near = Math.min(
+        near,
+        Math.hypot(
+          Math.max(left - px, px - right, 0),
+          Math.max(top - py, py - bottom, 0),
+        ),
+      );
+    return clamp((near - NEAR) / (CLEAR - NEAR), 0, 1);
   }
 
   function physics(dt: number, time: number) {
@@ -359,9 +383,11 @@ export function createStoryDots(
       x[i] += vx[i] * dt;
       y[i] += vy[i] * dt;
       // A slow shimmer runs across the inked dots.
-      size[i] = loose
-        ? r[i]
-        : r[i] * (1 + 0.1 * Math.sin(time * 2.6 - (x[i] + y[i]) * 0.018));
+      size[i] =
+        room(x[i], y[i]) *
+        (loose
+          ? r[i]
+          : r[i] * (1 + 0.1 * Math.sin(time * 2.6 - (x[i] + y[i]) * 0.018)));
     }
   }
 

@@ -114,8 +114,14 @@ html:has(.cd-page) {
   margin: 26px 0 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* As wide as each other, unless one has a longer word */
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
+}
+.cd-way,
+.cd-way span,
+.cd-links a {
+  overflow-wrap: break-word;
 }
 .cd-way {
   display: flex;
@@ -405,12 +411,13 @@ html:has(.cd-page) {
     gap: 48px;
   }
   .cd-ways {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
   }
   .cd-way {
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
+    padding-inline: 10px;
   }
 }
 @media (max-width: 760px) {
@@ -465,9 +472,6 @@ html:has(.cd-page) {
   }
   .cd-save {
     max-width: none;
-  }
-  .cd-ways {
-    gap: 8px;
   }
   .cd-way {
     align-items: center;

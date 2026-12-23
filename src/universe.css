@@ -5,8 +5,10 @@
    page reads on the painted sky of night.css. */
 .uv {
   position: relative;
+  /* Right around the letters it is solid: a lantern may be there */
   --halo:
-    0 0 2px rgb(var(--bg)), 0 0 3px rgb(var(--bg)), 0 0 5px rgb(var(--bg)),
+    1px 0 1px rgb(var(--bg)), -1px 0 1px rgb(var(--bg)),
+    0 1px 1px rgb(var(--bg)), 0 -1px 1px rgb(var(--bg)), 0 0 4px rgb(var(--bg)),
     0 0 8px rgb(var(--bg)), 0 0 22px rgb(var(--bg) / 0.85);
   /* Things that turn or fly in never widen the page */
   overflow-x: clip;
@@ -170,7 +172,7 @@
   text-wrap: balance;
 }
 .uv p {
-  text-wrap: pretty;
+  text-wrap-style: pretty;
 }
 .uv #game-title .lp-underline {
   white-space: nowrap;
@@ -181,17 +183,11 @@
    main thread; elsewhere the timed reveal in portfolio.css plays once. */
 @keyframes uv-roll-in {
   from {
-    opacity: 0;
     transform: perspective(1200px) translate3d(0, 50px, -220px) rotateX(-46deg);
-  }
-  to {
-    opacity: 1;
-    transform: none;
   }
 }
 @keyframes uv-roll-out {
   to {
-    opacity: 0.3;
     transform: perspective(1200px) translate3d(0, -20px, -160px) rotateX(34deg);
   }
 }
@@ -298,6 +294,64 @@ html:has(.is-home) {
   opacity: 1;
 }
 
+/* On the way down from the first screen LAI comes apart and flies past right
+   behind the words. A haze in the colour of the sky rises between the two, so
+   that they can be read wherever the page is stopped. It covers the side of the
+   words up to the lion; on a phone, what is above and what is below it. */
+.uv.is-live .lp-hero-grid {
+  position: relative;
+}
+.uv.is-live .lp-hero-grid::before,
+.uv.is-live .lp-hero-grid::after {
+  --haze:
+    rgb(var(--bg) / 0), rgb(var(--bg) / 0.1) 20px, rgb(var(--bg) / 0.4) 40px,
+    rgb(var(--bg) / 0.7) 60px, rgb(var(--bg) / 0.8) 80px;
+  content: "";
+  position: absolute;
+  z-index: -1;
+  grid-column: auto / 2;
+  inset-block: -50vh 0;
+  inset-inline: -50vw -80px;
+  background: linear-gradient(-90deg, var(--haze));
+  opacity: min(1, var(--lp-scroll, 1) * 12);
+  pointer-events: none;
+}
+.uv.is-live .lp-hero-grid::after {
+  display: none;
+}
+@media (min-width: 761px) {
+  [dir="rtl"] .uv.is-live .lp-hero-grid::before {
+    background: linear-gradient(90deg, var(--haze));
+  }
+}
+@media (max-width: 760px) {
+  .uv.is-live .lp-hero-grid::before {
+    grid-area: auto / auto / 2;
+    inset-block-end: -60px;
+    background: linear-gradient(0deg, var(--haze));
+  }
+  .uv.is-live .lp-hero-grid::after {
+    display: block;
+    grid-area: 3 / auto / auto;
+    inset-block: -60px 0;
+    background: linear-gradient(var(--haze));
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .uv.is-live .lp-hero-grid::before,
+  .uv.is-live .lp-hero-grid::after {
+    opacity: 1;
+    animation: uv-haze linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 8vh;
+  }
+}
+@keyframes uv-haze {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Words that stand on the sky itself: petals, lanterns and mountains pass
    behind them, so they carry a halo of the sky's own colour. What has a plate
    of its own needs none. */
@@ -333,11 +387,16 @@ html:has(.is-home) {
 }
 /* And these lie right across the scenes */
 .lp-hero-figure:has(.is-abroad) + .lp-art-foot .lp-art-caption,
-.uv.is-live :is(.lp-art-caption, .lp-story-hint) {
+.uv.is-live .lp-art-caption,
+.uv .lp-story-hint {
   padding: 5px 13px;
   border-radius: var(--pill);
   background: rgb(var(--bg) / 0.86);
   text-shadow: none;
+}
+/* Dots of every colour fly past behind this one, on the flat stage as well */
+.uv .lp-story-hint {
+  background: rgb(var(--bg) / 0.94);
 }
 
 .uv.is-live .lp-hero h1 > span {
@@ -357,10 +416,15 @@ html:has(.is-home) {
 .uv .lp-story-chapter p:last-child {
   color: rgb(var(--fg) / 0.86);
 }
+/* Browsers give a button no halo from what it stands in */
+.uv.is-live .lp-story-steps button:not([aria-current]) {
+  background: rgb(var(--bg) / 0.72);
+}
 
 /* --- Gallery ------------------------------------------------------------- */
 .uv-intro {
   display: grid;
+  grid-template-rows: repeat(3, auto);
   align-content: center;
   justify-items: center;
   min-height: 78vh;
@@ -431,8 +495,24 @@ html:has(.is-home) {
 .uv.is-live .uv-screen img {
   opacity: 0;
 }
-.uv-copy {
+.uv-copy,
+.uv-intro {
   position: relative;
+  isolation: isolate;
+}
+/* Between two works a gate flies past, in the brightest colours there are. The
+   words stand in a haze of the sky's own colour, which has no edge to be seen. */
+.uv.is-live :is(.uv-copy, .uv-intro)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -4px -12px;
+  border-radius: 40px;
+  background: rgb(var(--bg) / 0.82);
+  box-shadow: 0 0 40px 40px rgb(var(--bg) / 0.82);
+}
+.uv.is-live .uv-intro::before {
+  grid-area: 1 / 1 / 4 / 2;
 }
 .uv-num {
   font: 700 13px var(--tb-mono);

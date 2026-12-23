@@ -60,18 +60,50 @@
   outline: 3px solid var(--key);
   outline-offset: 3px;
 }
-/* On a phone at the other end, where lines of text rarely reach */
+/* Never wider than that margin: lines of text pass by next to it, not
+   underneath */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .motion-toggle {
+    width: 30px;
+    padding: 0 6px;
+  }
+  .motion-toggle svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+/* On a phone at the other end, and a finger gets a little more than is seen */
 @media (max-width: 760px) {
   .motion-toggle {
     inset-inline: auto 0;
     flex-direction: row-reverse;
-    width: 36px;
-    padding: 0 7px;
-    border-inline: 2px solid rgb(var(--edge));
-    border-inline-end: 0;
+    isolation: isolate;
+    width: 26px;
+    height: 52px;
+    padding: 0 3px;
+    border: 0;
     border-radius: 0;
-    border-start-start-radius: 23px;
-    border-end-start-radius: 23px;
+    background: none;
+    box-shadow: none;
+  }
+  .motion-toggle::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block: 2px;
+    inset-inline: 7px 0;
+    border: 1.5px solid rgb(var(--edge));
+    border-inline-end: 0;
+    border-start-start-radius: 12px;
+    border-end-start-radius: 12px;
+    background: var(--panel);
+  }
+  .motion-toggle svg {
+    width: 14px;
+    height: 14px;
+  }
+  .motion-toggle span {
+    padding-inline: 16px 6px;
   }
 }
 /* What gets the focus is never brought to a stop underneath it */
@@ -151,8 +183,27 @@
 .lp-project-art > .w3-turns {
   inset-block: 0 auto;
 }
+/* The dots fill the middle: one button on either side */
 .lp-story-glyph > .w3-turns {
-  inset-block: auto 46px;
+  inset: 0 max(0px, 50% - 36vh);
+  align-items: center;
+  justify-content: space-between;
+}
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .lp-story-glyph > .w3-turns {
+    inset-inline: max(0px, 50% - 24vh);
+  }
+}
+.lp-mark-box > .w3-turns {
+  inset: auto auto 21px 18px;
+}
+.lp-mark-box:dir(rtl) > .w3-turns {
+  inset: auto 18px 21px auto;
+}
+@media (max-width: 345px) {
+  .lp-mark-box > .w3-turns {
+    margin-bottom: 50px;
+  }
 }
 @media (max-width: 760px) {
   .lp-toolbox-street > .w3-turns {

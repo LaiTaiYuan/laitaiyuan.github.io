@@ -391,7 +391,7 @@
 .mile-stop h2 {
   margin: 8px 0 12px;
   text-wrap: balance;
-  font-size: clamp(26px, 2.6vw, 40px);
+  font-size: clamp(26px, 2.6vw, 30px); /* the cards stay under 300px */
   font-weight: 700;
   line-height: 1.2;
 }
@@ -459,8 +459,9 @@
   font-size: 9px;
 }
 .mile-listen small {
-  font: 700 9px var(--tb-mono);
-  letter-spacing: 0.1em;
+  flex: none;
+  font: 700 11px var(--tb-mono);
+  letter-spacing: 0.06em;
   opacity: 0.7;
 }
 .mile-stop-note {
@@ -904,11 +905,12 @@
   color: var(--tb-sky);
   font-weight: 700;
 }
-.mile-credits-songs {
-  text-wrap: balance;
+.mile-credits-list .mile-credits-songs {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.9em;
 }
 .mile-credits-songs a {
-  display: inline-block;
   padding-block: 4px;
   text-decoration: underline;
   text-underline-offset: 5px;
@@ -916,9 +918,6 @@
 }
 .mile-credits-songs a:hover {
   color: var(--tb-paper);
-}
-.mile-credits-songs a + a {
-  margin-inline-start: 0.9em;
 }
 .mile-credits-list dd small {
   display: block;
