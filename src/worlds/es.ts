@@ -28,6 +28,7 @@ import {
   prints,
   pulse,
   ribbon,
+  skyline,
   thing,
   tree,
   upon,
@@ -370,55 +371,56 @@ const spain: Country = {
     );
 
     // The church that is nearly done
-    const [cx, cz] = [5.6, -7.4];
-    set.from(cx, GROUND, cz, 0.5);
-    const church = place(cx, cz, -0.12);
-    set.add(
-      brick(5.6, 3.0, 2.6),
-      { tint: "#e2b67c", gloss: 0.1 },
-      upon(church, 0, 1.5, -0.4),
-    );
-    for (const x of [-1.6, 0, 1.6]) {
-      set.add(
-        plate(
-          polygon([
-            [-0.62, 0],
-            [0.62, 0],
-            [0.5, 1.9],
-            [0, 2.9],
-            [-0.5, 1.9],
-          ]),
-          0.3,
-          0.02,
-        ),
-        "#cf9a62",
-        upon(church, x, 0, 0.98),
+    const highest = skyline(stage, 0.86, (clay) => {
+      const church = place(5.6, -7.4, -0.12);
+      clay.from(5.6, GROUND, -7.4, 0.5);
+      clay.add(
+        brick(5.6, 3.0, 2.6),
+        { tint: "#e2b67c", gloss: 0.1 },
+        upon(church, 0, 1.5, -0.4),
       );
-      set.add(
-        plate(
-          polygon([
-            [-0.4, 0],
-            [0.4, 0],
-            [0.3, 1.5],
-            [0, 2.2],
-            [-0.3, 1.5],
-          ]),
-          0.3,
-          0.02,
-        ),
-        "#6b4a3a",
-        upon(church, x, 0, 1.03),
-      );
-      set.add(
-        new TorusGeometry(0.24, 0.05, 6, 14),
-        { tint: MOSAIC[(x + 2) | 0], gloss: 0.7 },
-        upon(church, x, 1.96, 1.24),
-      );
-    }
-    spire(set, upon(church, -2.2, 0, 0), 8.0, 0.72, RED);
-    spire(set, upon(church, -0.78, 0, -0.5), 10.2, 0.78, YELLOW);
-    spire(set, upon(church, 0.86, 0, -0.5), 10.8, 0.8, "#8fd06a");
-    spire(set, upon(church, 2.3, 0, 0), 8.6, 0.72, ORANGE);
+      for (const x of [-1.6, 0, 1.6]) {
+        clay.add(
+          plate(
+            polygon([
+              [-0.62, 0],
+              [0.62, 0],
+              [0.5, 1.9],
+              [0, 2.9],
+              [-0.5, 1.9],
+            ]),
+            0.3,
+            0.02,
+          ),
+          "#cf9a62",
+          upon(church, x, 0, 0.98),
+        );
+        clay.add(
+          plate(
+            polygon([
+              [-0.4, 0],
+              [0.4, 0],
+              [0.3, 1.5],
+              [0, 2.2],
+              [-0.3, 1.5],
+            ]),
+            0.3,
+            0.02,
+          ),
+          "#6b4a3a",
+          upon(church, x, 0, 1.03),
+        );
+        clay.add(
+          new TorusGeometry(0.24, 0.05, 6, 14),
+          { tint: MOSAIC[(x + 2) | 0], gloss: 0.7 },
+          upon(church, x, 1.96, 1.24),
+        );
+      }
+      spire(clay, upon(church, -2.2, 0, 0), 8.0, 0.72, RED);
+      spire(clay, upon(church, -0.78, 0, -0.5), 10.2, 0.78, YELLOW);
+      spire(clay, upon(church, 0.86, 0, -0.5), 10.8, 0.8, "#8fd06a");
+      spire(clay, upon(church, 2.3, 0, 0), 8.6, 0.72, ORANGE);
+    });
     // La Mancha on the left
     set.from(-6.6, GROUND, -6.6, 0.55);
     set.add(
@@ -820,7 +822,7 @@ const spain: Country = {
     // The crane has been here since 1882
     const crane = thing(stage, (clay) => {
       const steel = { tint: YELLOW, gloss: 0.4 };
-      clay.add(limb(v3(0, 0, 0), v3(0, 12.2, 0), 0.13, 0.13, 4), steel);
+      clay.add(limb(v3(0, 0, 0), v3(0, 12.86, 0), 0.13, 0.13, 4), steel);
       clay.add(limb(v3(-1.5, 11.8, 0), v3(4.6, 11.8, 0), 0.1, 0.07, 4), steel);
       clay.add(
         limb(v3(0, 12.8, 0), v3(3.4, 11.86, 0), 0.03, 0.03, 4),
@@ -1071,6 +1073,7 @@ const spain: Country = {
         },
       ],
       tick(time, dt) {
+        highest();
         spin += dt * (0.5 + breeze.tick(dt) * 5);
         sails.forEach(([node, k], i) => {
           node.rotation.z = -spin * (1 + i * 0.12) + i;
@@ -1078,6 +1081,9 @@ const spain: Country = {
         });
         crane.rotation.y = 0.4 + Math.sin(time * 0.16) * 0.9;
         crane.scale.setScalar(stage.arrive(1.0));
+        // On a phone it stays under the headline, clear of its last word
+        if (stage.narrow) crane.scale.y *= 0.62;
+        crane.position.x = stage.narrow ? 3.9 : 3.4;
         jets.scale.set(
           wide,
           tall * (0.94 + Math.sin(time * 9) * 0.05) * stage.arrive(1.3),

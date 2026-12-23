@@ -1,4 +1,4 @@
-import { TorusGeometry } from "three";
+import { Group, TorusGeometry } from "three";
 import type { Matrix4 } from "three";
 import { PAINT } from "../paints";
 import {
@@ -462,21 +462,22 @@ const arabia: Country = {
         side,
       );
     });
+    const glass = new Clay();
     const [tx, tz] = [5.4, -8.4];
     for (let i = 0; i < 9; i++) {
       const r = 1.24 * Math.pow(1 - i / 9.6, 0.9);
       const low = i * 1.36 * (1 - i * 0.012);
-      set.from(tx, y + low, tz, 0.6 + i * 0.05);
+      glass.from(tx, y + low, tz, 0.6 + i * 0.05);
       for (let k = 0; k < 3; k++) {
         const a = (k / 3) * TAU + 0.5;
         const tall = 1.4 + (k === i % 3 ? 0.55 : 0);
-        set.add(
+        glass.add(
           drum(r * 0.62, tall, 12, 0.02),
           { tint: "#2f8f9c", to: "#a9ece4", gloss: 1 },
           at(tx + Math.sin(a) * r * 0.5, y + low, tz + Math.cos(a) * r * 0.5),
         );
         for (let j = 0; j < 3; j++)
-          set.add(
+          glass.add(
             new TorusGeometry(r * 0.625, 0.02, 4, 14),
             { tint: "#ffe3a0", glow: 0.8 },
             at(
@@ -488,11 +489,15 @@ const arabia: Country = {
           );
       }
     }
-    set.add(limb(v3(tx, y + 11, tz), v3(tx, y + 14.8, tz), 0.14, 0.02, 7), {
+    glass.add(limb(v3(tx, y + 11, tz), v3(tx, y + 14.8, tz), 0.14, 0.02, 7), {
       tint: "#dff6f0",
       gloss: 1,
       glow: 0.3,
     });
+    const tower = new Group(); // moves as a whole, see below
+    stage.group.add(tower);
+    mesh(glass.build({ pops: true }), body, tower);
+    const beacon = v3(tx, 5, tz);
 
     // Water, palms, rocks
     set.from(7.6, y, -1.6, 0.8);
@@ -1208,8 +1213,10 @@ const arabia: Country = {
     dove.add(ball(0.06, 0.06, 0.17, 7, 5), { tint: "#ffffff", glow: 0.3 });
     const flight = swarm(stage, dove, 9, (node, i, time) => {
       const a = time * 0.24 + i * 0.32;
+      // On a phone round the tower only, as the headline is close by
+      const [middle, wide] = stage.narrow ? [-7.4, 0.35] : [-4, 1];
       node.position.set(
-        -4 + Math.cos(a) * (4 + (i % 3) * 0.7),
+        middle + Math.cos(a) * (4 + (i % 3) * 0.7) * wide,
         6.0 + Math.sin(a * 2 + i) * 0.5 + (i % 4) * 0.4,
         -8 + Math.sin(a) * 2.4,
       );
@@ -1278,7 +1285,7 @@ const arabia: Country = {
           },
         },
         {
-          at: v3(5.4, 5.0, -8.4),
+          at: beacon,
           r: 2.0,
           say: "من هناك تصل الإشارة إلى القمر",
           go: () => stage.tune([2, 9, 14, 21], 0.12),
@@ -1291,6 +1298,13 @@ const arabia: Country = {
         },
       ],
       tick(time, dt) {
+        // On a phone the headline begins right over it, at the right edge of the
+        // screen: there it stands on the other side, where the sky is open
+        const x = stage.narrow ? -7.4 : tx;
+        const size = stage.narrow ? 0.8 : 1;
+        tower.scale.setScalar(size);
+        tower.position.set(x - tx * size, y - y * size, tz - tz * size);
+        beacon.set(x, y + 9.1 * size, tz);
         const fast = trot.tick(dt);
         turn -= dt * (0.09 + fast * 0.4);
         caravan.forEach((node, i) => {

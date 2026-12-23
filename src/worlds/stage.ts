@@ -1116,6 +1116,27 @@ export function thing(
   return node;
 }
 
+// What stands tall behind the desk, in a mesh of its own. On a phone, where the
+// headline is above it, it is only `share` as high, and as wide if it stands on
+// one `foot`. What comes back is to be called in `tick`.
+export function skyline(
+  stage: Stage,
+  share: number,
+  make: (clay: Clay) => void,
+  foot?: readonly [x: number, z: number],
+) {
+  const clay = new Clay();
+  make(clay);
+  const mesh = stage.mesh(clay.build({ pops: true }), stage.body);
+  const [x, z] = foot ?? [0, 0];
+  return () => {
+    const high = stage.narrow ? share : 1;
+    const wide = foot ? high : 1;
+    mesh.scale.set(wide, high, wide);
+    mesh.position.set(x * (1 - wide), GROUND * (1 - high), z * (1 - wide));
+  };
+}
+
 // Many copies of one small thing, put in place anew in every frame
 export function swarm(
   stage: Stage,

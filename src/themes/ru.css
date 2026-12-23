@@ -79,7 +79,7 @@
 
 @media (max-width: 760px) {
   .lp-hero-art {
-    margin-top: clamp(36px, 43vw - 132px, 116px);
+    margin-top: clamp(42px, 43vw - 126px, 122px);
   }
 }
 /* The picture of the desk is that of the whole globe: this much of it is above

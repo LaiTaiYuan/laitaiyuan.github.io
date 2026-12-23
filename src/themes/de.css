@@ -58,6 +58,15 @@
   --tb-focus: #bf1f1c;
 }
 
+/* On a phone the small title of a card reaches as far as its corner */
+@media (max-width: 760px) {
+  :root {
+    --slab:
+      radial-gradient(circle at 100% 0, #cf2a27 0 32px, transparent 32.6px),
+      #fff;
+  }
+}
+
 /* „wir schreiben alles klein, denn wir sparen damit zeit.“ */
 :is(h1, h2, h3, .lp-hero-statement) {
   font-weight: 800;
@@ -67,6 +76,13 @@
 @media (min-width: 761px) {
   .lp-hero-statement {
     font-size: clamp(28px, 2.7vw, 40px);
+  }
+}
+/* From here on the last line reaches as far as the mast of the tower, which
+   ends below it */
+@media (min-width: 413px) and (max-width: 760px) {
+  .lp-hero-art {
+    margin-top: clamp(16px, 33vw - 113px, 86px);
   }
 }
 .uv .lp-section h2 {

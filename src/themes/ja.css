@@ -70,6 +70,12 @@
   --tb-focus: #ad2f1b;
 }
 
+/* On a phone the pole of the carp ends below the headline */
+@media (max-width: 760px) {
+  .lp-hero-art {
+    margin-top: clamp(12px, 33vw - 117px, 82px);
+  }
+}
 /* One vermilion key on the page, as on a print; the others are indigo */
 .uv
   :is(
