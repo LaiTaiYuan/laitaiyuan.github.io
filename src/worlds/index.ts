@@ -5,7 +5,6 @@ import type { Country } from "./stage";
 // for together with the 3D world itself.
 const countries: Record<string, () => Promise<{ default: Country }>> = {
   "zh-Hant": () => import("./zh-Hant"),
-  "zh-Hans": () => import("./zh-Hans"),
   en: () => import("./en"),
   ja: () => import("./ja"),
   ko: () => import("./ko"),

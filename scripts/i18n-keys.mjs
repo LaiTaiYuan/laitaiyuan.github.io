@@ -51,6 +51,10 @@ export const pages = [
   },
 ];
 
+// Languages the site no longer has, and the one that takes their readers in:
+// their addresses may still be in a chat, a bookmark or a search result.
+export const moved = [{ from: "zh-hans/", to: "", language: "zh-Hant" }];
+
 function jsonTexts(value, texts) {
   if (typeof value === "string") {
     if (chinese.test(value)) texts.add(value);

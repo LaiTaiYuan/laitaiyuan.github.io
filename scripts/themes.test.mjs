@@ -59,7 +59,7 @@ const themes = readdirSync(new URL("../src/themes", import.meta.url)).filter(
   (file) => file.endsWith(".css"),
 );
 
-test("there is a theme for each of the 14 languages", () => {
+test("there is a theme for each language", () => {
   const ids = [...String(read("languages.ts")).matchAll(/^ {4}id: "(.*)"/gm)];
   assert.deepEqual(
     themes.map((file) => file.replace(".css", "")).sort(),

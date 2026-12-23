@@ -5,21 +5,28 @@
 //   dist/i18n/<language>-<page>.<hash>.js   the texts that page needs
 //   dist/assets/theme-<language>.<hash>.css the look of the country (by Vite)
 //   dist/sitemap.xml                        all of them, tied by hreflang
+//   dist/zh-hans/index.html, …              leads on to where that page is now
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import process from "node:process";
 import { createServer } from "vite";
-import { pages, readMessages, textsFrom, translateHead } from "./i18n-keys.mjs";
+import {
+  moved,
+  pages,
+  readMessages,
+  textsFrom,
+  translateHead,
+} from "./i18n-keys.mjs";
 
 const site = "https://laitaiyuan.github.io/";
 const base = process.env.PAGES_BASE_PATH || "/";
 
-// Region codes people's browsers and Google also use for the two scripts
-const alsoFor = { "zh-Hant": ["zh-TW", "zh-HK"], "zh-Hans": ["zh-CN"] };
+// Region codes people's browsers and Google also use, and Chinese of any kind
+const alsoFor = { "zh-Hant": ["zh-TW", "zh-HK", "zh"] };
 // These have their own shapes for the characters Chinese also uses, so their
 // font replaces Noto Sans TC instead of joining it.
-const ownCharacters = new Set(["zh-Hans", "ja", "ko"]);
+const ownCharacters = new Set(["ja", "ko"]);
 // The lettering of these has thousands of characters: a page asks for just
 // the ones it uses. The others are small enough to come whole.
 const bigDisplay = new Set(["zh-Hant", ...ownCharacters]);
@@ -167,6 +174,33 @@ ${entries.join("\n")}
 `;
 }
 
+// GitHub Pages cannot answer with a redirect, so the page itself goes on at
+// once. Whoever opened it asked for that language, so the next page need not
+// guess (detectScript in src/languages.ts); without scripts nothing guesses.
+function forwarding(address, language) {
+  const next = `${base}${address}`;
+  return `<!doctype html>
+<html lang="${language}">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>賴泰元 Leonard Lai</title>
+    <link rel="canonical" href="${site}${address}" />
+    <script>
+      try {
+        localStorage.setItem("language", "${language}");
+      } catch (e) {}
+      location.replace("${next}" + location.search + location.hash);
+    </script>
+    <noscript><meta http-equiv="refresh" content="0; url=${next}" /></noscript>
+  </head>
+  <body>
+    <p><a href="${next}">前往賴泰元的繁體中文網站</a></p>
+  </body>
+</html>
+`;
+}
+
 async function write(file, content) {
   const path = resolve("dist", file);
   await mkdir(dirname(path), { recursive: true });
@@ -241,6 +275,12 @@ try {
     console.log(`Prerendered /${language.path} (${pages.length} pages)`);
   }
   await write("sitemap.xml", sitemap(languages));
+  for (const { from, to, language } of moved)
+    for (const { file } of pages)
+      await write(
+        `${from}${file}`,
+        forwarding(`${to}${addressOf(file)}`, language),
+      );
 } finally {
   await server.close();
 }

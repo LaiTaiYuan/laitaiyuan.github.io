@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { createServer } from "vite";
-import { pages } from "./i18n-keys.mjs";
+import { moved, pages } from "./i18n-keys.mjs";
 
 for (const route of [
   "index.html",
@@ -209,6 +209,20 @@ for (const { page: name, file } of pages) {
   }
 }
 for (const picture of pictures) await readFile(`dist/${picture}`);
+// Addresses no longer in use lead on, and nothing sends anybody there
+for (const { from, to } of moved) {
+  assert(!sitemap.includes(`${site}${from}`), `Sitemap leaves out ${from}`);
+  for (const { file } of pages) {
+    const html = await readFile(`dist/${from}${file}`, "utf8");
+    const address = `${to}${file.replace("index.html", "")}`;
+    assert(
+      html.includes(`<link rel="canonical" href="${site}${address}"`),
+      `${from}${file} says where it is now`,
+    );
+    for (const way of ["location.replace(", 'content="0; url=', '<a href="'])
+      assert(html.includes(way), `${from}${file} leads on`);
+  }
+}
 for (const [, image] of sitemap.matchAll(/<image:loc>(.*?)<\/image:loc>/g))
   await readFile(`dist/${image.replace(site, "")}`);
 const faq = JSON.parse(

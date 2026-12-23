@@ -29,15 +29,6 @@ export const languages: readonly Language[] = [
     color: "#07113c",
   },
   {
-    id: "zh-Hans",
-    path: "zh-hans/",
-    name: "简体中文",
-    og: "zh_CN",
-    font: "Noto Sans SC",
-    display: "Ma Shan Zheng",
-    color: "#eee9dd",
-  },
-  {
     id: "en",
     path: "en/",
     name: "English",
@@ -142,12 +133,13 @@ export const languages: readonly Language[] = [
 
 // Runs first thing in every page's <head>, before anything is drawn. Works out
 // which language suits the visitor: the one they picked here before, else the
-// first of their browser's languages the site has, else English. On the
-// Chinese pages, which are also the addresses people type and search engines
-// list first, a visitor who reads another language goes straight to theirs. A
-// language in the address is somebody's choice (a shared link, a search
-// result), so those pages stay and LanguageMenu.tsx offers the switch instead.
-// Crawlers are never moved: they read each language at its own address.
+// first of their browser's languages the site has, else English. Chinese of
+// any kind means the Traditional pages, the only ones there are. On those,
+// which are also the addresses people type and search engines list first, a
+// visitor who reads another language goes straight to theirs. A language in
+// the address is somebody's choice (a shared link, a search result), so those
+// pages stay and LanguageMenu.tsx offers the switch instead. Crawlers are
+// never moved: they read each language at its own address.
 //
 // Two more things have to be known before the first paint: whether the visitor
 // put motion on hold (still.ts), and whether they come from another city of
@@ -168,16 +160,13 @@ export function detectScript(base: string, page: string, here: string) {
   return `(function () {
   var paths = ${JSON.stringify(paths)}, best = "";
   function match(tag) {
-    tag = tag.toLowerCase();
-    var main = tag.split("-")[0];
-    if (/^(zh|yue|nan|hak)$/.test(main))
-      return /hant|-(tw|hk|mo)/.test(tag) || (main !== "zh" && !/hans/.test(tag)) ? "zh-Hant" : "zh-Hans";
+    var main = tag.toLowerCase().split("-")[0];
+    if (/^(zh|yue|nan|hak)$/.test(main)) return "zh-Hant";
     if (main === "in") main = "id";
     return paths[main] ? main : "";
   }
   try {
-    var saved = localStorage.getItem(${JSON.stringify(languageStore)});
-    if (saved in paths) best = saved;
+    best = match(localStorage.getItem(${JSON.stringify(languageStore)}) || "");
   } catch (e) {}
   var wanted = navigator.languages || [navigator.language || ""];
   for (var i = 0; !best && i < wanted.length; i++) best = match(wanted[i]);
