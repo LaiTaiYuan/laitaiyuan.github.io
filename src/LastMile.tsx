@@ -16,7 +16,7 @@ import { PlayMark } from "./Marks";
 import { MileGlyph } from "./MileGlyph";
 import { MotionToggle } from "./MotionToggle";
 import { SiteLinks } from "./SiteLinks";
-import { Rows } from "./Rows";
+import { Dotted, Rows } from "./Rows";
 import { worldImage } from "./travel";
 import {
   PROLOGUE,
@@ -192,7 +192,9 @@ export default function LastMile() {
                     <p className="mile-stop-mark" lang={english}>
                       STOP {two(at)} · MILE {mileAt(at)}
                     </p>
-                    <h2>{stop.who}</h2>
+                    <h2>
+                      <Dotted>{stop.who}</Dotted>
+                    </h2>
                     <p className="mile-stop-status">
                       <MileGlyph songs={stop.songs} />
                       {stop.songs

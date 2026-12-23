@@ -431,12 +431,12 @@
 /* Always at the end of the line, clear of the words */
 .toolbox-owner:dir(rtl) {
   right: auto;
-  left: 3%;
+  left: -2%; /* his chin clear of the reel on the roof, which is on this side */
 }
 .toolbox-owner:dir(rtl) span {
   right: auto;
-  left: 88%;
-  bottom: 56%; /* above the reel on the roof, which is on this side */
+  left: 101%; /* past what he holds up */
+  bottom: 56%; /* above the reel */
 }
 .toolbox-owner:dir(rtl) span::after {
   right: auto;

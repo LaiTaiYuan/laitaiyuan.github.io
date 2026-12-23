@@ -128,7 +128,7 @@
     180deg,
     color-mix(in srgb, var(--mile-night) 70%, #000) 0%,
     var(--mile-deep) 45%,
-    color-mix(in srgb, var(--mile-night) 80%, #000) 100%
+    #000 100%
   );
 }
 /* Live, the sky has a horizon where the road meets it */

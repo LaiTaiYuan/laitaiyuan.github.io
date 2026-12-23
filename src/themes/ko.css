@@ -110,9 +110,11 @@
 .toolbox-header {
   background: rgb(74 31 140 / 0.72);
 }
+/* The veil that quiets the patches runs to both edges of the window. Behind the column of
+   words alone it left a bright stripe on each side, right against the first letters. */
 .toolbox-collection,
 .toolbox-about {
-  background: rgb(74 31 140 / 0.74);
+  border-image: linear-gradient(rgb(74 31 140 / 0.74) 0 0) fill 0 / 0 / 0 100vw;
 }
 
 /* The names of the products are long in this lettering */

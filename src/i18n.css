@@ -672,6 +672,50 @@
 .lp-row {
   display: block;
 }
+/* Names with a dot between them (Dotted). Each has room for the dot in front of
+   it; at the start of a line that room lies outside, where it is cut off. */
+.dotted {
+  display: block;
+  overflow-x: clip;
+}
+.dotted > span {
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline-start: -1.1em;
+}
+.dotted-part {
+  position: relative;
+  padding-inline-start: 1.1em;
+}
+.dotted-dot {
+  position: absolute;
+  inset-inline-start: 0;
+  width: 1.1em;
+  text-align: center;
+}
+/* No last line of a single character or word, in browsers that can see it coming */
+:where(p, dd, figcaption span) {
+  text-wrap-style: pretty;
+}
+/* A few words beside a mark: lines of the same length */
+:is(.mile-stop-status, .mile-listen a, .cd-qr figcaption strong) {
+  text-wrap-style: balance;
+}
+/* Short Japanese lines end between two phrases, not inside a word */
+:root:lang(ja)
+  :is(
+    h1,
+    h2,
+    h3,
+    .mile-wish,
+    .mile-prologue-lines,
+    .mile-stop-status,
+    .mile-stop-story,
+    .mile-stop-note,
+    .cd-qr figcaption strong
+  ) {
+  word-break: auto-phrase;
+}
 /* Without spaces between the words, what stands out stays in one piece */
 :root:is(:lang(zh), :lang(ja), :lang(th))
   h2
@@ -681,14 +725,19 @@
 :root:is(:lang(zh), :lang(ja), :lang(th)) h2 .lp-row:has(> span) {
   text-wrap: wrap;
 }
-/* and a word of two characters is not torn apart over it */
+/* and a word of two characters is not torn apart over it: a short Chinese text
+   breaks where it pauses, like the lines of a song */
 :root:lang(zh)
   :is(
     .lp-medical-project h3,
     .lp-art-caption,
     .mile-stop h2,
-    .toolbox-owner span
-  ) {
+    .mile-stop-story,
+    .mile-stop-note,
+    .toolbox-owner span,
+    .cd-qr figcaption strong
+  ),
+.mile-listen :lang(zh) {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }

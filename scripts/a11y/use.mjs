@@ -242,6 +242,13 @@ export async function cutOff(tab, spaced) {
       range.selectNodeContents(node);
       const r = range.getBoundingClientRect();
       if (!r.width || !r.height) continue;
+      // The dot between two names, where the end of a line stands in for it
+      const names = element
+        .closest(".dotted-dot")
+        ?.closest(".dotted")
+        .getBoundingClientRect();
+      if (names && (r.right <= names.left + 1 || r.left >= names.right - 1))
+        continue;
       const name = `${element.localName}.${(element.getAttribute("class") ?? "").split(" ")[0]} in .${(element.parentElement.getAttribute("class") ?? "").split(" ")[0]} “${node.data.trim().slice(0, 30)}”`;
       let what = "";
       if (r.right > wide + 2 || r.left < -2) what = "runs out of the window";
@@ -255,11 +262,15 @@ export async function cutOff(tab, spaced) {
           what = "";
           break;
         }
-        if (!/hidden|clip/.test(box.overflowX + box.overflowY)) continue;
+        // Each way for itself: "clip" at the sides lets through what hangs below
+        const [side, below] = [box.overflowX, box.overflowY].map((way) =>
+          /hidden|clip/.test(way),
+        );
+        if (!side && !below) continue;
         const b = at.getBoundingClientRect();
-        if (r.bottom > b.bottom + 3 && r.height < 200)
+        if (below && r.bottom > b.bottom + 3 && r.height < 200)
           what = `cut off below by .${(at.getAttribute("class") ?? "").split(" ")[0]}`;
-        else if (r.right > b.right + 3 || r.left < b.left - 3)
+        else if (side && (r.right > b.right + 3 || r.left < b.left - 3))
           what = `cut off at the side by .${(at.getAttribute("class") ?? "").split(" ")[0]}`;
       }
       if (what && !told.has(name)) {

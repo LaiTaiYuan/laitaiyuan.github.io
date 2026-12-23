@@ -73,6 +73,11 @@
 }
 .uv .lp-section h2 {
   font-size: clamp(31px, 4vw, 60px);
+  line-height: 1.35;
+}
+.mile-stop h2,
+.mile-intro h1 {
+  line-height: 1.3;
 }
 
 .uv

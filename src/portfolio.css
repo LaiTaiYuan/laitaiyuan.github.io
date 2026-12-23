@@ -1451,15 +1451,18 @@ html:not(.tb-js) .lp-lion-poke {
   line-height: 1.85;
   color: var(--tb-muted);
 }
+/* One column of names for all the parts, as wide as the longest: "Estrella" */
 .lp-mark-parts {
   display: grid;
-  gap: 12px;
+  grid-template-columns: minmax(109px, max-content) minmax(0, 1fr);
+  gap: 12px 14px;
   margin: 26px 0 0;
 }
 .lp-mark-parts > div {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
-  gap: 14px;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(92px, max-content) minmax(0, 1fr);
+  grid-template-columns: subgrid;
   align-items: center;
   padding: 12px 16px;
   border: 1px solid var(--tb-hairline);
@@ -2050,7 +2053,7 @@ html:not(.tb-js) .lp-lion-poke {
 }
 .lp-mile-copy small {
   display: block;
-  font: 700 12px var(--tb-mono);
+  font: 700 12px/1.5 var(--tb-mono);
   letter-spacing: 0.16em;
   color: var(--tb-yellow);
 }
@@ -2158,8 +2161,13 @@ html:not(.tb-js) .lp-lion-poke {
   padding: 0;
   list-style: none;
 }
+/* The signs of a row are as high as the one with the longest name */
+.lp-tool-signs li {
+  display: grid;
+}
 .lp-tool-signs a {
   display: grid;
+  align-content: center;
   justify-items: center;
   gap: 2px;
   padding: 13px 12px 14px;
