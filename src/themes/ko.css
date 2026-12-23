@@ -1,0 +1,134 @@
+/* 서울의 밤: 콘서트 무대의 네온, 전광판, 궁궐 처마의 단청과 조각보. */
+:root {
+  --bg: 14 8 44;
+  --lead: #ff93d8;
+  --pop: #76ecff;
+  --glow-1: 214 60 190;
+  --glow-2: 30 150 230;
+
+  --ink: #fbf6ff;
+  --muted: #cfc2ec;
+  --key: #ff93d8;
+  --key-over: #ffc0ea;
+  --panel: #241458;
+  --panel-low: #170c40;
+  --edge: 190 150 255;
+  --cast: 4 0 20;
+  --slab:
+    linear-gradient(160deg, #2a1666, #160b40 70%) padding-box,
+    linear-gradient(120deg, #ff6ec7, #8a6bff 50%, #49e0ff) border-box;
+  --slab-line: 2px solid transparent;
+  --slab-shadow:
+    0 0 26px rgb(255 110 199 / 0.34), 0 0 70px -10px rgb(73 224 255 / 0.4);
+  --tile:
+    linear-gradient(160deg, #331b78, #1a0d4a) padding-box,
+    linear-gradient(120deg, #ff6ec7, #49e0ff) border-box;
+  --tile-shadow:
+    0 0 0 1px rgb(190 150 255 / 0.4), 0 4px 0 #6b3fd0,
+    0 0 26px -6px rgb(255 110 199 / 0.6);
+  --tile-down: 0 0 0 1px rgb(190 150 255 / 0.4), 0 1px 0 #6b3fd0;
+  --key-side: #b83d95;
+  --cta-side: #ff6ec7;
+  --tb-radius: 22px;
+
+  --title: "Black Han Sans", var(--tb-body);
+  --title-space: 0.01em;
+  --rule: linear-gradient(90deg, #ff6ec7, #8a6bff, #49e0ff) 0 98% / 100% 0.08em
+    no-repeat;
+
+  --awning: url("./art/ko-beam.svg") 50% 0;
+  --awning-h: 36px;
+  --frieze: url("./art/ko-patch.svg") 0 0 / 120px 84px, #1b0d4c;
+  --frieze-h: 42px;
+
+  --tb-ink: #1c1140;
+  --tb-muted: #62577f;
+  --tb-paper: #f8f4ff;
+  --tb-navy: #160a3c;
+  --tb-blue: #55249c;
+  --tb-blue-hover: #7431c9;
+  --tb-blue-light: #f2eaff;
+  --tb-sky: #9fdcff;
+  --tb-yellow: #ffd45e;
+  --tb-yellow-light: #fff5d8;
+  --tb-coral: #ff9bb8;
+  --tb-green: #7fdcb4;
+  --tb-focus: #a3207c;
+}
+
+/* Tubes of light */
+.lp-hero h1,
+.uv-intro h2,
+.uv-finale h3 {
+  text-shadow:
+    0 0 14px rgb(255 110 199 / 0.7),
+    0 0 44px rgb(138 107 255 / 0.7),
+    var(--halo);
+}
+.lp-hero-statement .lp-line + .lp-line > span,
+.uv-intro h2 span {
+  background: linear-gradient(95deg, #ff9adb, #d3b6ff 50%, #86efff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+}
+.uv-screen img {
+  border-color: #3a2386;
+}
+
+/* Small titles run on an LED board */
+:is(.uv, .cd-page) .lp-eyebrow {
+  width: fit-content;
+  padding: 8px 18px 8px 13px;
+  border: 2px solid #55389f;
+  border-radius: 8px;
+  background:
+    radial-gradient(circle, transparent 1px, rgb(5 2 16 / 0.55) 1.4px) 0 0 / 3px
+      3px,
+    #0a0420;
+  color: #8ff2ff;
+  text-shadow: 0 0 8px rgb(73 224 255 / 0.8);
+  box-shadow: 0 0 20px -4px rgb(73 224 255 / 0.7);
+}
+:is(.uv, .cd-page) .lp-eyebrow::before {
+  background: #ff93d8;
+}
+.uv-intro .lp-eyebrow {
+  margin-inline: auto;
+}
+
+/* The tools page: a wrapping cloth of patches */
+.toolbox-page {
+  background:
+    url("./art/ko-patch.svg") 0 0 / 260px,
+    #4a1f8c;
+}
+.toolbox-hero {
+  background: linear-gradient(rgb(74 31 140 / 0.74), rgb(74 31 140 / 0.6));
+}
+.toolbox-header {
+  background: rgb(74 31 140 / 0.72);
+}
+.toolbox-collection,
+.toolbox-about {
+  background: rgb(74 31 140 / 0.74);
+}
+
+/* The names of the products are long in this lettering */
+:root .uv-copy h3 {
+  font-size: clamp(34px, 4.1vw, 60px);
+  letter-spacing: 0;
+}
+
+/* The last mile, by night and into this country's morning */
+.mile-page {
+  --mile-night: #0b0526;
+  --mile-deep: #1c0d50;
+  --mile-low: #4a259a;
+  --mile-side: #a62c8a;
+  --mile-hours:
+    #070422 #1a1060 #3a4fc0 #9ab8ff, #170640 #4a1a90 #a04ad0 #dcb0ff,
+    #3a0c66 #a0329a #ff7ab8 #ffc0e0, #3a55c8 #d07ad8 #ffb0c0 #ffdcea;
+  --mile-sun: #ff8ac8;
+}

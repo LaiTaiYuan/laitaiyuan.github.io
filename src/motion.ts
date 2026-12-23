@@ -241,7 +241,8 @@ export function useMagnetic(strength = 0.16, reach = 28, limit = 9) {
 }
 
 // Contextual cursor badge: a small label that trails the pointer and shows
-// the text of the nearest [data-cursor] ancestor while hovering one.
+// the text of the nearest [data-cursor] ancestor while hovering one. Escape
+// puts it away until the pointer reaches something else.
 export function useCursorBadge(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const badge = ref.current;
@@ -251,6 +252,8 @@ export function useCursorBadge(ref: RefObject<HTMLElement | null>) {
     let targetX = 0;
     let targetY = 0;
     let visible = false;
+    let over: Element | null = null;
+    let hushed: Element | null = null;
     let frame = 0;
     const tick = () => {
       x += (targetX - x) * 0.22;
@@ -268,7 +271,9 @@ export function useCursorBadge(ref: RefObject<HTMLElement | null>) {
       const target = (event.target as Element | null)?.closest<HTMLElement>(
         "[data-cursor]",
       );
-      const next = !!target && !reducedMotion();
+      over = target ?? null;
+      if (over !== hushed) hushed = null;
+      const next = !!target && !hushed && !reducedMotion();
       if (next) badge.textContent = target.dataset.cursor ?? "";
       if (next !== visible) {
         visible = next;
@@ -284,11 +289,18 @@ export function useCursorBadge(ref: RefObject<HTMLElement | null>) {
       visible = false;
       badge.classList.remove("is-on");
     };
+    const hush = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !visible) return;
+      hushed = over;
+      leave();
+    };
     window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("keydown", hush);
     document.documentElement.addEventListener("pointerleave", leave);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", move);
+      window.removeEventListener("keydown", hush);
       document.documentElement.removeEventListener("pointerleave", leave);
     };
   }, [ref]);

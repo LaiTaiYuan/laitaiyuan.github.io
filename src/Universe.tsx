@@ -1,4 +1,5 @@
-import { gap, source, t } from "./i18n";
+import { english } from "./foreign";
+import { gap, language, source, t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import type {
   CSSProperties,
@@ -51,7 +52,11 @@ function useUniverse(rootRef: RefObject<HTMLDivElement | null>) {
     };
     const start = async () => {
       try {
-        const { createWorld } = await import("./universeWorld");
+        const [{ createWorld }, { visit }] = await Promise.all([
+          import("./universeWorld"),
+          import("./worlds"),
+        ]);
+        const country = await visit(language);
         if (cancelled) return;
         const wide = window.innerWidth * window.devicePixelRatio > 1300;
         const made = await createWorld(root, canvas, {
@@ -62,6 +67,7 @@ function useUniverse(rootRef: RefObject<HTMLDivElement | null>) {
             image: shot(id, wide ? 1280 : 768),
           })),
           mind,
+          country,
           onLost: drop,
         });
         if (cancelled) {
@@ -123,6 +129,20 @@ export function Universe({ children }: { children: ReactNode }) {
   );
 }
 
+const push = (from: Element, way: number) =>
+  from.dispatchEvent(new CustomEvent("w3turn", { detail: way, bubbles: true }));
+
+export const Chevron = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+    <path
+      d="m9 5 7 7-7 7"
+      strokeWidth="3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 // A place on the page where a 3D model stands. `children` is what is there
 // without it (and until it is ready); the button on top takes drags, taps and
 // the keyboard, and only exists for the 3D version. Further data-* attributes
@@ -181,8 +201,34 @@ export function Exhibit({
         aria-label={label}
         data-track={`3d/${name}`}
         data-track-title={`玩 3D：${source(label)}`}
+        aria-keyshortcuts="ArrowLeft ArrowRight"
         onPointerEnter={onGreet}
+        onKeyDown={(event) => {
+          const way = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+          if (!way) return;
+          event.preventDefault();
+          push(event.currentTarget, way);
+        }}
       />
+      {/* For those who cannot drag; the arrow keys do the same */}
+      <span className="w3-turns">
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={t("向左轉")}
+          onClick={(event) => push(event.currentTarget, -1)}
+        >
+          <Chevron />
+        </button>
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={t("向右轉")}
+          onClick={(event) => push(event.currentTarget, 1)}
+        >
+          <Chevron />
+        </button>
+      </span>
       {extra}
     </div>
   );
@@ -278,7 +324,9 @@ export function Gallery() {
   return (
     <section className="uv-works" id="work" aria-labelledby="work-title">
       <div className="lp-container uv-intro" data-sky="#3a2bd0 #0a47d8">
-        <p className="lp-eyebrow">BUILT WITH MY TEAM AT eGroupAI</p>
+        <p className="lp-eyebrow" lang={english}>
+          BUILT WITH MY TEAM AT eGroupAI
+        </p>
         <h2 id="work-title">
           {t("讓想法，")}
           {gap}

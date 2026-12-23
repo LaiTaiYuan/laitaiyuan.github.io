@@ -1,5 +1,6 @@
 import { LanguageMenu } from "./LanguageMenu";
-import { gap, pageBase, t } from "./i18n";
+import { english, langOf, withEnglish, withNames } from "./foreign";
+import { gap, language, pageBase, t } from "./i18n";
 import type { CSSProperties } from "react";
 import { BrandLogo } from "./BrandLogo";
 import {
@@ -12,6 +13,10 @@ import {
 } from "./data/lastMile";
 import type { MileStop } from "./data/lastMile";
 import { MileGlyph } from "./MileGlyph";
+import { MotionToggle } from "./MotionToggle";
+import { SiteLinks } from "./SiteLinks";
+import { Rows } from "./Rows";
+import { worldImage } from "./travel";
 import {
   PROLOGUE,
   TITLE,
@@ -36,7 +41,7 @@ function Listen({ stop }: { stop: MileStop }) {
             <span className="mile-listen-play" aria-hidden="true">
               ▶
             </span>
-            {song.title}
+            <span lang={langOf(song.title)}>{song.title}</span>
             <small>{song.on}</small>
             <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
           </a>
@@ -53,19 +58,17 @@ export default function LastMile() {
       <a className="toolbox-skip" href="#main">
         {t("跳至主要內容")}
       </a>
+      <MotionToggle />
       <header className="mile-header">
         <div className="mile-container mile-header-inner">
-          <a
-            className="mile-brand"
-            href={pageBase}
-            aria-label={t("賴泰元 Leonard Lai 個人網站首頁")}
-          >
+          <a className="mile-brand" href={pageBase}>
             <span className="mile-monogram" aria-hidden="true">
               <BrandLogo />
             </span>
             <span>
-              LEONARD LAI<small>{t("賴泰元的創作基地")}</small>
+              LEONARD LAI<small>{withNames(t("賴泰元的創作基地"))}</small>
             </span>
+            <span className="toolbox-sr-only">{t("首頁")}</span>
           </a>
           <nav aria-label={t("人生最後一哩路導覽")}>
             <a href={pageBase}>{t("個人首頁")}</a>
@@ -106,7 +109,9 @@ export default function LastMile() {
                 film.scene === TITLE ? "mile-intro is-active" : "mile-intro"
               }
             >
-              <p className="mile-presents">{t("賴泰元 LEONARD LAI 出品")}</p>
+              <p className="mile-presents">
+                {withNames(t("賴泰元 LEONARD LAI 出品"))}
+              </p>
               <h1 id="mile-title">
                 {t("我的人生")}
                 {gap}
@@ -183,7 +188,7 @@ export default function LastMile() {
                     ].join(" ")}
                     aria-current={active ? "step" : undefined}
                   >
-                    <p className="mile-stop-mark">
+                    <p className="mile-stop-mark" lang={english}>
                       STOP {two(at)} · MILE {mileAt(at)}
                     </p>
                     <h2>{stop.who}</h2>
@@ -206,11 +211,14 @@ export default function LastMile() {
                 film.scene === sunrise ? "mile-finale is-active" : "mile-finale"
               }
             >
-              <p className="mile-stop-mark">MILE 1.00 · SUNRISE</p>
+              <p className="mile-stop-mark" lang={english}>
+                MILE 1.00 · SUNRISE
+              </p>
               <h2>
-                {t("目前寫好 {0} 首，", mileSongs)}
-                <br />
-                {t("還有 {0} 個休止符在路上。", mileRests)}
+                <Rows>
+                  {t("目前寫好 {0} 首，", mileSongs)}
+                  {t("還有 {0} 個休止符在路上。", mileRests)}
+                </Rows>
               </h2>
               <p>{t("這一哩路，我想一首一首寫完。")}</p>
               <p className="mile-wish">
@@ -248,7 +256,7 @@ export default function LastMile() {
                       film.scene === sceneOfStop(index + 1) ? "step" : undefined
                     }
                     data-track={`mile/stop/${index + 1}`}
-                    onClick={() => film.goTo(sceneOfStop(index + 1))}
+                    onClick={() => film.visit(index + 1)}
                   >
                     <span />
                   </button>
@@ -275,7 +283,9 @@ export default function LastMile() {
           aria-labelledby="credits-title"
         >
           <div className="mile-container mile-credits-roll">
-            <p className="mile-presents">END CREDITS</p>
+            <p className="mile-presents" lang={english}>
+              END CREDITS
+            </p>
             <h2 id="credits-title">{t("片尾名單")}</h2>
             <p className="mile-credits-lead">
               {t("這一路上的每一首歌，都寫給這些人。")}
@@ -299,7 +309,7 @@ export default function LastMile() {
                             target="_blank"
                             rel="noopener noreferrer"
                           >
-                            {song.title}
+                            <span lang={langOf(song.title)}>{song.title}</span>
                             <span className="toolbox-sr-only">
                               {t("（在 {0} 聆聽，另開分頁）", song.on)}
                             </span>
@@ -317,14 +327,28 @@ export default function LastMile() {
             <dl className="mile-credits-list mile-credits-author">
               <div>
                 <dt>{t("寫歌的人")}</dt>
-                <dd>{t("賴泰元 Leonard")}</dd>
+                <dd>{withNames(t("賴泰元 Leonard"))}</dd>
               </div>
             </dl>
             <p className="mile-wish mile-credits-wish">{mileWish}</p>
+            <img
+              className="mile-lion"
+              src={worldImage(language.id)}
+              alt=""
+              width="560"
+              height="560"
+              loading="lazy"
+              decoding="async"
+            />
             <p className="mile-tbc">
               {t("未完待續")}
               {gap}
-              <span>{t("TO BE CONTINUED · 持續詠唱")}</span>
+              <span>
+                {withEnglish(
+                  t("TO BE CONTINUED · 持續詠唱"),
+                  "TO BE CONTINUED",
+                )}
+              </span>
             </p>
             <div className="mile-credits-links">
               <a className="mile-button" href={`${pageBase}#music`}>
@@ -341,11 +365,12 @@ export default function LastMile() {
 
       <footer className="mile-footer">
         <div className="mile-container">
+          <SiteLinks here="last-mile/" />
           <p>
             © {new Date().getUTCFullYear()}
-            {t(" 賴泰元 Leonard Lai")}
+            {withNames(t(" 賴泰元 Leonard Lai"))}
           </p>
-          <span>ONE SONG AT A TIME.</span>
+          <span lang={english}>ONE SONG AT A TIME.</span>
           <a href="#top">{t("回到頂端 ↑")}</a>
         </div>
       </footer>

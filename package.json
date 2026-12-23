@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "sync:tools": "node scripts/sync-toolbox.mjs",
-    "test": "node --test scripts/sync-toolbox.test.mjs"
+    "test": "node --test scripts/sync-toolbox.test.mjs scripts/themes.test.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",

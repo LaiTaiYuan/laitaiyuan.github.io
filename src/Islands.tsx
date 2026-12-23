@@ -1,6 +1,8 @@
+import { english, withNames } from "./foreign";
 import { gap, source, t } from "./i18n";
+import { Rows } from "./Rows";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import type { FocusEvent, KeyboardEvent } from "react";
 import { track } from "./analytics";
 import { brandLogo } from "./data/brandMark";
 import { allEggsLine, islandEggs, playLines } from "./data/islandPlay";
@@ -15,6 +17,7 @@ import type { IslandId } from "./data/islands";
 import type { IslandEvents, IslandWorld } from "./islandWorld";
 import { useDaypart } from "./motion";
 import type { Daypart } from "./motion";
+import { Chevron } from "./Universe";
 
 const base = import.meta.env.BASE_URL;
 const dayparts: readonly { id: Daypart; short: string; label: string }[] = [
@@ -23,6 +26,16 @@ const dayparts: readonly { id: Daypart; short: string; label: string }[] = [
   { id: "evening", short: t("昏"), label: t("黃昏") },
   { id: "night", short: t("夜"), label: t("夜晚") },
 ];
+// Two letters fit a round button; where the words are longer, the sky itself
+// is on them
+const drawn = dayparts.some(({ short }) => [...short].length > 2);
+const skies: Record<Daypart, string> = {
+  morning: "M3 19h18M7 19a5 5 0 0 1 10 0M12 10V3.5M9.2 6.2 12 3.5l2.8 2.7",
+  day: "M12 7.6a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 0 0 0-8.8M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7",
+  evening: "M3 19h18M7 19a5 5 0 0 1 10 0M12 3.5V10M9.2 7.3 12 10l2.8-2.7",
+  night: "M20 14.6A8.4 8.4 0 1 1 9.4 4a6.7 6.7 0 0 0 10.6 10.6Z",
+};
+const carryLine = t("要放哪裡？點一下那個地方，或用方向鍵帶著走。");
 const konami = [
   "ArrowUp",
   "ArrowUp",
@@ -36,7 +49,10 @@ const konami = [
   "a",
 ];
 
-type Handlers = Pick<IslandEvents, "pick" | "look" | "play" | "turned">;
+type Handlers = Pick<
+  IslandEvents,
+  "pick" | "look" | "play" | "turned" | "hand"
+>;
 
 // Loads the three.js world (src/islandWorld.ts) once the section is near, and
 // runs it only while the section is on screen. Until then, and wherever WebGL
@@ -85,6 +101,7 @@ function useIslandWorld(handlers: Handlers) {
               look: (index) => handlersRef.current.look(index),
               play: (id, act, eggs) => handlersRef.current.play(id, act, eggs),
               turned: (on) => handlersRef.current.turned(on),
+              hand: (pet) => handlersRef.current.hand(pet),
               reveal: () => setRevealed(true),
               lost: drop,
             },
@@ -231,9 +248,10 @@ function useIslandPlay() {
   const told = useRef(new Map<string, number>());
   const count = useRef(0);
   const hints = useRef(0);
-  // Set while a button speaks for the islands, so screen readers hear the
-  // answer too (the bubble itself is decoration).
-  const aloud = useRef(false);
+  // Until when a button speaks for the islands, so that screen readers hear
+  // the answer too (the bubble itself is decoration), and what comes of it a
+  // moment later: an animal lands.
+  const aloud = useRef(0);
 
   useEffect(() => {
     const saved = storage.get();
@@ -264,7 +282,7 @@ function useIslandPlay() {
   const speak = useCallback((name: string, line: string) => {
     count.current += 1;
     setSay({ key: count.current, name, line });
-    if (aloud.current)
+    if (performance.now() < aloud.current)
       setHeard(t("{0}：{1}{2}", name, line, count.current % 2 ? " " : ""));
   }, []);
   const play = useCallback(
@@ -315,9 +333,8 @@ function useIslandPlay() {
     hints.current += 1;
   }, [speak]);
   const out = useCallback((act: () => void) => {
-    aloud.current = true;
+    aloud.current = performance.now() + 2500;
     act();
-    aloud.current = false;
   }, []);
   return { say, toast, found, heard, play, hint, out };
 }
@@ -327,8 +344,10 @@ export function IslandsSection() {
   const [spot, setSpot] = useState<number | null>(null);
   // The landmark the camera has flown up to, within the focused island.
   const [look, setLook] = useState<number | null>(null);
-  // The visitor has dragged the view away from its framing.
+  // The visitor has turned the view away from its framing.
   const [turned, setTurned] = useState(false);
+  // The animal last touched: the hand button picks it up and puts it down.
+  const [pet, setPet] = useState<Parameters<IslandEvents["hand"]>[0]>(null);
   const [chosenTime, setChosenTime] = useState<Daypart | null>(null);
   const taipei = useDaypart();
   const time = chosenTime ?? taipei;
@@ -355,6 +374,7 @@ export function IslandsSection() {
       play(id, act, eggs);
     },
     turned: setTurned,
+    hand: setPet,
   });
   const { worldRef, live, stageRef } = world;
 
@@ -405,28 +425,51 @@ export function IslandsSection() {
     if (current && looking)
       track(`island/look/${current.id}${look}`, `看：${source(looking.name)}`);
   }, [current, look, looking]);
+  const carry = (event: KeyboardEvent) => {
+    const step = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    }[event.key];
+    if (!step || !pet?.held) return;
+    event.preventDefault();
+    worldRef.current?.carry(step[0] * 0.04, step[1] * 0.04);
+  };
   const toggleLook = (index: number) =>
     setLook((value) => (value === index ? null : index));
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
-    const fromHud =
-      event.target instanceof Node && hudRef.current?.contains(event.target);
     if (look !== null) setLook(null);
     else if (focus) choose(null);
-    else return;
-    // The HUD button that had focus may be gone now (「戳一下」, or the back
-    // button itself); keep keyboard focus close by so Escape keeps working.
-    if (fromHud)
-      window.requestAnimationFrame(() => {
-        if (document.activeElement !== document.body) return;
-        (
-          hudRef.current?.querySelector<HTMLButtonElement>(".isl-back") ??
-          document.querySelector<HTMLButtonElement>(
-            `.isl-entry[data-island="${focus}"] h3 button`,
-          )
-        )?.focus();
-      });
   };
+  // Some buttons over the stage come and go (「放下」, 「轉回正面」, the way
+  // back). One that goes while it has the focus hands it to the one before it,
+  // so that the keyboard stays where it was and Escape keeps working.
+  const at = useRef<{ button: HTMLElement; place: number } | null>(null);
+  const place = (button: HTMLElement) => {
+    const all = hudRef.current?.querySelectorAll<HTMLElement>("button") ?? [];
+    at.current = { button, place: [...all].indexOf(button) };
+  };
+  const leave = ({ target }: FocusEvent) =>
+    window.setTimeout(() => {
+      if (target.isConnected && at.current?.button === target)
+        at.current = null;
+    });
+  useEffect(() => {
+    if (!at.current) return;
+    if (at.current.button.isConnected) {
+      place(at.current.button);
+      return;
+    }
+    const before = Math.max(0, at.current.place - 1);
+    at.current = null;
+    if (document.activeElement === document.body)
+      hudRef.current
+        ?.querySelectorAll<HTMLElement>("button")
+        .item(before)
+        ?.focus({ preventScroll: true });
+  });
 
   return (
     <section
@@ -439,13 +482,17 @@ export function IslandsSection() {
       <div className="lp-container">
         <div className="lp-section-heading">
           <div data-reveal="flip">
-            <p className="lp-eyebrow">LAI ISLANDS</p>
+            <p className="lp-eyebrow" lang={english}>
+              LAI ISLANDS
+            </p>
             <h2 id="islands-title">
-              {t("這片群島，")}
-              {gap}
-              <br />
-              {t("藏著一個")}
-              <span className="lp-underline">{t("名字。")}</span>
+              <Rows>
+                {t("這片群島，")}
+                <>
+                  {t("藏著一個")}
+                  <span className="lp-underline">{t("名字。")}</span>
+                </>
+              </Rows>
             </h2>
           </div>
           <p data-reveal="">
@@ -453,6 +500,7 @@ export function IslandsSection() {
             {gap}
             <br />
             {t("還有一座留給你。等鏡頭從海面飛上天空，")}
+            {gap}
             <br />
             {t("再點一座島，走進它的風景。拖曳可以轉動群島、")}
             {gap}
@@ -524,7 +572,12 @@ export function IslandsSection() {
                 <span>{t("賴導 作品")}</span>
               </div>
             )}
-            <div className="isl-hud" ref={hudRef}>
+            <div
+              className="isl-hud"
+              ref={hudRef}
+              onFocus={(event) => place(event.target)}
+              onBlur={leave}
+            >
               <div className="isl-hud-main">
                 {focus && (
                   <button
@@ -538,7 +591,7 @@ export function IslandsSection() {
                       : t("回到群島")}
                   </button>
                 )}
-                {looking && (
+                {live && (
                   <button
                     type="button"
                     className="isl-back isl-poke"
@@ -547,6 +600,45 @@ export function IslandsSection() {
                     <span aria-hidden="true">👆</span>
                     {t(" 戳一下")}
                   </button>
+                )}
+                {/* What dragging does, for those who do not drag */}
+                {pet && (
+                  <button
+                    type="button"
+                    className="isl-back"
+                    aria-describedby="isl-carry"
+                    aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+                    onClick={() => fun.out(() => worldRef.current?.hold())}
+                    onKeyDown={carry}
+                  >
+                    <span aria-hidden="true">🤲</span>{" "}
+                    {pet.held
+                      ? t("放下")
+                      : t("抱起{0}", playLines[pet.id].name)}
+                  </button>
+                )}
+                <span id="isl-carry" hidden>
+                  {carryLine}
+                </span>
+                {live && (
+                  <span className="isl-turns">
+                    <button
+                      type="button"
+                      className="isl-back"
+                      aria-label={t("向左轉")}
+                      onClick={() => worldRef.current?.turn(-1)}
+                    >
+                      <Chevron />
+                    </button>
+                    <button
+                      type="button"
+                      className="isl-back"
+                      aria-label={t("向右轉")}
+                      onClick={() => worldRef.current?.turn(1)}
+                    >
+                      <Chevron />
+                    </button>
+                  </span>
                 )}
                 {turned && (
                   <button
@@ -570,13 +662,31 @@ export function IslandsSection() {
                       type="button"
                       key={part.id}
                       aria-pressed={time === part.id}
-                      aria-label={part.label}
+                      aria-label={
+                        drawn || part.label.includes(part.short)
+                          ? part.label
+                          : `${part.short} (${part.label})`
+                      }
                       title={part.label}
                       onClick={() =>
                         setChosenTime(part.id === taipei ? null : part.id)
                       }
                     >
-                      {part.short}
+                      {drawn ? (
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d={skies[part.id]} />
+                        </svg>
+                      ) : (
+                        part.short
+                      )}
                     </button>
                   ))}
                 </div>
@@ -624,9 +734,11 @@ export function IslandsSection() {
                 key={
                   fun.say
                     ? `say-${fun.say.key}`
-                    : (looking?.name ??
-                      current?.id ??
-                      (world.revealed ? "up" : "low"))
+                    : pet?.held
+                      ? "held"
+                      : (looking?.name ??
+                        current?.id ??
+                        (world.revealed ? "up" : "low"))
                 }
               >
                 {fun.say ? (
@@ -634,6 +746,8 @@ export function IslandsSection() {
                     <strong>{fun.say.name}</strong>
                     {fun.say.line}
                   </>
+                ) : pet?.held ? (
+                  carryLine
                 ) : looking ? (
                   <>
                     <strong>{looking.name}</strong>
@@ -681,7 +795,7 @@ export function IslandsSection() {
                           <span>
                             {island.id === "you"
                               ? island.name
-                              : `${island.letter}・${island.name}`}
+                              : withNames(`${island.letter}・${island.name}`)}
                             {island.pun && (
                               <span className="isl-pun">({island.pun})</span>
                             )}
@@ -691,7 +805,7 @@ export function IslandsSection() {
                       </button>
                     </h3>
                     <div className="isl-detail" id={`isl-${island.id}`}>
-                      <p className="isl-line">{island.line}</p>
+                      <p className="isl-line">{withNames(island.line)}</p>
                       <ol className="isl-spots">
                         {island.spots.map((item, index) => (
                           <li
@@ -724,7 +838,7 @@ export function IslandsSection() {
                                   </span>
                                 </button>
                               </h4>
-                              <p>{item.text}</p>
+                              <p>{withNames(item.text)}</p>
                               <a
                                 href={item.link.href}
                                 {...(item.link.external
@@ -759,7 +873,7 @@ export function IslandsSection() {
                     <b aria-hidden="true">{route.verb}</b>
                     <span>
                       <strong>{route.animal}</strong>
-                      {route.text}
+                      {withNames(route.text)}
                     </span>
                   </li>
                 ))}

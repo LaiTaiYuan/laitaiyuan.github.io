@@ -5,6 +5,8 @@
   /* It brings its own light: the same colours on any page */
   --tb-ink: #0d1733;
   --tb-white: #fff;
+  --tb-sky: #7db8ff;
+  --tb-yellow: #ffb020;
   container-type: inline-size;
   display: grid;
   justify-items: center;
@@ -106,6 +108,10 @@
 .c3-role {
   position: absolute;
   left: 10cqw;
+  /* The foil runs over the writing: it stays readable while it passes */
+  text-shadow:
+    0 0 0.35em rgb(8 20 66 / 0.85),
+    0 0 0.9em rgb(8 20 66 / 0.6);
 }
 .c3-who {
   top: 92cqw;
@@ -143,7 +149,7 @@
   margin-top: 2.6cqw;
   font-size: 4.6cqw;
   font-weight: 500;
-  color: var(--tb-sky);
+  color: #d5e6ff;
 }
 /* His figure stands in front of the frame, on a soft shadow */
 .c3-figure {
@@ -213,6 +219,7 @@
   color: inherit;
   font-size: 14px;
   font-weight: 700;
+  text-shadow: inherit;
 }
 .c3-flip svg {
   width: 17px;

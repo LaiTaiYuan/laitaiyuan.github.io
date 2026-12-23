@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { moves } from "./still";
 
 // Halftone story: a canvas of comic-print dots that gathers into one big
 // glyph per chapter as the section scrolls, scatters away from the pointer and
@@ -364,6 +365,17 @@ export function createStoryDots(
     }
   }
 
+  function settled() {
+    for (let i = 0; i < n; i++)
+      if (
+        wait[i] > 0 ||
+        (tone[i] !== DUST &&
+          Math.abs(tx[i] - x[i]) + Math.abs(ty[i] - y[i]) > 1)
+      )
+        return false;
+    return true;
+  }
+
   function draw(time: number) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
@@ -427,7 +439,10 @@ export function createStoryDots(
     if (!width) return;
     const dt = last ? clamp((now - last) / (1000 / 60), 0.25, 2.5) : 1;
     last = now;
-    physics(dt, now / 1000);
+    // On hold (still.ts) the dots find their places at once and stay there
+    if (moves(now)) physics(dt, now / 1000);
+    else if (!settled())
+      for (let i = 0; i < 400 && !settled(); i++) physics(2, 0);
     draw(now / 1000);
     frame = requestAnimationFrame(tick);
   }

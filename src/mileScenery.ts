@@ -57,16 +57,24 @@ export function createRoute(stops: number): Route {
 }
 
 // --- One sky for everything ---------------------------------------------------
-const PALETTE = [
-  // when, zenith, middle, horizon, light on the land
-  { at: 0, top: "#050a24", mid: "#0f2160", low: "#3a5fae", land: "#9fc0ff" },
-  { at: 0.45, top: "#0a0d36", mid: "#29307f", low: "#6f6fc6", land: "#b9b8ff" },
-  { at: 0.8, top: "#1b1d5c", mid: "#6b458f", low: "#ee9383", land: "#ffb9a0" },
-  { at: 1, top: "#34549f", mid: "#cf8ba0", low: "#ffcb86", land: "#ffd9a6" },
-].map((key) => ({
-  at: key.at,
-  colors: [key.top, key.mid, key.low, key.land].map((hex) => new Color(hex)),
-}));
+// Its colours come from the page's theme (--mile-hours in lastMile.css and
+// src/themes): deep night, late night, first light and morning, each with
+// zenith, middle, horizon and the light on the land.
+const HOURS = [0, 0.45, 0.8, 1];
+function readSky() {
+  const style = getComputedStyle(document.querySelector(".mile-page")!);
+  const hours = style.getPropertyValue("--mile-hours").split(",");
+  return {
+    keys: HOURS.map((at, i) => ({
+      at,
+      colors: hours[i]
+        .trim()
+        .split(/\s+/)
+        .map((hex) => new Color(hex)),
+    })),
+    sun: new Color(style.getPropertyValue("--mile-sun").trim()),
+  };
+}
 
 export type Air = Record<
   | "uTop"
@@ -81,13 +89,14 @@ export type Air = Record<
   IUniform
 >;
 export function createAir() {
+  const { keys, sun: tint } = readSky();
   const air: Air = {
     uTop: { value: new Color() },
     uMid: { value: new Color() },
     uLow: { value: new Color() },
     uLand: { value: new Color() },
     uSun: { value: new Vector3(0, -0.1, -1) },
-    uSunTint: { value: new Color("#ff9a4d") },
+    uSunTint: { value: tint },
     uAurora: { value: 1 },
     uTime: { value: 0 },
     uLight: { value: new Vector3() },
@@ -97,9 +106,9 @@ export function createAir() {
   // hour: 0 deep night .. 1 the sun is up
   function set(hour: number, time: number) {
     let i = 0;
-    while (i < PALETTE.length - 2 && hour > PALETTE[i + 1].at) i++;
-    const a = PALETTE[i];
-    const b = PALETTE[i + 1];
+    while (i < keys.length - 2 && hour > keys[i + 1].at) i++;
+    const a = keys[i];
+    const b = keys[i + 1];
     const t = clamp((hour - a.at) / (b.at - a.at));
     targets.forEach((uniform, k) =>
       (uniform.value as Color).lerpColors(a.colors[k], b.colors[k], t),

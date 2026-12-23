@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MileStop } from "./data/lastMile";
 import type { MileWorld } from "./mileWorld";
+import { moves } from "./still";
 
 // 「我的人生最後一哩路」: the last mile is a road made of a music staff, five
 // lines running to the horizon. Everyone on Leonard's list stands beside it:
@@ -399,15 +400,18 @@ export function createMileRoad(
     ctx.globalAlpha = 1;
   }
 
-  function draw(dt: number) {
+  // On hold (still.ts) time stands: only the scroll moves things then, and what
+  // would take its time is there at once
+  function draw(dt: number, still = false) {
     const t = clock;
+    const share = (rate: number) => (still ? 1 : 1 - Math.exp(-dt * rate));
     // The camera eases after the scroll, glides towards the side of the
     // nearest stop and banks a touch while it does.
-    scene += (target - scene) * (1 - Math.exp(-dt * 5));
+    scene += (target - scene) * share(5);
     const reading = Math.round(scene) - 1; // the stop whose card is up
     const toX =
       reading >= 1 && reading <= stops.length ? side(reading) * drift : 0;
-    const nextGlide = glide + (toX - glide) * (1 - Math.exp(-dt * 2.2));
+    const nextGlide = glide + (toX - glide) * share(2.2);
     camVX = dt > 0 ? (nextGlide - glide) / dt : 0;
     glide = nextGlide;
     camX = glide + Math.sin(t * 0.6) * 0.04;
@@ -435,8 +439,10 @@ export function createMileRoad(
     frame = 0;
     const dt = then ? clamp((now - then) / 1000, 0, 1 / 20) : 0;
     then = now;
-    clock += dt;
-    draw(dt);
+    if (moves(now)) {
+      clock += dt;
+      draw(dt);
+    } else draw(0, true);
     frame = requestAnimationFrame(tick);
   }
   function wake() {
@@ -472,7 +478,7 @@ export function createMileRoad(
       target = scenePosition(progress, stops.length);
     },
     sing(stop) {
-      singing.set(stop, clock);
+      if (moves()) singing.set(stop, clock);
     },
     destroy() {
       sleep();
@@ -551,7 +557,7 @@ export function useLastMile(stops: readonly MileStop[]) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const worldRef = useRef<HTMLCanvasElement>(null);
   const odometerRef = useRef<HTMLElement>(null);
-  const roadRef = useRef<MileRoad | null>(null);
+  const roadRef = useRef<(MileRoad & Partial<MileWorld>) | null>(null);
   const chimeRef = useRef<ReturnType<typeof createChime> | null>(null);
   const soundRef = useRef(false);
   const [scene, setScene] = useState(TITLE);
@@ -578,6 +584,20 @@ export function useLastMile(stops: readonly MileStop[]) {
     },
     [stops.length],
   );
+  // Touched, a statue rings and turns once.
+  const strike = useCallback(
+    (stop: number) => {
+      const road = roadRef.current;
+      if (road?.touch) road.touch(stop);
+      else road?.sing(stop);
+      if (soundRef.current && stops[stop - 1].songs)
+        chimeRef.current?.play(motif(stop, stops[stop - 1].songs));
+    },
+    [stops],
+  );
+  // To a stop; who is there already touches its statue.
+  const visit = (stop: number) =>
+    scene === sceneOfStop(stop) ? strike(stop) : goTo(sceneOfStop(stop));
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -675,10 +695,8 @@ export function useLastMile(stops: readonly MileStop[]) {
       if (!world || hand.moved || event.type !== "pointerup") return;
       const stop = world.press(event.clientX, event.clientY);
       if (!stop) return;
-      if (sceneOfStop(stop) !== current) return goTo(sceneOfStop(stop));
-      world.touch(stop);
-      if (soundRef.current && stops[stop - 1].songs)
-        chimeRef.current?.play(motif(stop, stops[stop - 1].songs));
+      if (sceneOfStop(stop) !== current) goTo(sceneOfStop(stop));
+      else strike(stop);
     };
     stage.addEventListener("pointerdown", down);
     stage.addEventListener("pointermove", move, { passive: true });
@@ -734,7 +752,7 @@ export function useLastMile(stops: readonly MileStop[]) {
       chimeRef.current = null;
       setLive(false);
     };
-  }, [stops, goTo]);
+  }, [stops, goTo, strike]);
 
   const toggleSound = useCallback(() => {
     const on = !soundRef.current;
@@ -763,6 +781,7 @@ export function useLastMile(stops: readonly MileStop[]) {
     live,
     sound,
     goTo,
+    visit,
     toggleSound,
   };
 }

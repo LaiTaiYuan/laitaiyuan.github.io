@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isHeld } from "./still";
 import { createSynth } from "./synth";
 
 // Full Stack: an isometric stacking game drawn in the site's comic style.
@@ -203,6 +204,11 @@ export function createStackGame(
     tone: index % tones.length,
     label: labelFor(index),
   });
+  // Before the first round the tower stands high, above the card that starts
+  // it, but never so high that the block sliding over it passes behind the
+  // score (76 px from the top, in white)
+  const standby = () =>
+    Math.max(0.36, (76 + ((RANGE + BASE) * S30 + LAYER) * scale) / height);
   // Where the camera looks: the top of the tower while playing, the middle
   // of the whole tower once it is over.
   const camTarget = () =>
@@ -372,7 +378,10 @@ export function createStackGame(
   }
 
   function update(dt: number, now: number) {
-    if (mover && (status === "playing" || (status === "idle" && !calm)))
+    if (
+      mover &&
+      (status === "playing" || (status === "idle" && !calm && !isHeld()))
+    )
       slide((status === "idle" ? 0.9 : mover.speed) * dt);
     const ease = (rate: number) => Math.min(1, rate * dt);
     camY += (camTarget() - camY) * ease(0.12);
@@ -701,6 +710,7 @@ export function createStackGame(
     canvas.height = Math.round(height * dpr);
     // Keep the whole slide (the block's centre ±RANGE) inside the panel.
     scale = Math.min(width / 450, height / 520);
+    if (status === "idle") anchor = anchorTarget = standby();
     if (status === "over") {
       zoomTarget = fitZoom();
       zoom = zoomTarget;

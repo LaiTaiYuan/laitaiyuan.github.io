@@ -1,11 +1,13 @@
 import { LanguageMenu } from "./LanguageMenu";
 import { FaqSection } from "./Faq";
-import { gap, pageBase, source, t } from "./i18n";
+import { english, langOf, withEnglish, withNames } from "./foreign";
+import { gap, language, pageBase, source, t } from "./i18n";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { track } from "./analytics";
 import lion from "./data/lionScene.json";
 import { mileRests, mileSongs, mileStops, mileSubtitle } from "./data/lastMile";
+import { freshlyLanded, place } from "./data/places";
 import { lionMotto } from "./data/lionQuips";
 import { businessCard, profile, tracks } from "./data/profile";
 import { useLionHead } from "./lionHead";
@@ -29,6 +31,11 @@ import { BrandStorySection } from "./BrandMark";
 import { Card3D } from "./Card3D";
 import { CardIcon } from "./CardIcon";
 import { IslandsSection } from "./Islands";
+import { MotionToggle } from "./MotionToggle";
+import { SiteLinks } from "./SiteLinks";
+import { Rows } from "./Rows";
+import { PostcardsSection, Whereabouts } from "./World";
+import { worldImage } from "./travel";
 import taiwanHexes from "./data/taiwanHexes.json";
 import { Exhibit, Gallery, Universe } from "./Universe";
 import { useWorld } from "./universeState";
@@ -228,12 +235,49 @@ function Sparkle({
 // over the lion lets anyone, keyboard included, poke it for a line.
 function LionScene({
   head,
+  drawing,
 }: {
   head: Pick<
     ReturnType<typeof useLionHead>,
     "sceneRef" | "canvasRef" | "live" | "poke" | "greet"
   >;
+  drawing: boolean; // the illustration, even where the lion is abroad
 }) {
+  const poke = (style?: CSSProperties) => (
+    <button
+      type="button"
+      className="lp-lion-poke"
+      style={style}
+      aria-label={t("戳一下獅子，聽牠說句話")}
+      data-cursor={t("戳一下 ✦")}
+      data-track="lion/poke"
+      onClick={head.poke}
+      onPointerEnter={head.greet}
+    />
+  );
+  // Abroad: a picture of the 3D desk there (scripts/worlds/shoot.mjs), in the
+  // very place the desk itself will take
+  if (language.path && !drawing)
+    return (
+      <div
+        className="lp-hero-scene is-abroad"
+        ref={head.sceneRef}
+        style={{ aspectRatio: `${lion.width} / ${lion.height}` }}
+      >
+        <div className="lp-hero-abroad">
+          <img
+            src={worldImage(language.id, "-desk-1200")}
+            srcSet={`${worldImage(language.id, "-desk-640")} 640w, ${worldImage(language.id, "-desk-1200")} 1200w`}
+            sizes="(max-width: 760px) 160vw, 1062px"
+            alt={t("戴眼鏡與耳機的獅子 Leonard，在程式與音樂工作桌前創作")}
+            width="1200"
+            height="904"
+            fetchPriority="high"
+          />
+          {poke()}
+        </div>
+      </div>
+    );
   return (
     <div
       className={head.live ? "lp-hero-scene is-gl" : "lp-hero-scene"}
@@ -279,16 +323,7 @@ function LionScene({
         <Sparkle x={982} y={252} size={22} delay={0.9} />
         <Sparkle x={1132} y={262} size={18} delay={1.7} />
       </div>
-      <button
-        type="button"
-        className="lp-lion-poke"
-        style={sceneRect(605, 30, 985, 405)}
-        aria-label={t("戳一下獅子，聽牠說句話")}
-        data-cursor={t("戳一下 ✦")}
-        data-track="lion/poke"
-        onClick={head.poke}
-        onPointerEnter={head.greet}
-      />
+      {poke(sceneRect(605, 30, 985, 405))}
     </div>
   );
 }
@@ -326,14 +361,21 @@ const lionViews = [
 function HeroArt({ daypart }: { daypart: Daypart }) {
   const [flat, choose] = useLionView();
   const head = useLionHead(daypart, flat);
-  const { poke, greet } = head;
+  const { poke, greet, tell } = head;
   const { status } = useWorld();
   const onTap = useCallback(
     (hit: Hit | null) => {
-      if (!hit || hit.part === "lion") poke();
+      if (hit?.say) tell(hit.say, true);
+      else if (!hit || hit.part === "lion") poke();
     },
-    [poke],
+    [poke, tell],
   );
+  // Somewhere new, it says hello in the local way, once
+  useEffect(() => {
+    if (status === "pending" || !freshlyLanded()) return;
+    const timer = window.setTimeout(() => tell(place.hello, false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [status, tell]);
   return (
     <div className="lp-hero-art">
       <span className="lp-art-note" ref={head.bubbleRef}>
@@ -351,7 +393,7 @@ function HeroArt({ daypart }: { daypart: Daypart }) {
         onGreet={greet}
         data-flat={flat ? "" : undefined}
       >
-        <LionScene head={head} />
+        <LionScene head={head} drawing={flat} />
       </Exhibit>
       <div className="lp-art-foot">
         {status === "live" && (
@@ -375,9 +417,12 @@ function HeroArt({ daypart }: { daypart: Daypart }) {
             ))}
           </div>
         )}
-        <span className="lp-art-caption">
+        <span
+          className="lp-art-caption"
+          lang={status === "live" ? undefined : english}
+        >
           {status !== "live" ? (
-            "LEONARD’S LITTLE BIG IDEAS"
+            "LEONARD'S LITTLE BIG IDEAS"
           ) : flat ? (
             t("戳一下獅子，牠會回你話")
           ) : (
@@ -509,14 +554,18 @@ function StorySection() {
         />
         <div className="lp-container lp-story-grid">
           <div className="lp-story-head" data-reveal="flip">
-            <p className="lp-eyebrow">DOT BY DOT, STORY BY STORY</p>
+            <p className="lp-eyebrow" lang={english}>
+              DOT BY DOT, STORY BY STORY
+            </p>
             <h2 id="story-title">
-              {t("故事，是")}
-              {gap}
-              <span>{t("一點一點")}</span>
-              {gap}
-              <br />
-              {t("拼起來的。")}
+              <Rows>
+                <>
+                  {t("故事，是")}
+                  {gap}
+                  <span>{t("一點一點")}</span>
+                </>
+                {t("拼起來的。")}
+              </Rows>
             </h2>
           </div>
           <ol className="lp-story-chapters">
@@ -532,7 +581,9 @@ function StorySection() {
                 <span className="lp-story-mark" aria-hidden="true">
                   {item.glyph}
                 </span>
-                <p className="lp-story-num">CHAPTER 0{index + 1}</p>
+                <p className="lp-story-num" lang={english}>
+                  CHAPTER 0{index + 1}
+                </p>
                 <h3>{item.title}</h3>
                 <p>
                   {item.text.map((clause) => (
@@ -580,12 +631,14 @@ function StorySection() {
                 <button
                   type="button"
                   key={item.glyph}
-                  aria-label={t("第 {0} 章：{1}", index + 1, item.title)}
                   aria-current={index === chapter ? "step" : undefined}
                   onClick={() => goTo(index)}
                 >
                   <span>0{index + 1}</span>
-                  {item.glyph}
+                  <b lang="zh-Hant">{item.glyph}</b>
+                  <span className="toolbox-sr-only">
+                    {t("第 {0} 章：{1}", index + 1, item.title)}
+                  </span>
                 </button>
               ))}
             </div>
@@ -773,13 +826,17 @@ function StackGameSection() {
       <div className="lp-container lp-game-grid">
         <div className="lp-game-copy">
           <div data-reveal="flip">
-            <p className="lp-eyebrow">MINI GAME · FULL STACK</p>
+            <p className="lp-eyebrow" lang={english}>
+              MINI GAME · FULL STACK
+            </p>
             <h2 id="game-title">
-              {t("休息一下，")}
-              {gap}
-              <br />
-              {t("來疊一座 ")}
-              <span className="lp-underline">{t("Full Stack。")}</span>
+              <Rows>
+                {t("休息一下，")}
+                <>
+                  {t("來疊一座 ")}
+                  <span className="lp-underline">{t("Full Stack。")}</span>
+                </>
+              </Rows>
             </h2>
           </div>
           <p data-reveal="">
@@ -788,7 +845,7 @@ function StackGameSection() {
             )}
           </p>
           <div className="lp-game-legend" data-reveal="">
-            <p>{t("由下而上 · BOTTOM TO TOP")}</p>
+            <p>{withEnglish(t("由下而上 · BOTTOM TO TOP"), "BOTTOM TO TOP")}</p>
             <ol aria-label={t("疊疊樂的每一層，由下而上")}>
               {stackLayers.map((item) => (
                 <li key={item}>{item}</li>
@@ -931,17 +988,14 @@ function SiteHeader() {
   return (
     <header className={scrolled ? "lp-header is-scrolled" : "lp-header"}>
       <div className="lp-container lp-header-inner">
-        <a
-          className="lp-brand"
-          href={pageBase}
-          aria-label={t("Leonard Lai 個人網站首頁")}
-        >
+        <a className="lp-brand" href={pageBase}>
           <span className="lp-monogram" aria-hidden="true">
             <BrandLogo />
           </span>
           <span>
-            LEONARD LAI<small>{t("賴泰元的創作基地")}</small>
+            LEONARD LAI<small>{withNames(t("賴泰元的創作基地"))}</small>
           </span>
+          <span className="toolbox-sr-only">{t("首頁")}</span>
         </a>
         <nav aria-label={t("主要導覽")}>
           <a
@@ -998,6 +1052,7 @@ export default function Home() {
       <a className="toolbox-skip" href="#main">
         {t("跳至主要內容")}
       </a>
+      <MotionToggle />
       <SiteHeader />
 
       <Universe>
@@ -1011,13 +1066,15 @@ export default function Home() {
           >
             <div className="lp-hero-stage">
               <div className="lp-container lp-hero-grid">
+                {/* The words come in two parts: on phones the lion stands
+                    between them, on the first screen */}
                 <div className="lp-hero-copy">
-                  <p className="lp-eyebrow lp-hero-eyebrow">
+                  <p className="lp-eyebrow lp-hero-eyebrow" lang={english}>
                     <span /> SOFTWARE × AI × MUSIC
                   </p>
-                  <h1 id="hero-title">
+                  <h1 id="hero-title" lang={langOf(t("賴泰元"))}>
                     {t("賴泰元")}
-                    <span>Leonard Lai</span>
+                    <span lang="en">Leonard Lai</span>
                   </h1>
                   <p className="lp-hero-statement">
                     <span className="lp-line">
@@ -1027,17 +1084,22 @@ export default function Home() {
                       <span>{t("一起創造故事。")}</span>
                     </span>
                   </p>
+                </div>
+                <HeroArt daypart={daypart} />
+                <div className="lp-hero-copy lp-hero-more">
                   <p className="lp-hero-intro">
-                    {t(
-                      "我是賴泰元 Leonard，在 eGroupAI 陪企業把 AI 用進日常流程；也寫程式、寫歌，把聽見的需要，變成能一起完成的作品。",
+                    {withNames(
+                      t(
+                        "我是賴泰元 Leonard，在 eGroupAI 陪企業把 AI 用進日常流程；也寫程式、寫歌，把聽見的需要，變成能一起完成的作品。",
+                      ),
                     )}
                   </p>
                   <p className="lp-hero-role">
                     <span>
-                      <strong>{businessCard.title}</strong>
+                      <strong lang={english}>{businessCard.title}</strong>
                     </span>
                     <span>
-                      {businessCard.company} {businessCard.companyZh}
+                      {businessCard.company} {withNames(businessCard.companyZh)}
                     </span>
                   </p>
                   <div className="lp-actions">
@@ -1055,8 +1117,8 @@ export default function Home() {
                       {t("交換名片")}
                     </a>
                   </div>
+                  <Whereabouts />
                 </div>
-                <HeroArt daypart={daypart} />
               </div>
             </div>
             <div className="lp-interest-strip" aria-label={t("創作領域")}>
@@ -1083,7 +1145,9 @@ export default function Home() {
             <div className="lp-container">
               <div className="lp-section-heading">
                 <div data-reveal="flip">
-                  <p className="lp-eyebrow">REAL-WORLD IMPACT</p>
+                  <p className="lp-eyebrow" lang={english}>
+                    REAL-WORLD IMPACT
+                  </p>
                   <h2 id="impact-title">
                     {t("做出來，")}
                     {gap}
@@ -1258,24 +1322,26 @@ export default function Home() {
                     />
                     <span className="lp-portrait-frame" aria-hidden="true" />
                     <figcaption>
-                      <span>HELLO, I’M LEONARD.</span>
+                      <span lang={english}>HELLO, I'M LEONARD.</span>
                       <span>IT Matters Awards · 2025</span>
                     </figcaption>
                   </div>
                 </figure>
                 <div className="lp-about-copy">
-                  <p className="lp-eyebrow" data-reveal="">
+                  <p className="lp-eyebrow" data-reveal="" lang={english}>
                     ABOUT ME
                   </p>
                   <h2 id="about-title" data-reveal="flip">
-                    {t("先聽懂一個人，")}
-                    {gap}
-                    <br />
-                    {t("再一起寫下一段。")}
+                    <Rows>
+                      {t("先聽懂一個人，")}
+                      {t("再一起寫下一段。")}
+                    </Rows>
                   </h2>
                   <p data-reveal="">
-                    {t(
-                      "我是賴泰元，英文名字是 Leonard Lai。我喜歡聽故事、寫故事、創造故事。 每個人的經歷、每個團隊正在面對的問題，都有值得被理解的脈絡；對我來說，好的作品從願意傾聽開始。",
+                    {withNames(
+                      t(
+                        "我是賴泰元，英文名字是 Leonard Lai。我喜歡聽故事、寫故事、創造故事。 每個人的經歷、每個團隊正在面對的問題，都有值得被理解的脈絡；對我來說，好的作品從願意傾聽開始。",
+                      ),
                     )}
                   </p>
                   <p data-reveal="">
@@ -1299,7 +1365,9 @@ export default function Home() {
               </div>
               <div className="lp-current-work uv-slab" data-reveal="scale">
                 <div>
-                  <p className="lp-eyebrow">CURRENT WORK</p>
+                  <p className="lp-eyebrow" lang={english}>
+                    CURRENT WORK
+                  </p>
                   <h3>{t("目前工作 · eGroupAI")}</h3>
                 </div>
                 <p>
@@ -1325,7 +1393,7 @@ export default function Home() {
                       "Java、Spring Boot、RESTful API 與資料庫設計，建立產品背後的系統基礎。",
                     )}
                   </p>
-                  <span>SOFTWARE ENGINEERING</span>
+                  <span lang={english}>SOFTWARE ENGINEERING</span>
                 </div>
                 <div>
                   <Exhibit name="spark" label={t("點一下 3D 的 AI 核心星")}>
@@ -1337,7 +1405,7 @@ export default function Home() {
                       "從協作開發、實際應用到 LLM 模型送測，讓 AI 的能力與使用情境一起被檢視。",
                     )}
                   </p>
-                  <span>APPLIED AI</span>
+                  <span lang={english}>APPLIED AI</span>
                 </div>
                 <div>
                   <Exhibit name="note" label={t("點一下 3D 音符，聽一段旋律")}>
@@ -1349,7 +1417,7 @@ export default function Home() {
                       "以 LeonardLai 發表音樂，從旋律到節奏，記錄生活裡想說的故事。",
                     )}
                   </p>
-                  <span>MUSIC & CREATION</span>
+                  <span lang={english}>MUSIC & CREATION</span>
                 </div>
               </div>
               <div className="lp-values-grid">
@@ -1358,12 +1426,14 @@ export default function Home() {
                   aria-labelledby="values-title"
                   data-reveal=""
                 >
-                  <p className="lp-eyebrow">ROOTED IN TAIWAN</p>
+                  <p className="lp-eyebrow" lang={english}>
+                    ROOTED IN TAIWAN
+                  </p>
                   <h3 id="values-title">
-                    {t("立足台灣，")}
-                    {gap}
-                    <br />
-                    {t("讓每個故事都有自己的聲音。")}
+                    <Rows>
+                      {t("立足台灣，")}
+                      {t("讓每個故事都有自己的聲音。")}
+                    </Rows>
                   </h3>
                   <p>
                     {t(
@@ -1395,12 +1465,19 @@ export default function Home() {
                   aria-labelledby="evaluation-title"
                   data-reveal="scale"
                 >
-                  <p className="lp-eyebrow">{t("TRUSTWORTHY AI · 實務經驗")}</p>
+                  <p className="lp-eyebrow">
+                    <span>
+                      {withEnglish(
+                        t("TRUSTWORTHY AI · 實務經驗"),
+                        "TRUSTWORTHY AI",
+                      )}
+                    </span>
+                  </p>
                   <h3 id="evaluation-title">
-                    {t("AIEC 大型語言模型")}
-                    {gap}
-                    <br />
-                    {t("送測經驗")}
+                    <Rows>
+                      {t("AIEC 大型語言模型")}
+                      {t("送測經驗")}
+                    </Rows>
                   </h3>
                   <p>
                     {t(
@@ -1436,12 +1513,14 @@ export default function Home() {
             <div className="lp-container lp-journey-grid">
               <div>
                 <div data-reveal="flip">
-                  <p className="lp-eyebrow">MILESTONES & CREDENTIAL</p>
+                  <p className="lp-eyebrow" lang={english}>
+                    MILESTONES & CREDENTIAL
+                  </p>
                   <h2 id="journey-title">
-                    {t("沿路累積的")}
-                    {gap}
-                    <br />
-                    <span className="lp-underline">{t("實作與經歷。")}</span>
+                    <Rows>
+                      {t("沿路累積的")}
+                      <span className="lp-underline">{t("實作與經歷。")}</span>
+                    </Rows>
                   </h2>
                 </div>
                 <ol className="lp-timeline">
@@ -1483,7 +1562,9 @@ export default function Home() {
                     <div>
                       <h3>{t("以 LeonardLai 發表音樂")}</h3>
                       <p>
-                        {t("參與〈歡迎光臨，小孩〉，持續發表個人與合作作品。")}
+                        {withNames(
+                          t("參與〈歡迎光臨，小孩〉，持續發表個人與合作作品。"),
+                        )}
                       </p>
                     </div>
                   </li>
@@ -1494,9 +1575,11 @@ export default function Home() {
                 aria-labelledby="certificate-title"
                 data-reveal="scale"
               >
-                <span className="lp-cert-label">CLOUD ARCHITECTURE</span>
+                <span className="lp-cert-label" lang={english}>
+                  CLOUD ARCHITECTURE
+                </span>
                 <CertBadge />
-                <h3 id="certificate-title">
+                <h3 id="certificate-title" lang={english}>
                   AWS Certified
                   <br />
                   Solutions Architect<span>Associate</span>
@@ -1541,13 +1624,17 @@ export default function Home() {
             <div className="lp-container">
               <div className="lp-section-heading">
                 <div data-reveal="flip">
-                  <p className="lp-eyebrow">ON A DIFFERENT FREQUENCY</p>
+                  <p className="lp-eyebrow" lang={english}>
+                    ON A DIFFERENT FREQUENCY
+                  </p>
                   <h2 id="music-title">
-                    {t("程式之外，")}
-                    {gap}
-                    <br className="lp-mobile-break" />
-                    {t("還有我的")}
-                    <span>{t("播放清單。")}</span>
+                    <Rows>
+                      {t("程式之外，")}
+                      <>
+                        {t("還有我的")}
+                        <span>{t("播放清單。")}</span>
+                      </>
+                    </Rows>
                   </h2>
                 </div>
                 <p data-reveal="">
@@ -1594,7 +1681,7 @@ export default function Home() {
                       <time>{track.year}</time>
                       <span>{track.duration}</span>
                     </div>
-                    <h3>{track.title}</h3>
+                    <h3 lang={langOf(track.title)}>{track.title}</h3>
                     <p>{track.artist}</p>
                   </article>
                 ))}
@@ -1642,7 +1729,7 @@ export default function Home() {
               <div className="lp-channel-link" data-reveal="">
                 <span>{t("更多影音與創作紀錄")}</span>
                 <External href={links.youtube}>
-                  {t("賴泰元的 YouTube 頻道")}
+                  <span>{withNames(t("賴泰元的 YouTube 頻道"))}</span>
                 </External>
               </div>
               <div className="lp-player-area" data-reveal="">
@@ -1687,7 +1774,9 @@ export default function Home() {
           >
             <div className="lp-container lp-section-heading">
               <div data-reveal="flip">
-                <p className="lp-eyebrow">LEONARD’S TOOLBOX</p>
+                <p className="lp-eyebrow" lang={english}>
+                  LEONARD'S TOOLBOX
+                </p>
                 <h2 id="tools-title">
                   {t("好工具，")}
                   {gap}
@@ -1722,7 +1811,9 @@ export default function Home() {
             <div className="lp-container">
               <div className="lp-section-heading">
                 <div data-reveal="flip">
-                  <p className="lp-eyebrow">IN THE NEWS</p>
+                  <p className="lp-eyebrow" lang={english}>
+                    IN THE NEWS
+                  </p>
                   <h2 id="press-title">{t("作品背後的紀錄")}</h2>
                 </div>
               </div>
@@ -1746,7 +1837,7 @@ export default function Home() {
                   data-reveal=""
                   data-cursor="READ ↗"
                 >
-                  <span>{t("好理家在・馴錢師")}</span>
+                  <span>{withNames(t("好理家在・馴錢師"))}</span>
                   {gap}
                   <strong>{t("2025 IT Matters Awards 獲獎消息")}</strong>
                   <time dateTime="2025-12-09">2025.12</time>
@@ -1775,6 +1866,8 @@ export default function Home() {
 
           <IslandsSection />
 
+          <PostcardsSection />
+
           <FaqSection />
 
           <section
@@ -1786,12 +1879,14 @@ export default function Home() {
             <div className="lp-container lp-contact-grid">
               <div className="lp-contact-copy">
                 <div data-reveal="flip">
-                  <p className="lp-eyebrow">EVERY STORY STARTS WITH A HELLO</p>
+                  <p className="lp-eyebrow" lang={english}>
+                    EVERY STORY STARTS WITH A HELLO
+                  </p>
                   <h2 id="contact-title">
-                    {t("你的故事，")}
-                    {gap}
-                    <br />
-                    {t("我也想聽。")}
+                    <Rows>
+                      {t("你的故事，")}
+                      {t("我也想聽。")}
+                    </Rows>
                   </h2>
                 </div>
                 <p data-reveal="">
@@ -1846,11 +1941,12 @@ export default function Home() {
         </main>
         <footer className="lp-footer">
           <div className="lp-container">
+            <SiteLinks here="" />
             <p>
               © {new Date().getUTCFullYear()}
-              {t(" 賴泰元 Leonard Lai")}
+              {withNames(t(" 賴泰元 Leonard Lai"))}
             </p>
-            <span>KEEP CURIOUS. KEEP CREATING.</span>
+            <span lang={english}>KEEP CURIOUS. KEEP CREATING.</span>
             <a href="#top">{t("回到頂端 ↑")}</a>
           </div>
         </footer>

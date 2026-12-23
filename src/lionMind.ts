@@ -20,7 +20,8 @@ export type LionPose = {
 export type LionFace = { x: number; y: number; w: number; h: number };
 export type LionMind = {
   pose: LionPose;
-  update(t: number, dt: number, face: () => LionFace): void;
+  // It adds up its own time, which stands while motion is on hold (still.ts)
+  update(dt: number, face: () => LionFace): void;
   // Watch a point on screen for a while.
   look(x: number, y: number, seconds: number): void;
   rest(): void;
@@ -70,7 +71,7 @@ export function createLionMind(): LionMind {
   const eyeX: Spring = { x: 0, v: 0 };
   const eyeY: Spring = { x: 0, v: 0 };
   const pupil: Spring = { x: 1, v: 0 };
-  const now = () => performance.now() / 1000;
+  let t = 0; // seconds it has lived
   let pointX = 0;
   let pointY = 0;
   let watchUntil = 0;
@@ -81,7 +82,7 @@ export function createLionMind(): LionMind {
   let talkFrom = -Infinity;
   let talkUntil = -Infinity;
 
-  function nextIdle(t: number) {
+  function nextIdle() {
     if (idle !== VIEWER && Math.random() < 0.8) {
       idle = VIEWER;
     } else if (Math.random() < 0.25) {
@@ -99,7 +100,8 @@ export function createLionMind(): LionMind {
 
   return {
     pose,
-    update(t, dt, face) {
+    update(dt, face) {
+      t += dt;
       let yawTo: number;
       let pitchTo: number;
       let eyeXTo: number;
@@ -114,7 +116,7 @@ export function createLionMind(): LionMind {
         eyeYTo = clamp(ny * 1.8, -1, 1);
       } else {
         if (idleUntil < 0) idleUntil = t + 2.5;
-        if (t >= idleUntil) nextIdle(t);
+        if (t >= idleUntil) nextIdle();
         yawTo = idle.yaw;
         pitchTo = idle.pitch;
         [eyeXTo, eyeYTo] = idle.eyes;
@@ -170,7 +172,7 @@ export function createLionMind(): LionMind {
     look(x, y, seconds) {
       pointX = x;
       pointY = y;
-      watchUntil = now() + seconds;
+      watchUntil = t + seconds;
     },
     rest() {
       watchUntil = 0;
@@ -182,10 +184,10 @@ export function createLionMind(): LionMind {
       pupil.x = 0.7;
     },
     dizzy() {
-      dizzyFrom = now();
+      dizzyFrom = t;
     },
     talk(seconds) {
-      talkFrom = now();
+      talkFrom = t;
       talkUntil = talkFrom + seconds;
     },
   };

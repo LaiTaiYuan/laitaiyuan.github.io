@@ -96,6 +96,7 @@ import {
 import type { Air, Outline, Point } from "./islandLand";
 import type { Kit, Model, Pet, Tokens } from "./islandModels";
 import type { Daypart } from "./motion";
+import { clock, moves } from "./still";
 
 // 「LAI 群島」 in WebGL (three.js, loaded only when the section comes near).
 // The three letter islands are the brand mark raised out of a turquoise sea,
@@ -821,8 +822,15 @@ export type IslandWorld = {
   spot(index: number | null): void;
   // Fly up close to one landmark of the focused island.
   look(index: number | null): void;
-  // Poke the landmark the camera is up close to (the 「戳一下」 button).
+  // Poke the landmark the camera is up close to (the 「戳一下」 button), or
+  // from further away what walks, swims and floats about, in turn.
   poke(): void;
+  // What dragging does, for those who do not drag: turn the view a little (-1
+  // left, 1 right), pick up the animal last touched or put it down again, and
+  // carry it on by a part of the stage.
+  turn(way: number): void;
+  hold(): void;
+  carry(dx: number, dy: number): void;
   // Every landmark and animal at once, with fireworks (the Konami code).
   party(): void;
   // Turn the view back to the way it was framed.
@@ -841,8 +849,11 @@ export type IslandEvents = {
   // animal picked up or put down. `eggs`: the easter eggs this counts for,
   // the first one not yet found wins. The words are in data/islandPlay.ts.
   play(id: PlayId, act: PlayAct, eggs?: readonly EggId[]): void;
-  // The visitor has dragged the view away from its framing, or back.
+  // The visitor has turned the view away from its framing, or back.
   turned(on: boolean): void;
+  // The animal last touched, and whether it is up in the air; null once the
+  // view has moved on.
+  hand(pet: { id: PlayId; held: boolean } | null): void;
 };
 
 type Pose = { target: Vector3; yaw: number; pitch: number; distance: number };
@@ -2575,6 +2586,9 @@ export function createIslandWorld(
       drift.fall += 9 * dt;
       balloon.position.y -= drift.fall * dt;
     }
+    // It keeps clear of a camera that has come down to a landmark
+    const near = balloon.position.distanceTo(camera.position);
+    balloon.scale.setScalar(1.35 * clamp((near - 2.2) / 1.6, 0.001, 1));
     bag.visible = !falling;
     const { x, y, z } = balloon.position;
     const floor = groundAt(x, z);
@@ -2763,6 +2777,9 @@ export function createIslandWorld(
   ).map((element) => ({
     element,
     anchor: tagAnchors[element.dataset.island as IslandId] ?? new Vector3(),
+    wide: 0,
+    high: 0,
+    down: 0, // how far it has moved out of the way
   }));
   const pins = Array.from(
     stage.querySelectorAll<HTMLElement>("[data-isl-pin]"),
@@ -2777,16 +2794,55 @@ export function createIslandWorld(
         : new Vector3(),
     };
   });
-  const placeLabels = () => {
-    for (const { element, anchor } of [...tags, ...pins]) {
-      probe.copy(anchor).project(camera);
-      const x = (probe.x * 0.5 + 0.5) * width;
-      const y = (-probe.y * 0.5 + 0.5) * height;
-      element.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-      element.style.visibility =
-        probe.z < 1 && Math.abs(probe.x) < 1.1 && Math.abs(probe.y) < 1.1
-          ? ""
-          : "hidden";
+  // The names of the islands stay below the buttons at the top of the stage
+  const hud = Array.from(
+    stage.querySelectorAll<HTMLElement>(".isl-hud-main, .isl-hud-side"),
+  );
+  let taken: { left: number; right: number; bottom: number }[] = [];
+  const measure = () => {
+    const { left, top } = stage.getBoundingClientRect();
+    taken = hud
+      .flatMap(({ children }) => [...children])
+      .map((part) => part.getBoundingClientRect())
+      .filter((box) => box.width)
+      .map((box) => ({
+        left: box.left - left - 6,
+        right: box.right - left + 6,
+        bottom: box.bottom - top + 6,
+      }));
+    for (const tag of tags) {
+      tag.wide = tag.element.offsetWidth;
+      tag.high = tag.element.offsetHeight;
+    }
+  };
+  const placeLabel = (element: HTMLElement, anchor: Vector3) => {
+    probe.copy(anchor).project(camera);
+    element.style.visibility =
+      probe.z < 1 && Math.abs(probe.x) < 1.1 && Math.abs(probe.y) < 1.1
+        ? ""
+        : "hidden";
+    return {
+      x: (probe.x * 0.5 + 0.5) * width,
+      y: (-probe.y * 0.5 + 0.5) * height,
+    };
+  };
+  const moveLabel = (element: HTMLElement, x: number, y: number) => {
+    element.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+  };
+  // `share`: how much of the way a name moves aside in this frame
+  const placeLabels = (share: number) => {
+    for (const { element, anchor } of pins) {
+      const { x, y } = placeLabel(element, anchor);
+      moveLabel(element, x, y);
+    }
+    for (const tag of tags) {
+      const { x, y } = placeLabel(tag.element, tag.anchor);
+      let down = 0;
+      for (const { left, right, bottom } of taken)
+        if (x + tag.wide / 2 > left && x - tag.wide / 2 < right)
+          down = Math.max(down, bottom + tag.high - y);
+      tag.down += (down - tag.down) * share;
+      moveLabel(tag.element, x, y + tag.down);
     }
   };
 
@@ -2804,7 +2860,6 @@ export function createIslandWorld(
   let introStart = still ? -10 : Infinity;
   let lit = false;
   let shadowsDirty = true;
-  const clock = () => performance.now() / 1000;
 
   // The climb starts once most of the stage is on screen (and the islands
   // are up), so the low shot and the swoop are seen whole.
@@ -2901,7 +2956,8 @@ export function createIslandWorld(
     aimAt(clientX, clientY);
     const animals: Object3D[] = [];
     for (const critter of critters)
-      if (critter.motion.mode !== "hop") shown(critter.group, animals);
+      if (critter !== held && critter.motion.mode !== "hop")
+        shown(critter.group, animals);
     const animal = ownerOf(
       raycaster.intersectObjects(animals, false)[0]?.object,
     );
@@ -2995,9 +3051,13 @@ export function createIslandWorld(
     events.play(id, "poke", big && special ? [special.egg] : undefined);
     wake();
   };
+  let near: Critter | null = null; // the animal last touched
+  const tell = () => events.hand(near && { id: near.id, held: near === held });
   const pokeCritter = (critter: Critter, t: number) => {
     if (critter.motion.mode !== "home") return;
     const { id } = critter;
+    near = critter;
+    tell();
     // The rabbit jumps for itself (a binky); the others hop.
     if (!still && id !== "bunny") critter.boing = t;
     // Four pets in a row is one too many for the cat and the rabbit.
@@ -3025,30 +3085,52 @@ export function createIslandWorld(
     events.play(id, mad ? "mad" : "poke", eggs);
     wake();
   };
+  const pokeDolphin = (model: (typeof pod)[number], t: number) => {
+    model.group.userData.flip = t;
+    events.play("dolphin", "poke", ["dolphin"]);
+  };
+  const pokeBalloon = (t: number) => {
+    popBalloon(t);
+    events.play("balloon", "poke", ["balloon"]);
+  };
+  const pokeCloud = (index: number, t: number) => {
+    const { cloud } = clouds[index];
+    cloud.userData.bounce = t;
+    shower(cloud.position.clone().setY(cloud.position.y - 0.8), t, true);
+    events.play("cloud", "poke", ["cloud-rain"]);
+    wake();
+  };
+  // Without a pointer: the animals of the island the camera is at, in turn;
+  // from above first what is there for a moment only, then the animals on the
+  // routes and a cloud.
+  let round = 0;
+  const pokeAround = (t: number) => {
+    const leaping = pod.find(
+      ({ group }) => group.visible && t - (group.userData.flip ?? -10) > 3,
+    );
+    if (!focused && leaping) return pokeDolphin(leaping, t);
+    if (!focused && balloon.visible && drift.popped < 0) return pokeBalloon(t);
+    const pets = landmarks
+      .filter(({ island }) => island === focused)
+      .flatMap(({ model }) => model.pets ?? []);
+    const about = critters.filter(
+      ({ carrier, group, motion }) =>
+        motion.mode === "home" &&
+        (focused ? pets.some((pet) => pet.group === group) : carrier),
+    );
+    const at = round++ % (about.length + (focused ? 0 : 1) || 1);
+    if (about[at]) pokeCritter(about[at], t);
+    else if (!focused) pokeCloud(0, t);
+  };
   const click = (clientX: number, clientY: number) => {
     const t = clock();
     const hit = hitTest(clientX, clientY);
     if (canPlay() && hit) {
       if (hit.kind === "critter") return pokeCritter(hit.critter, t);
       if (!still && t - flight.start < FLIGHT * 0.85) return;
-      if (hit.kind === "dolphin") {
-        hit.model.group.userData.flip = t;
-        events.play("dolphin", "poke", ["dolphin"]);
-        return;
-      }
-      if (hit.kind === "balloon") {
-        popBalloon(t);
-        events.play("balloon", "poke", ["balloon"]);
-        return;
-      }
-      if (hit.kind === "cloud") {
-        const { cloud } = clouds[hit.index];
-        cloud.userData.bounce = t;
-        shower(cloud.position.clone().setY(cloud.position.y - 0.8), t, true);
-        events.play("cloud", "poke", ["cloud-rain"]);
-        wake();
-        return;
-      }
+      if (hit.kind === "dolphin") return pokeDolphin(hit.model, t);
+      if (hit.kind === "balloon") return pokeBalloon(t);
+      if (hit.kind === "cloud") return pokeCloud(hit.index, t);
       if (hit.kind === "landmark" && landmarks[hit.index].island === focused) {
         const item = landmarks[hit.index];
         const index = landmarks
@@ -3098,7 +3180,8 @@ export function createIslandWorld(
   };
 
   // Picking animals up: the held one hangs from a hand that follows the
-  // pointer over the islands, swings as it moves and faces the camera; let
+  // pointer (or the arrow keys, or goes where the stage is tapped: `carryTo`)
+  // over the islands, swings as it moves and faces the camera; let
   // go, it falls (bouncing on land, splashing in the sea), sits a moment and
   // hops home: back to its landmark, or onto its route where it left off.
   const presses = new Map<Placed, number>();
@@ -3109,14 +3192,24 @@ export function createIslandWorld(
   const hand = new Vector3();
   const handPlane = new Plane(new Vector3(0, 1, 0), 0);
   const handHit = new Vector3();
-  const aimHand = (clientX: number, clientY: number) => {
-    if (!held) return;
+  // `down`: over that place on the ground, not in front of it in the air
+  const aimHand = (clientX: number, clientY: number, down = false) => {
+    if (!held) return false;
     aimAt(clientX, clientY);
     const y = Math.min(TOP + held.reach + 0.35, camera.position.y - 0.6);
-    handPlane.constant = -y;
+    handPlane.constant = down ? -TOP : -y;
     const at = raycaster.ray.intersectPlane(handPlane, handHit);
-    if (!at || at.distanceTo(camera.position) > 40) return;
+    if (!at || at.distanceTo(camera.position) > 40) return false;
     hand.set(clamp(at.x, -15, 15), y, clamp(at.z, -13, 14));
+    return true;
+  };
+  const grip = { x: 0.5, y: 0.5 }; // where on the stage the arrow keys hold it
+  const carryTo = (x: number, y: number) => {
+    const rect = canvas.getBoundingClientRect();
+    const to = { x: clamp(x, 0.04, 0.96), y: clamp(y, 0.04, 0.96) };
+    if (aimHand(rect.left + to.x * rect.width, rect.top + to.y * rect.height))
+      Object.assign(grip, to);
+    wake();
   };
   const floorAt = (x: number, z: number) => {
     const ground = groundAt(x, z);
@@ -3165,10 +3258,11 @@ export function createIslandWorld(
     }
     shadowsDirty = true;
   };
-  const grab = (critter: Critter, clientX: number, clientY: number) => {
+  const grab = (critter: Critter) => {
     const t = clock();
     if (press) press.mode = "hold";
-    held = critter;
+    held = near = critter;
+    tell();
     critter.motion = { mode: "held", since: t };
     if (critter.carrier) critter.carrier.away = true;
     critter.group.getWorldPosition(critter.at);
@@ -3190,7 +3284,6 @@ export function createIslandWorld(
     critter.lift?.(true, still ? 0 : t);
     critter.velocity.set(0, 0, 0);
     hand.copy(hanger.position);
-    aimHand(clientX, clientY);
     point("grabbing");
     events.play(
       critter.id,
@@ -3255,6 +3348,7 @@ export function createIslandWorld(
     if (!critter) return;
     const t = clock();
     held = null;
+    tell();
     scene.attach(critter.group);
     critter.group.position.copy(hanger.position);
     critter.group.position.y -= critter.settle;
@@ -3272,6 +3366,13 @@ export function createIslandWorld(
           ? hopHome(critter, t)
           : { mode: "fall", wet: false };
     wake();
+  };
+  // The camera flies elsewhere: nothing is held on to, or in reach any more
+  const moveOn = () => {
+    letGo();
+    near = null;
+    tell();
+    takeOff();
   };
   const jump = (s: number) =>
     s >= 0 && s < 0.45 ? Math.sin((s / 0.45) * Math.PI) * 0.22 : 0;
@@ -3368,7 +3469,8 @@ export function createIslandWorld(
     lastY: number;
     lastTime: number;
     critter: Critter | null;
-    mode: "press" | "turn" | "hold";
+    // place: a button picked it up already, and it is to go here
+    mode: "press" | "turn" | "hold" | "place";
     touch: boolean;
   };
   let press: Press | null = null;
@@ -3388,7 +3490,7 @@ export function createIslandWorld(
         hit?.kind === "critter" && hit.critter.motion.mode === "home"
           ? hit.critter
           : null,
-      mode: "press",
+      mode: held ? "place" : "press",
       touch: event.pointerType !== "mouse",
     };
     pointer.tx = 0;
@@ -3406,7 +3508,7 @@ export function createIslandWorld(
         press.mode === "press" &&
         Math.hypot(event.clientX - press.x, event.clientY - press.y) > 6
       ) {
-        if (press.critter) grab(press.critter, event.clientX, event.clientY);
+        if (press.critter) grab(press.critter);
         else if (canPlay()) {
           press.mode = "turn";
           setHover(null);
@@ -3420,7 +3522,7 @@ export function createIslandWorld(
           stamp - press.lastTime,
           press.touch,
         );
-      else if (press.mode === "hold") aimHand(event.clientX, event.clientY);
+      else if (press.mode !== "press") aimHand(event.clientX, event.clientY);
       press.lastX = event.clientX;
       press.lastY = event.clientY;
       press.lastTime = stamp;
@@ -3428,7 +3530,9 @@ export function createIslandWorld(
       const rect = canvas.getBoundingClientRect();
       pointer.tx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.ty = ((event.clientY - rect.top) / rect.height) * 2 - 1;
-      if (event.pointerType === "mouse") hover(event.clientX, event.clientY);
+      if (held) aimHand(event.clientX, event.clientY);
+      else if (event.pointerType === "mouse")
+        hover(event.clientX, event.clientY);
     }
     wake();
   };
@@ -3443,7 +3547,25 @@ export function createIslandWorld(
     }
     const stamp = performance.now();
     if (done.mode === "hold") letGo();
-    else if (done.mode === "turn") {
+    else if (done.mode === "place") {
+      const under = hitTest(event.clientX, event.clientY);
+      aimHand(event.clientX, event.clientY, done.touch);
+      if (under?.kind === "critter") {
+        // On another animal is next to it, towards the middle of the stage
+        under.critter.group.getWorldPosition(handHit);
+        const { y } = hand;
+        const side = raycaster.ray.direction.dot(
+          hand.setFromMatrixColumn(camera.matrixWorld, 0),
+        );
+        hand
+          .multiplyScalar(side > 0 ? -0.45 : 0.45)
+          .add(handHit)
+          .setY(y);
+      }
+      hanger.position.copy(hand);
+      held?.velocity.set(0, 0, 0);
+      letGo();
+    } else if (done.mode === "turn") {
       if (still || stamp - done.lastTime > 80) orbit.spin = 0;
     } else if (stamp - done.time < 700) click(event.clientX, event.clientY);
     point("");
@@ -3503,6 +3625,9 @@ export function createIslandWorld(
     const t = clock();
     const dt = clamp(t - lastFrame, 0, 0.05);
     lastFrame = t;
+    // On hold (still.ts) time stands, and what would take its time is there
+    // at once
+    const atOnce = still || !moves();
     // Islands rise out of the sea one after another the first time.
     let moving = false;
     islandIds.forEach((id, k) => {
@@ -3513,27 +3638,31 @@ export function createIslandWorld(
         local === 1 ? 1 : 1 + 2.2 * (local - 1) ** 3 + 1.2 * (local - 1) ** 2;
       const lift = id === hovered ? 0.14 : 0;
       const before = root.userData.lift ?? 0;
-      root.userData.lift = before + (lift - before) * (still ? 1 : 0.15);
+      root.userData.lift = before + (lift - before) * (atOnce ? 1 : 0.15);
       root.position.y = (back - 1) * 1.6 + root.userData.lift;
       if (local < 1 || Math.abs(root.userData.lift - lift) > 0.002)
         moving = true;
     });
     if (fade.start >= 0) {
-      const k = still ? 1 : clamp((t - fade.start) / 1.4, 0, 1);
+      const k = atOnce ? 1 : clamp((t - fade.start) / 1.4, 0, 1);
       blend(fade.from, fade.to, smooth(k), now);
       if (k === 1) fade.start = -1;
       shadowsDirty = true;
     }
     if (moving) shadowsDirty = true;
     applyLight(now);
-    pointer.x += (pointer.tx - pointer.x) * 0.06;
-    pointer.y += (pointer.ty - pointer.y) * 0.06;
+    if (!atOnce) {
+      pointer.x += (pointer.tx - pointer.x) * 0.06;
+      pointer.y += (pointer.ty - pointer.y) * 0.06;
+    }
     const base = focused
       ? (looked !== null && closeUp(focused, looked)) ||
         (focusPoses.get(focused) ?? overview)
       : revealPose(t);
     const k =
-      still && flight.start < t ? 1 : clamp((t - flight.start) / FLIGHT, 0, 1);
+      atOnce && flight.start <= t
+        ? 1
+        : clamp((t - flight.start) / FLIGHT, 0, 1);
     current = k < 1 ? lerpPose(flight.from, base, easeInOut(k)) : base;
     // A flicked view spins on and slows down.
     if (press?.mode !== "turn" && orbit.spin) {
@@ -3572,7 +3701,7 @@ export function createIslandWorld(
       press.critter &&
       performance.now() - press.time > 380
     )
-      grab(press.critter, press.lastX, press.lastY);
+      grab(press.critter);
     sky.position.copy(camera.position);
     stage.style.setProperty("--isl-rise", rise.toFixed(3));
     if (!revealed && rise > 0.97) {
@@ -3788,7 +3917,7 @@ export function createIslandWorld(
       shadowsDirty = false;
     }
     renderer.render(scene, camera);
-    placeLabels();
+    placeLabels(atOnce ? 1 : 1 - Math.exp(-dt * 9));
   }
 
   // A phone that cannot keep up draws fewer pixels instead of dropping
@@ -3804,6 +3933,19 @@ export function createIslandWorld(
     raf = 0;
     if (!running || document.hidden) return;
     const start = performance.now();
+    // On hold (still.ts) the picture stands, once the islands are up
+    if (!moves(start)) {
+      if (!revealed) introStart = revealStart = -10;
+      else if (start - pace.last < 250) {
+        raf = requestAnimationFrame(loop);
+        return;
+      }
+      pace.sum = pace.count = 0;
+      pace.last = start;
+      draw();
+      raf = requestAnimationFrame(loop);
+      return;
+    }
     if (small && start - scrolled < 180) {
       pace.last = 0;
       pace.skip = !pace.skip;
@@ -3863,6 +4005,9 @@ export function createIslandWorld(
 
   const resizer = new ResizeObserver(() => layout());
   resizer.observe(canvas);
+  const measurer = new ResizeObserver(measure);
+  for (const part of [...hud, ...tags.map(({ element }) => element)])
+    measurer.observe(part);
   const onVisibility = () => (document.hidden ? sleep() : wake());
   document.addEventListener("visibilitychange", onVisibility);
   applyLight(now);
@@ -3955,7 +4100,7 @@ export function createIslandWorld(
     focus(id) {
       if (id === focused) return;
       if (revealStart > clock()) revealStart = clock() - REVEAL;
-      takeOff();
+      moveOn();
       focused = id;
       looked = null;
       bouncing = null;
@@ -3984,12 +4129,13 @@ export function createIslandWorld(
     },
     look(index) {
       if (index === looked) return;
-      takeOff();
+      moveOn();
       looked = index;
       wake();
     },
     poke() {
-      if (!focused || looked === null) return;
+      if (!canPlay()) return;
+      if (!focused || looked === null) return pokeAround(clock());
       const item = landmarks.filter((entry) => entry.island === focused)[
         looked
       ];
@@ -4006,6 +4152,24 @@ export function createIslandWorld(
       if (pets.length && turn % 2 === 0)
         pokeCritter(pets[(turn / 2 - 1) % pets.length], clock());
       else pokeLandmark(item, clock());
+    },
+    turn(way) {
+      if (!canPlay()) return;
+      if (still) orbit.yaw -= way * 0.5;
+      else orbit.spin = clamp(orbit.spin - way * 1.7, -5, 5);
+      wake();
+    },
+    hold() {
+      if (held) return letGo();
+      if (!near || near.motion.mode !== "home" || !canPlay()) return;
+      near.group.getWorldPosition(probe);
+      probe.y += near.reach;
+      probe.project(camera);
+      grab(near);
+      carryTo(probe.x * 0.5 + 0.5, 0.5 - probe.y * 0.5);
+    },
+    carry(dx, dy) {
+      if (held) carryTo(grip.x + dx, grip.y + dy);
     },
     party() {
       const t = clock();
@@ -4028,6 +4192,7 @@ export function createIslandWorld(
     destroy() {
       sleep();
       resizer.disconnect();
+      measurer.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("scroll", onScroll);
       canvas.removeEventListener("pointermove", onPointerMove);

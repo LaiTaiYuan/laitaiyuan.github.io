@@ -1,7 +1,12 @@
 import { LanguageMenu } from "./LanguageMenu";
+import { english, withNames } from "./foreign";
 import { gap, language, pageBase, source, t, tAll } from "./i18n";
 import { useSyncExternalStore } from "react";
 import { useHeroParallax, useReveal } from "./motion";
+import { place } from "./data/places";
+import { MotionToggle } from "./MotionToggle";
+import { SiteLinks } from "./SiteLinks";
+import { worldImage } from "./travel";
 import type { CSSProperties, ReactNode } from "react";
 import tools from "./data/toolbox.json";
 import snapshot from "./data/toolboxReleases.json";
@@ -738,7 +743,7 @@ function ReleaseNote({ tool }: { tool: Tool }) {
             : t("官方更新摘要（原文）")}
         </p>
         {release?.highlights.length ? (
-          <ul>
+          <ul lang={release.summaryLanguage === "en" ? english : undefined}>
             {release.highlights.map((note) => (
               <li key={note}>{note}</li>
             ))}
@@ -808,25 +813,21 @@ export default function Toolbox() {
       <a className="toolbox-skip" href="#collection">
         {t("跳至工具收藏")}
       </a>
+      <MotionToggle />
       <header className="toolbox-header">
         <div className="toolbox-container toolbox-header-inner">
-          <a
-            className="toolbox-brand"
-            href={`${pageBase}tools/`}
-            aria-label={t("Leonard 的工具小舖首頁")}
-          >
+          <a className="toolbox-brand" href={`${pageBase}tools/`}>
             <span className="toolbox-brand-icon">
               <Icon name="box" />
             </span>
             <span>
-              <small>LEONARD’S</small>
+              <small lang={english}>LEONARD'S</small>
               <strong>{t("工具小舖")}</strong>
             </span>
+            <span className="toolbox-sr-only">{t("首頁")}</span>
           </a>
           <nav aria-label={t("工具小舖導覽")}>
-            <a href={pageBase} aria-label={t("賴泰元 Leonard Lai 個人首頁")}>
-              {t("個人首頁")}
-            </a>
+            <a href={pageBase}>{t("個人首頁")}</a>
             <a href="#collection">{t("工具收藏")}</a>
             <a href="#updates">{t("更新小報")}</a>
             <a href="#about">{t("關於這裡")}</a>
@@ -858,7 +859,9 @@ export default function Toolbox() {
                 <span className="toolbox-title-white">{t("一起玩！")}</span>
               </h1>
               <p>
-                {t("嗨，我是賴泰元 Leonard，把用過的好工具分享給你。")}
+                {withNames(
+                  t("嗨，我是賴泰元 Leonard，把用過的好工具分享給你。"),
+                )}
                 {gap}
                 <br />
                 {t("做影片、玩簡報、探索程式碼，從這一站出發！")}
@@ -876,6 +879,17 @@ export default function Toolbox() {
             </div>
           </div>
           <div className="toolbox-hero-visual" aria-hidden="true">
+            {/* The owner looks over the roofs, dressed for where he is */}
+            <div className="toolbox-owner">
+              <span lang={language.id}>{place.hello}</span>
+              <img
+                src={worldImage(language.id)}
+                alt=""
+                width="560"
+                height="560"
+                decoding="async"
+              />
+            </div>
             <ToolboxScene />
           </div>
         </section>
@@ -901,7 +915,9 @@ export default function Toolbox() {
         >
           <div className="toolbox-section-heading" data-reveal="">
             <div>
-              <span className="toolbox-kicker">THE COLLECTION</span>
+              <span className="toolbox-kicker" lang={english}>
+                THE COLLECTION
+              </span>
               <h2 id="collection-title">
                 {t("你的下一個好工具")}
                 <span className="toolbox-heading-dot">.</span>
@@ -964,7 +980,9 @@ export default function Toolbox() {
           <div className="toolbox-container">
             <div className="toolbox-section-heading" data-reveal="">
               <div>
-                <span className="toolbox-kicker">FRESH FROM THE PROJECTS</span>
+                <span className="toolbox-kicker" lang={english}>
+                  FRESH FROM THE PROJECTS
+                </span>
                 <h2 id="updates-title">
                   {t("工具有新消息！")}
                   <Icon name="spark" />
@@ -996,7 +1014,9 @@ export default function Toolbox() {
         >
           <div className="toolbox-about-note" data-reveal="">
             <span className="toolbox-note-tape" aria-hidden="true" />
-            <span className="toolbox-kicker">A NOTE FROM LEONARD</span>
+            <span className="toolbox-kicker" lang={english}>
+              A NOTE FROM LEONARD
+            </span>
             <h2 id="about-title">
               {t("好用的東西，")}
               {gap}
@@ -1016,7 +1036,9 @@ export default function Toolbox() {
             </p>
             <p>
               {t("想多認識我的作品與故事，歡迎到")}
-              <a href={pageBase}>{t("賴泰元 Leonard Lai 的個人首頁")}</a>
+              <a href={pageBase}>
+                {withNames(t("賴泰元 Leonard Lai 的個人首頁"))}
+              </a>
               {t("。")}
             </p>
             <span className="toolbox-signature">
@@ -1027,7 +1049,7 @@ export default function Toolbox() {
             </span>
           </div>
           <div className="toolbox-start-note" data-reveal="">
-            <span className="toolbox-kicker">
+            <span className="toolbox-kicker" lang={english}>
               A SMALL START IS A GOOD START
             </span>
             <h3>
@@ -1069,11 +1091,16 @@ export default function Toolbox() {
 
       <footer className="toolbox-footer">
         <div className="toolbox-container">
+          <SiteLinks here="tools/" />
           <a href="#top" className="toolbox-footer-brand">
             <Icon name="box" />
             {t("Leonard 的工具小舖")}
           </a>
-          <p>{t("保持好奇，也記得動手玩。")}</p>
+          <p>
+            © {new Date().getUTCFullYear()}
+            {withNames(t(" 賴泰元 Leonard Lai"))} ·{" "}
+            {t("保持好奇，也記得動手玩。")}
+          </p>
           <a href="#top" className="toolbox-to-top">
             {t("回到頂端")}
             <Icon name="arrow" />

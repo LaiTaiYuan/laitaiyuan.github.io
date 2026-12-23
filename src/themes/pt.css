@@ -1,0 +1,138 @@
+/* Brasil: praia, calçadão de Copacabana, bandeirinhas de festa junina e folhas
+   de bananeira. */
+:root {
+  --fg: 5 46 50;
+  --bg: 191 243 234;
+  --lead: #a8005c;
+  --pop: #005a37;
+  --glow-1: 255 220 80;
+  --glow-2: 60 210 190;
+  --grain: url("./art/pt-leaf-faint.svg") 0 0 / 260px;
+
+  --ink: #06292c;
+  --muted: #34585a;
+  --key: #a8005c;
+  --key-over: #820046;
+  --panel: #ffffff;
+  --panel-low: #e6fbf5;
+  --edge: 0 128 106;
+  --cast: 0 60 56;
+  --slab: linear-gradient(#ffffffdb, #ffffffdb), url("./art/pt-leaf.svg"), #fff;
+  --slab-line: 4px solid #00806a;
+  --slab-shadow:
+    0 12px 0 -1px #ffd100, 0 12px 0 3px #00806a,
+    0 44px 44px -26px rgb(0 60 56 / 0.6);
+  --tile: #fff;
+  --tile-shadow:
+    inset 0 0 0 3px #00806a, 0 6px 0 #ffd100, 0 6px 0 2px #00806a,
+    0 22px 22px -14px rgb(0 60 56 / 0.5);
+  --tile-down: inset 0 0 0 3px #00806a, 0 1px 0 #ffd100, 0 1px 0 2px #00806a;
+  --key-side: #5c0033;
+  --cta-side: #00806a;
+  --tb-radius: 34px;
+
+  --title: "Lilita One", var(--tb-body);
+  --title-space: 0.005em;
+  --rule: url("./art/pt-wave.svg") 0 100% / auto 0.2em repeat-x;
+
+  --awning: url("./art/pt-flags.svg") 50% 0;
+  --awning-h: 44px;
+  --frieze: url("./art/pt-calcada.svg") 50% 0;
+  --frieze-h: 40px;
+
+  --tb-ink: #06292c;
+  --tb-muted: #466264;
+  --tb-paper: #f3fcf8;
+  --tb-navy: #053a24;
+  --tb-blue: #00683c;
+  --tb-blue-hover: #00834c;
+  --tb-blue-light: #e2f7ec;
+  --tb-sky: #8fe0ee;
+  --tb-yellow: #ffd100;
+  --tb-yellow-light: #fff7cf;
+  --tb-coral: #ff8f6b;
+  --tb-green: #62c587;
+  --tb-hairline: rgb(0 100 80 / 0.25);
+  --tb-hairline-strong: rgb(0 100 80 / 0.55);
+  --tb-focus: #a8005c;
+}
+
+.lp-hero h1,
+.uv-intro h2,
+.uv-finale h3 {
+  text-shadow:
+    0.045em 0.045em 0 #ffd100,
+    var(--halo);
+}
+.lp-underline {
+  padding-bottom: 0.12em;
+}
+
+.uv
+  :is(
+    .lp-button-white,
+    .lp-hero .lp-button,
+    .lp-contact .lp-button,
+    .lp-music .lp-button,
+    .uv-visit
+  ):not(.lp-button-ghost) {
+  background: #ffd100;
+  color: #06292c;
+  border: 3px solid #06292c;
+}
+.uv
+  :is(
+    .lp-button-white,
+    .lp-hero .lp-button,
+    .lp-contact .lp-button,
+    .lp-music .lp-button,
+    .uv-visit
+  ):not(.lp-button-ghost):hover {
+  background: #ffe566;
+}
+
+/* Small titles hang a little crooked, like the boards of a beach kiosk */
+:is(.uv, .cd-page) .lp-eyebrow {
+  width: fit-content;
+  padding: 8px 20px 8px 14px;
+  border: 3px solid #06292c;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 4px 0 #ff6a13;
+  color: #a8005c;
+  rotate: -1.6deg;
+  text-shadow: none;
+}
+.uv-intro .lp-eyebrow {
+  margin-inline: auto;
+}
+
+.uv :is(.lp-game-stage, .isl-stage, .lp-browser-card, .lp-mark-stage),
+.uv-screen img {
+  border: 6px solid #fff;
+  outline: 4px solid #00806a;
+}
+
+/* The tools page: the green of the forest */
+.toolbox-page {
+  background:
+    linear-gradient(rgb(0 104 60 / 0.72), rgb(0 104 60 / 0.72)),
+    url("./art/pt-leaf.svg") 0 0 / 260px,
+    #00683c;
+}
+.toolbox-hero,
+.toolbox-header {
+  background: none;
+}
+
+/* The last mile, by night and into this country's morning */
+.mile-page {
+  --mile-night: #04211f;
+  --mile-deep: #08423e;
+  --mile-low: #0f7a6a;
+  --mile-side: #00805a;
+  --mile-hours:
+    #041c2c #0a4a60 #1f8a9a #a8e4ec, #082c40 #1f6a78 #5ab0a0 #c0f0e0,
+    #20345c #b05a70 #ff9a5a #ffd0a0, #20a0c0 #f8b080 #ffe25a #fff4b8;
+  --mile-sun: #ffb020;
+}

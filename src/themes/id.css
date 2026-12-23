@@ -1,0 +1,144 @@
+/* Nusantara dalam batik: kawung dan tumpal, soga dan nila, wayang di balik
+   layar. */
+:root {
+  --fg: 56 30 12;
+  --bg: 244 238 212;
+  --lead: #8c360c;
+  --pop: #1b4c78;
+  --glow-1: 240 170 70;
+  --glow-2: 120 170 200;
+  --grain: url("./art/id-parang.svg") 0 0 / 60px 120px;
+
+  --ink: #3a200e;
+  --muted: #674c34;
+  --key: #1b4c78;
+  --key-over: #12375a;
+  --panel: #fffaec;
+  --panel-low: #f5ebcd;
+  --edge: 107 55 19;
+  --cast: 60 34 10;
+  /* A cloth with its border */
+  --slab:
+    linear-gradient(#fffaec, #fffaec) padding-box,
+    url("./art/id-kawung.svg") 0 0 / 40px border-box;
+  --slab-line: 16px solid transparent;
+  --slab-shadow:
+    inset 0 0 0 2px #6b3713, 0 0 0 2px #6b3713,
+    0 30px 44px -24px rgb(60 34 10 / 0.65);
+  --tile: #fffaec;
+  --tile-shadow:
+    inset 0 0 0 2px #6b3713, inset 0 -7px 0 #1f4e78,
+    0 16px 20px -14px rgb(60 34 10 / 0.5);
+  --tile-down: inset 0 0 0 2px #6b3713, inset 0 -3px 0 #1f4e78;
+  --key-side: #0c263f;
+  --cta-side: #4a1a04;
+  --pill: 12px 4px 12px 4px;
+  --tb-radius: 8px;
+
+  --title: "Merienda", var(--tb-body);
+  --title-space: -0.01em;
+  --rule: radial-gradient(circle, #1f4e78 0 1.8px, transparent 2.4px) 0 100% /
+    9px 7px repeat-x;
+
+  --awning:
+    url("./art/id-fringe.svg") 50% 0,
+    linear-gradient(#1f4e78, #1f4e78) 0 0 / 100% 6px no-repeat;
+  --awning-h: 36px;
+  --frieze: url("./art/id-kawung.svg") 50% 0 / 46px;
+  --frieze-h: 46px;
+
+  --tb-ink: #3a200e;
+  --tb-muted: #6d543f;
+  --tb-paper: #fbf5e2;
+  --tb-white: #fffdf5;
+  --tb-navy: #2c1407;
+  --tb-blue: #6b3110;
+  --tb-blue-hover: #8a4217;
+  --tb-blue-light: #f9ecdc;
+  --tb-sky: #b3d3e6;
+  --tb-yellow: #f0b550;
+  --tb-yellow-light: #fcf0d3;
+  --tb-coral: #e5865a;
+  --tb-green: #93b878;
+  --tb-hairline: rgb(107 55 19 / 0.25);
+  --tb-hairline-strong: rgb(107 55 19 / 0.55);
+  --tb-focus: #6b3110;
+}
+
+:is(h1, h2, h3, .lp-hero-statement) {
+  font-weight: 800;
+}
+.lp-hero-statement {
+  font-size: clamp(27px, 2.6vw, 40px);
+}
+.uv .lp-section h2 {
+  font-size: clamp(31px, 4vw, 60px);
+}
+
+.uv
+  :is(
+    .lp-button-white,
+    .lp-hero .lp-button,
+    .lp-contact .lp-button,
+    .lp-music .lp-button,
+    .uv-visit
+  ):not(.lp-button-ghost) {
+  background: #8c360c;
+  color: #fff6e2;
+}
+.uv
+  :is(
+    .lp-button-white,
+    .lp-hero .lp-button,
+    .lp-contact .lp-button,
+    .lp-music .lp-button,
+    .uv-visit
+  ):not(.lp-button-ghost):hover {
+  background: #6b2707;
+}
+
+/* Small titles are the woven label of a cloth */
+:is(.uv, .cd-page) .lp-eyebrow {
+  width: fit-content;
+  padding: 9px 20px 13px 15px;
+  background:
+    radial-gradient(circle at 50% 100%, #f3e2bd 0 3px, transparent 3.6px) 0
+      100% / 10px 6px repeat-x,
+    #1f4e78;
+  color: #fdf1d4;
+  text-shadow: none;
+}
+.uv-intro .lp-eyebrow {
+  margin-inline: auto;
+}
+
+.uv :is(.lp-game-stage, .isl-stage, .lp-browser-card, .lp-mark-stage),
+.uv-screen img {
+  border: 7px solid #6b3713;
+  outline: 1.5px solid #e0a24a;
+  outline-offset: -5px;
+}
+
+/* The tools page: brown soga */
+.toolbox-page {
+  background:
+    linear-gradient(rgb(107 49 16 / 0.93), rgb(107 49 16 / 0.93)),
+    url("./art/id-kawung.svg") 0 0 / 84px,
+    #6b3110;
+}
+.toolbox-hero,
+.toolbox-header {
+  background: none;
+}
+
+/* The last mile, by night and into this country's morning */
+.mile-page {
+  --mile-night: #1c0f08;
+  --mile-deep: #3a210f;
+  --mile-low: #6a4420;
+  --mile-side: #8a4316;
+  --mile-hours:
+    #0c1624 #1f4058 #4a7f94 #b4dcec, #1a1c30 #4a4c5c #a08a78 #e4d4c0,
+    #4a2418 #a0582c #f0a04a #ffdca0, #4a90a8 #d8b078 #ffe08a #fff4cc;
+  --mile-sun: #ff9a30;
+}

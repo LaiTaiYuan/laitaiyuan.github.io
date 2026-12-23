@@ -1,7 +1,9 @@
-import { gap, t } from "./i18n";
+import { english, withNames } from "./foreign";
+import { t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent } from "react";
 import { brandLogo } from "./data/brandMark";
+import { Rows } from "./Rows";
 import { Exhibit } from "./Universe";
 import { useWorld } from "./universeState";
 
@@ -153,14 +155,15 @@ export function BrandStorySection() {
       <div className="lp-container lp-mark-grid">
         <div className="lp-mark-copy">
           <div data-reveal="flip">
-            <p className="lp-eyebrow">BRAND MARK · L + A + I</p>
+            <p className="lp-eyebrow" lang={english}>
+              BRAND MARK · L + A + I
+            </p>
             <h2 id="mark-title">
-              {t("L、A、I，")}
-              {gap}
-              <br />
-              {t("中間亮著")}
-              <br />
-              <span className="lp-underline">{t("AI 的核心。")}</span>
+              <Rows>
+                {t("L、A、I，")}
+                {t("中間亮著")}
+                <span className="lp-underline">{t("AI 的核心。")}</span>
+              </Rows>
             </h2>
           </div>
           <p data-reveal="">
@@ -175,7 +178,7 @@ export function BrandStorySection() {
                   <PartIcon part={item.part} />
                   {item.name}
                 </dt>
-                <dd>{item.text}</dd>
+                <dd>{withNames(item.text)}</dd>
               </div>
             ))}
           </dl>

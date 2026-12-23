@@ -5,6 +5,7 @@ import { lionQuips } from "./data/lionQuips";
 import type { LionLine } from "./data/lionQuips";
 import type { LionMind } from "./lionMind";
 import type { Daypart } from "./motion";
+import { isHeld, moves } from "./still";
 import { useWorld } from "./universeState";
 
 // The homepage lion looks at you and talks back: where it looks and what it
@@ -350,8 +351,8 @@ export function createLionHead(
       h: rect.height * 0.55,
     };
   };
-  function update(t: number, dt: number) {
-    mind.update(t, dt, face);
+  function update(dt: number) {
+    mind.update(dt, face);
     const { yaw, pitch, roll, jaw, lift } = mind.pose;
     pose.yaw = yaw;
     pose.pitch = pitch;
@@ -388,9 +389,12 @@ export function createLionHead(
   function tick(ms: number) {
     frame = 0;
     const t = ms / 1000;
-    update(t, clamp(t - last, 0, 1 / 20));
+    // It holds still when asked to (still.ts)
+    if (moves(ms)) {
+      update(clamp(t - last, 0, 1 / 20));
+      draw();
+    }
     last = t;
-    draw();
     frame = requestAnimationFrame(tick);
   }
   function wake() {
@@ -405,7 +409,7 @@ export function createLionHead(
   function settle() {
     if (ready || !fit()) return;
     ready = true;
-    update(now(), 0);
+    update(0);
     draw();
     events.ready();
     wake();
@@ -513,6 +517,43 @@ export function useLionHead(daypart: Daypart, flat: boolean) {
     daypartRef.current = daypart;
   }, [daypart]);
 
+  // Says a line, beat by beat; `aloud` for screen readers too
+  const tell = useCallback(
+    (line: LionLine, aloud: boolean) => {
+      const state = talk.current;
+      const beats = typeof line === "string" ? [line] : line;
+      if (aloud) setHeard(beats.join(""));
+      state.quietUntil =
+        performance.now() +
+        beats.reduce(
+          (total, beat, index) =>
+            total + beatTime(beat, index === beats.length - 1),
+          0,
+        );
+      const still =
+        isHeld() ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const show = (index: number) => {
+        const text = beats[index];
+        const last = index === beats.length - 1;
+        setQuip(text);
+        mind.talk(Math.min(1.6, 0.5 + [...text].length * 0.06));
+        if (!still)
+          bubbleRef.current?.animate?.(POP, {
+            duration: 460,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          });
+        state.timer = window.setTimeout(
+          () => (last ? setQuip(null) : show(index + 1)),
+          beatTime(text, last),
+        );
+      };
+      window.clearTimeout(state.timer);
+      show(0);
+    },
+    [mind],
+  );
+
   // `asked`: a press always gets an answer, whatever was said just before.
   const say = useCallback(
     (kind: Kind, asked = false) => {
@@ -566,37 +607,9 @@ export function useLionHead(daypart: Daypart, flat: boolean) {
       }
       state.previous = line;
       state.told.add(line);
-      const beats = typeof line === "string" ? [line] : line;
-      if (asked) setHeard(beats.join(""));
-      state.quietUntil =
-        at +
-        beats.reduce(
-          (total, beat, index) =>
-            total + beatTime(beat, index === beats.length - 1),
-          0,
-        );
-      const still = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      ).matches;
-      const show = (index: number) => {
-        const text = beats[index];
-        const last = index === beats.length - 1;
-        setQuip(text);
-        mind.talk(Math.min(1.6, 0.5 + [...text].length * 0.06));
-        if (!still)
-          bubbleRef.current?.animate?.(POP, {
-            duration: 460,
-            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-          });
-        state.timer = window.setTimeout(
-          () => (last ? setQuip(null) : show(index + 1)),
-          beatTime(text, last),
-        );
-      };
-      window.clearTimeout(state.timer);
-      show(0);
+      tell(line, asked);
     },
-    [mind],
+    [tell],
   );
 
   // The drawing's own head, only where the 3D desk will not come: it cannot,
@@ -724,5 +737,15 @@ export function useLionHead(daypart: Daypart, flat: boolean) {
     [say],
   );
 
-  return { sceneRef, canvasRef, bubbleRef, live, quip, heard, poke, greet };
+  return {
+    sceneRef,
+    canvasRef,
+    bubbleRef,
+    live,
+    quip,
+    heard,
+    poke,
+    greet,
+    tell,
+  };
 }

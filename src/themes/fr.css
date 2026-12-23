@@ -1,0 +1,134 @@
+/* Paris, belle époque : un ciel d'impressionniste, l'auvent d'un café, le fer
+   forgé des balcons et les plaques émaillées des rues. */
+:root {
+  --fg: 44 28 74;
+  --bg: 238 226 242;
+  --lead: #8c1f4c;
+  --pop: #1d3d8a;
+  --glow-1: 246 178 160;
+  --glow-2: 150 170 240;
+  --grain:
+    repeating-radial-gradient(
+      ellipse 90px 24px at 30% 40%,
+      rgb(255 255 255 / 0.22) 0 2px,
+      transparent 2px 9px
+    ),
+    repeating-radial-gradient(
+      ellipse 120px 30px at 70% 80%,
+      rgb(200 150 210 / 0.14) 0 2px,
+      transparent 2px 11px
+    );
+
+  --ink: #2c1c4a;
+  --muted: #5c4d73;
+  --key: #8c1f4c;
+  --key-over: #6b1438;
+  --panel: #fffaf2;
+  --panel-low: #f8ecdf;
+  --edge: 160 112 34;
+  --cast: 60 30 80;
+  --slab:
+    linear-gradient(#fffaf2ea, #fffaf2ea), url("./art/fr-lily.svg"), #fffaf2;
+  --slab-line: 1px solid #b07f2b;
+  --slab-shadow:
+    inset 0 0 0 7px #fffaf2, inset 0 0 0 8px rgb(176 127 43 / 0.8),
+    0 34px 54px -30px rgb(60 30 80 / 0.6);
+  --tile: #fffaf2;
+  --tile-shadow:
+    inset 0 0 0 1px #b07f2b, 0 4px 0 #cda257,
+    0 18px 24px -16px rgb(60 30 80 / 0.5);
+  --tile-down: inset 0 0 0 1px #b07f2b, 0 1px 0 #cda257;
+  --key-side: #4c0c26;
+  --cta-side: #0d0820;
+  --tb-radius: 22px;
+
+  --title: "Limelight", var(--tb-body);
+  --title-space: 0;
+  --rule: linear-gradient(90deg, #2646a0 33.3%, #fff 33.3% 66.6%, #c4213f 66.6%)
+    0 98% / 100% 0.08em no-repeat;
+
+  --awning: url("./art/fr-awning.svg");
+  --awning-h: 34px;
+  --frieze: url("./art/fr-iron.svg");
+  --frieze-h: 40px;
+
+  --tb-ink: #2c1c4a;
+  --tb-muted: #655879;
+  --tb-paper: #fbf3ea;
+  --tb-white: #fffdf9;
+  --tb-navy: #0e3025;
+  --tb-blue: #17503c;
+  --tb-blue-hover: #0e3b2b;
+  --tb-blue-light: #e4f0e8;
+  --tb-sky: #b9c7f5;
+  --tb-yellow: #f3bd5a;
+  --tb-yellow-light: #fdf0d3;
+  --tb-coral: #e98a86;
+  --tb-green: #86b58c;
+  --tb-hairline: rgb(160 112 34 / 0.3);
+  --tb-hairline-strong: rgb(120 80 20 / 0.55);
+  --tb-focus: #8c1f4c;
+}
+
+/* A house in the ninth has round shoulders */
+.uv-slab {
+  border-radius: 64px 64px 12px 12px;
+}
+.uv-slab.lp-project-copy,
+.uv-slab.lp-medical-copy {
+  padding-top: clamp(44px, 4.6vw, 66px);
+}
+
+/* Two lines instead of three where the window is short */
+@media (min-width: 761px) and (max-height: 700px) {
+  .lp-hero-statement {
+    font-size: clamp(24px, 2.5vw, 36px);
+  }
+}
+
+/* Small titles are the enamelled plates of the streets */
+:is(.uv, .cd-page) .lp-eyebrow {
+  width: fit-content;
+  padding: 9px 18px 9px 14px;
+  border: 2px solid #f6f3ff;
+  border-radius: 7px;
+  background: #1d3d8a;
+  box-shadow:
+    0 0 0 4px #2d6a4c,
+    0 8px 14px -6px rgb(60 30 80 / 0.6);
+  color: #fff;
+  letter-spacing: 0.12em;
+  text-shadow: none;
+}
+.uv-intro .lp-eyebrow {
+  margin-inline: auto;
+}
+
+.uv :is(.lp-game-stage, .isl-stage, .lp-browser-card, .lp-mark-stage),
+.uv-screen img {
+  border: 7px solid #cda257;
+  outline: 1px solid #7a5313;
+}
+
+/* The tools page wears the green of the Métro */
+.toolbox-page {
+  background:
+    linear-gradient(rgb(23 80 60 / 0.9), rgb(23 80 60 / 0.9)),
+    url("./art/fr-lily.svg"), #17503c;
+}
+.toolbox-hero,
+.toolbox-header {
+  background: none;
+}
+
+/* The last mile, by night and into this country's morning */
+.mile-page {
+  --mile-night: #17112e;
+  --mile-deep: #2b1f55;
+  --mile-low: #5f4f9c;
+  --mile-side: #7a3a5e;
+  --mile-hours:
+    #0f0f36 #2a2f70 #6a7cc0 #bcc8f4, #1d1650 #4f4694 #a88fd0 #dccbf4,
+    #3d2a6c #9a6aa0 #f0a8a4 #fbd2c8, #6a8ad0 #d8a8cc #ffd8b0 #ffeacc;
+  --mile-sun: #ffb070;
+}

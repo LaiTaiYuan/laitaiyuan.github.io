@@ -63,4 +63,11 @@ export const faqs: readonly Faq[] = [
     ),
     link: { label: t("交換名片"), href: `${pageBase}card/` },
   },
+  {
+    question: t("這個網站做了哪些無障礙設計？"),
+    answer: t(
+      "網站以 WCAG 2.2 的 AA 等級設計與測試：每項功能都能只用鍵盤操作，動態效果可以隨時暫停，文字與背景的對比足夠，放大到 400% 也讀得到全部內容，圖片和 3D 內容都有文字說明。哪裡用起來不順，歡迎告訴我。",
+    ),
+    link: { label: t("交換名片"), href: `${pageBase}card/` },
+  },
 ];

@@ -10,9 +10,31 @@
   font-weight: 500;
   letter-spacing: 0;
 }
+/* What opens from a header, and what it keeps at the foot of the window, lies
+   over everything that stands on the page */
+:where(.lp-header, .mile-header, .toolbox-header) {
+  position: relative;
+}
+:is(.lp-header, .mile-header, .toolbox-header) {
+  z-index: 30;
+}
+:is(.lp-header, .mile-header, .toolbox-header):has(.lang[open]) {
+  z-index: 60;
+}
 /* Beside the navigation, which keeps to the end of the row */
 :is(.lp-header, .mile-header, .toolbox-header) nav {
   margin-inline-start: auto;
+}
+/* Words stay whole; where the row is too short, something else gives way */
+:is(.lp-header, .mile-header, .toolbox-header) nav a {
+  white-space: nowrap;
+}
+@media (min-width: 761px) {
+  :is(.lp-header, .mile-header, .toolbox-header) nav a,
+  :is(.lp-brand, .mile-brand, .toolbox-brand, .toolbox-open-sign) {
+    flex: none;
+    white-space: nowrap;
+  }
 }
 .lang summary {
   display: flex;
@@ -21,7 +43,7 @@
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
-  border-radius: 999px;
+  border-radius: var(--pill);
   cursor: pointer;
   list-style: none;
   white-space: nowrap;
@@ -41,48 +63,152 @@
   height: 19px;
   flex: 0 0 auto;
 }
-.lang ul {
+/* The passport (LanguageMenu.tsx): a page of cities, each with the lion as
+   he looks there and a stamp once visited */
+.lang-book {
   position: absolute;
   inset-block-start: calc(100% + 10px);
   inset-inline-end: 0;
   z-index: 60;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(132px, 1fr));
-  gap: 2px;
   width: max-content;
-  max-width: calc(100vw - 32px);
-  max-height: min(70vh, 480px);
-  margin: 0;
-  padding: 8px;
+  max-width: min(660px, calc(100vw - 32px));
+  max-height: min(76vh, 640px);
+  padding: 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  border: 2px solid rgb(var(--edge) / 0.6);
+  border-radius: min(20px, var(--tb-radius));
+  background: var(--panel);
+  box-shadow: 0 30px 60px -20px rgb(var(--cast) / 0.8);
+  color: var(--ink);
+}
+.lang-title,
+.lang-hint {
+  margin: 0;
+  padding-inline: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.lang-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 20px;
+}
+.lang-title strong {
+  font-family: var(--title);
+  font-size: 21px;
+  font-synthesis-weight: none;
+}
+.lang-title span,
+.lang-hint {
+  color: var(--muted);
+}
+.lang ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(172px, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+  padding: 0;
   list-style: none;
-  border: 1px solid rgb(148 196 255 / 0.34);
-  border-radius: 18px;
-  background: linear-gradient(162deg, #16327f, #0b1c50 60%, #0a1745);
-  box-shadow: 0 30px 60px -20px rgb(0 0 10 / 0.8);
-  color: #f4f7ff;
 }
 .lang li a {
+  position: relative;
   display: flex;
   align-items: center;
-  min-height: 44px;
-  padding: 6px 14px;
-  border-radius: 11px;
+  gap: 10px;
+  min-height: 64px;
+  height: 100%;
+  padding: 5px 8px 5px 5px;
+  border: 1px solid rgb(var(--edge) / 0.28);
+  border-radius: min(14px, var(--tb-radius));
   line-height: 1.35;
 }
+.lang li a:dir(rtl) {
+  padding: 5px 5px 5px 8px;
+}
+.lang li img {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: min(12px, var(--tb-radius));
+  object-fit: cover;
+  transition: scale 0.25s ease;
+}
+.lang li a:hover img {
+  scale: 1.1;
+}
+.lang-name {
+  display: grid;
+  min-width: 0;
+}
+.lang-name b {
+  font-size: 15px;
+}
+.lang-name > span {
+  color: var(--muted);
+  font-size: 13px;
+}
 .lang li a:hover {
-  background: rgb(148 196 255 / 0.18);
+  background: rgb(var(--edge) / 0.18);
 }
 .lang li a[aria-current] {
-  background: #7db8ff;
-  color: #061034;
-  font-weight: 700;
+  border-color: var(--key);
+  box-shadow: inset 0 0 0 2px var(--key);
+}
+/* The stamp: a paw in a ring, never quite straight */
+.lang-stamp {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  width: 34px;
+  height: 34px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--key);
+  rotate: -14deg;
+}
+.lang-stamp::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  background: currentColor;
+  -webkit-mask: url("./themes/art/paw.svg") center / contain no-repeat;
+  mask: url("./themes/art/paw.svg") center / contain no-repeat;
+}
+/* All fourteen: the cover turns to gold */
+.lang-book.is-full {
+  border-color: #c98a16;
+  box-shadow:
+    inset 0 0 0 4px var(--panel),
+    inset 0 0 0 6px #e3a72c,
+    0 30px 60px -20px rgb(var(--cast) / 0.8);
+}
+@media (max-width: 700px) {
+  .lang ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lang-book {
+    width: calc(100vw - 32px);
+    padding: 12px;
+  }
+}
+@media (max-width: 350px) {
+  .lang ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .lang :is(summary, a):focus-visible,
 .lang-offer :is(a, button):focus-visible {
-  outline: 2px solid #ffb020;
+  outline: 2px solid var(--tb-focus);
   outline-offset: 2px;
+}
+
+/* The open passport says it all, and needs the room */
+:root:has(.lang[open]) :is(.lang-offer, .lang-landed) {
+  display: none;
 }
 
 /* A line at the foot of the window for visitors who read another language */
@@ -98,11 +224,11 @@
   max-width: calc(100vw - 24px);
   padding: 6px;
   padding-inline-start: 18px;
-  border: 1px solid rgb(148 196 255 / 0.4);
-  border-radius: 999px;
-  background: #10245f;
-  box-shadow: 0 18px 40px -12px rgb(0 0 10 / 0.75);
-  color: #f4f7ff;
+  border: 1px solid rgb(var(--edge) / 0.5);
+  border-radius: var(--pill);
+  background: var(--panel);
+  box-shadow: 0 18px 40px -12px rgb(var(--cast) / 0.75);
+  color: var(--ink);
   font-size: 15px;
   transform: translateX(-50%);
 }
@@ -127,7 +253,7 @@
   cursor: pointer;
 }
 .lang-offer button:hover {
-  background: rgb(148 196 255 / 0.18);
+  background: rgb(var(--edge) / 0.18);
 }
 
 @media (max-width: 1100px) {
@@ -144,6 +270,51 @@
     clip-path: inset(50%);
   }
 }
+/* Where words run long, icons stand for them and the shop sign rests */
+@media (max-width: 1280px) {
+  :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(en)) .toolbox-open-sign {
+    display: none;
+  }
+}
+@media (max-width: 1140px) {
+  :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(en)) .lp-nav-card {
+    width: 44px;
+    height: 44px;
+    padding: 0 !important;
+    justify-content: center;
+  }
+  :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(en)) .lp-nav-card span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (min-width: 761px) and (max-width: 940px) {
+  :is(.lp-header-inner, .mile-header-inner) {
+    gap: 16px;
+  }
+  .lp-header nav {
+    gap: 12px;
+  }
+  .mile-header nav {
+    gap: 18px;
+  }
+  .toolbox-header-inner {
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    padding-block: 14px 6px;
+  }
+  .toolbox-header nav {
+    order: 3;
+    justify-content: center;
+    width: 100%;
+  }
+  .toolbox-open-sign {
+    margin-inline-start: auto;
+  }
+}
 /* On phones the navigation has a row of its own, below the brand and menu */
 @media (max-width: 760px) {
   :is(.lp-header, .toolbox-header) nav {
@@ -151,9 +322,6 @@
   }
   .toolbox-open-sign {
     margin-inline-start: auto;
-  }
-  :is(.lp-header, .toolbox-header, .mile-header) nav a {
-    white-space: nowrap;
   }
   .lp-header nav,
   .toolbox-header nav {
@@ -171,22 +339,11 @@
     order: 0;
     width: auto;
   }
-  /* Where words run long, icons stand for them and the shop sign rests */
-  :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(en)) .toolbox-open-sign {
-    display: none;
-  }
-  :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(en)) .lp-nav-card {
-    width: 44px;
-    height: 44px;
-    padding: 0 !important;
-    justify-content: center;
-  }
-  :root:not(:lang(zh), :lang(ja), :lang(ko)) .cd-back {
+  :root:not(:lang(zh), :lang(ko)) .cd-back {
     width: 44px;
     justify-content: center;
   }
-  :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(en)) .lp-nav-card span,
-  :root:not(:lang(zh), :lang(ja), :lang(ko)) .cd-back span {
+  :root:not(:lang(zh), :lang(ko)) .cd-back span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -195,6 +352,98 @@
   }
   :root:lang(ru) .toolbox-hero h1 {
     font-size: clamp(36px, 10.5vw, 60px);
+  }
+}
+/* Two rows for the last mile as well, where one is too short */
+@media (max-width: 430px) {
+  :root:is(:lang(vi), :lang(id)) .mile-header-inner {
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    padding-top: 11px;
+  }
+  :root:is(:lang(vi), :lang(id)) .mile-header .lang {
+    order: 1;
+  }
+  :root:is(:lang(vi), :lang(id)) .mile-header nav {
+    order: 2;
+    align-items: center;
+    width: 100%;
+    min-height: 40px;
+  }
+}
+/* A desktop window zoomed to 400% is 320 px wide (WCAG 1.4.10) */
+@media (max-width: 360px) {
+  .lp-nav-tools .lp-arrow,
+  .toolbox-open-sign {
+    display: none;
+  }
+  /* The menu keeps the brand company; the brand's words give way */
+  :is(.lp-brand, .toolbox-brand) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  :is(.lp-brand, .toolbox-brand) :is(small, strong) {
+    letter-spacing: 0;
+  }
+  :is(.lp-header, .toolbox-header) nav {
+    width: calc(100% + 24px);
+    margin-inline: -12px;
+    gap: 6px;
+  }
+  .toolbox-header nav {
+    gap: 0;
+  }
+  .lp-header nav .lp-nav-card {
+    flex: none;
+    padding-inline: 10px;
+  }
+  .mile-header-inner {
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    padding-top: 11px;
+  }
+  .mile-header .lang {
+    order: 1;
+  }
+  .mile-header nav {
+    order: 2;
+    align-items: center;
+    width: 100%;
+    min-height: 40px;
+  }
+}
+
+/* --- Every page, at the foot of every page (SiteLinks.tsx) ------------------ */
+.site-links {
+  display: flex;
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 26px;
+  font-size: 14px;
+}
+.site-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  font-weight: 700;
+}
+.site-links a:hover,
+.site-links [aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.toolbox-footer .toolbox-container {
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding-block: 16px 20px;
+}
+@media (max-width: 760px) {
+  .site-links {
+    gap: 0 14px;
+    font-size: 13px;
   }
 }
 
@@ -342,16 +591,68 @@
   hyphens: auto;
   hyphenate-limit-chars: 11 5 5;
 }
+/* The big words of a heading only where they would not fit otherwise */
+@media (min-width: 361px) {
+  :root:lang(ru) :is(h1, h2) {
+    hyphens: manual;
+  }
+}
 /* Arabic letters join: spacing would pull words apart */
 :root:lang(ar) * {
   letter-spacing: 0 !important;
 }
 
-/* 好理家在 is four characters in Chinese and fifteen letters elsewhere */
-:root:not(:lang(zh), :lang(ja)) .uv-copy h3 {
+/* --- Lines ----------------------------------------------------------------- */
+/* Headings of several rows (Rows.tsx) */
+.lp-row {
+  display: block;
+}
+/* Without spaces between the words, what stands out stays in one piece */
+:root:is(:lang(zh), :lang(ja), :lang(th))
+  h2
+  :is(.lp-underline, .lp-row > span) {
+  display: inline-block;
+}
+:root:is(:lang(zh), :lang(ja), :lang(th)) h2 .lp-row:has(> span) {
+  text-wrap: wrap;
+}
+/* and a word of two characters is not torn apart over it */
+:root:lang(zh)
+  :is(
+    .lp-medical-project h3,
+    .lp-art-caption,
+    .mile-stop h2,
+    .toolbox-owner span
+  ) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* The clauses of the original have a line each; elsewhere they are longer than
+   the lines of a phone */
+@media (max-width: 760px) {
+  :root:not(:lang(zh)) :is(.lp-section-heading, .lp-toolbox-copy) p br {
+    display: none;
+  }
+}
+
+/* A heading beside something has half the page or less for its long words */
+@media (min-width: 761px) {
+  :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(ar))
+    :is(.lp-about-copy, .lp-game-copy, .lp-mark-copy)
+    h2 {
+    font-size: clamp(34px, 3.7vw, 54px);
+  }
+  :root:not(:lang(zh), :lang(ja), :lang(ko), :lang(ar)) .lp-faq h2 {
+    font-size: clamp(34px, 3vw, 44px);
+  }
+}
+
+/* 好理家在 is four characters in Chinese and fifteen letters elsewhere; the
+   themes of ja, ko and ru have sizes of their own */
+:root:where(:not(:lang(zh))) .uv-copy h3 {
   font-size: clamp(34px, 4.1vw, 60px);
 }
-:root:not(:lang(zh), :lang(ja)) .lp-project-copy h3 {
+:root:not(:lang(zh)) .lp-project-copy h3 {
   font-size: clamp(29px, 2.7vw, 38px);
 }
 /* The award's ribbon is one line in Chinese */

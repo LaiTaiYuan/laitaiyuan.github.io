@@ -1,0 +1,154 @@
+/* 日本：浮世絵の一枚。和紙に藍と朱、店先ののれん、青海波と麻の葉。 */
+:root {
+  --fg: 25 33 58;
+  --bg: 245 236 216;
+  --lead: #a12a17;
+  --pop: #1f4a80;
+  --glow-1: 118 160 200;
+  --glow-2: 232 150 130;
+  --grain: repeating-linear-gradient(
+    92deg,
+    rgb(120 90 50 / 0.05) 0 1px,
+    transparent 1px 5px
+  );
+
+  --ink: #19213a;
+  --muted: #4c526b;
+  --key: #1f4a80;
+  --key-over: #14355f;
+  --panel: #fffaf0;
+  --panel-low: #f3e9d2;
+  --edge: 31 60 107;
+  --cast: 60 44 20;
+  --slab:
+    linear-gradient(120deg, #fffaf0 52%, rgb(255 250 240 / 0.86)),
+    url("./art/ja-hemp.svg") 100% 100% / 72px, #fffaf0;
+  --slab-line: 2px solid #1f3c6b;
+  --slab-shadow:
+    inset 0 0 0 5px #fffaf0, inset 0 0 0 6px rgb(31 60 107 / 0.55),
+    0 26px 40px -26px rgb(60 44 20 / 0.6);
+  --tile: #fffaf0;
+  --tile-shadow:
+    inset 0 0 0 1.5px #1f3c6b, 0 4px 0 #1f3c6b,
+    0 16px 20px -14px rgb(60 44 20 / 0.5);
+  --tile-down: inset 0 0 0 1.5px #1f3c6b, 0 1px 0 #1f3c6b;
+  --key-side: #0d2444;
+  --cta-side: #6d1a0d;
+  --pill: 6px;
+  --tb-radius: 4px;
+
+  --title: "Zen Antique", var(--tb-body);
+  --title-space: 0.06em;
+  --rule: linear-gradient(
+      92deg,
+      transparent,
+      rgb(200 60 36 / 0.34) 3% 86%,
+      transparent
+    )
+    0 88% / 100% 0.36em no-repeat;
+
+  --awning: url("./art/ja-noren.svg");
+  --awning-h: 38px;
+  --frieze: url("./art/ja-wave.svg");
+  --frieze-h: 36px;
+
+  --tb-ink: #19213a;
+  --tb-muted: #575c73;
+  --tb-paper: #f7efdc;
+  --tb-white: #fffcf5;
+  --tb-navy: #14264a;
+  --tb-blue: #1f3f6e;
+  --tb-blue-hover: #14305a;
+  --tb-blue-light: #e6edf3;
+  --tb-sky: #a9c9e2;
+  --tb-yellow: #f0b64a;
+  --tb-yellow-light: #fbefcf;
+  --tb-coral: #e2725a;
+  --tb-green: #7ba36a;
+  --tb-hairline: rgb(31 60 107 / 0.2);
+  --tb-hairline-strong: rgb(31 60 107 / 0.42);
+  --tb-focus: #ad2f1b;
+}
+
+/* One vermilion key on the page, as on a print; the others are indigo */
+.uv
+  :is(
+    .lp-button-white,
+    .lp-hero .lp-button,
+    .lp-contact .lp-button,
+    .lp-music .lp-button,
+    .uv-visit
+  ):not(.lp-button-ghost) {
+  background: #ad2f1b;
+  color: #fff8ea;
+}
+.uv
+  :is(
+    .lp-button-white,
+    .lp-hero .lp-button,
+    .lp-contact .lp-button,
+    .lp-music .lp-button,
+    .uv-visit
+  ):not(.lp-button-ghost):hover {
+  background: #8f2413;
+}
+
+/* Small titles carry his seal */
+:is(.uv, .cd-page) .lp-eyebrow {
+  color: #a12a17;
+}
+:is(.uv, .cd-page) .lp-eyebrow::before {
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+  background:
+    url("./art/paw-white.svg") center / 21px no-repeat,
+    #b8321d;
+  -webkit-mask: none;
+  mask: none;
+  rotate: -4deg;
+}
+
+/* A print has a margin and a dark line around it */
+.uv :is(.lp-game-stage, .isl-stage, .lp-browser-card, .lp-mark-stage),
+.uv-screen img {
+  border: 8px solid #fffaf0;
+  outline: 2px solid #19213a;
+}
+
+.toolbox-page {
+  background:
+    linear-gradient(rgb(31 63 110 / 0.93), rgb(31 63 110 / 0.93)),
+    url("./art/ja-wave.svg") 0 0 / 96px,
+    #1f3f6e;
+}
+.toolbox-hero,
+.toolbox-header {
+  background: none;
+}
+
+/* The names of the products are long in this lettering */
+:root .uv-copy h3 {
+  font-size: clamp(34px, 4vw, 58px);
+  letter-spacing: 0;
+}
+/* Room for whole phrases, which is where lines break if the browser can tell */
+.uv .lp-section h2 {
+  font-size: clamp(29px, 3.7vw, 56px);
+}
+:where(h1, h2, h3, .lp-hero-statement, .uv-headline, .lp-tool-signs span),
+:where(.lp-art-caption, .toolbox-owner span, .lang-landed p) {
+  word-break: auto-phrase;
+}
+
+/* The last mile, by night and into this country's morning */
+.mile-page {
+  --mile-night: #0c1730;
+  --mile-deep: #182c52;
+  --mile-low: #35558a;
+  --mile-side: #8f2a18;
+  --mile-hours:
+    #081428 #17325c #4a78a8 #b0cfe8, #121f42 #35507f #8a94b8 #c9d2ea,
+    #2a3560 #8a6480 #e8a49a #f8cfc0, #5a86b0 #e0b0b0 #ffdcae #ffeacb;
+  --mile-sun: #e8553a;
+}

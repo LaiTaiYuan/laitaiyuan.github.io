@@ -51,7 +51,9 @@ export function tAll<T>(value: T): T {
 let sources: Map<string, string> | undefined;
 export function source(text: string) {
   sources ??= new Map(
-    Object.entries(messages).map(([key, message]) => [message.trim(), key]),
+    Object.entries(messages)
+      .filter(([, message]) => message)
+      .map(([key, message]) => [message.trim(), key]),
   );
   return sources.get(text.trim()) ?? text;
 }

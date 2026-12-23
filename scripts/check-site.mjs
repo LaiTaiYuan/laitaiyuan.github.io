@@ -128,13 +128,15 @@ const server = await createServer({
   server: { middlewareMode: true },
   appType: "custom",
   logLevel: "error",
+  optimizeDeps: { noDiscovery: true },
 });
 const { languages } = await server.ssrLoadModule("/src/languages.ts");
 await server.close();
 const site = "https://laitaiyuan.github.io/";
-for (const { file } of pages) {
+const pictures = new Set();
+for (const { page: name, file } of pages) {
   const page = file.replace("index.html", "");
-  for (const { id, path, dir } of languages) {
+  for (const { id, path, dir, display } of languages) {
     const route = `${path}${file}`;
     const url = `${site}${path}${page}`;
     const html = await readFile(`dist/${route}`, "utf8");
@@ -172,8 +174,41 @@ for (const { file } of pages) {
     assert.equal(Boolean(messages), id !== "zh-Hant", `${route} translations`);
     if (messages) await readFile(`dist/${messages}`);
     assert(sitemap.includes(`<loc>${url}</loc>`), `Sitemap lists ${url}`);
+    // The look of the country: its theme has the last word among the styles,
+    // its lettering is asked for, and its lion is what others see of it
+    const styles = [...html.matchAll(/<link rel="stylesheet"[^>]*>/g)];
+    assert.match(
+      styles.at(-1)[0],
+      new RegExp(`assets/theme-${id}-[\\w-]+\\.css"`),
+      `${route} ends its styles with the theme of ${id}`,
+    );
+    assert(
+      html.includes(`family=${display.split(":")[0].replaceAll(" ", "+")}`),
+      `${route} asks for ${display}`,
+    );
+    if (name !== "card")
+      assert.match(
+        html,
+        new RegExp(
+          `property="og:image"\\s+content="${site}images/world/${id}-share\\.jpg"`,
+        ),
+        `${route} shares a picture of its own`,
+      );
+    for (const [picture] of html.matchAll(/images\/world\/[\w-]+\.\w+/g))
+      pictures.add(picture);
+    // For those who listen to the page: what is in its pictures, and a way
+    // past the header (WCAG 1.1.1, 2.4.1)
+    assert(
+      ![...html.matchAll(/<img\b[^>]*>/g)].some(([img]) => !/ alt="/.test(img)),
+      `${route} says something, or that there is nothing to say, of each image`,
+    );
+    assert(
+      html.includes('<a class="toolbox-skip" href="#'),
+      `${route} lets people skip the header`,
+    );
   }
 }
+for (const picture of pictures) await readFile(`dist/${picture}`);
 for (const [, image] of sitemap.matchAll(/<image:loc>(.*?)<\/image:loc>/g))
   await readFile(`dist/${image.replace(site, "")}`);
 const faq = JSON.parse(
