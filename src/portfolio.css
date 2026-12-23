@@ -270,12 +270,7 @@
 .lp-hero-statement .lp-line + .lp-line {
   color: var(--tb-sky);
 }
-.lp-line {
-  display: block;
-  overflow: hidden;
-  padding: 0.05em 0.1em 0.14em 0;
-  margin: -0.05em 0 -0.14em 0;
-}
+.lp-line,
 .lp-line > span {
   display: block;
 }
@@ -743,8 +738,12 @@ html:not(.tb-js) .lp-lion-poke {
   font: 900 150px/1 var(--tb-display);
   color: transparent;
   text-shadow: none; /* the sky's halo would be painted over the dots */
-  background: radial-gradient(circle, var(--dot) 0 40%, transparent 44%) 0 0 /
-    9px 9px;
+  background: radial-gradient(
+      circle,
+      var(--dot-ink, var(--dot)) 0 40%,
+      transparent 44%
+    )
+    0 0 / 9px 9px;
   -webkit-background-clip: text;
   background-clip: text;
   filter: drop-shadow(2px 2px 0 var(--tb-blue));
@@ -2652,8 +2651,15 @@ html:not(.tb-js) .lp-lion-poke {
     margin: 0;
   }
   .lp-art-foot {
-    flex-direction: row;
+    flex-flow: row wrap;
+    gap: 10px 14px;
     margin-inline: 0;
+  }
+  /* A row of its own where the buttons leave it too little room */
+  .lp-art-caption {
+    flex: 1 1 16.5em;
+    max-width: max-content;
+    text-wrap: pretty;
   }
   .lp-hero .lp-button {
     min-height: 48px;
@@ -3013,6 +3019,16 @@ html:not(.tb-js) .lp-lion-poke {
     transform: none;
   }
 }
+/* A line comes up from behind its own lower edge. Then the edge gives way: it
+   would cut the halo around the letters to a box */
+@keyframes lp-line-open {
+  from {
+    clip-path: inset(-0.05em -0.2em -0.14em);
+  }
+  to {
+    clip-path: inset(-1em);
+  }
+}
 @keyframes lp-art-in {
   from {
     opacity: 0;
@@ -3346,9 +3362,13 @@ html:not(.tb-js) .lp-lion-poke {
   .lp-hero-copy > .lp-hero-statement {
     animation: none;
   }
+  .lp-line {
+    animation: lp-line-open 1.2s cubic-bezier(0.7, 0, 0.84, 0) 0.36s backwards;
+  }
   .lp-line > span {
     animation: lp-line-up 1.2s var(--tb-ease-quint) 0.36s backwards;
   }
+  .lp-line:nth-child(2),
   .lp-line:nth-child(2) > span {
     animation-delay: 0.5s;
   }

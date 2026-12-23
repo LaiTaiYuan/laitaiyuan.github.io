@@ -844,13 +844,13 @@ const taiwan: Country = {
     const drift = swarm(stage, small, 12, (node, i, time) => {
       const k = (time * 0.035 + i * 0.37) % 1;
       const a = i * 2.4 + time * 0.03;
-      node.position.set(
-        Math.cos(a) * (7 + (i % 4)),
-        -1 + k * 15,
-        -6.4 - (i % 5),
-      );
+      const x = Math.cos(a) * (7 + (i % 4));
+      node.position.set(x, -1 + k * 15, -6.4 - (i % 5));
+      // On a phone those behind the headline are far away
+      const near = stage.narrow ? Math.max(0.4, Math.min(1, (x - 1) / 3)) : 1;
       node.scale.setScalar(
         (0.34 + (i % 3) * 0.1) *
+          near *
           Math.min(1, k * 6) *
           Math.min(1, (1 - k) * 5) *
           stage.arrive(1.2),
@@ -1204,10 +1204,12 @@ const taiwan: Country = {
           blow * 0.5;
         cape.rotation.z = Math.sin(time * 1.9) * 0.03;
         crown.scale.setScalar(stage.arrive(1.5));
+        // On a phone they rise between the headline and the tower
+        const lanes = stage.narrow ? [4.2, 3.2, 3.7] : [-8.4, 2.6, 8.8];
         wishes.forEach((node, i) => {
           const k = (time * 0.028 + i * 0.36 + 0.3) % 1;
           node.position.set(
-            [-8.4, 2.6, 8.8][i] + Math.sin(time * 0.4 + i * 2) * 0.4,
+            lanes[i] + Math.sin(time * 0.4 + i * 2) * 0.4,
             -0.6 + k * 11.5,
             -5.2 - i * 0.6,
           );

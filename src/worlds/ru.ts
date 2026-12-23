@@ -31,6 +31,7 @@ import {
   place,
   prints,
   pulse,
+  skyline,
   swarm,
   thing,
   tree,
@@ -621,7 +622,9 @@ const russia: Country = {
         { tint: GOLD, gloss: 1 },
         at(0, h, 0, PI / 2),
       );
-    palace(set, place(5.0, -7.2, -0.1, 1.04));
+    const towers = skyline(stage, 0.88, (clay) =>
+      palace(clay, place(5.0, -7.2, -0.1, 1.04)),
+    );
     // An izba with smoke from its chimney
     set.from(-6.4, y, -5.6, 0.55);
     const izba = place(-6.5, -5.8, 0.32, 1.1);
@@ -1380,7 +1383,7 @@ const russia: Country = {
         ),
       ),
     );
-    glass.position.set(0, 1.0, -0.6);
+    glass.position.z = -0.6;
     glass.renderOrder = 6;
     const flake = new Clay().add(ball(0.075, 0.075, 0.075, 5, 4), {
       tint: "#ffffff",
@@ -1486,6 +1489,11 @@ const russia: Country = {
         },
       ],
       tick(time, dt) {
+        towers();
+        // The globe stays on its foot
+        const size = stage.narrow ? 0.9 : 1;
+        glass.scale.setScalar(size);
+        glass.position.y = 1.0 - 10.6 * (1 - size);
         storm = Math.min(1, shake.tick(dt) * 1.6);
         flurry(time);
         turn -= dt * (0.22 + whistle.tick(dt) * 0.6);

@@ -31,6 +31,7 @@ import {
   prints,
   pulse,
   segment,
+  skyline,
   swarm,
   thing,
   tree,
@@ -400,8 +401,10 @@ const france: Country = {
     eiffel(set, place(5.6, -7.4, 0.5, 1.06));
     set.from(-7.8, GROUND, -7.0, 0.45);
     flats(set, place(-8.2, -6.9, 0.24), 3.4, 5.6, "#ffe6c9", 2);
-    set.from(-4.6, GROUND, -8.0, 0.5);
-    flats(set, place(-4.8, -8.0, 0.1), 3.6, 7.9, "#fbd3c0", 5);
+    const highest = skyline(stage, 0.88, (clay) => {
+      clay.from(-4.6, GROUND, -8.0, 0.5);
+      flats(clay, place(-4.8, -8.0, 0.1), 3.6, 7.9, "#fbd3c0", 5);
+    });
     set.from(-1.6, GROUND, -8.4, 0.55);
     flats(set, place(-1.4, -8.6, 0), 3.2, 6.8, "#ffeccf", 7);
 
@@ -1195,6 +1198,7 @@ const france: Country = {
         },
       ],
       tick(time, dt) {
+        highest();
         gala = party.tick(dt);
         glitter(time);
         turn -= dt * (0.15 + hoot.tick(dt) * 0.5);

@@ -79,6 +79,12 @@
   padding-top: clamp(44px, 4.6vw, 66px);
 }
 
+/* On a phone the roofs end below the headline */
+@media (max-width: 760px) {
+  .lp-hero-art {
+    margin-top: clamp(20px, 33vw - 109px, 90px);
+  }
+}
 /* Two lines instead of three where the window is short */
 @media (min-width: 761px) and (max-height: 700px) {
   .lp-hero-statement {

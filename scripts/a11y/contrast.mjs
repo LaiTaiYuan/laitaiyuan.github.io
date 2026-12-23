@@ -59,6 +59,14 @@ export function readTexts({ over, within }) {
     const style = getComputedStyle(element);
     const { alpha, there } = look(element);
     if (!there) continue;
+    // A gradient cut to the shape of its letters is taken away as one. Its halo
+    // is a filter, as a shadow would lie over it, and stays: it is part of what
+    // is behind them
+    if (style.backgroundClip.includes("text")) {
+      const [halo] = style.filter.match(/rgb[^)]*\)(?= 0px 0px)/) ?? ["#0000"];
+      element.dataset.clip = "";
+      element.style.setProperty("--clip", halo);
+    }
     range.selectNodeContents(node);
     const rects = [...range.getClientRects()]
       .filter(whole)
@@ -274,6 +282,66 @@ export async function compare([before, after, texts, scale]) {
   return found;
 }
 
+// How much of the room around some words is taken by what stands behind them:
+// 5 px on every side of each letter, against all the pictures at once. A
+// picture is one photo on a clear ground (nothingBut), or two of a scene: with
+// everything in it, and its sky alone.
+export async function taken([words, pictures]) {
+  const load = async (data) => {
+    const url = `data:image/png;base64,${data}`;
+    const image = await createImageBitmap(await (await fetch(url)).blob());
+    const { width, height } = image;
+    const canvas = new OffscreenCanvas(width, height).getContext("2d");
+    canvas.drawImage(image, 0, 0);
+    return canvas.getImageData(0, 0, width, height);
+  };
+  const letters = await load(words);
+  const { width, height } = letters;
+  const there = new Uint8Array(width * height).fill(1);
+  for (const [shown, sky] of pictures) {
+    const { data } = await load(shown);
+    const empty = sky && (await load(sky)).data;
+    for (let i = 0; i < there.length; i++) {
+      const at = i * 4;
+      const seen = empty
+        ? [at, at + 1, at + 2].some((c) => Math.abs(data[c] - empty[c]) > 26)
+        : data[at + 3] > 90;
+      if (!seen) there[i] = 0;
+    }
+  }
+  const room = new Uint8Array(width * height);
+  for (let i = 0; i < room.length; i++) {
+    if (letters.data[i * 4 + 3] <= 90) continue;
+    const [x, y] = [i % width, Math.floor(i / width)];
+    for (let v = Math.max(0, y - 5); v <= Math.min(height - 1, y + 5); v++)
+      room.fill(
+        1,
+        v * width + Math.max(0, x - 5),
+        v * width + Math.min(width - 1, x + 5) + 1,
+      );
+  }
+  let all = 0;
+  let hit = 0;
+  for (let i = 0; i < room.length; i++) {
+    all += room[i];
+    hit += room[i] & there[i];
+  }
+  return hit / all;
+}
+
+// One part of the page by itself, its letters filled whatever they are cut from
+export const nothingBut = (part) => `*, *::before, *::after {
+  visibility: hidden !important;
+  animation: none !important;
+  transition: none !important;
+  background: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+  -webkit-text-fill-color: #000 !important;
+}
+${part}, ${part} * { visibility: visible !important }`;
+
 // Nothing fixed lies over the rest of the page while that is read
 export const nothingOver = `.lp-header, .motion-toggle, .lang-landed, .lang-offer,
   .lp-cursor { visibility: hidden !important }`;
@@ -287,4 +355,7 @@ export const lettersOff = `*, *::before, *::after {
 }
 a { border-color: transparent !important }
 [data-icon] { visibility: hidden !important }
+[data-clip] {
+  background-image: linear-gradient(var(--clip), var(--clip)) !important;
+}
 svg text { fill: transparent !important; stroke: transparent !important }`;

@@ -28,6 +28,7 @@ import {
   prints,
   pulse,
   rock,
+  skyline,
   roof,
   thing,
   tree,
@@ -303,10 +304,12 @@ const japan: Country = {
         c = mix(c, c * mix(vec3(1.0), a + 0.5, 0.4), cloud(p, vec2(-0.4, 0.2), 0.26) * 0.5);
         c = mix(c, c * mix(vec3(1.0), b + 0.5, 0.4), cloud(p, vec2(0.4, -0.2), 0.3) * 0.6);
         c = mix(c, vec3(0.36, 0.53, 0.7), smoothstep(0.2, 0.42, p.y + 0.02 * noise(g * 0.008)) * 0.6);
-        // Suyari mist: long bands with round ends
+        // Suyari mist: long bands with round ends. On a phone they lie under the
+        // headline, round the mountain
+        float high = uSize.x < 761.0 ? (uSize.y * 0.5 - min(480.0, 296.0 + 0.31 * uSize.x)) / max(uSize.x, uSize.y) : 0.17;
         for (int i = 0; i < 3; i++) {
           float k = float(i);
-          float y = p.y - 0.17 + k * 0.105;
+          float y = p.y - high + k * 0.105;
           float x = p.x + 0.55 * sin(k * 2.1 + t * (0.25 + k * 0.1));
           float d = length(vec2(max(abs(x) - 0.2 - k * 0.05, 0.0), y)) - 0.017 - k * 0.004;
           c = mix(c, mix(vec3(0.93, 0.8, 0.62), vec3(0.985, 0.94, 0.85), smoothstep(-0.02, 0.02, y)), smoothstep(0.003, 0.0, d) * 0.75);
@@ -402,18 +405,12 @@ const japan: Country = {
       clay.add(new CircleGeometry(2.5, 48), { tint: "#e2452f", glow: 0.9 }),
     );
     const slope = (t: number) => 9.2 * (1 - t) ** 1.35 + 1.0;
-    set.from(0, GROUND, -9.6, 0.3);
     const fuji = lathe(
       Array.from({ length: 15 }, (_, i) => {
         const t = i / 14;
         return [slope(t), t * 11.4] as const;
       }),
       44,
-    );
-    set.add(
-      fuji,
-      { tint: "#4d7fae", to: "#2b4c97", gloss: 0.1 },
-      at(-0.9, GROUND, -10.4, 0, 0, 0, 1, 1, 0.42),
     );
     const cap = lathe(
       Array.from({ length: 9 }, (_, i) => {
@@ -435,17 +432,16 @@ const japan: Country = {
       const k = (slope(to / 11.4) + 0.08) / Math.hypot(p.getX(i), p.getZ(i));
       p.setXYZ(i, p.getX(i) * k, to, p.getZ(i) * k);
     }
-    set.add(
-      cap,
-      { tint: "#fdf8ec", gloss: 0 },
-      at(-0.9, GROUND, -10.4, 0, 0, 0, 1, 1, 0.42),
-    );
-    set.add(
-      drum(1.03, 0.1, 30),
-      { tint: "#6d7f9c" },
-      at(-0.9, GROUND + 11.32, -10.4, 0, 0, 0, 1, 1, 0.42),
-    );
+    const mountain = skyline(stage, 0.74, (clay) => {
+      const on = (up: number) =>
+        at(-0.9, GROUND + up, -10.4, 0, 0, 0, 1, 1, 0.42);
+      clay.from(0, GROUND, -9.6, 0.3);
+      clay.add(fuji, { tint: "#4d7fae", to: "#2b4c97", gloss: 0.1 }, on(0));
+      clay.add(cap, { tint: "#fdf8ec", gloss: 0 }, on(0));
+      clay.add(drum(1.03, 0.1, 30), { tint: "#6d7f9c" }, on(11.32));
+    });
     // Mist along its foot
+    set.from(0, GROUND, -9.6, 0.3);
     for (const [x, y, w] of [
       [-3.4, -1.7, 7.6],
       [4.2, -0.6, 6.4],
@@ -985,6 +981,7 @@ const japan: Country = {
       ],
       tick(time, dt) {
         const k = stage.arrive(0.35);
+        mountain();
         const roar = splash.tick(dt);
         rings.forEach((ring, i) => {
           const s = i ? 1 : -1;

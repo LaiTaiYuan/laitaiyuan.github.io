@@ -15,12 +15,14 @@
 //             comes over the page: the open passport, a new stamp, an offer
 //   widths    the first screen of the homepage in windows from 320 to 1920 px
 //             wide: how far the city behind the desk reaches under the words
-//             changes with every step
+//             changes with every step. On a phone, where the headline is
+//             above it, all that stands there ends below the headline
 //   moving    the first screen of the homepage at ten stops on the way down
 //             from it, where the lion settles away, and in 3D at ten moments
-//             before that: what flies around comes past behind the words. Then
-//             the story, while its dots come together from all over the stage
-//             and while they swirl from one character into the next
+//             before that: what flies around comes past behind the words, but
+//             nothing large behind the headline of a phone. Then the story,
+//             while its dots come together from all over the stage and while
+//             they swirl from one character into the next
 //   gallery   the five works of the homepage in 3D, every fifth of a screen on
 //             the way past them: between two works a gate flies towards the
 //             reader, right behind the words
@@ -68,7 +70,14 @@ import { createRequire } from "node:module";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { createServer, preview } from "vite";
-import { compare, lettersOff, nothingOver, readTexts } from "./contrast.mjs";
+import {
+  compare,
+  lettersOff,
+  nothingBut,
+  nothingOver,
+  readTexts,
+  taken,
+} from "./contrast.mjs";
 import { overlaps } from "./cover.mjs";
 import { cutOff, differ, tabThrough } from "./use.mjs";
 
@@ -97,8 +106,8 @@ const screens = {
 };
 
 const widths = [
-  320, 360, 412, 480, 540, 600, 660, 744, 761, 800, 860, 920, 980, 1040, 1101,
-  1180, 1280, 1440, 1600, 1920,
+  320, 360, 393, 412, 430, 480, 540, 600, 660, 744, 761, 800, 860, 920, 980,
+  1040, 1101, 1180, 1280, 1440, 1600, 1920,
 ];
 
 const asked = process.argv.slice(2);
@@ -132,6 +141,10 @@ const browser = await chromium.launch({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 
+// The button in the corner: everything stands, or goes on
+const hold = (tab) =>
+  tab.evaluate(() => document.querySelector(".motion-toggle").click());
+
 // A visitor who has been everywhere, so that nothing on offer covers the page
 const everywhere = JSON.stringify(languages.map(({ id }) => id));
 async function open(
@@ -161,15 +174,16 @@ async function open(
       const next = requestAnimationFrame.bind(window);
       let waiting = [];
       let ahead = 0;
-      let skipping = false;
+      let last = 0;
+      let only = ""; // what is drawn: all, or "nothing", "everything", "sky"
       window.__still = false;
       window.__frames = 0;
       window.requestAnimationFrame = (draw) => {
-        if (skipping) return waiting.push(draw);
+        if (only) return waiting.push(draw);
         return next((time) => {
           if (window.__still) return waiting.push(draw);
           window.__frames++;
-          draw(time + ahead);
+          draw((last = time + ahead));
         });
       };
       window.__go = () => {
@@ -178,18 +192,28 @@ async function open(
         waiting = [];
         now.forEach(window.requestAnimationFrame);
       };
-      // Seconds go by at once: everything takes its steps, none is drawn
-      window.__skip = async (seconds) => {
+      const step = async (steps, what, time) => {
         for (let i = 0; !waiting.length && i < 100; i++)
           await new Promise((done) => setTimeout(done, 20));
-        skipping = true;
-        for (let i = 0; i < seconds * 20; i++) {
-          ahead += 50;
+        only = what;
+        for (let i = 0; i < steps; i++) {
+          last = time();
           const now = waiting;
           waiting = [];
-          for (const draw of now) draw(performance.now() + ahead);
+          for (const draw of now) draw(last);
         }
-        skipping = false;
+        only = "";
+      };
+      // Seconds go by at once: everything takes its steps, none is drawn
+      window.__skip = (seconds) =>
+        step(seconds * 20, "nothing", () => performance.now() + (ahead += 50));
+      // The same moment again, with everything or its sky alone. Twice, as a
+      // phone at rest leaves out every other picture; on hold, where time
+      // stands, there is a new one only now and then (universeWorld.ts).
+      window.__again = (what) => {
+        const held = document.documentElement.dataset.motion === "off";
+        const wait = held ? 300 : 0;
+        return step(2, what, () => ((ahead += wait), last + wait));
       };
       if (!world) return;
       for (const kind of [WebGLRenderingContext, WebGL2RenderingContext])
@@ -202,7 +226,11 @@ async function open(
           const draw = kind.prototype[name];
           if (!draw) continue;
           kind.prototype[name] = function (...list) {
-            if (skipping) return;
+            if (only === "nothing") return;
+            // The sky is one plane, its stars and petals are points
+            const corners = list[name.startsWith("drawArrays") ? 2 : 1];
+            if (only === "sky" && list[0] === this.TRIANGLES && corners > 6)
+              return;
             draw.apply(this, list);
             // Petals, flakes and lanterns come past behind every word sooner or
             // later (sky.ts): here ten times as many are in the air at once
@@ -264,10 +292,7 @@ async function open(
     });
     await tab.waitForTimeout(6000);
     // Entrances are over at once from here on (still.ts)
-    if (!lively)
-      await tab.evaluate(() => {
-        document.querySelector(".motion-toggle").click();
-      });
+    if (!lively) await hold(tab);
   }
   await tab.waitForTimeout(300);
   const desk = await browser.newPage(); // where pictures are compared
@@ -522,17 +547,55 @@ async function contrast(language, page, screen, way) {
     await tab.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), y);
     if (world) await tab.evaluate(drawn, 8);
   };
+  // The headline of a phone, against what is there in all of these pictures
+  const alone = async (part) => {
+    const style = await tab.addStyleTag({ content: nothingBut(part) });
+    const shot = await tab.screenshot({ type: "png", omitBackground: true });
+    await style.evaluate((node) => node.remove());
+    return shot.toString("base64");
+  };
+  const scene = async () => {
+    const photo = async (what) => {
+      await tab.evaluate((what) => window.__again(what), what);
+      return alone(".uv-canvas");
+    };
+    const sky = await photo("sky");
+    return [await photo("everything"), sky];
+  };
+  const headline = async (pictures, most, what) => {
+    const words = await alone(".lp-hero h1, .lp-hero-statement");
+    const share = await desk.evaluate(taken, [words, pictures]);
+    if (share > most)
+      report(
+        way,
+        `${language.id} ${page} ${tab.viewportSize().width}px`,
+        `${(share * 100).toFixed(1)}% of the headline has something ${what} behind it`,
+      );
+  };
   for (const width of range ? widths : []) {
     // Beside the words the picture moves up and down with the height as well;
     // below them it takes a second look
     const beside = width > 760;
-    const heights = beside ? (live ? [768] : [700, 1000]) : [900];
+    const phone = Math.min(1000, Math.round(width * 1.7));
+    const heights = beside ? (live ? [768] : [700, 1000]) : [phone];
     for (const height of heights) {
       await tab.setViewportSize({ width, height });
-      for (const y of beside ? [0] : [0, 560]) {
+      for (const y of beside ? [0] : [0, Math.round(height * 0.6)]) {
         await go(y);
         await tab.waitForTimeout(250);
         await read(y, false);
+        if (beside || y) continue;
+        const pictures = world
+          ? [await scene()]
+          : [[await alone(".lp-hero-figure")]];
+        if (world) {
+          // Six seconds on, what flies past is somewhere else
+          await hold(tab);
+          await skip(6);
+          await hold(tab);
+          pictures.push(await scene());
+        }
+        await headline(pictures, 0.002, "standing");
       }
     }
   }
@@ -548,6 +611,8 @@ async function contrast(language, page, screen, way) {
       await go(y);
       await tab.waitForTimeout(250);
       await read(y, false);
+      if (i < 1 && tab.viewportSize().width <= 760)
+        await headline([await scene()], 0.02, "flying");
       // The header: over the open sky, and further down
       if (i < 1 || i === 3 || i === 6) await read(y, true);
     }

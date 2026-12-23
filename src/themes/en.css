@@ -108,10 +108,6 @@
   font-size: clamp(32px, 3.5vw, 54px);
   line-height: 1.12;
 }
-.lp-line {
-  padding-inline: 0.14em;
-  margin-inline: -0.14em;
-}
 .uv .lp-section h2 {
   line-height: 1.1;
 }
