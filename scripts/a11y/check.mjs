@@ -800,13 +800,23 @@ await Promise.all(
   Array.from({ length: Number(process.env.WORKERS) || 4 }, async () => {
     while (jobs.length) {
       const { label, run } = jobs.shift();
+      // A page that never answers is a fault too, not the end of the round
+      const minutes = live ? 30 : 10;
+      let bell;
+      const late = new Promise((_, fail) => {
+        bell = setTimeout(
+          () => fail(new Error(`no answer in ${minutes} minutes`)),
+          minutes * 60000,
+        );
+      });
       try {
-        const note = await run();
+        const note = await Promise.race([run(), late]);
         done++;
         if (process.env.VERBOSE) console.log(label, note);
       } catch (error) {
         report("broken", label, String(error).split("\n")[0]);
       }
+      clearTimeout(bell);
     }
   }),
 );
