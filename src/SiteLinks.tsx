@@ -3,6 +3,7 @@ import { pageBase, t } from "./i18n";
 const pages = [
   { path: "", name: t("首頁") },
   { path: "tools/", name: t("工具小舖") },
+  { path: "city/", name: "LAI CITY" },
   { path: "last-mile/", name: t("最後一哩路") },
   { path: "card/", name: t("電子名片") },
 ];

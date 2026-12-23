@@ -805,6 +805,54 @@ function SoundIcon({ on }: { on: boolean }) {
 
 // Full Stack mini game (see stackGame.ts): the canvas draws the tower; the
 // score, sound switch, start and game-over cards are HTML around it.
+// The way into LAI CITY (/city/). Only its picture is on this page; the game
+// itself is downloaded there, once somebody presses play.
+function CitySection() {
+  const file = (width: number) => `${base}images/city/poster-${width}.webp`;
+  return (
+    <section
+      className="lp-section lp-city"
+      id="city"
+      aria-labelledby="city-entry"
+      data-sky="#b0327a #5b2bd0"
+    >
+      <div className="lp-container">
+        <div className="lp-city-card" data-reveal="scale">
+          <img
+            src={file(1600)}
+            srcSet={`${file(800)} 800w, ${file(1600)} 1600w`}
+            sizes="(max-width: 900px) 100vw, 780px"
+            alt={t("夕陽下的海邊城市，獅子開著藍色敞篷車，前面是摩天輪與高樓")}
+            width="1600"
+            height="900"
+            loading="lazy"
+            decoding="async"
+          />
+          <div className="lp-city-copy">
+            <p className="lp-eyebrow" lang={english}>
+              LAI CITY · OPEN WORLD
+            </p>
+            <h2 id="city-entry">{withNames(t("賴泰元的開放世界"))}</h2>
+            <p>
+              {t(
+                "跟著獅子走進一座海邊城市。開車、滑翔、上台唱歌，過完每一關，就認識我做過的每一件事。",
+              )}
+            </p>
+            <a
+              className="lp-button lp-button-white"
+              href={`${pageBase}city/`}
+              data-magnet=""
+              data-track="city/open"
+            >
+              {t("進入 LAI CITY")} <Arrow />
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function StackGameSection() {
   const game = useStackGame(stackLayers);
   const rank =
@@ -1623,6 +1671,7 @@ export default function Home() {
           </section>
 
           <StackGameSection />
+          <CitySection />
 
           <section
             className="lp-section lp-music"

@@ -107,6 +107,7 @@ async function dress(html, body, page, language, city) {
   const bar = {
     tools: last(rule(".toolbox-page")) ?? source.match(/--tb-blue: (#.*);/)[1],
     lastMile: source.match(/--mile-night: (#.*);/)[1],
+    city: source.match(/--mile-night: (#.*);/)[1],
   };
   const links = [`<link rel="stylesheet" href="${base}${theme}">`];
   if (bigDisplay.has(id)) {

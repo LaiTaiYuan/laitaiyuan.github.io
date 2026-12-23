@@ -1,0 +1,324 @@
+import { dice } from "../worldKit";
+
+// The map of LAI CITY: where the streets run, what stands on each block, what
+// one bumps into, and the way from one place to another. x is east, z south,
+// one unit a metre. Nothing here draws.
+
+export const LINES = [-210, -126, -42, 42, 126, 210] as const;
+export const ROAD = 7; // half the width of a street
+export const BLOCK = 35; // half a block between the kerbs
+export const KERB = 0.16;
+export const SEA = -1.5;
+export const MILE = 42; // the road to the east, over the sea: the last mile
+export const MILE_END = 1000;
+export const blockAt = (i: number) => -168 + 84 * i;
+
+// Landmarks have a block of their own: column, row
+export const landmarks = {
+  studio: [0, 2],
+  campus: [1, 1],
+  stack: [3, 1],
+  cloud: [2, 2],
+  office: [3, 2],
+  homes: [1, 3],
+  hospital: [3, 3],
+  exam: [4, 1],
+  plaza: [1, 2],
+  expo: [2, 3],
+  wheel: [0, 3],
+  stage: [2, 4],
+  tools: [2, 1],
+  park: [0, 1],
+} as const;
+export type Landmark = keyof typeof landmarks;
+export const centre = (name: Landmark) => {
+  const [i, j] = landmarks[name];
+  return { x: blockAt(i), z: blockAt(j) };
+};
+
+// --- What is solid ----------------------------------------------------------
+export type Solid = {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  top: number;
+  low: number;
+};
+const CELL = 16;
+export class Solids {
+  private cells = new Map<number, Solid[]>();
+  private key(i: number, j: number) {
+    return (i + 512) * 4096 + j + 512;
+  }
+  // w and d are half sizes
+  add(x: number, z: number, w: number, d: number, top: number, low = -9) {
+    const solid = { x, z, w, d, top, low };
+    for (
+      let i = Math.floor((x - w) / CELL);
+      i <= Math.floor((x + w) / CELL);
+      i++
+    )
+      for (
+        let j = Math.floor((z - d) / CELL);
+        j <= Math.floor((z + d) / CELL);
+        j++
+      ) {
+        const key = this.key(i, j);
+        const list = this.cells.get(key);
+        if (list) list.push(solid);
+        else this.cells.set(key, [solid]);
+      }
+    return solid;
+  }
+  near(x: number, z: number): readonly Solid[] {
+    return (
+      this.cells.get(this.key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []
+    );
+  }
+  // Pushes a circle out of whatever stands higher than `step` over its feet.
+  // Returns the direction it was pushed in, if it was.
+  push(
+    spot: { x: number; y: number; z: number },
+    radius: number,
+    step = 0.45,
+    tall = 1.7,
+  ) {
+    let nx = 0;
+    let nz = 0;
+    for (let di = -1; di <= 1; di += 2)
+      for (let dj = -1; dj <= 1; dj += 2)
+        for (const s of this.near(spot.x + di * radius, spot.z + dj * radius)) {
+          if (s.top < spot.y + step || s.low > spot.y + tall) continue;
+          const dx = spot.x - s.x;
+          const dz = spot.z - s.z;
+          const px = s.w + radius - Math.abs(dx);
+          const pz = s.d + radius - Math.abs(dz);
+          if (px <= 0 || pz <= 0) continue;
+          // Round the corners
+          const cx = Math.abs(dx) - s.w;
+          const cz = Math.abs(dz) - s.d;
+          if (cx > 0 && cz > 0) {
+            const far = Math.hypot(cx, cz);
+            if (far >= radius) continue;
+            nx = (Math.sign(dx) * cx) / far;
+            nz = (Math.sign(dz) * cz) / far;
+            spot.x += nx * (radius - far);
+            spot.z += nz * (radius - far);
+          } else if (px < pz) {
+            nx = Math.sign(dx) || 1;
+            nz = 0;
+            spot.x += nx * px;
+          } else {
+            nx = 0;
+            nz = Math.sign(dz) || 1;
+            spot.z += nz * pz;
+          }
+        }
+    return nx || nz ? { x: nx, z: nz } : null;
+  }
+  // The highest thing one can stand on at a place, from a given height
+  floor(x: number, y: number, z: number) {
+    let high = ground(x, z);
+    for (const s of this.near(x, z))
+      if (
+        s.top <= y + 0.45 &&
+        s.top > high &&
+        Math.abs(x - s.x) < s.w &&
+        Math.abs(z - s.z) < s.d
+      )
+        high = s.top;
+    return high;
+  }
+  // How far one sees from a to b before something is in the way (0 to 1)
+  sight(
+    ax: number,
+    ay: number,
+    az: number,
+    bx: number,
+    by: number,
+    bz: number,
+  ) {
+    const steps = 14;
+    for (let k = 1; k <= steps; k++) {
+      const t = k / steps;
+      const x = ax + (bx - ax) * t;
+      const y = ay + (by - ay) * t;
+      const z = az + (bz - az) * t;
+      for (const s of this.near(x, z))
+        if (
+          y < s.top + 0.2 &&
+          y > s.low &&
+          Math.abs(x - s.x) < s.w + 0.3 &&
+          Math.abs(z - s.z) < s.d + 0.3
+        )
+          return (k - 1) / steps;
+    }
+    return 1;
+  }
+}
+
+const offLine = (v: number) => {
+  let best = 1e9;
+  for (const line of LINES)
+    if (Math.abs(v - line) < Math.abs(best)) best = v - line;
+  return best;
+};
+export const onRoad = (x: number, z: number) =>
+  x > 217
+    ? Math.abs(z - MILE) < ROAD
+    : Math.abs(x) < 217 &&
+      Math.abs(z) < 217 &&
+      (Math.abs(offLine(x)) < ROAD || Math.abs(offLine(z)) < ROAD);
+
+export function ground(x: number, z: number) {
+  if (x > 217) return 0;
+  if (x < -236) return Math.max(-3.4, (x + 236) * 0.062);
+  return onRoad(x, z) ? 0 : KERB;
+}
+// Keeps people and cars on the island
+export function fence(spot: { x: number; z: number }, margin = 0) {
+  const { x, z } = spot;
+  if (x > 217 - margin && Math.abs(z - MILE) < ROAD + 2.4) {
+    if (x > 218)
+      spot.z = Math.max(
+        MILE - ROAD + margin,
+        Math.min(MILE + ROAD - margin, z),
+      );
+    spot.x = Math.min(x, MILE_END - 8);
+  } else {
+    spot.x = Math.max(-263, Math.min(224 - margin, x));
+    spot.z = Math.max(-222 + margin, Math.min(224 - margin, z));
+  }
+  return spot.x !== x || spot.z !== z;
+}
+
+// --- The way there: along the streets, for the map and for whoever is driven --
+export type Spot = { x: number; z: number };
+export function route(from: Spot, to: Spot): Spot[] {
+  if (Math.hypot(from.x - to.x, from.z - to.z) < 34) return [from, to];
+  // Get onto the nearest street, go along it to a crossing, and so on; with a
+  // grid the shortest way is one turn or two.
+  const snap = (p: Spot) => {
+    if (p.x > 217) return { x: p.x, z: MILE, along: "x" as const };
+    const dx = offLine(p.x);
+    const dz = offLine(p.z);
+    return Math.abs(dx) < Math.abs(dz)
+      ? {
+          x: p.x - dx,
+          z: Math.max(-210, Math.min(210, p.z)),
+          along: "z" as const,
+        }
+      : {
+          x: Math.max(-210, Math.min(210, p.x)),
+          z: p.z - dz,
+          along: "x" as const,
+        };
+  };
+  const a = snap(from);
+  const b = snap(to);
+  const way: Spot[] = [from, { x: a.x, z: a.z }];
+  if (a.along === "x" && b.along === "x") {
+    if (Math.abs(a.z - b.z) > 1) {
+      const cross = nearestLine(
+        (a.x + b.x) / 2,
+        Math.min(a.x, b.x),
+        Math.max(a.x, b.x),
+      );
+      way.push({ x: cross, z: a.z }, { x: cross, z: b.z });
+    }
+  } else if (a.along === "z" && b.along === "z") {
+    if (Math.abs(a.x - b.x) > 1) {
+      const cross = nearestLine(
+        (a.z + b.z) / 2,
+        Math.min(a.z, b.z),
+        Math.max(a.z, b.z),
+      );
+      way.push({ x: a.x, z: cross }, { x: b.x, z: cross });
+    }
+  } else way.push(a.along === "x" ? { x: b.x, z: a.z } : { x: a.x, z: b.z });
+  way.push({ x: b.x, z: b.z }, to);
+  return way.filter(
+    (p, i) => !i || Math.hypot(p.x - way[i - 1].x, p.z - way[i - 1].z) > 0.5,
+  );
+}
+function nearestLine(v: number, lo: number, hi: number) {
+  const inside = LINES.filter((line) => line >= lo - 1 && line <= hi + 1);
+  return (inside.length ? inside : [...LINES]).reduce((best, line) =>
+    Math.abs(line - v) < Math.abs(best - v) ? line : best,
+  );
+}
+
+// --- Buildings -----------------------------------------------------------------
+export type House = {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  h: number; // half sizes and height
+  style: number; // 0 tiled flats, 1 offices, 2 glass, 3 concrete
+  tint: string;
+  seed: number;
+  low?: number;
+};
+const tiles = [
+  "#b9a78f",
+  "#a88f7c",
+  "#c7bfae",
+  "#8f8b83",
+  "#b58f7a",
+  "#9aa39b",
+  "#d0c4b2",
+  "#a3806c",
+];
+const stones = ["#8b8d8f", "#a5a39c", "#74797f", "#b2aca0"];
+export function houses(): House[] {
+  const taken = new Set(Object.values(landmarks).map(([i, j]) => `${i},${j}`));
+  const roll = dice(4711);
+  const out: House[] = [];
+  for (let i = 0; i < 5; i++)
+    for (let j = 0; j < 5; j++) {
+      if (taken.has(`${i},${j}`)) continue;
+      const middle = 1 - Math.hypot(i - 2.3, j - 1.6) / 3.4;
+      const split = (x: number, z: number, w: number, d: number) => {
+        if (w > 15 || d > 15) {
+          const t = 0.4 + roll() * 0.2;
+          if (w > d) {
+            split(x - w * (1 - t), z, w * t, d);
+            split(x + w * t, z, w * (1 - t), d);
+          } else {
+            split(x, z - d * (1 - t), w, d * t);
+            split(x, z + d * t, w, d * (1 - t));
+          }
+          return;
+        }
+        const r = roll();
+        const tall = r < 0.14 + middle * 0.42;
+        const h = tall
+          ? 34 + roll() * 52 * (0.4 + middle)
+          : 11 + Math.floor(roll() * 6) * 3.2;
+        const style = tall
+          ? roll() < 0.55
+            ? 2
+            : 1
+          : roll() < 0.68
+            ? 0
+            : roll() < 0.5
+              ? 1
+              : 3;
+        const pick = style ? stones : tiles;
+        out.push({
+          x,
+          z,
+          w: w - 0.35 - roll() * 0.5,
+          d: d - 0.35 - roll() * 0.5,
+          h: h + 1.2,
+          style,
+          tint: pick[Math.floor(roll() * pick.length)],
+          seed: Math.floor(roll() * 997),
+        });
+      };
+      split(blockAt(i), blockAt(j), 31, 31);
+    }
+  return out;
+}

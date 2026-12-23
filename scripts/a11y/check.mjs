@@ -84,7 +84,7 @@ import { cutOff, differ, tabThrough } from "./use.mjs";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const pages = { home: "", tools: "tools/", card: "card/", mile: "last-mile/" };
+const pages = { home: "", tools: "tools/", card: "card/", mile: "last-mile/", city: "city/" };
 const checks = [
   "axe",
   "contrast",

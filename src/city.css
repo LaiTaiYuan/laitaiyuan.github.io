@@ -1,0 +1,946 @@
+/* 「LAI CITY」(/city/) and the game in it. The page borrows its header, footer
+   and night colours (--mile-…, which every country fills in) from
+   lastMile.css; the game has colours of its own, the same everywhere, because
+   it lies over a 3D city whose light never changes with the language. */
+.city-page {
+  --city-line: rgb(255 255 255 / 0.18);
+}
+.city-page h1,
+.city-page h2,
+.city-page h3 {
+  margin: 0;
+  text-wrap: balance;
+}
+
+/* --- The poster ------------------------------------------------------------- */
+.city-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: end;
+  min-height: min(86vh, 900px);
+  overflow: clip;
+}
+.city-poster {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 60%;
+}
+.city-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    180deg,
+    transparent 14%,
+    rgb(8 6 26 / 0.62) 48%,
+    rgb(8 6 26 / 0.94)
+  );
+}
+.city-hero-copy {
+  padding-block: 40vh 52px;
+  color: #fff;
+}
+.city-sign {
+  margin: 0 0 6px;
+  color: #ffc75a;
+  font:
+    900 clamp(64px, 14vw, 190px) / 0.86 "Arial Black",
+    var(--tb-body);
+  font-stretch: condensed;
+  letter-spacing: -0.045em;
+  text-shadow:
+    0 0 26px rgb(8 6 26 / 0.7),
+    0 5px 0 #7d1f5e;
+}
+.city-hero h1 {
+  font-size: clamp(30px, 4.6vw, 56px);
+  line-height: 1.25;
+}
+.city-lead {
+  max-width: 40em;
+  margin: 14px 0 0;
+  font-size: clamp(16px, 1.5vw, 19px);
+  line-height: 1.8;
+}
+.city-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 26px;
+  margin-top: 26px;
+}
+.city-start a {
+  padding: 12px 4px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.city-play {
+  min-height: 60px;
+  padding: 14px 34px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffc75a;
+  box-shadow:
+    0 6px 0 #a35a12,
+    0 18px 40px -8px rgb(255 95 174 / 0.7);
+  color: #1c0f33;
+  font: 900 clamp(18px, 2vw, 22px) / 1.3 var(--tb-body);
+  cursor: pointer;
+  transition: translate 0.15s ease;
+}
+.city-play:hover {
+  background: #ffd98c;
+  translate: 0 -2px;
+}
+.city-play:active {
+  translate: 0 4px;
+}
+.city-play:disabled,
+.city-links button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.city-small {
+  margin: 20px 0 0;
+  font-size: 14px;
+}
+
+/* --- What every mission is about ----------------------------------------------- */
+.city-stories {
+  padding-block: clamp(56px, 8vw, 110px);
+}
+.city-stories h2 {
+  font-size: clamp(30px, 4.4vw, 52px);
+  line-height: 1.3;
+}
+.city-missions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
+  gap: 26px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.city-missions > li {
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  border: 1px solid var(--city-line);
+  border-radius: 20px;
+  background: rgb(0 0 0 / 0.32);
+}
+.city-missions img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.city-missions li > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 18px 20px 20px;
+}
+.city-mission-name {
+  display: flex;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--city-line);
+  line-height: 1.5;
+}
+.city-mission-name strong,
+.city-mission-name small {
+  display: block;
+}
+.city-mission-name small {
+  font-size: 14px;
+}
+.city-no {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #ffc75a;
+  color: #1c0f33;
+  font: 900 15px/1 var(--tb-body);
+}
+.city-no.is-done {
+  background: #4fd08a;
+}
+.city-no svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 3;
+}
+.city-missions h3 {
+  font-family: var(--tb-body);
+  font-size: 18px;
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+.city-missions h3 + p {
+  margin: 8px 0 0;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.city-note {
+  margin: 10px 0 0;
+  color: #ffc75a;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.city-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin: 0;
+}
+.city-missions .city-links {
+  margin-top: auto;
+  padding-top: 18px;
+}
+.city-links a {
+  display: inline-block;
+  padding-block: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.city-links button {
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffc75a;
+  color: #1c0f33;
+  font: 700 15px/1.4 var(--tb-body);
+  cursor: pointer;
+}
+.city-links button:hover {
+  background: #ffd98c;
+}
+
+/* --- The game --------------------------------------------------------------------- */
+html.city-open,
+html.city-open body {
+  overflow: hidden;
+}
+.city-game {
+  --pad: 14px;
+  --glass: rgb(10 12 28 / 0.82);
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  background: #0a0c1c;
+  color: #fff;
+  font: 500 16px/1.5 var(--tb-body);
+  outline: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.city-game button,
+.city-game a {
+  color: inherit;
+  font: inherit;
+  touch-action: manipulation;
+}
+.city-game button {
+  cursor: pointer;
+}
+.city-game :focus-visible {
+  outline: 3px solid #ffc75a;
+  outline-offset: 3px;
+}
+.city-game .city-sheet:focus-visible,
+.city-game:focus-visible {
+  outline: 0;
+}
+.city-game p,
+.city-game h2,
+.city-game h3 {
+  margin: 0;
+}
+.city-game h2,
+.city-game h3 {
+  font-family: var(--tb-body);
+  letter-spacing: 0;
+}
+.city-view,
+.city-view canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.city-fade {
+  position: absolute;
+  inset: 0;
+  background: #05060f;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+.city-fade.is-on {
+  opacity: 1;
+}
+.city-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  padding: 24px;
+  background: linear-gradient(180deg, #2a1650, #9c3b78 62%, #ff9a5a);
+  text-align: center;
+}
+.city-loading-name {
+  color: #ffd070;
+  font:
+    900 clamp(56px, 15vw, 150px) / 0.9 "Arial Black",
+    var(--tb-body);
+  letter-spacing: -0.045em;
+}
+.city-bar {
+  display: block;
+  width: min(320px, 70vw);
+  height: 8px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: rgb(0 0 0 / 0.5);
+}
+.city-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #ffc75a;
+  transform-origin: 0 0;
+  transition: transform 0.3s ease;
+}
+[dir="rtl"] .city-bar i {
+  transform-origin: 100% 0;
+}
+
+.city-hud > * {
+  position: absolute;
+}
+.city-hud[hidden] {
+  display: none;
+}
+.city-hud {
+  position: absolute;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  pointer-events: none;
+}
+.city-hud :is(button, .city-stick) {
+  pointer-events: auto;
+}
+.city-top {
+  inset: var(--pad) var(--pad) auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.city-goal {
+  max-width: min(360px, 50vw);
+  padding: 10px 16px 12px;
+  border-inline-start: 4px solid #ffc75a;
+  border-radius: 4px 12px 12px 4px;
+  background: var(--glass);
+}
+.city-goal:empty {
+  display: none;
+}
+.city-goal-name {
+  color: #ffc75a;
+  font-size: 14px;
+  font-weight: 700;
+}
+.city-count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.city-count b {
+  color: #ffc75a;
+  font-size: 24px;
+  line-height: 1.2;
+}
+.city-count .is-late {
+  color: #ff9a8c;
+}
+.city-meter {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+}
+.city-meter .city-bar {
+  width: 100%;
+}
+.city-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.city-tools button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 6px 15px;
+  border: 1.5px solid rgb(255 255 255 / 0.5);
+  border-radius: 23px;
+  background: var(--glass);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: start;
+}
+.city-tools svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.city-tools button:hover {
+  background: rgb(44 50 88 / 0.94);
+}
+.city-game .city-tools button[aria-pressed="true"] {
+  border-color: #ffc75a;
+  background: #ffc75a;
+  color: #1c0f33;
+}
+.city-side {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.city-map {
+  position: fixed;
+  inset-block-end: calc(var(--pad) + env(safe-area-inset-bottom));
+  inset-inline-start: calc(var(--pad) + env(safe-area-inset-left));
+  width: 168px;
+  height: 168px;
+  border: 3px solid rgb(255 255 255 / 0.85);
+  border-radius: 50%;
+}
+.is-photo .city-map,
+.is-touch .city-hud:has(.city-quiz, .city-beats) .city-map {
+  display: none;
+}
+.city-says {
+  inset-block-end: 84px;
+  inset-inline: 0;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding-inline: 200px;
+  text-align: center;
+}
+.city-line,
+.city-toast {
+  padding: 8px 18px;
+  border-radius: 12px;
+  background: var(--glass);
+  font-size: 18px;
+  text-wrap: balance;
+}
+.city-toast {
+  background: #ffc75a;
+  color: #1c0f33;
+  font-weight: 700;
+}
+.city-acts {
+  inset-block-end: var(--pad);
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.city-game .city-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 10px 24px;
+  border: 0;
+  border-radius: 26px;
+  background: #ffc75a;
+  color: #1c0f33;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.city-game .city-key:hover {
+  background: #ffd98c;
+}
+.city-game .city-key.is-quiet {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.7);
+  color: #fff;
+}
+.city-game .city-key.is-quiet:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+.city-game kbd {
+  display: inline-block;
+  min-width: 24px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.18);
+  font: 700 13px/1.6 var(--tb-body);
+  text-align: center;
+}
+.city-key kbd {
+  background: #1c0f33;
+  color: #fff;
+}
+.city-keys {
+  inset-block-end: var(--pad);
+  inset-inline-end: var(--pad);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  max-width: 262px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--glass);
+  font-size: 13px;
+}
+.is-photo .city-keys {
+  display: none;
+}
+
+/* A thumb on each side */
+.city-stick {
+  inset-block-end: 22px;
+  inset-inline-start: 18px;
+  width: 128px;
+  height: 128px;
+  border: 2px solid rgb(255 255 255 / 0.6);
+  border-radius: 50%;
+  background: rgb(10 12 28 / 0.42);
+  touch-action: none;
+}
+.city-stick span {
+  position: absolute;
+  inset: 34px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.85);
+  pointer-events: none;
+}
+.is-touch .city-acts {
+  inset-block-end: 26px;
+  inset-inline: auto 16px;
+  align-items: flex-end;
+  max-width: 54vw;
+}
+.city-pads {
+  display: flex;
+  gap: 12px;
+}
+.city-pads button {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border: 2px solid rgb(255 255 255 / 0.65);
+  border-radius: 50%;
+  background: var(--glass);
+}
+.city-game .city-pads button[aria-pressed="true"] {
+  border-color: #ffc75a;
+  background: #ffc75a;
+  color: #1c0f33;
+}
+.city-pads svg {
+  width: 26px;
+  height: 26px;
+}
+.is-touch .city-map {
+  position: static;
+  width: 96px;
+  height: 96px;
+  border-width: 2px;
+}
+.is-touch .city-says {
+  inset-block-end: 176px;
+  padding-inline: 14px;
+}
+.is-touch .city-line {
+  font-size: 16px;
+}
+
+.city-quiz {
+  width: min(520px, 100%);
+  padding: 18px 20px 20px;
+  border-radius: 20px;
+  background: rgb(10 12 28 / 0.92);
+}
+.city-quiz p {
+  font-size: 20px;
+  font-weight: 700;
+  text-wrap: balance;
+}
+.city-quiz div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 14px;
+}
+.city-game .city-quiz button {
+  min-height: 72px;
+  border: 0;
+  border-radius: 16px;
+  background: #f3f5fb;
+  color: #17224a;
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1;
+}
+.city-game .city-quiz button.is-right {
+  background: #4fd08a;
+}
+.city-game .city-quiz button.is-wrong {
+  background: #ff9a8c;
+}
+
+.city-frame {
+  inset: 12% 8%;
+  border: 2px solid rgb(255 255 255 / 0.8);
+  mask:
+    conic-gradient(#000 0 0) 0 0 / 60px 60px no-repeat,
+    conic-gradient(#000 0 0) 100% 0 / 60px 60px no-repeat,
+    conic-gradient(#000 0 0) 0 100% / 60px 60px no-repeat,
+    conic-gradient(#000 0 0) 100% 100% / 60px 60px no-repeat;
+}
+.city-roll {
+  inset-block-start: 40%;
+  inset-inline-end: 16px;
+  display: grid;
+  gap: 8px;
+}
+.city-roll img {
+  width: 112px;
+  height: auto;
+  border: 3px solid #fff;
+}
+
+.city-beats {
+  inset: 84px 12% 14px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 270px;
+}
+.is-touch .city-beats {
+  inset: 46% auto 14px 50%;
+  translate: -50% 0;
+}
+.city-game:has(.city-beats) .city-keys {
+  display: none;
+}
+.city-beats-track {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 16px 16px 0 0;
+  background: linear-gradient(180deg, transparent, rgb(10 12 28 / 0.78) 40%);
+  direction: ltr;
+}
+.city-beats-line {
+  position: absolute;
+  inset: auto 0 0;
+  height: 34px;
+  border-block: 3px solid #fff;
+}
+.city-beats-track i {
+  position: absolute;
+  top: 0;
+  left: calc(var(--lane) * 90px + 10px);
+  width: 70px;
+  height: 30px;
+  border: 3px solid #fff;
+  border-radius: 15px;
+  background: var(--tint);
+}
+.city-beats-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  direction: ltr;
+}
+.city-game .city-beats-keys button {
+  min-height: 66px;
+  border: 3px solid #fff;
+  border-radius: 16px;
+  background: var(--tint);
+  color: #14132e;
+  font-size: 26px;
+  font-weight: 900;
+  touch-action: none;
+}
+.city-game .city-beats-keys button:active {
+  background: #fff;
+}
+
+/* What opens over the city */
+.city-sheet {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: min(620px, calc(100% - 28px));
+  max-height: calc(100% - 28px);
+  padding: 26px 28px 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 24px;
+  background: rgb(14 16 38 / 0.95);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
+  translate: -50% -50%;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.city-card {
+  display: grid;
+  gap: 14px;
+}
+.city-passed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #6fe0a2;
+  font-size: 18px;
+  font-weight: 800;
+}
+.city-passed svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 3.4;
+}
+.city-passed span {
+  margin-inline-start: auto;
+  color: #fff;
+  font-size: 15px;
+}
+.city-card-mission {
+  color: #ffc75a;
+  font-weight: 700;
+}
+.city-sheet h2 {
+  font-size: clamp(22px, 3.4vw, 30px);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.city-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.city-tags li {
+  padding: 4px 13px;
+  border: 1px solid rgb(255 255 255 / 0.42);
+  border-radius: 99px;
+  font-size: 14px;
+}
+.city-game .city-note {
+  margin: 0;
+}
+.city-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.city-strip img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 4px solid #fff;
+}
+.city-all {
+  color: #ffc75a;
+  font-weight: 700;
+}
+.city-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+}
+.city-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.city-game .city-menu-head h2 {
+  color: #ffc75a;
+  font:
+    900 34px/1 "Arial Black",
+    var(--tb-body);
+  letter-spacing: -0.04em;
+}
+.city-menu-sum {
+  padding-top: 10px;
+}
+.city-game .city-menu h3 {
+  margin: 24px 0 10px;
+  font-size: 17px;
+}
+.city-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.city-list button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 12px;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.06);
+  text-align: start;
+}
+.city-list button:hover,
+.city-options button:hover {
+  background: rgb(255 255 255 / 0.16);
+}
+.city-list button[aria-current] {
+  border-color: #ffc75a;
+}
+.city-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.city-options button {
+  min-height: 46px;
+  padding: 8px 16px;
+  border: 1px solid rgb(255 255 255 / 0.42);
+  border-radius: 23px;
+  background: transparent;
+  font-size: 15px;
+}
+.city-game .city-options button[aria-pressed="true"] {
+  border-color: #ffc75a;
+  background: #ffc75a;
+  color: #1c0f33;
+  font-weight: 700;
+}
+.city-menu > .city-choices {
+  margin-top: 26px;
+}
+
+@media (max-width: 760px) {
+  .city-game {
+    --pad: 10px;
+  }
+  .city-hero {
+    min-height: 0;
+  }
+  .city-hero-copy {
+    padding-block: 46vh 40px;
+  }
+  .city-side {
+    min-width: 50vw;
+  }
+  .city-tools {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .city-tools button {
+    min-height: 44px;
+  }
+  .city-keys {
+    display: none;
+  }
+  .city-sheet {
+    padding: 20px 18px 22px;
+  }
+  .is-keys .city-map {
+    width: 110px;
+    height: 110px;
+  }
+  .is-keys .city-says {
+    padding-inline: 14px;
+    inset-block-end: 130px;
+  }
+}
+/* A phone on its side */
+@media (max-height: 480px) {
+  .city-tools {
+    flex-direction: row;
+  }
+  .city-side {
+    min-width: 0;
+  }
+  .is-touch .city-goal-name {
+    display: none;
+  }
+  /* Between the buttons above and below: the stick has the other side */
+  .is-touch .city-map {
+    position: fixed;
+    inset-block: auto 98px;
+    inset-inline: auto calc(var(--pad) + env(safe-area-inset-right));
+    width: 84px;
+    height: 84px;
+  }
+  .is-touch .city-says {
+    inset-block-end: 14px;
+    padding-inline: 170px 240px;
+  }
+  .city-quiz p {
+    font-size: 17px;
+  }
+  .city-game .city-quiz button {
+    min-height: 52px;
+  }
+  .city-beats {
+    inset-block-start: 10px;
+  }
+  .city-hero-copy {
+    padding-top: 24vh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .city-play,
+  .city-fade,
+  .city-bar i {
+    transition: none;
+  }
+}
+.out-mark {
+  width: 0.62em;
+  margin-inline-start: 0.35em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
