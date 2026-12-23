@@ -139,7 +139,7 @@ async function open(
   lively = false,
 ) {
   const { width, height } = screens[screen] ?? screen;
-  const touched = screen === "phone" || screen === "tablet";
+  const touched = screen === "tablet" || Math.min(width, height) < 500;
   const context = await browser.newContext({
     viewport: { width, height },
     hasTouch: touched,
@@ -637,6 +637,15 @@ async function reflow(language, page) {
   return "";
 }
 
+// Is something open in the window?
+const opened = () =>
+  [...document.querySelectorAll("details[open], .isl-board, .isl-index")].some(
+    (part) => {
+      const { top, bottom } = part.getBoundingClientRect();
+      return top < innerHeight && bottom > 0;
+    },
+  );
+
 // Down the page, flat, then with what is there with the 3D only, then with every
 // question and an island open; or once, with the 3D itself, which puts the names
 // over the islands
@@ -690,6 +699,20 @@ async function covered(language, page, screen) {
     for (const y of await placesOn(tab, "contrast")) {
       await tab.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), y);
       await tab.waitForTimeout(live ? 900 : 60);
+      if (way === "all open" && !(await tab.evaluate(opened))) continue;
+      // The names of the islands come once the camera is up there
+      if (live) {
+        const up = () => {
+          const name = document.querySelector(".isl-tag");
+          const { top, bottom } =
+            name?.closest(".isl-stage").getBoundingClientRect() ?? {};
+          if (!name || bottom < 0 || top > innerHeight) return true;
+          return Number(getComputedStyle(name).opacity) > 0.9;
+        };
+        const late = await tab.evaluate(up);
+        await tab.waitForFunction(up, null, { timeout: 30000 });
+        if (!late) await tab.waitForTimeout(1500);
+      }
       await note(`${way}, y ${y}`);
     }
   }

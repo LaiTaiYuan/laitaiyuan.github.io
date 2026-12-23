@@ -2779,7 +2779,7 @@ export function createIslandWorld(
     anchor: tagAnchors[element.dataset.island as IslandId] ?? new Vector3(),
     wide: 0,
     high: 0,
-    down: 0, // how far it has moved out of the way
+    aside: 0, // how far down (or up) it has moved out of the way
   }));
   const pins = Array.from(
     stage.querySelectorAll<HTMLElement>("[data-isl-pin]"),
@@ -2794,11 +2794,14 @@ export function createIslandWorld(
         : new Vector3(),
     };
   });
-  // The names of the islands stay below the buttons at the top of the stage
+  // The names of the islands stay below the buttons at the top of the stage,
+  // and above what the lion says at the bottom
   const hud = Array.from(
     stage.querySelectorAll<HTMLElement>(".isl-hud-main, .isl-hud-side"),
   );
+  const lion = stage.querySelector<HTMLElement>(".isl-lion");
   let taken: { left: number; right: number; bottom: number }[] = [];
+  let said = { left: 0, right: 0, top: Infinity };
   const measure = () => {
     const { left, top } = stage.getBoundingClientRect();
     taken = hud
@@ -2810,6 +2813,16 @@ export function createIslandWorld(
         right: box.right - left + 6,
         bottom: box.bottom - top + 6,
       }));
+    // Where the bubble will be: it pops up a little smaller than it is
+    const bubble = lion?.lastElementChild as HTMLElement | null | undefined;
+    if (lion && bubble?.offsetWidth) {
+      const from = lion.offsetLeft + bubble.offsetLeft;
+      said = {
+        left: from - 6,
+        right: from + bubble.offsetWidth + 6,
+        top: lion.offsetTop + bubble.offsetTop - 6,
+      };
+    }
     for (const tag of tags) {
       tag.wide = tag.element.offsetWidth;
       tag.high = tag.element.offsetHeight;
@@ -2837,12 +2850,13 @@ export function createIslandWorld(
     }
     for (const tag of tags) {
       const { x, y } = placeLabel(tag.element, tag.anchor);
-      let down = 0;
-      for (const { left, right, bottom } of taken)
-        if (x + tag.wide / 2 > left && x - tag.wide / 2 < right)
-          down = Math.max(down, bottom + tag.high - y);
-      tag.down += (down - tag.down) * share;
-      moveLabel(tag.element, x, y + tag.down);
+      const meets = ({ left, right }: { left: number; right: number }) =>
+        x + tag.wide / 2 > left && x - tag.wide / 2 < right;
+      let aside = meets(said) ? Math.min(0, said.top - y) : 0;
+      for (const part of taken)
+        if (meets(part)) aside = Math.max(aside, part.bottom + tag.high - y);
+      tag.aside += (aside - tag.aside) * share;
+      moveLabel(tag.element, x, y + tag.aside);
     }
   };
 
@@ -4005,9 +4019,13 @@ export function createIslandWorld(
 
   const resizer = new ResizeObserver(() => layout());
   resizer.observe(canvas);
-  const measurer = new ResizeObserver(measure);
+  const measurer = new ResizeObserver(() => {
+    measure();
+    if (still) wake();
+  });
   for (const part of [...hud, ...tags.map(({ element }) => element)])
     measurer.observe(part);
+  if (lion) measurer.observe(lion);
   const onVisibility = () => (document.hidden ? sleep() : wake());
   document.addEventListener("visibilitychange", onVisibility);
   applyLight(now);

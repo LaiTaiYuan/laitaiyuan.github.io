@@ -104,7 +104,13 @@ function Icon({
   };
   return (
     <svg
-      className={`toolbox-icon ${className}`}
+      className={[
+        "toolbox-icon",
+        name === "arrow" && "toolbox-arrow",
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
