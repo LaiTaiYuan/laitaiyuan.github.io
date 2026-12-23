@@ -1002,9 +1002,15 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
         { tint: ["#ff5fae", "#46e0ff", "#ffd84a"][k % 3], glow: 1 },
         at(x - 15 + k * 3.4, 13, z + 10.2),
       );
-    // A microphone waits
-    put(pole(v3(x, KERB + 1.5, z + 13), v3(x, 3.2, z + 13), 0.03), STEEL);
-    put(ball(0.09, 0.11, 0.09, 10, 8), "#ff8a2a", at(x, 3.25, z + 12.95));
+    // A microphone waits, low enough to see who sings
+    const floor = KERB + 1.5;
+    put(drum(0.17, 0.03, 20), DARK, at(x, floor, z + 12.9));
+    put(pole(v3(x, floor, z + 12.9), v3(x, 2.94, z + 12.9), 0.014), STEEL);
+    put(
+      pole(v3(x, 2.9, z + 12.86), v3(x, 3.03, z + 13.02), 0.016, 0.026, 10),
+      DARK,
+    );
+    put(ball(0.045, 0.045, 0.045, 16, 12), "#ff8a2a", at(x, 3.06, z + 13.05));
   }
   {
     // The street of tools: four shops of the animals from the homepage

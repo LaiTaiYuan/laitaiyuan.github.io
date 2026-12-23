@@ -1,7 +1,6 @@
 import {
   CanvasTexture,
   CylinderGeometry,
-  DoubleSide,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -31,7 +30,7 @@ import {
 } from "../worldKit";
 import { centre, ground, KERB, MILE, MILE_END } from "./plan";
 import type { Spot } from "./plan";
-import { built, LIGHT, shared } from "./skins";
+import { built, haze } from "./skins";
 import type { Person, World } from "./world";
 
 // What there is to do in LAI CITY. Each mission is written as what happens in
@@ -209,21 +208,6 @@ const shapes = {
 };
 type Shape = keyof typeof shapes;
 
-function haze(color: string, strength: number, map?: CanvasTexture) {
-  const material = new MeshBasicMaterial({
-    ...LIGHT,
-    color,
-    ...(map && { map }),
-    side: DoubleSide,
-    forceSinglePass: true, // or three prepares both sides anew every time
-  });
-  // The darker it is, the more there is to see of it
-  material.onBeforeRender = () => {
-    material.opacity = strength * (1 + 0.45 * shared.uNight.value);
-  };
-  return material;
-}
-
 // A slab of a storey with its name on it
 function storey(name: string, tint: string) {
   const group = new Group();
@@ -302,28 +286,14 @@ export function makeGame(
   let clockOver: (() => void) | null = null;
 
   // A column of light where to go
-  const glow = (() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 4;
-    canvas.height = 128;
-    const c = canvas.getContext("2d")!;
-    const fade = c.createLinearGradient(0, 0, 0, 128);
-    fade.addColorStop(0, "#000");
-    fade.addColorStop(0.75, "#6e4300");
-    fade.addColorStop(1, "#ffab1a");
-    c.fillStyle = fade;
-    c.fillRect(0, 0, 4, 128);
-    const map = new CanvasTexture(canvas);
-    map.colorSpace = SRGBColorSpace;
-    const mesh = new Mesh(
-      new CylinderGeometry(1.5, 1.5, 14, 28, 1, true).translate(0, 7, 0),
-      haze("#ffffff", 0.42, map),
-    );
-    mesh.renderOrder = 4;
-    mesh.visible = false;
-    world.add(mesh);
-    return mesh;
-  })();
+  const beam = haze("#ffab1a", 0.5, 3);
+  const glow = new Mesh(
+    new CylinderGeometry(1.5, 1.5, 14, 40, 1, true).translate(0, 7, 0),
+    beam,
+  );
+  glow.renderOrder = 4;
+  glow.visible = false;
+  world.add(glow);
   const point = (spot: (Spot & { y?: number }) | null, lit = true) => {
     world.setTarget(spot);
     glow.visible = Boolean(spot) && lit;
@@ -741,7 +711,7 @@ export function makeGame(
         drone.scale.setScalar(1.7);
         const light = new Mesh(
           new CylinderGeometry(0.2, 2, 2.6, 24, 1, true).translate(0, -1.3, 0),
-          haze("#ff3a2c", 0.24),
+          haze("#ff3a2c", 0.8),
         );
         drone.add(light);
         return { drone, x: x + dx, z: z + dz, wide, pace, a: k * 2 };
@@ -1350,7 +1320,7 @@ export function makeGame(
     shine.add(mesh);
     const light = new Mesh(
       new SphereGeometry(0.75, 12, 9),
-      haze("#ffb020", 0.07),
+      haze("#ffb020", 0.2),
     );
     mesh.add(light);
     return mesh;
@@ -1362,8 +1332,11 @@ export function makeGame(
     for (const each of [...ticks]) each(dt);
     if (toastFor > 0 && (toastFor -= dt) <= 0) tell({ toast: "" });
     if (lineFor > 0 && (lineFor -= dt) <= 0) tell({ line: "" });
-    glow.rotation.y = turn;
     const who = world.at();
+    // It has shown the way once he is there
+    const { x, z } = glow.position;
+    beam.uniforms.uStrength.value =
+      0.5 * clamp((Math.hypot(who.x - x, who.z - z) - 1.2) / 2.4);
     hung.forEach((mesh, k) => {
       if (!mesh.visible) return;
       mesh.rotation.y = turn * 1.8;

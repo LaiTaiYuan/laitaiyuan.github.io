@@ -37,6 +37,7 @@ EYE_R = 0.027
 SHOULDER = (0.215, 0.012, 1.385)
 ELBOW = (0.345, 0.03, 1.13)
 WRIST = (0.425, -0.03, 0.9)
+IN_SLEEVE = tuple(0.38 * a + 0.62 * b for a, b in zip(SHOULDER, ELBOW))
 
 
 # --- Head, around its own middle ----------------------------------------------
@@ -216,8 +217,9 @@ def bib(x, y, z):
 def tee(x, y, z):
     d = smin(trunk(x, y, z), sleeve(abs(x), y, z), 0.035)
     d -= 0.008 * crease(x, y, z * 0.7, 0.13, 4.0)
-    # Flat under the dungarees
-    d = max(d, trunk(x, y, z) + 0.014) if bib(x, y, z) < 0.012 else d
+    # Flat under the dungarees, little by little from their edge on
+    under = bib(x, y, z)
+    d = max(d, trunk(x, y, z) + mix(-0.008, 0.014, step(-0.005, -0.045, under))) if under < 0.0 else d
     return smax(smax(d, z - 1.5, 0.02), 1.0 - z, 0.02)
 
 
@@ -226,6 +228,13 @@ def shirt(x, y, z):
     d = smin(trunk(x, y, z), sleeve(abs(x), y, z), 0.035)
     d -= 0.008 * crease(x, y, z * 0.7, 0.13, 4.0)
     return smax(smax(d, z - 1.5, 0.02), 1.0 - z, 0.02)
+
+
+def sleeved(points):
+    """How far each point of a shirt goes with the arm: his sides stay where they
+    are when he puts his hands up."""
+    ways = [trunk(x, y, z) - sleeve(abs(x), y, z) for x, y, z in points.tolist()]
+    return [step(-0.03, 0.06, way) for way in ways]
 
 
 @shape
@@ -282,7 +291,8 @@ def hand(ax, y, z):
 @shape
 def arms(x, y, z):
     ax = abs(x)
-    d = rod(ax, y, z, SHOULDER[0], SHOULDER[1], SHOULDER[2] - 0.03, ELBOW[0], ELBOW[1], ELBOW[2], 0.062, 0.053)
+    # It only starts in the sleeve: a shoulder would come through the shirt
+    d = rod(ax, y, z, IN_SLEEVE[0], IN_SLEEVE[1], IN_SLEEVE[2], ELBOW[0], ELBOW[1], ELBOW[2], 0.05, 0.053)
     d = smin(d, rod(ax, y, z, ELBOW[0], ELBOW[1], ELBOW[2], WRIST[0], WRIST[1], WRIST[2], 0.056, 0.042), 0.03)
     d = smin(d, egg(ax - 0.375, y - 0.01, z - 1.06, 0.056, 0.056, 0.085), 0.03)
     return smin(d, hand(ax, y, z), 0.03)
@@ -293,7 +303,8 @@ def arms_paint(x, y, z, nx, ny, nz):
     t = fbm(x * 22, y * 22, z * 22)
     r, g, b = coat(FUR[0], FUR[1], FUR[2], FUR_DARK, clamp(0.25 + 0.3 * t))
     r, g, b = coat(r, g, b, CREAM, 0.6 * step(0.82, 0.74, z))
-    return r, g, b, 0.3 * step(0.86, 0.96, z) + 0.08, 0.1
+    # The hair gets shorter towards the sleeve, so that none comes through it
+    return r, g, b, max((0.3 * step(0.86, 0.96, z) + 0.08) * step(1.22, 1.04, z), 0.04), 0.1
 
 
 TAIL = ((0.0, 0.12, 0.96), (0.0, 0.27, 0.86), (0.02, 0.38, 0.68), (0.05, 0.46, 0.5), (0.07, 0.56, 0.38), (0.08, 0.68, 0.36))
@@ -330,7 +341,7 @@ def shoes_paint(x, y, z, nx, ny, nz):
     k = 1.12
     up, so, la = shoe(px, py, z, k), sole(px, py, z, k), laces(px, py, z, k)
     r, g, b = WHITE
-    r, g, b = coat(r, g, b, DENIM, step(-0.005, 0.01, py) * step(0.05, 0.06, z))
+    r, g, b = coat(r, g, b, DENIM, step(0.105, 0.13, z))
     r, g, b = coat(r, g, b, WHITE, step(0.002, -0.001, min(so, la) - up))
     r, g, b = ink(r, g, b, 0.5 * step(0.004, 0.0015, abs(z - 0.026)) * step(0.002, -0.001, so - up))
     return r, g, b, 0.0, 0.3
@@ -407,7 +418,7 @@ def bear(x, y, z):
 def bear_paint(x, y, z, nx, ny, nz):
     x, y, z = x - HEAD[0], y - HEAD[1], z - HEAD[2]
     v = 1.0 + 0.3 * fbm(x * 40, y * 40, z * 40)
-    r, g, b = coat(0.03 * v, 0.024 * v, 0.022 * v, (0.32, 0.2, 0.11), step(0.012, -0.012, egg(x, y + 0.16, z + 0.045, 0.06, 0.07, 0.05)))
+    r, g, b = coat(0.075 * v, 0.056 * v, 0.046 * v, (0.36, 0.23, 0.13), step(0.012, -0.012, egg(x, y + 0.16, z + 0.045, 0.06, 0.07, 0.05)))
     r, g, b = coat(r, g, b, (0.75, 0.68, 0.5), step(0.02, 0.0, abs(z + 0.2 - 0.9 * abs(x))) * step(0.0, -0.04, y))
     r, g, b, gloss = face_ink(r, g, b, x, y, z, 0.02)
     return r, g, b, 0.3, gloss

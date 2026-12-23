@@ -29,7 +29,7 @@ import type { Pack } from "./pack";
 import { blockAt, centre, fence, ground, LINES, onRoad, route } from "./plan";
 import type { Spot } from "./plan";
 import { makeSky } from "./sky";
-import { built, makeNoise, shared } from "./skins";
+import { built, forget, makeNoise, shared } from "./skins";
 import type { Sound } from "./sound";
 import { makeTown } from "./town";
 
@@ -176,7 +176,7 @@ export async function makeWorld(
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.info.autoReset = false;
-  makeNoise();
+  const noise = makeNoise();
   // The signs are painted with the font of the page, if it comes in time
   await Promise.race([
     document.fonts?.load?.('900 40px "Noto Sans TC"', "獅子城").catch(() => []),
@@ -1235,11 +1235,11 @@ export async function makeWorld(
   };
 
   // --- The clock ------------------------------------------------------------------------------------------------
-  canvas.addEventListener("webglcontextlost", (event) => {
+  const lost = (event: Event) => {
     event.preventDefault();
-    if (!gone) options.lost();
-  });
-  let gone = false;
+    options.lost();
+  };
+  canvas.addEventListener("webglcontextlost", lost);
   let running = false;
   let frame = 0;
   const loop = (now: number) => {
@@ -1409,7 +1409,7 @@ export async function makeWorld(
       return data.reduce((sum, v, i) => sum + (i % 4 < 3 ? v : 0), 0) / 1728;
     },
     dispose() {
-      gone = true;
+      canvas.removeEventListener("webglcontextlost", lost);
       photos.forEach((url) => URL.revokeObjectURL(url));
       cancelAnimationFrame(frame);
       observer.disconnect();
@@ -1417,6 +1417,8 @@ export async function makeWorld(
       sky.dispose();
       pond.dispose();
       glow.dispose();
+      if (mirror.uMirror.value === pond.texture) mirror.uMirror.value = null;
+      forget(noise);
       renderer.dispose();
       renderer.forceContextLoss();
       for (const thing of scene.children)

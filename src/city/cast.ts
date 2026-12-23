@@ -1,6 +1,5 @@
 import {
   Bone,
-  CapsuleGeometry,
   Group,
   InstancedBufferGeometry,
   Mesh,
@@ -13,10 +12,10 @@ import {
 } from "three";
 import type { BufferGeometry, Material, Object3D } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { clamp, Clay, mix, TAU } from "../worldKit";
+import { clamp, mix, TAU } from "../worldKit";
 import { weld } from "./pack";
 import type { Fineness, Pack } from "./pack";
-import { built, fur, LIMIT, sculpted, shade } from "./skins";
+import { fur, LIMIT, sculpted, shade } from "./skins";
 
 // The lion and the others, on their bones: how they stand, walk, run, sit,
 // glide and wave. All of it is worked out from a few numbers, so that one way
@@ -398,18 +397,6 @@ export function makeLion(pack: Pack) {
       .translate(side * x - head.at[0], y - head.at[1], z - head.at[2]),
   );
   joints.head.add(new Mesh(mergeGeometries(balls), eye));
-  // Under his shirt there is another: with both arms up the first one rides up
-  // and gapes at the sides
-  const under = new Mesh(
-    new Clay()
-      .add(new CapsuleGeometry(0.108, 0.24, 6, 20), { tint: "#f3efe8" })
-      .build()
-      .scale(1.5, 1, 1),
-    built(),
-  );
-  under.position.y = 0.01;
-  under.receiveShadow = true;
-  joints.chest.add(under);
   return {
     ...animate(body, lion),
     root,
@@ -423,7 +410,7 @@ export function makeAnimal(
   shirt: string,
   slacks: string,
 ): Body {
-  const skin = { bear: "#5a4537", cat: "#b98a55", rabbit: "#e8e0d4" }[kind];
+  const skin = { bear: "#4d423c", cat: "#b98a55", rabbit: "#e8e0d4" }[kind];
   // Their necks are shorter than what the lion hides under his mane
   const [face] = pack.meshes.get(kind)!;
   if (!face.userData.low) {

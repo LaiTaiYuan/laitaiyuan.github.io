@@ -58,11 +58,12 @@ const keep = (part: Partial<Kept>) => {
   }
 };
 // Where to begin; what this machine has time for is found out by painting a few
-// pictures (weigh in src/city/pace.ts)
+// pictures (weigh in src/city/pace.ts). Asked for a finger, not for a mouse: a
+// computer that is worked on from afar has neither
 const suits = (): Quality =>
-  window.matchMedia("(pointer: fine)").matches && window.innerWidth >= 1000
-    ? "high"
-    : "low";
+  window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 1000
+    ? "low"
+    : "high";
 
 const Icon = ({ d, fill }: { d: string; fill?: boolean }) => (
   <svg

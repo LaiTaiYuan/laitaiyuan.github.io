@@ -1,4 +1,5 @@
 import type { WebGLRenderer } from "three";
+import { clamp } from "../worldKit";
 
 // What keeps LAI CITY smooth. It finds out how long this machine works on one
 // picture before the curtain rises, picks how fine the picture may be, and
@@ -140,15 +141,21 @@ export function makePace(
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
     return (performance.now() - from) / count;
   };
-  // One after the other until it stays the same: a chip that had nothing to do
-  // starts slowly
-  const cost = (draw: () => void) => {
+  // Not all of the time there is: the rest is for the browser, and for places
+  // with more to see than this one
+  const room = () => Math.max(beat * Math.floor(LONG / beat), beat) * 0.62;
+  // Batch after batch, until it is fast enough or stays the same. A chip that
+  // had little to do runs at half its speed or less, and only shows what it can
+  // do once it has been kept busy for a while: so a no takes longer than a yes
+  const cost = (draw: () => void, wake = 600) => {
     const from = performance.now();
+    // On a fast screen it is worth knowing whether every refresh gets a picture
+    const enough = beat * 2 < LONG ? beat / 1.7 : room();
     let least = paint(draw, 1);
     const all = [least];
-    for (let same = 0; same < 2 && least < 60; ) {
-      const took = paint(draw, 4);
-      const early = performance.now() - from < 120;
+    for (let same = 0; same < 2 && least > enough && least < 60; ) {
+      const took = paint(draw, clamp(Math.round(200 / least), 3, 12));
+      const early = performance.now() - from < wake;
       same = early || took < least * 0.96 ? 0 : same + 1;
       least = Math.min(least, took);
       all.push(took);
@@ -156,9 +163,6 @@ export function makePace(
     trials.push([looks[now], all]);
     return least;
   };
-  // Not all of the time there is: the rest is for the browser, and for places
-  // with more to see than this one
-  const room = () => Math.max(beat * Math.floor(LONG / beat), beat) * 0.62;
 
   return {
     trials,
@@ -187,7 +191,7 @@ export function makePace(
         )
           next++;
         put(next);
-        took = cost(draw);
+        took = cost(draw, 120);
       }
       every = 1;
       while (beat * every < took * 1.7 && beat * (every + 1) < LONG) every++;
@@ -195,8 +199,8 @@ export function makePace(
       return took;
     },
     // Nobody sees the picture just now: the moment for a finer one, if the last
-    // seconds went smoothly and there is time for it. Finding out takes a fifth
-    // of a second, so each is only tried once
+    // seconds went smoothly and there is time for it. Finding out takes up to a
+    // second, so each is only tried once
     rest(draw: () => void) {
       const finer = looks[now - 1];
       if (!finer || calm < 10 || tooMuch.has(finer)) return;

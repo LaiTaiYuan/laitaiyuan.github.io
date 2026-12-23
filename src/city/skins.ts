@@ -2,6 +2,7 @@ import {
   Color,
   CustomBlending,
   DataTexture,
+  DoubleSide,
   LinearFilter,
   LinearMipmapLinearFilter,
   MeshDepthMaterial,
@@ -10,6 +11,7 @@ import {
   OneMinusSrcColorFactor,
   RepeatWrapping,
   RGBAFormat,
+  ShaderMaterial,
   Vector3,
   Vector4,
   ZeroFactor,
@@ -102,6 +104,43 @@ export const LIGHT = {
   blendSrcAlpha: ZeroFactor,
   blendDstAlpha: OneFactor,
 } as const;
+// Light in the air that has a shape. One looks through more of it in the middle
+// than at its edges, so those are soft; it ends softly above the ground too, and
+// before one's eyes. `fall` is how fast there is less of it towards the top
+export function haze(color: string, strength: number, fall = 0) {
+  return new ShaderMaterial({
+    ...LIGHT,
+    side: DoubleSide,
+    forceSinglePass: true, // or three prepares both sides anew every time
+    uniforms: {
+      uNight: shared.uNight,
+      uColor: { value: new Color(color).convertLinearToSRGB() },
+      uStrength: { value: strength },
+      uFall: { value: fall },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vFrom, vSide; varying float vHigh;
+      void main() {
+        vec4 p = modelViewMatrix * vec4(position, 1.0);
+        vFrom = p.xyz;
+        vSide = normalMatrix * normal;
+        vHigh = uv.y;
+        gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor; uniform float uNight, uStrength, uFall;
+      varying vec3 vFrom, vSide; varying float vHigh;
+      void main() {
+        float far = length(vFrom);
+        float through = abs(dot(normalize(vSide), vFrom / max(far, 0.01)));
+        // The darker it is, the more there is to see of it
+        float light = uStrength * (1.0 + 0.45 * uNight) * through * through
+          * pow(clamp(1.0 - vHigh, 0.001, 1.0), uFall)
+          * smoothstep(0.0, 0.05, vHigh) * smoothstep(0.3, 2.5, far);
+        gl_FragColor = vec4(uColor * light, 1.0);
+      }`,
+  });
+}
 // How bright it was before the screen made white of it, for the glow around it
 // (glow.ts): 1 is not bright at all, 0 is 64 times as bright as white
 export const bright = (light: string) => `{
@@ -208,6 +247,14 @@ const LIGHTS = /* glsl */ `{
 export const shade = {
   crowd: new MeshDepthMaterial(),
   body: new MeshDepthMaterial(),
+};
+
+// A city that is closed: what outlives it would keep all of it in memory. The
+// next one may be on its way already, with a noise of its own
+export const forget = (noise: DataTexture) => {
+  for (const material of Object.values(shade)) material.dispose();
+  noise.dispose();
+  if (shared.uNoise.value === noise) shared.uNoise.value = null;
 };
 
 type Patch = {
