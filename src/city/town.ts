@@ -786,7 +786,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
       "好理家在",
       x,
       4.6,
-      z - 29.8,
+      z - 21.8,
       7,
       1.6,
       Math.PI,
@@ -794,7 +794,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
       true,
     );
     for (const side of [-1, 1])
-      block(x + side * 3.2, KERB, z - 30, 0.3, 5.2, 0.3, DARK);
+      block(x + side * 3.2, KERB, z - 22, 0.3, 5.2, 0.3, DARK);
     screens.push(["familyfinhealth", x, 6.5, z + 12, 0]);
   }
   {
@@ -868,7 +868,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
         at(x + t * 27, 14.6 - t * t * 3.2, z - 6, 0, 0, -t * 0.24),
       );
     }
-    signs.add("MICEPass", x, 9, z + 11.1, 18, 2.6, 0, {
+    signs.add("MICEPass", x, 8, z + 11.1, 18, 2.6, 0, {
       back: "#0b5f86",
       ink: "#ffffff",
     });

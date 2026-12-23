@@ -1,6 +1,8 @@
 import {
   CanvasTexture,
+  CircleGeometry,
   CylinderGeometry,
+  Float32BufferAttribute,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -11,6 +13,7 @@ import {
   Vector3,
 } from "three";
 import type { BufferGeometry } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mileStops } from "../data/lastMile";
 import { cheers, missions, questions } from "../data/city";
 import type { Mission, MissionId } from "../data/city";
@@ -285,20 +288,37 @@ export function makeGame(
   let lineFor = 0;
   let clockOver: (() => void) | null = null;
 
-  // A column of light where to go
-  const beam = haze("#ffab1a", 0.5, 1.8);
-  const glow = new Mesh(
-    new CylinderGeometry(1.5, 1.5, 14, 40, 1, true).translate(0, 7, 0),
-    beam,
+  // A column of light where to go, and what it throws on the ground
+  const beam = haze("#ffab1a", 0.75, 1.8, 0.16);
+  const column = new CylinderGeometry(1.5, 1.5, 14, 40, 1, true);
+  const pool = new CircleGeometry(2.6, 40).rotateX(-Math.PI / 2);
+  const middle = pool.attributes.position.count;
+  for (let k = 0; k < middle; k++)
+    pool.attributes.uv.setY(k, k ? 1 : beam.uniforms.uFoot.value);
+  [column.translate(0, 7, 0), pool.translate(0, 0.04, 0)].forEach((part, k) =>
+    part.setAttribute(
+      "lies",
+      new Float32BufferAttribute(
+        new Array(part.attributes.position.count).fill(k * 1.5),
+        1,
+      ),
+    ),
   );
+  const glow = new Mesh(mergeGeometries([column, pool])!, beam);
   glow.renderOrder = 4;
   glow.visible = false;
   world.add(glow);
   const point = (spot: (Spot & { y?: number }) | null, lit = true) => {
     world.setTarget(spot);
     glow.visible = Boolean(spot) && lit;
-    if (spot)
-      glow.position.set(spot.x, spot.y ?? ground(spot.x, spot.z), spot.z);
+    if (!spot) return;
+    const floor = ground(spot.x, spot.z);
+    const { y = floor } = spot;
+    glow.position.set(spot.x, y, spot.z);
+    // A roof has no room for the light to lie down: there it ends lower instead
+    const up = y > floor + 0.5;
+    glow.geometry.setDrawRange(0, up ? column.index!.count : Infinity);
+    beam.uniforms.uFoot.value = up ? 0.06 : 0.16;
   };
 
   // On the roof of a car: its light would end in hard lines on the sides
@@ -798,7 +818,8 @@ export function makeGame(
         ahead: 0,
         side: 0,
       });
-      world.moveTo(-119, -58, 0);
+      // The van and who is on it look at him
+      world.moveTo(-117.8, -50.2, -2.9);
       const robot = new Group();
       const clay = new Clay()
         .add(
@@ -1114,17 +1135,19 @@ export function makeGame(
       const { x, z } = centre("stage");
       world.moveTo(x, z + 13.5, Math.PI, KERB + 1.5);
       me.held = true;
+      // On a phone held upright he stands above the notes, not behind them
+      const upright = world.camera.aspect < 0.8;
       view.shot = {
-        from: new Vector3(x + 1.6, 2.5, z + 8.6),
-        to: new Vector3(x - 0.6, 2.75, z + 15),
+        from: new Vector3(x + 1.2, 2.7, z + 7.4),
+        to: new Vector3(x - 0.1, upright ? 0.85 : 2.9, z + 15),
       };
       view.lights = new Vector3(x, 6.6, z + 10.4);
       const kinds = ["bear", "cat", "rabbit"] as const;
       for (let k = 0; k < 9; k++)
         person(
           kinds[k % 3],
-          x - 7 + k * 1.75,
-          z + 8.4 - (k % 2) * 1.5,
+          x - 4.7 + k * 1.2,
+          z + 9.5 - (k % 2) * 0.3,
           0,
           "dance",
         );
@@ -1340,7 +1363,7 @@ export function makeGame(
     // It has shown the way once he is there
     const { x, z } = glow.position;
     beam.uniforms.uStrength.value =
-      0.5 * clamp((Math.hypot(who.x - x, who.z - z) - 1.2) / 2.4);
+      0.75 * clamp((Math.hypot(who.x - x, who.z - z) - 1.2) / 2.4);
     hung.forEach((mesh, k) => {
       if (!mesh.visible) return;
       mesh.rotation.y = turn * 1.8;

@@ -107,7 +107,9 @@ export const LIGHT = {
 // Light in the air that has a shape. One looks through more of it in the middle
 // than at its edges, so those are soft; it ends softly above the ground too, and
 // before one's eyes. `fall` is how fast there is less of it towards the top,
-// `foot` how much of its height the soft end takes
+// `foot` how much of its height the soft end takes. Where the attribute `lies`
+// is not 0 it is the light on the ground, that many times as strong, and uv.y
+// goes outwards
 export function haze(color: string, strength: number, fall = 0, foot = 0.05) {
   return new ShaderMaterial({
     ...LIGHT,
@@ -121,22 +123,25 @@ export function haze(color: string, strength: number, fall = 0, foot = 0.05) {
       uFoot: { value: foot },
     },
     vertexShader: /* glsl */ `
-      varying vec3 vFrom, vSide; varying float vHigh;
+      attribute float lies;
+      varying vec3 vFrom, vSide; varying float vHigh, vLies;
       void main() {
         vec4 p = modelViewMatrix * vec4(position, 1.0);
         vFrom = p.xyz;
         vSide = normalMatrix * normal;
         vHigh = uv.y;
+        vLies = lies;
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor; uniform float uNight, uStrength, uFall, uFoot;
-      varying vec3 vFrom, vSide; varying float vHigh;
+      varying vec3 vFrom, vSide; varying float vHigh, vLies;
       void main() {
         float far = length(vFrom);
         float through = abs(dot(normalize(vSide), vFrom / max(far, 0.01)));
         // The darker it is, the more there is to see of it
-        float light = uStrength * (1.0 + 0.45 * uNight) * through * through
+        float light = uStrength * (1.0 + 0.45 * uNight)
+          * (vLies > 0.0 ? vLies : through * through)
           * pow(clamp(1.0 - vHigh, 0.001, 1.0), uFall)
           * smoothstep(0.0, uFoot, vHigh) * smoothstep(0.3, 2.5, far);
         gl_FragColor = vec4(uColor * light, 1.0);

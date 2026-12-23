@@ -5,7 +5,9 @@
 //   npm run dev
 //   NODE_PATH=… node scripts/city/shoot.mjs [poster | mission …]
 //
-// OUT puts them somewhere else, to compare them first
+// OUT puts them somewhere else, to compare them first. Not for the page but to
+// look at, and only with OUT: `starts`, what a visitor sees first in every
+// mission. Are the signs whole, and is what to do in sight?
 import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import process from "node:process";
@@ -57,10 +59,10 @@ const missions = {
   exam: { after: 1.6 },
   plaza: {
     after: 5.6,
-    from: [-81.6, 1.6, 19.4],
-    to: [-84, 2.2, 8],
+    from: [-81.8, 1.6, 24.4],
+    to: [-84.2, 2.4, 12],
     angle: 58,
-    lion: [-83.2, 16.6, 0.5, "wave"],
+    lion: [-83.4, 21.6, 0.5, "wave"],
   },
   wheel: {
     after: 3,
@@ -87,9 +89,9 @@ const missions = {
   },
   stage: {
     after: 7,
-    from: [1.9, 2.3, 177.2],
-    to: [-0.3, 3.1, 182.4],
-    angle: 60,
+    from: [1.3, 2.4, 176],
+    to: [-0.2, 3.1, 183],
+    angle: 62,
   },
   mile: {
     after: 14.5,
@@ -135,13 +137,14 @@ async function open(width, height, scale) {
     world.stop();
     world.start = () => {};
     world.pace.use("high"); // the finest look, however long it takes to paint
-    window.play = async (id, seconds) => {
+    window.play = async (id, seconds, hands = true) => {
       void game.start(id);
       let pressed = -99;
       for (let i = 0; i < seconds * 30; i++) {
         world.step(1 / 30);
         await Promise.resolve();
         if (i % 4 === 0) await new Promise((go) => setTimeout(go));
+        if (!hands) continue;
         const { hud } = game;
         if (world.target && !world.auto) world.setAuto(true);
         if (
@@ -273,6 +276,17 @@ if (!wanted.length || wanted.includes("poster"))
       for (const width of [2400, 1600, 800])
         await save(page, `poster-${width}.webp`, width, (width * 9) / 16);
       await save(page, "share.jpg", 1200, 630, "image/jpeg", 0.86);
+      await page.close();
+    })(),
+  );
+if (wanted.includes("starts") && process.env.OUT)
+  jobs.push(
+    (async () => {
+      const page = await open(1280, 720, 1);
+      for (const id of Object.keys(missions)) {
+        await page.evaluate((id) => window.play(id, 3, false), id);
+        await save(page, `start-${id}.jpg`, 1280, 720, "image/jpeg");
+      }
       await page.close();
     })(),
   );
