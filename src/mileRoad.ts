@@ -561,7 +561,9 @@ function fits(section: HTMLElement) {
   const bar = parseFloat(getComputedStyle(bars, "::before").height);
   const all = [...section.querySelectorAll<HTMLElement>(scenes)].every(
     (scene) => {
-      const [, up = "0"] = getComputedStyle(scene).translate.split(" ");
+      // Browsers from before 2022 know no translate, and leave a scene there
+      const { translate } = getComputedStyle(scene);
+      const [, up = "0"] = (translate || "none").split(" ");
       const top = scene.offsetTop + (parseFloat(up) / 100) * scene.offsetHeight;
       return top >= bar && top + scene.offsetHeight <= height - bar;
     },
