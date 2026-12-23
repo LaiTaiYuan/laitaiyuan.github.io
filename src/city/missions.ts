@@ -500,11 +500,21 @@ export function makeGame(
   };
   const facing = (from: Spot, to: Spot) =>
     Math.atan2(to.x - from.x, to.z - from.z);
+  // Dark for a moment by the clock on the wall: a machine that manages few
+  // frames would otherwise stay dark for as long as it takes to draw them
+  const blink = (seconds: number) =>
+    Promise.race([
+      wait(seconds),
+      new Promise<void>((resolve) => setTimeout(resolve, seconds * 1000)),
+    ]);
   const dark = async (during: () => void) => {
+    const { signal } = leave;
     tell({ fade: true });
-    await wait(0.45);
+    await blink(0.45);
+    if (signal.aborted) throw new Left();
     during();
-    await wait(0.25);
+    await blink(0.25);
+    if (signal.aborted) throw new Left();
     tell({ fade: false });
   };
 
@@ -1273,16 +1283,20 @@ export function makeGame(
     save(hud);
   };
 
-  const start = async (id: MissionId, jump = true) => {
+  // "cut" goes there at once, "here" is where he stands already, and "first"
+  // is what the loading screen gives way to
+  const start = async (id: MissionId, how: "cut" | "here" | "first" = "cut") => {
     clean();
     const mission = missions.find((item) => item.id === id)!;
     const spot = starts[id];
     kept3 = [];
     tell({ card: null, mission: id, goal: mission.goal });
-    world.setHour(mission.hour, jump);
+    world.setHour(mission.hour, how !== "here");
     const { signal } = leave;
     try {
-      if (jump) await dark(() => world.moveTo(spot.x, spot.z, spot.heading));
+      const go = () => world.moveTo(spot.x, spot.z, spot.heading);
+      if (how === "cut") await dark(go);
+      else if (how === "first") go();
       say(mission.hello);
       if (id === "studio" || id === "stage" || id === "exam") await wait(0.5);
       await play[id]();
@@ -1389,7 +1403,7 @@ export function makeGame(
     // The big button
     act() {
       if (press) press();
-      else if (!hud.mission && offered) void start(offered.id, false);
+      else if (!hud.mission && offered) void start(offered.id, "here");
       else if (me.held || hud.card || hud.failed) return;
       else if (me.ride) {
         if (Math.abs(me.ride.ahead) < 4 && hud.mission !== "mile")
