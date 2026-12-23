@@ -980,7 +980,7 @@ html:not(.tb-js) .lp-lion-poke {
   min-height: 500px;
   color: var(--tb-blue);
 }
-.lp-medical-symbol svg {
+.lp-medical-symbol .w3-flat svg {
   display: block;
   width: min(260px, 60%);
   height: auto;
@@ -1256,7 +1256,7 @@ html:not(.tb-js) .lp-lion-poke {
   height: 280px;
   margin-bottom: 14px;
 }
-.lp-skills svg {
+.lp-skills .w3-flat svg {
   display: block;
   width: 96px;
   height: 96px;
