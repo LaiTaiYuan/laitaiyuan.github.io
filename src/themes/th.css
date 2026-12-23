@@ -70,6 +70,12 @@
 .lp-story h2 {
   line-height: 1.45;
 }
+/* The words end where the leaves of the palm begin */
+@media (min-width: 761px) {
+  .lp-hero-intro {
+    max-width: min(34em, 90%);
+  }
+}
 .lp-hero h1,
 .uv-intro h2 {
   text-shadow:

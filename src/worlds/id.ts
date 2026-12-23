@@ -518,9 +518,9 @@ const indonesia: Country = {
     half(set, place(6.6, -4.7, -0.5, 1.0), -1);
     half(set, place(7.9, -3.9, -0.5, 1.0), 1);
     set.from(-9.2, y, -1.6, 0.8);
-    palm(set, place(-9.1, -1.2, 2.9), {
+    palm(set, place(-8.9, -2.0, 0.3), {
       h: 6.0,
-      lean: 1.0,
+      lean: 0.7,
       leaf: "#2f8f3f",
       tip: "#a8d04a",
       fruit: "#e0b03a",

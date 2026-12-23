@@ -12,6 +12,9 @@
 //             them on the screen (contrast.mjs)
 //   states    the same again with the mouse over everything, and the text of
 //             the controls with everything switched on and unfolded
+//   widths    the first screen of the homepage in windows from 320 to 1920 px
+//             wide: how far the city behind the desk reaches under the words
+//             changes with every step
 //   world     the same over the 3D world of the homepage and the last mile,
 //             drawn in software here: slow
 //   sky       every line of the homepage at every height of the screen, over a
@@ -27,11 +30,11 @@
 // An error that a page throws on the way counts as a problem as well.
 //
 // The screens are a desktop and a phone; a tablet, where the layouts change
-// over, only when it is named.
+// over, only when it is named. So is any other size: 1024x768.
 //
-// With the word 3d, axe, keys and pause go through the 3D version of the
-// homepage and the last mile instead of the flat one; it has controls of its
-// own.
+// With the word 3d, axe, keys, pause and widths go through the 3D version of
+// the homepage and the last mile instead of the flat one; it has controls of
+// its own.
 //
 // Needs Playwright and axe-core, which the site itself does not (NODE_PATH).
 // DIST=<folder> checks a copy, so that the next build can go on meanwhile.
@@ -54,6 +57,7 @@ const checks = [
   "axe",
   "contrast",
   "states",
+  "widths",
   "sky",
   "world",
   "keys",
@@ -66,7 +70,16 @@ const screens = {
   tablet: { width: 820, height: 1180 },
 };
 
+const widths = [
+  320, 360, 412, 480, 540, 600, 660, 744, 761, 800, 860, 920, 980, 1040, 1101,
+  1180, 1280, 1440, 1600, 1920,
+];
+
 const asked = process.argv.slice(2);
+for (const word of asked) {
+  const [, width, height] = word.match(/^(\d+)x(\d+)$/) ?? [];
+  if (width) screens[word] = { width: Number(width), height: Number(height) };
+}
 const live = asked.includes("3d");
 const pick = (all) => {
   const named = all.filter((name) => asked.includes(name));
@@ -94,7 +107,13 @@ const browser = await chromium.launch({
 
 // A visitor who has been everywhere, so that nothing on offer covers the page
 const everywhere = JSON.stringify(languages.map(({ id }) => id));
-async function open(language, page, screen, world = false, lively = false) {
+async function open(
+  language,
+  page,
+  screen = "desktop",
+  world = false,
+  lively = false,
+) {
   const { width, height } = screens[screen] ?? screen;
   const touched = screen === "phone" || screen === "tablet";
   const context = await browser.newContext({
@@ -278,11 +297,13 @@ async function photo(language, screen) {
 }
 
 // `way`: how the page is looked at. "contrast" flat, "world" in 3D, "sky"
-// before the photo of a sky, "hover" or "on" in a state of its controls.
+// before the photo of a sky, "hover" or "on" in a state of its controls,
+// "widths" one window after the other.
 async function contrast(language, page, screen, way) {
   const state = way === "hover" || way === "on";
   const sky = way === "sky" && (await photo(language, screen));
-  const world = way === "world";
+  const range = way === "widths";
+  const world = way === "world" || (range && live);
   const { tab, desk, close } = await open(language, page, screen, world);
   if (state) await pose(tab, way);
   if (sky) {
@@ -302,7 +323,7 @@ async function contrast(language, page, screen, way) {
   const read = async (y, over) => {
     const list = await tab.evaluate(readTexts, {
       over,
-      within: way === "on" ? controls : null,
+      within: { on: controls, widths: ".lp-hero" }[way],
     });
     if (!list.length) return;
     const take = () =>
@@ -335,26 +356,44 @@ async function contrast(language, page, screen, way) {
         worst.set(item.name, {
           ...item,
           y: y + item.rects.top,
+          wide: tab.viewportSize().width,
           count: (known?.count ?? 0) + 1,
         });
       else known.count++;
     }
   };
-  const places = await placesOn(tab, way);
+  // The 3D draws what has come into view, then holds still for the pictures
+  const drawn = async () => {
+    window.__go();
+    const from = window.__frames;
+    const began = performance.now();
+    while (window.__frames < from + 8 && performance.now() - began < 2500)
+      await new Promise((done) => setTimeout(done, 60));
+    window.__still = true;
+  };
+  const go = async (y) => {
+    await tab.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), y);
+    if (world) await tab.evaluate(drawn);
+  };
+  for (const width of range ? widths : []) {
+    // Beside the words the picture moves up and down with the height as well;
+    // below them it takes a second look
+    const beside = width > 760;
+    const heights = beside ? (live ? [768] : [700, 1000]) : [900];
+    for (const height of heights) {
+      await tab.setViewportSize({ width, height });
+      for (const y of beside ? [0] : [0, 560]) {
+        await go(y);
+        await tab.waitForTimeout(250);
+        await read(y, false);
+      }
+    }
+  }
+  const places = range ? [] : await placesOn(tab, way);
   for (const [step, y] of places
     .slice(0, Number(process.env.STEPS) || undefined)
     .entries()) {
-    await tab.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), y);
-    if (world) {
-      await tab.evaluate(async () => {
-        window.__go();
-        const from = window.__frames;
-        const began = performance.now();
-        while (window.__frames < from + 8 && performance.now() - began < 2500)
-          await new Promise((done) => setTimeout(done, 60));
-        window.__still = true;
-      });
-    }
+    await go(y);
     await tab.waitForTimeout(sky ? 30 : 180);
     await read(y, false);
     // The header at the top, and as it is further down the page
@@ -364,7 +403,7 @@ async function contrast(language, page, screen, way) {
   for (const [name, item] of worst)
     report(
       state ? "states" : way,
-      `${language.id} ${page} ${screen}${state ? ` (${way})` : ""}`,
+      `${language.id} ${page} ${screen ?? `${item.wide}px`}${state ? ` (${way})` : ""}`,
       `${item.ratio.toFixed(2)} (middle ${item.middle.toFixed(1)}, needs ${item.large ? 3 : 4.5}) ×${item.count}  ${name}  “${item.text}”  y ${item.y}  ${item.color}`,
     );
   return `${seen}/${texts} texts`;
@@ -535,13 +574,14 @@ const sizes = Object.keys(screens).filter((name) =>
 for (const check of pick(checks))
   for (const language of chosen)
     for (const page of pick(Object.keys(pages)))
-      for (const screen of check === "reflow" ? ["narrow"] : sizes) {
+      for (const screen of { reflow: ["narrow"], widths: [undefined] }[check] ??
+        sizes) {
         if ((check === "world" || live) && !["home", "mile"].includes(page))
           continue;
-        if (check === "sky" && page !== "home") continue;
+        if (["sky", "widths"].includes(check) && page !== "home") continue;
         const task = { axe, states, keys, reflow, pause }[check];
         jobs.push({
-          label: `${check} ${language.id} ${page} ${screen}`,
+          label: `${check} ${language.id} ${page} ${screen ?? "all"}`,
           run: () =>
             task
               ? task(language, page, screen)
