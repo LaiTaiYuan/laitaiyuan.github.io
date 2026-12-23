@@ -296,10 +296,19 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  row-gap: 8px;
   margin-top: 22px;
+  /* What starts a line has its dot outside the box, where it is not drawn */
+  margin-inline-start: -10px;
+  padding-inline-start: 10px;
+  overflow-x: clip;
   font-size: 14px;
   color: rgb(var(--fg) / 0.76);
+}
+.lp-hero-role > span {
+  position: relative;
+  inset-inline-start: -28px;
+  padding-inline-start: 28px;
 }
 .lp-hero-role strong {
   color: var(--tb-white);
@@ -307,14 +316,13 @@
 }
 .lp-hero-role > span + span::before {
   content: "";
-  display: inline-block;
+  position: absolute;
+  top: calc(50% - 2px);
+  inset-inline-start: 12px;
   width: 4px;
   height: 4px;
-  margin-block-end: 2px;
-  margin-inline-end: 12px;
   border-radius: 50%;
   background: rgb(var(--fg) / 0.4);
-  vertical-align: middle;
 }
 .lp-actions {
   display: flex;
@@ -1966,8 +1974,6 @@ html:not(.tb-js) .lp-lion-poke {
   margin-top: 8px;
   font-size: 18px;
   font-weight: 700;
-  word-break: keep-all; /* titles part where they pause */
-  overflow-wrap: anywhere;
 }
 .lp-record p {
   font-size: 14px;
@@ -2187,10 +2193,22 @@ html:not(.tb-js) .lp-lion-poke {
 .lp-tool-signs .lp-arrow {
   width: 15px;
   height: 15px;
+  margin-inline-start: 0.22em;
 }
 /* A long name takes two lines of its own, not one for the arrow */
 .lp-tool-signs span {
   text-wrap: balance;
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .lp-tool-signs {
+    gap: 10px;
+  }
+  .lp-tool-signs a {
+    padding-inline: 5px;
+  }
+  .lp-tool-signs span {
+    font-size: 15.5px;
+  }
 }
 .lp-toolbox-scene:has([data-shop="0"]) li:nth-child(1) a,
 .lp-toolbox-scene:has([data-shop="1"]) li:nth-child(2) a,
@@ -2234,6 +2252,9 @@ html:not(.tb-js) .lp-lion-poke {
 }
 .lp-press-footnote .lp-text-link {
   font-size: inherit;
+}
+.lp-press-footnote span {
+  white-space: nowrap; /* no full stop on a line of its own */
 }
 .lp-contact {
   color: var(--tb-white);
@@ -2558,11 +2579,8 @@ html:not(.tb-js) .lp-lion-poke {
   .lp-hero-role {
     flex-direction: column;
     align-items: flex-start;
-    gap: 2px;
+    row-gap: 2px;
     font-size: 13px;
-  }
-  .lp-hero-role > span + span::before {
-    display: none;
   }
   .lp-hero-eyebrow {
     font-size: 12px;
@@ -3748,6 +3766,9 @@ html:not(.tb-js) .lp-lion-poke {
 @media (max-width: 345px) {
   .tb-js .lp-story-hint {
     display: none; /* no room beside the number of the chapter */
+  }
+  .lp-eyebrow {
+    letter-spacing: 0.06em;
   }
 }
 /* Game: the lion bobs while it watches, cheers on a perfect drop and

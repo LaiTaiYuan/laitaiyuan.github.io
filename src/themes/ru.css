@@ -82,6 +82,17 @@
     margin-top: clamp(36px, 43vw - 132px, 116px);
   }
 }
+/* The picture of the desk is that of the whole globe: this much of it is above
+   and below the place of the others (scripts/worlds/shoot.mjs) */
+.lp-hero-abroad img {
+  margin-block: calc(-30 / 1062 * 100%) calc(-228 / 1062 * 100%);
+}
+@media (max-width: 760px) {
+  /* Its foot would stand behind the words below it */
+  .lp-hero-abroad img {
+    mask-image: linear-gradient(#000 74%, transparent 84%);
+  }
+}
 
 /* The first question begins where the frost of a slab would be */
 .uv .lp-faq-list {

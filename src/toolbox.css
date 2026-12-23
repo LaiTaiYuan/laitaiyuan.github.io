@@ -2352,6 +2352,7 @@ article {
     padding: 9px 12px;
     font-size: 12px;
     gap: 7px;
+    text-align: start;
   }
   .toolbox-filters button > span {
     margin-inline-start: auto;
@@ -2510,7 +2511,6 @@ article {
     padding: 9px 10px;
     font-size: 11px;
     line-height: 1.3;
-    text-align: start;
   }
   .toolbox-filters button > :is(.toolbox-icon, span) {
     flex: none;

@@ -205,11 +205,22 @@ function clear(w, h, ratio, to, quality, cut = [0, 0, w, h]) {
 }
 
 // The desk and its island as the page shows them, 1.6 times as wide as their
-// box on it: the picture in its place until the 3D version is ready
-window.desk = ({ to = 1200, quality = 0.8 } = {}) => {
+// box on it: the picture in its place until the 3D version is ready. `over` and
+// `under` are what a city needs above and below that.
+window.desk = ({ to = 1200, quality = 0.8, over = 0, under = 0 } = {}) => {
   const [w, h, box] = [1700, 768, 664];
   window.shot({ w, h, box, x: 1157, y: 430, bare: true, ratio: 1.5 });
-  return clear(w, h + 220, 1.5, to, quality, [626, 0, 1062, 800]);
+  const [high, more] = [h + 220, over + under];
+  renderer.setSize(w, high + more);
+  camera.setViewOffset(w, high, 0, -over, w, high + more);
+  const url = clear(w, high + more, 1.5, to, quality, [
+    626,
+    0,
+    1062,
+    800 + more,
+  ]);
+  camera.clearViewOffset();
+  return url;
 };
 
 // The lion alone, from the belt up, on a transparent ground: what stands

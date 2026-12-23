@@ -8,6 +8,7 @@ import { BrandLogo } from "./BrandLogo";
 import { Card3D, CardQr } from "./Card3D";
 import { businessCard, profile } from "./data/profile";
 import { MotionToggle } from "./MotionToggle";
+import { Soft } from "./Rows";
 import { SiteLinks } from "./SiteLinks";
 import { worldImage } from "./travel";
 import { useReveal } from "./motion";
@@ -409,7 +410,9 @@ export default function Card() {
                       href={businessCard.companyMap}
                       trackAs={["card/map", "公司地圖"]}
                     >
-                      {businessCard.companyAddress}
+                      <span>
+                        <Soft>{businessCard.companyAddress}</Soft>
+                      </span>
                       {icons.pin}
                     </Out>
                   </dd>
@@ -445,21 +448,21 @@ export default function Card() {
               <ul className="cd-links">
                 <li>
                   <a href={`${pageBase}#work`}>
-                    {t("精選實作")}
+                    <strong>{t("精選實作")}</strong>
                     {gap}
                     <span>{t("好理家在、醫療 AI")}</span>
                   </a>
                 </li>
                 <li>
                   <a href={`${pageBase}#about`}>
-                    {t("關於我")}
+                    <strong>{t("關於我")}</strong>
                     {gap}
                     <span>{t("經歷、AIEC 送測、AWS 認證")}</span>
                   </a>
                 </li>
                 <li>
                   <a href={`${pageBase}#music`}>
-                    {t("音樂作品")}
+                    <strong>{t("音樂作品")}</strong>
                     {gap}
                     <span>{t("以 LeonardLai 發表的單曲")}</span>
                   </a>

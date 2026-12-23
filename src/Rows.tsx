@@ -17,6 +17,17 @@ export function Rows({ children }: { children: ReactNode }) {
   );
 }
 
+// A text without a pause, with a zero-width space where a line may end all the
+// same: it becomes an element, so that a copy of the text does not have it.
+export function Soft({ children }: { children: string }) {
+  return children.split("\u200b").map((part, index) => (
+    <Fragment key={part}>
+      {index > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
+}
+
 // Names with a dot between them. One that has to move to the next line leaves
 // its dot behind: a line that starts with a dot looks like a list.
 export function Dotted({ children }: { children: string }) {
@@ -28,9 +39,11 @@ export function Dotted({ children }: { children: string }) {
           index % 2 ? null : (
             <span className="dotted-part" key={part}>
               {index > 0 && (
-                <span className="dotted-dot">{parts[index - 1]}</span>
+                <span className="dotted-dot">
+                  {parts[index - 1].replace("\u00a0", " ")}
+                </span>
               )}
-              {part}
+              <Soft>{part}</Soft>
             </span>
           ),
         )}

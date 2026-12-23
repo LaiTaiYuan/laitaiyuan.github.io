@@ -16,7 +16,7 @@ import { PlayMark } from "./Marks";
 import { MileGlyph } from "./MileGlyph";
 import { MotionToggle } from "./MotionToggle";
 import { SiteLinks } from "./SiteLinks";
-import { Dotted, Rows } from "./Rows";
+import { Dotted, Rows, Soft } from "./Rows";
 import { worldImage } from "./travel";
 import {
   PROLOGUE,
@@ -299,7 +299,9 @@ export default function LastMile() {
                   key={stop.who}
                   className={stop.songs ? "is-written" : "is-waiting"}
                 >
-                  <dt>{stop.who}</dt>
+                  <dt>
+                    <Soft>{stop.who}</Soft>
+                  </dt>
                   <dd>
                     {stop.songs ? t("{0} 首", stop.songs) : t("還在路上")}
                     {stop.note && <small>{stop.note}</small>}

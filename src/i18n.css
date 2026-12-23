@@ -694,29 +694,70 @@
   text-align: center;
 }
 /* No last line of a single character or word, in browsers that can see it coming */
-:where(p, dd, figcaption span) {
+:where(p, dd, li, figcaption span, .lp-press-row strong) {
   text-wrap-style: pretty;
 }
 /* A few words beside a mark: lines of the same length */
 :is(.mile-stop-status, .mile-listen a, .cd-qr figcaption strong) {
   text-wrap-style: balance;
 }
-/* Short Japanese lines end between two phrases, not inside a word */
-:root:lang(ja)
-  :is(
+/* Chinese and Japanese have no spaces and break anywhere. That is fine in a
+   paragraph; in what is read at a glance, a name, a title, a label or a note, no
+   word is torn apart: a Japanese line ends between two phrases where the browser
+   can tell, a Chinese one where it pauses, like the lines of a song. */
+:root:lang(zh),
+:root:not(:lang(zh)) :lang(zh) {
+  --whole-words: keep-all;
+}
+:root:lang(ja) {
+  --whole-words: auto-phrase;
+  line-break: strict; /* nor does a line start with a small letter */
+}
+:root:is(:lang(zh), :lang(ja))
+  :where(
     h1,
     h2,
     h3,
-    .mile-wish,
-    .mile-prologue-lines,
-    .mile-stop-status,
-    .mile-stop-story,
-    .mile-stop-note,
-    .cd-qr figcaption strong
-  ) {
-  word-break: auto-phrase;
+    a,
+    button,
+    dt,
+    small,
+    strong,
+    .lp-eyebrow,
+    .lp-hero-statement,
+    .lp-art-caption,
+    .lp-story-chapter p,
+    .lp-evaluation-flow li,
+    .lp-tool-signs span,
+    .lp-press-row span,
+    .uv-headline,
+    .uv-note,
+    .isl-routes span,
+    .toolbox-owner span,
+    .toolbox-license span,
+    .dotted-part,
+    .mile-page p,
+    .cd-save-hint,
+    .cd-more-copy,
+    .lang-landed p
+  ),
+:root:not(:lang(zh)) :where(h3, span):lang(zh) {
+  word-break: var(--whole-words);
+  overflow-wrap: anywhere;
 }
-/* Without spaces between the words, what stands out stays in one piece */
+:root:lang(ja) .cd-privacy span {
+  word-break: var(--whole-words);
+}
+/* The words beside such a name leave it the room it needs */
+:root:is(:lang(zh), :lang(ja)) .cd-links a {
+  overflow-wrap: break-word;
+}
+/* The rows of a Chinese heading have parted at the pauses already, and a
+   question has none */
+:root:lang(zh) :is(.lp-row, .lp-faq h3) {
+  word-break: normal;
+}
+/* What stands out in a heading stays in one piece */
 :root:is(:lang(zh), :lang(ja), :lang(th))
   h2
   :is(.lp-underline, .lp-row > span) {
@@ -725,21 +766,20 @@
 :root:is(:lang(zh), :lang(ja), :lang(th)) h2 .lp-row:has(> span) {
   text-wrap: wrap;
 }
-/* and a word of two characters is not torn apart over it: a short Chinese text
-   breaks where it pauses, like the lines of a song */
-:root:lang(zh)
-  :is(
-    .lp-medical-project h3,
-    .lp-art-caption,
-    .mile-stop h2,
-    .mile-stop-story,
-    .mile-stop-note,
-    .toolbox-owner span,
-    .cd-qr figcaption strong
-  ),
-.mile-listen :lang(zh) {
-  word-break: keep-all;
-  overflow-wrap: anywhere;
+/* The longest of these lines are as wide as a narrow phone, or as a card */
+@media (max-width: 420px) {
+  :root:lang(zh) .mile-finale h2 {
+    font-size: 7.4vw;
+  }
+  :root:lang(zh) .lp-faq summary h3 {
+    font-size: min(18px, 4.45vw);
+  }
+  :root:lang(zh) .lp-medical-copy h3 {
+    font-size: min(25px, 6.9vw);
+  }
+}
+:root:is(:lang(zh), :lang(ja)) .mile-stops {
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
 }
 /* The clauses of the original have a line each; elsewhere they are longer than
    the lines of a phone */

@@ -92,6 +92,18 @@
 }
 
 /* Its words fill it up to the corner */
+/* Clear of the stripe that a tile starts with, wider while it is pressed */
+.cd-way {
+  padding-inline: 18px 4px;
+}
+.lp-portrait figcaption {
+  padding-inline-start: 20px;
+}
+@media (max-width: 345px) {
+  .cd-way {
+    padding-inline: 15px 2px;
+  }
+}
 .cd-qr {
   --slab:
     radial-gradient(circle at 100% 0, #cf2a27 0 26px, transparent 26.6px), #fff;
