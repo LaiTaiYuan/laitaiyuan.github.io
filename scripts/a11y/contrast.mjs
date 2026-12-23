@@ -61,11 +61,12 @@ export function readTexts({ over, within }) {
     if (!there) continue;
     // A gradient cut to the shape of its letters is taken away as one. Its halo
     // is a filter, as a shadow would lie over it, and stays: it is part of what
-    // is behind them
+    // is behind them. A hard shadow is a side of the letters, as below
     if (style.backgroundClip.includes("text")) {
       const [halo] = style.filter.match(/rgb[^)]*\)(?= 0px 0px)/) ?? ["#0000"];
       element.dataset.clip = "";
       element.style.setProperty("--clip", halo);
+      if (style.filter.endsWith(" 0px)")) element.style.filter = "none";
     }
     range.selectNodeContents(node);
     const rects = [...range.getClientRects()]

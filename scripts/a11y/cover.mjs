@@ -1,6 +1,6 @@
-// What lies on top of the words, and what falls out of the buttons (check.mjs).
-// The contrast of a text says nothing about either: letters that another thing
-// is painted over are simply not there to be measured.
+// What lies on top of the words, and what falls out of the buttons and the cards
+// (check.mjs). The contrast of a text says nothing about either: letters that
+// another thing is painted over are simply not there to be measured.
 
 // In the page, in the window as it stands, or in one part of it: one line for
 // each fault. Everything has to take the pointer for this, also what usually
@@ -64,16 +64,51 @@ export function overlaps(part = "body") {
     while (at !== control && !backed(at)) at = at.parentElement;
     return at.getBoundingClientRect();
   };
+  // The card that other words are set on: its room ends where its frame begins
+  const card = (element) => {
+    for (let at = element; at !== document.body; at = at.parentElement) {
+      const style = getComputedStyle(at);
+      const { left, top, right, bottom } = at.getBoundingClientRect();
+      if (style.overflowX !== "visible" || right - left > width * 0.99) break;
+      const frame = ["Left", "Top", "Right", "Bottom"].map((side) =>
+        parseFloat(style[`border${side}Width`]),
+      );
+      if (style.display === "inline" || right - left < 24) continue;
+      if (!backed(at) && !(frame[0] && frame[2])) continue;
+      return {
+        at,
+        left: left + frame[0],
+        top: top + frame[1],
+        right: right - frame[2],
+        bottom: bottom - frame[3],
+      };
+    }
+    return null;
+  };
   const inWindow = ({ left, top, right, bottom }) =>
     left < width && top < height && right > 0 && bottom > 0;
   // Out of sight past the edge of a box that scrolls or clips
   const cut = (element, x, y) => {
     let { position } = getComputedStyle(element);
     for (let at = element.parentElement; at; at = at.parentElement) {
-      if (position === "fixed") return false;
       const style = getComputedStyle(at);
-      if (position === "absolute" && style.position === "static") continue;
       const { left, top, right, bottom } = at.getBoundingClientRect();
+      // The headline comes up from behind the lower edge of its lines
+      const inset = style.clipPath.match(/^inset\(([-\d.px ]+)\)/)?.[1];
+      if (inset) {
+        const [over, side = over, under = over] = inset
+          .split(" ")
+          .map(parseFloat);
+        if (
+          y < top + over ||
+          y > bottom - under ||
+          x < left + side ||
+          x > right - side
+        )
+          return true;
+      }
+      if (position === "fixed") return false;
+      if (position === "absolute" && style.position === "static") continue;
       if (
         style.overflowY !== "visible" &&
         at !== document.body &&
@@ -178,16 +213,18 @@ export function overlaps(part = "body") {
       else if (across > -4 && paragraph(element) !== paragraph(other.element))
         fault(`stands against “${other.text}”`);
     }
-    const box = plate(element);
+    const plated = plate(element);
+    const box = plated ?? card(element);
     const half = slanted ? 0 : tall / 2;
+    const spare = plated ? 3 : 1;
     if (
       box &&
-      (rect.left < box.left - 3 ||
-        rect.right > box.right + 3 ||
+      (rect.left < box.left - spare ||
+        rect.right > box.right + spare ||
         middle - half < box.top - 1 ||
         middle + half > box.bottom + 1)
     )
-      fault("falls out of its button");
+      fault(plated ? "falls out of its button" : `leaves ${name(box.at)}`);
   }
 
   // The scene of the film (/last-mile/) between its black bars: they are

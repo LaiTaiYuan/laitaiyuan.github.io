@@ -118,7 +118,7 @@
 }
 .city-stories h2 {
   font-size: clamp(30px, 4.4vw, 52px);
-  line-height: 1.3;
+  line-height: 1.35; /* the lettering of Indonesian reaches far up and down */
 }
 .city-missions {
   display: grid;
