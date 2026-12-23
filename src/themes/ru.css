@@ -87,6 +87,21 @@
 .lp-hero-abroad img {
   margin-block: calc(-30 / 1062 * 100%) calc(-228 / 1062 * 100%);
 }
+/* Room for its foot, or the band below would run across the plate on it */
+@media (min-width: 761px) {
+  .lp-hero-stage {
+    padding-bottom: clamp(0px, 54vw - 447px, 290px);
+  }
+  /* The haze behind the words ends with the stage, not above its foot */
+  .uv.is-live .lp-hero-grid::before {
+    inset-block-end: -290px;
+  }
+}
+@media (min-width: 761px) and (min-height: 821px) {
+  .lp-hero-stage {
+    padding-bottom: clamp(0px, 54vw - 497px, 240px);
+  }
+}
 @media (max-width: 760px) {
   /* Its foot would stand behind the words below it */
   .lp-hero-abroad img {
@@ -181,6 +196,15 @@
 @media (max-width: 760px) {
   :root .mile-film.is-live .mile-stop h2 {
     font-size: clamp(20px, 6.6vw, 28px);
+  }
+}
+/* On a phone on its side the title is one line */
+@media (max-height: 480px) {
+  :root .mile-film.is-live .mile-intro h1 {
+    font-size: min(9vh, 4.4vw);
+  }
+  :root .mile-film.is-live .mile-stop h2 {
+    font-size: min(6vh, 22px);
   }
 }
 

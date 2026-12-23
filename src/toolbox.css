@@ -255,6 +255,15 @@ article {
   transform: translateY(0);
 }
 
+/* The ground of the document shows past the ends of the page, when a phone lets
+   it bounce, and beside it, under the scrollbar: blue as well */
+html:has(.toolbox-page) {
+  --tb-scrollbar-track: var(--tb-blue);
+  --tb-scrollbar-thumb: rgb(255 255 255 / 0.6);
+  --tb-scrollbar-hover: var(--tb-yellow);
+  --tb-scrollbar-active: var(--tb-white);
+  background: var(--tb-scrollbar-track);
+}
 .toolbox-page {
   background: var(--tb-blue);
   /* On blue the blue focus ring disappears: amber here, blue again inside

@@ -128,15 +128,20 @@ export default function LastMile() {
                 <span>{t("都寫成歌。")}</span>
               </p>
               <p className="mile-legend">
-                <MileGlyph songs={1} />
-                {t("寫好的歌，是路邊發光的音符")}
-                <MileGlyph songs={0} />
-                {t("還在等的，先留一個休止符")}
+                <span>
+                  <MileGlyph songs={1} />
+                  {t("寫好的歌，是路邊發光的音符")}
+                </span>
+                {gap}
+                <span>
+                  <MileGlyph songs={0} />
+                  {t("還在等的，先留一個休止符")}
+                </span>
               </p>
               <p className="mile-tally">
                 {t("已完成 ")}
                 <b>{mileSongs}</b>
-                {t(" 首 · 還有 ")}
+                {t(" 首\u00a0· 還有 ")}
                 <b>{mileRests}</b>
                 {t(" 個休止符")}
               </p>

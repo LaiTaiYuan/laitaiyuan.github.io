@@ -549,6 +549,30 @@ function createChime() {
   };
 }
 
+const scenes = ".mile-intro, .mile-prologue, .mile-stop, .mile-finale";
+// Laid out as the film, does every scene stay between the black bars?
+function fits(section: HTMLElement) {
+  const live = section.classList.contains("is-live");
+  const from = window.scrollY;
+  section.classList.add("is-live");
+  const height =
+    section.querySelector<HTMLElement>(".mile-stage")!.offsetHeight;
+  const bars = section.querySelector(".mile-bars")!;
+  const bar = parseFloat(getComputedStyle(bars, "::before").height);
+  const all = [...section.querySelectorAll<HTMLElement>(scenes)].every(
+    (scene) => {
+      const [, up = "0"] = getComputedStyle(scene).translate.split(" ");
+      const top = scene.offsetTop + (parseFloat(up) / 100) * scene.offsetHeight;
+      return top >= bar && top + scene.offsetHeight <= height - bar;
+    },
+  );
+  if (!live) {
+    section.classList.remove("is-live");
+    if (window.scrollY !== from)
+      window.scrollTo({ top: from, behavior: "instant" });
+  }
+  return all;
+}
 // Pins the film while it scrolls past: scroll progress moves the camera and
 // picks the scene (title, prologue, each stop, sunrise); the odometer shows
 // how much of the mile has been travelled.
@@ -561,6 +585,7 @@ export function useLastMile(stops: readonly MileStop[]) {
   const chimeRef = useRef<ReturnType<typeof createChime> | null>(null);
   const soundRef = useRef(false);
   const [scene, setScene] = useState(TITLE);
+  const [room, setRoom] = useState(false);
   const [live, setLive] = useState(false);
   // "loading" shows the sky alone; "flat" is the 2D road
   const [view, setView] = useState<"loading" | "solid" | "flat">("loading");
@@ -599,6 +624,38 @@ export function useLastMile(stops: readonly MileStop[]) {
   const visit = (stop: number) =>
     scene === sceneOfStop(stop) ? strike(stop) : goTo(sceneOfStop(stop));
 
+  // Where a scene is taller than the space between the bars (a phone on its
+  // side, a window zoomed to 200%, larger letters) its last lines would be
+  // hidden for good: there the page stays without the film.
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (
+      !section ||
+      !("ResizeObserver" in window) ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    let width = 0;
+    const look = () => {
+      // Without the film, only a window of another width is worth a new try:
+      // a phone changes the height all the time, as its bars come and go
+      if (!section.classList.contains("is-live")) {
+        if (width === section.offsetWidth) return;
+        width = section.offsetWidth;
+      }
+      setRoom(fits(section));
+    };
+    look();
+    const watch = new ResizeObserver(look);
+    for (const part of section.querySelectorAll(`.mile-stage, ${scenes}`))
+      watch.observe(part);
+    void document.fonts.ready.then(() => {
+      width = 0;
+      look();
+    });
+    return () => watch.disconnect();
+  }, []);
+
   useEffect(() => {
     const section = sectionRef.current;
     const canvas = canvasRef.current;
@@ -611,7 +668,8 @@ export function useLastMile(stops: readonly MileStop[]) {
       !stage ||
       !("IntersectionObserver" in window) ||
       !("ResizeObserver" in window) ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      !room
     )
       return;
     let gone = false;
@@ -735,7 +793,22 @@ export function useLastMile(stops: readonly MileStop[]) {
     observer.observe(section);
     update();
     window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
+    // A phone turned on its side has a film half as long: who is at a stop
+    // stays there
+    let width = section.offsetWidth;
+    const resize = () => {
+      if (width !== section.offsetWidth && progress > 0 && progress < 1) {
+        const { top, height } = section.getBoundingClientRect();
+        const travel = height - window.innerHeight;
+        window.scrollTo({
+          top: window.scrollY + top + progress * travel,
+          behavior: "instant",
+        });
+      }
+      width = section.offsetWidth;
+      update();
+    };
+    window.addEventListener("resize", resize);
     return () => {
       gone = true;
       cancelAnimationFrame(frame);
@@ -745,14 +818,15 @@ export function useLastMile(stops: readonly MileStop[]) {
       stage.removeEventListener("pointerup", up);
       stage.removeEventListener("pointercancel", up);
       window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
+      window.removeEventListener("resize", resize);
       roadRef.current?.destroy();
       roadRef.current = null;
       chimeRef.current?.close();
       chimeRef.current = null;
       setLive(false);
+      setView("loading");
     };
-  }, [stops, goTo, strike]);
+  }, [stops, goTo, strike, room]);
 
   const toggleSound = useCallback(() => {
     const on = !soundRef.current;

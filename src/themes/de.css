@@ -149,6 +149,9 @@
 }
 
 /* The tools page is the black sheet of the same series */
+html:has(.toolbox-page) {
+  --tb-scrollbar-track: #161616;
+}
 .toolbox-page {
   background:
     radial-gradient(circle at 96% 470px, #cf2a27 0 130px, transparent 131px),

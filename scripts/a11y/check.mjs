@@ -35,7 +35,8 @@
 //             is past the edge of the window, no word, number or name is torn
 //             over two lines, and no paragraph stands in a hole far taller than
 //             its words: the top of the page with its header, the language
-//             menu, then all the way down; flat, and laid out as with the 3D
+//             menu, then all the way down; flat, and laid out as with the 3D.
+//             With 3d every scene of the last mile, between its black bars
 //   reflow    320 px wide, which is 400% on a 1280 px screen, and with the
 //             text spacing of 1.4.12: nothing scrolls sideways or is cut off
 //   pause     with the button in the corner pressed nothing moves by itself
@@ -50,9 +51,10 @@
 // 3D version of the homepage and the last mile instead of the flat one; it has
 // controls of its own.
 //
-// With the word lively, contrast goes through the pages of people who have not
-// asked for less motion: there the chapters of the story share one stage, and
-// what follows the scroll is where the scroll has it.
+// With the word lively, contrast and covered go through the pages of people who
+// have not asked for less motion: there the chapters of the story share one
+// stage, the last mile is a film, and what follows the scroll is where the
+// scroll has it.
 //
 // Needs Playwright and axe-core, which the site itself does not (NODE_PATH).
 // DIST=<folder> checks a copy, so that the next build can go on meanwhile.
@@ -268,6 +270,9 @@ async function open(
 const problems = [];
 let done = 0;
 function report(check, where, what) {
+  // A page that is asked again tells the same once more
+  const same = (p) => p.check === check && p.where === where && p.what === what;
+  if (problems.some(same)) return;
   problems.push({ check, where, what });
   if (process.env.VERBOSE) console.log(`  ${check}  ${where}  ${what}`);
 }
@@ -650,7 +655,7 @@ const opened = () =>
 // question and an island open; or once, with the 3D itself, which puts the names
 // over the islands
 async function covered(language, page, screen) {
-  const { tab, close } = await open(language, page, screen, live);
+  const { tab, close } = await open(language, page, screen, live, lively);
   await tab.addStyleTag({
     content: `* { pointer-events: auto !important }
       .w3-turns button { opacity: 1 !important }
@@ -676,7 +681,7 @@ async function covered(language, page, screen) {
   await tab.mouse.move(1, 1); // nothing is lifted under the mouse from here on
   await tab.addStyleTag({ content: nothingOver });
   const ways = ["flat", "laid out as in 3D", "all open"];
-  for (const way of live ? ["3D"] : ways) {
+  for (const way of live ? ["3D"] : lively ? ["moving"] : ways) {
     if (way === "all open") {
       if (!(await tab.$("details:not(.lang)"))) break;
       await pose(tab, "on");
@@ -696,9 +701,14 @@ async function covered(language, page, screen) {
         content: ":is(.isl-tag, .isl-pin) { display: none !important }",
       });
     }
-    for (const y of await placesOn(tab, "contrast")) {
+    // The film scene by scene, its title without the header above it as well
+    const film = await tab.$(".mile-film.is-live");
+    const places = await placesOn(tab, film ? "world" : "contrast");
+    if (film)
+      places.splice(1, 0, await film.evaluate(({ offsetTop }) => offsetTop));
+    for (const y of places) {
       await tab.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), y);
-      await tab.waitForTimeout(live ? 900 : 60);
+      await tab.waitForTimeout(film ? 2000 : live ? 900 : 60);
       if (way === "all open" && !(await tab.evaluate(opened))) continue;
       // The names of the islands come once the camera is up there
       if (live) {
@@ -818,28 +828,37 @@ for (const check of pick(checks))
               : contrast(language, page, screen, check),
         });
       }
+// Now and then the browser loses a page, which then never answers: that one is
+// asked once more. If it keeps silent it is a fault, not the end of the round.
+const minutes = live ? 30 : 5;
+const silence = new Error(`no answer in ${minutes} minutes`);
+async function inTime(run) {
+  let bell;
+  const late = new Promise((_, fail) => {
+    bell = setTimeout(() => fail(silence), minutes * 60000);
+  });
+  try {
+    return await Promise.race([run(), late]);
+  } finally {
+    clearTimeout(bell);
+  }
+}
 const began = Date.now();
 await Promise.all(
   Array.from({ length: Number(process.env.WORKERS) || 4 }, async () => {
     while (jobs.length) {
       const { label, run } = jobs.shift();
-      // A page that never answers is a fault too, not the end of the round
-      const minutes = live ? 30 : 10;
-      let bell;
-      const late = new Promise((_, fail) => {
-        bell = setTimeout(
-          () => fail(new Error(`no answer in ${minutes} minutes`)),
-          minutes * 60000,
-        );
-      });
       try {
-        const note = await Promise.race([run(), late]);
+        const note = await inTime(run).catch((error) => {
+          if (error !== silence) throw error;
+          if (process.env.VERBOSE) console.log(`${label} asked again`);
+          return inTime(run);
+        });
         done++;
         if (process.env.VERBOSE) console.log(label, note);
       } catch (error) {
         report("broken", label, String(error).split("\n")[0]);
       }
-      clearTimeout(bell);
     }
   }),
 );

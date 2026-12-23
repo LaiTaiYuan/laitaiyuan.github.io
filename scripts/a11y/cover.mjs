@@ -185,6 +185,27 @@ export function overlaps(part = "body") {
       fault("falls out of its button");
   }
 
+  // The scene of the film (/last-mile/) between its black bars: they are
+  // ::before and ::after, which no point finds, and what lies past them can be
+  // out of the window altogether
+  const scene = document.querySelector(".mile-film.is-live .is-active");
+  if (scene) {
+    const bars = document.querySelector(".mile-bars");
+    const { top, bottom } = bars.getBoundingClientRect();
+    const bar = parseFloat(getComputedStyle(bars, "::before").height);
+    const words = document.createTreeWalker(scene, NodeFilter.SHOW_TEXT);
+    while (words.nextNode()) {
+      const text = words.currentNode.data.trim();
+      const element = words.currentNode.parentElement;
+      if (!text || element.closest(".toolbox-sr-only")) continue;
+      range.selectNodeContents(words.currentNode);
+      const box = range.getBoundingClientRect();
+      if (!box.width) continue;
+      if (box.top < top + bar - 3 || box.bottom > bottom - bar + 3)
+        faults.add(`${name(element)}  “${text}”  lies under a black bar`);
+    }
+  }
+
   // A word torn over two lines, for want of room: Chinese, Japanese and Thai
   // may part anywhere, and a long word may where the browser hyphenates it
   // (i18n.css: of 11 letters at least, five on each line).

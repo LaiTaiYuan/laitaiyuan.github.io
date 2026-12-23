@@ -99,6 +99,9 @@
 }
 
 /* The tools page: a wrapping cloth of patches */
+html:has(.toolbox-page) {
+  --tb-scrollbar-track: #4a1f8c;
+}
 .toolbox-page {
   background:
     url("./art/ko-patch.svg") 0 0 / 260px,
