@@ -153,8 +153,8 @@ function palm() {
         0.11 * t +
         0.02 * Math.sin(t * 90) +
         0.12 * Math.max(0, 0.08 - t) * 8,
-      34,
-      9,
+      16,
+      7,
     ),
     { tint: "#6f5f4c", to: "#94826a", gloss: 0.05 },
   );
@@ -188,7 +188,7 @@ function palm() {
 function camphor() {
   const roll = dice(31);
   const clay = new Clay().add(
-    limb(v3(0, -0.2, 0), v3(0.05, 2.5, 0), 0.2, 0.14, 9),
+    limb(v3(0, -0.2, 0), v3(0.05, 2.5, 0), 0.2, 0.14, 7),
     { tint: "#4d4034", gloss: 0.04 },
   );
   const [p, n, u, i] = [[], [], [], []] as number[][];
@@ -201,7 +201,7 @@ function camphor() {
         v3(Math.cos(a) * 1.4, 4.2 + roll(), Math.sin(a) * 1.4),
         0.1,
         0.03,
-        6,
+        4,
       ),
       { tint: "#4d4034", gloss: 0.04 },
     );
@@ -275,6 +275,8 @@ export function makeGreens(plants: Plant[], bark: Material) {
       });
       for (const item of [wood, green]) {
         item.castShadow = item.receiveShadow = true;
+        item.renderOrder = item === wood ? 1 : 3;
+        item.layers.enable(1);
         item.computeBoundingSphere();
         group.add(item);
       }

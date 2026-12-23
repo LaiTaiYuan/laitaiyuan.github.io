@@ -7,7 +7,6 @@ import {
   Matrix4,
   Mesh,
   PlaneGeometry,
-  Vector2,
 } from "three";
 import type { Material, Texture } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -27,10 +26,11 @@ import { surface } from "./skins";
 // The ground of LAI CITY: wet asphalt with its markings, paving, lawns, the
 // beach, the sea and the hills behind the town.
 
-// What the wet street mirrors (world.ts draws it where the machine can)
+// What the wet street mirrors (world.ts draws it where the machine can), and
+// where a place in the world is on that picture
 export const mirror = {
   uMirror: { value: null as Texture | null },
-  uScreen: { value: new Vector2(1, 1) },
+  uThrough: { value: new Matrix4() },
   uShine: { value: 0 },
 };
 
@@ -41,7 +41,7 @@ const street = () =>
       name: "street",
       uniforms: mirror,
       head: /* glsl */ `
-        uniform sampler2D uMirror; uniform vec2 uScreen; uniform float uShine;
+        uniform sampler2D uMirror; uniform mat4 uThrough; uniform float uShine;
         float wet = 0.0; vec4 rough4 = vec4(0.0); float paint = 0.0;
         float band(float v, float from, float to) { float w = fwidth(v) + 0.004; return smoothstep(from - w, from + w, v) * (1.0 - smoothstep(to - w, to + w, v)); }`,
       color: /* glsl */ `
@@ -101,15 +101,17 @@ const street = () =>
         }`,
       emissive: /* glsl */ `
         if (uShine > 0.0) {
-          vec2 at = gl_FragCoord.xy / uScreen;
-          at.x = 1.0 - at.x;
+          vec4 there = uThrough * vec4(vWorld, 1.0);
+          vec2 at = there.xy / there.w * 0.5 + 0.5;
           vec2 shake = (texture2D(uNoise, vWorld.xz * 0.7).rg - 0.5) * (0.012 + 0.05 * (1.0 - wet));
           vec3 seen = vec3(0.0);
           float spread = 0.012 + 0.05 * (1.0 - wet);
           for (int i = 0; i < 4; i++) seen += texture2D(uMirror, at + shake + vec2(0.0, (float(i) - 1.0) * spread)).rgb;
+          // It was painted for the eye: back to how much light that is
+          seen = pow(max(seen * 0.25, 0.0), vec3(2.2)) * 0.9;
           float graze = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
           float f = 0.03 + 0.72 * pow(graze, 4.0);
-          totalEmissiveRadiance += min(seen * 0.25, vec3(4.0)) * f * (0.16 + 0.84 * wet) * uShine;
+          totalEmissiveRadiance += seen * f * (0.16 + 0.84 * wet) * uShine;
         }`,
     },
   );
@@ -291,6 +293,7 @@ export function makeLand() {
   const add = (geometry: BufferGeometry, material: Material, name = "") => {
     const mesh = new Mesh(geometry, material);
     mesh.receiveShadow = true;
+    mesh.renderOrder = 4; // the most dots to paint, so after what hides it
     mesh.name = name;
     group.add(mesh);
     return mesh;

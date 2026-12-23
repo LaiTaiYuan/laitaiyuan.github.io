@@ -11,8 +11,9 @@ import { makeGame } from "./city/missions";
 import type { Game, Hud } from "./city/missions";
 import { blockAt, landmarks, LINES, MILE, MILE_END } from "./city/plan";
 import { makeSound, stations } from "./city/sound";
+import type { Quality } from "./city/pace";
 import { makeWorld } from "./city/world";
-import type { Quality, World } from "./city/world";
+import type { World } from "./city/world";
 import { missions } from "./data/city";
 import type { MissionId } from "./data/city";
 import { english, langOf, withNames } from "./foreign";
@@ -56,19 +57,10 @@ const keep = (part: Partial<Kept>) => {
     // It lasts until the page is closed.
   }
 };
-// Graphics built into the processor get the lighter picture to begin with
-const chip = () => {
-  const gl = document.createElement("canvas").getContext("webgl2");
-  const facts = gl?.getExtension("WEBGL_debug_renderer_info");
-  const name = facts && gl?.getParameter(facts.UNMASKED_RENDERER_WEBGL);
-  gl?.getExtension("WEBGL_lose_context")?.loseContext();
-  return String(name);
-};
+// Where to begin; what this machine has time for is found out by painting a few
+// pictures (weigh in src/city/pace.ts)
 const suits = (): Quality =>
-  window.matchMedia("(pointer: fine)").matches &&
-  window.innerWidth >= 1000 &&
-  (navigator.hardwareConcurrency ?? 4) >= 6 &&
-  !/intel|swiftshader|llvmpipe|basic render/i.test(chip())
+  window.matchMedia("(pointer: fine)").matches && window.innerWidth >= 1000
     ? "high"
     : "low";
 
@@ -330,6 +322,7 @@ export default function CityGame({
   const [quality, setQuality] = useState<Quality>(
     () => kept().quality ?? suits(),
   );
+  const [again, setAgain] = useState(false); // built once more, plainer
   const [sounds, setSounds] = useState(() => kept().sound ?? true);
   const [station, setStation] = useState(0);
   const [touch] = useState(
@@ -372,7 +365,10 @@ export default function CityGame({
     // machine shows neither
     const lighter = () => {
       if (gone) return;
-      if (quality === "high") return setQuality("low");
+      if (!again) {
+        setQuality("low");
+        return setAgain(true);
+      }
       end();
       end = () => {};
       setPlay(null);
@@ -381,7 +377,7 @@ export default function CityGame({
     };
     makeWorld(canvas, {
       lost: lighter,
-      quality,
+      quality: again ? "low" : (kept().quality ?? suits()),
       sound,
       hour: 0,
       still:
@@ -397,11 +393,17 @@ export default function CityGame({
         );
         const stop = game.listen(() => setHud(game.hud));
         const map = mapRef.current;
-        let beat = 0;
-        world.listeners.tick.add(() => {
-          if (map && beat++ % 3 === 0) drawMap(map, world, game);
-          setDriving(Boolean(world.me.ride));
-          setAuto(world.auto);
+        let since = 1;
+        let [rode, led] = [false, false];
+        world.listeners.tick.add((dt) => {
+          since += dt;
+          if (map && since > 0.07) {
+            since = 0;
+            drawMap(map, world, game);
+          }
+          const rides = Boolean(world.me.ride);
+          if (rides !== rode) setDriving((rode = rides));
+          if (world.auto !== led) setAuto((led = world.auto));
         });
         const id = begun.current ?? (done.length ? null : "studio");
         if (id) void game.start(id, "first");
@@ -420,6 +422,8 @@ export default function CityGame({
           world.dispose();
         };
         world.step(0.016);
+        world.rehearse();
+        world.pace.weigh(world.draw);
         if (world.light() < 3) return lighter();
         setHud(game.hud);
         setPlay({ world, game });
@@ -435,7 +439,7 @@ export default function CityGame({
       end();
       sound.close();
     };
-  }, [quality]);
+  }, [again]);
 
   const { world, game } = play ?? {};
   const open = menu || Boolean(hud?.card || hud?.failed);
@@ -1080,11 +1084,11 @@ export default function CityGame({
                 key={kind}
                 aria-pressed={quality === kind}
                 onClick={() => {
-                  if (kind === quality) return;
-                  begun.current = hud?.mission ?? null;
+                  if (kind === quality || !world) return;
                   keep({ quality: kind });
-                  setMenu(false);
                   setQuality(kind);
+                  world.pace.use(kind);
+                  world.pace.weigh(world.draw);
                 }}
               >
                 {kind === "high" ? t("精緻畫面") : t("流暢畫面")}

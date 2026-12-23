@@ -1,35 +1,30 @@
 import {
   ACESFilmicToneMapping,
   BufferGeometry,
-  Clock,
   Float32BufferAttribute,
+  Frustum,
   Group,
-  HalfFloatType,
   Matrix4,
   Mesh,
   PCFShadowMap,
   PerspectiveCamera,
-  PointLight,
   Scene,
-  SpotLight,
-  Vector2,
+  SRGBColorSpace,
   Vector3,
   WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
 import type { Object3D } from "three";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { Clay, clamp, dice, limb, mix, TAU, v3 } from "../worldKit";
 import castFile from "./cast.bin?url";
 import { makeAnimal, makeLion } from "./cast";
 import type { Act, Animal, Body } from "./cast";
-import { makeCar, readFleet } from "./cars";
+import { Motorcade } from "./cars";
 import type { Car, CarKind } from "./cars";
 import fleetFile from "./fleet.bin?url";
 import { mirror } from "./land";
+import { makePace } from "./pace";
+import type { Quality } from "./pace";
 import { unpack } from "./pack";
 import type { Pack } from "./pack";
 import { blockAt, centre, fence, ground, LINES, onRoad, route } from "./plan";
@@ -43,7 +38,6 @@ import { makeTown } from "./town";
 // and passers-by, the camera behind him, and the picture itself. What there is
 // to do in it is in missions.ts.
 
-export type Quality = "low" | "high";
 export type Input = {
   x: number; // to the right, -1 to 1
   y: number; // ahead
@@ -73,6 +67,8 @@ export type Person = {
   act: Act;
   kind: Animal;
   tick?: (dt: number) => void;
+  owed?: number; // seconds its body has not moved for, and how many pictures
+  turn?: number;
 };
 
 const near = (from: number, to: number) => {
@@ -156,44 +152,49 @@ export async function makeWorld(
     lost(): void; // the graphics chip gave up
   },
 ) {
-  const { quality, sound, progress } = options;
-  const high = quality === "high";
+  const { sound, progress } = options;
+  // Phones get a smaller crowd and smaller pictures
+  const coarse = Math.max(window.innerWidth, window.innerHeight) < 1000;
   const breathe = () => new Promise((resolve) => setTimeout(resolve));
+  const renderer = new WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: "high-performance",
+  });
+  const pace = makePace(renderer, options.quality, () => fit());
   const [cast, fleetPack] = await Promise.all([
     unpack(castFile),
     unpack(fleetFile),
   ]);
-  const fleet = readFleet(fleetPack);
+  const motorcade = new Motorcade(fleetPack);
   progress(0.3);
   await breathe();
-  const renderer = new WebGLRenderer({
-    canvas,
-    antialias: !high,
-    powerPreference: "high-performance",
-  });
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.92;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.info.autoReset = false;
   makeNoise();
-  await document.fonts
-    ?.load?.('900 40px "Noto Sans TC"', "獅子城")
-    .catch(() => []);
+  // The signs are painted with the font of the page, if it comes in time
+  await Promise.race([
+    document.fonts?.load?.('900 40px "Noto Sans TC"', "獅子城").catch(() => []),
+    new Promise((resolve) => setTimeout(resolve, 2500)),
+  ]);
   const scene = new Scene();
+  scene.matrixWorldAutoUpdate = false; // once a picture is enough (see draw)
   const camera = new PerspectiveCamera(58, 1, 0.12, 2800);
   const sky = makeSky(scene, renderer);
   progress(0.4);
   await breathe();
-  const town = makeTown(fleet, !high);
-  scene.add(town.group);
+  const town = makeTown(motorcade, coarse);
+  scene.add(town.group, motorcade.group);
   const { solids } = town;
   progress(0.7);
   await breathe();
   const { sun } = sky;
   sun.castShadow = true;
-  const shade = high ? 2048 : 1024;
-  const reach = high ? 58 : 34;
+  const shade = coarse ? 1024 : 2048;
+  const reach = coarse ? 36 : 54;
   sun.shadow.mapSize.set(shade, shade);
   Object.assign(sun.shadow.camera, {
     left: -reach,
@@ -205,17 +206,9 @@ export async function makeWorld(
   });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.05;
-  // The two lamps he is closest to, and the headlights of what he drives
-  const lamps = [
-    new PointLight("#ffb566", 0, 22, 1.6),
-    new PointLight("#ffb566", 0, 22, 1.6),
-  ].slice(0, high ? 2 : 1);
-  scene.add(...lamps);
-  const beam = new SpotLight("#fff0d4", 0, 46, 0.7, 1, 1.2);
-  if (high) scene.add(beam, beam.target);
 
   // --- The lion ---------------------------------------------------------------------
-  const lion = makeLion(cast, high ? 18 : 8);
+  const lion = makeLion(cast);
   scene.add(lion.root);
   const home = centre("studio");
   const me = {
@@ -288,8 +281,7 @@ export async function makeWorld(
     z: number,
     heading: number,
   ) => {
-    const car = makeCar(fleet, kind, dye, high);
-    scene.add(car.root);
+    const car = motorcade.add(kind, dye);
     const ride: Ride = {
       car,
       x,
@@ -333,18 +325,15 @@ export async function makeWorld(
   };
   const traffic: Driver[] = [];
   const roll = dice(815);
-  for (let k = 0; k < (high ? 16 : 8); k++) {
+  for (let k = 0; k < (coarse ? 10 : 16); k++) {
     const i = Math.floor(roll() * 4);
     const j = Math.floor(roll() * 4);
     const [w, h] = [1 + Math.floor(roll() * 2), 1 + Math.floor(roll() * 2)];
     const van2 = roll() < 0.2;
-    const car = makeCar(
-      fleet,
+    const car = motorcade.add(
       van2 ? "van" : "taxi",
       van2 ? "#dfe3e6" : paints[Math.floor(roll() * paints.length)],
-      false,
     );
-    scene.add(car.root);
     traffic.push({
       car,
       box: [
@@ -393,7 +382,7 @@ export async function makeWorld(
     return person;
   };
   const dropPerson = (person: Person) => {
-    scene.remove(person.body.root);
+    person.body.root.removeFromParent();
     person.body.dispose();
     people.splice(people.indexOf(person), 1);
   };
@@ -406,7 +395,7 @@ export async function makeWorld(
     scared: number;
   };
   const walkers: Walker[] = [];
-  for (let k = 0; k < (high ? 16 : 7); k++) {
+  for (let k = 0; k < (coarse ? 9 : 16); k++) {
     const walker = addPerson(kinds[k % 3], 0, 0, 0) as Walker;
     Object.assign(walker, {
       block: [k % 5, 2],
@@ -535,7 +524,8 @@ export async function makeWorld(
     me.x += Math.sin(me.heading) * me.speed * dt;
     me.z += Math.cos(me.heading) * me.speed * dt;
     solids.push(me, 0.36);
-    for (const ride of [...rides, ...traffic]) shove(ride, 0.4);
+    for (const ride of rides) shove(ride, 0.4);
+    for (const car of traffic) shove(car, 0.4);
     fence(me);
     // Whoever is led against a wall steps aside
     if (
@@ -944,73 +934,51 @@ export async function makeWorld(
   const gaze = new Vector3();
 
   // --- The picture ---------------------------------------------------------------------------------------
-  let composer: EffectComposer | null = null;
-  let bloom: UnrealBloomPass | null = null;
-  const size = new Vector2();
-  let ratio = Math.min(window.devicePixelRatio, high ? 1.5 : 1.35);
-  const floorTarget = high
-    ? new WebGLRenderTarget(16, 16, { type: HalfFloatType })
-    : null;
+  // What the wet street mirrors, seen from below it. It is painted the way the
+  // screen is, so that the same shaders serve for both
   const below = new PerspectiveCamera();
-  below.matrixAutoUpdate = false;
+  below.matrixAutoUpdate = below.matrixWorldAutoUpdate = false;
+  below.layers.set(1);
+  const pond = Object.assign(
+    new WebGLRenderTarget(16, 16, { colorSpace: SRGBColorSpace }),
+    { isXRRenderTarget: true },
+  );
+  pond.texture.internalFormat = "RGBA8";
+  mirror.uMirror.value = pond.texture;
   const flip = new Matrix4().makeScale(1, -1, 1);
   const swap = new Matrix4().makeScale(-1, 1, 1);
-  mirror.uMirror.value = floorTarget?.texture ?? null;
-  mirror.uShine.value = high ? 1 : 0;
-  if (high) {
-    composer = new EffectComposer(
-      renderer,
-      new WebGLRenderTarget(16, 16, { type: HalfFloatType, samples: 4 }),
-    );
-    composer.addPass(new RenderPass(scene, camera));
-    bloom = new UnrealBloomPass(new Vector2(256, 256), 0.22, 0.5, 1.4);
-    // Nothing that is no colour (see LIMIT in skins.ts) gets into the glow
-    const { materialHighPassFilter: picked } = bloom;
-    picked.fragmentShader = picked.fragmentShader.replace(
-      "texture2D( tDiffuse, vUv )",
-      "min( max( texture2D( tDiffuse, vUv ), 0.0 ), 60.0 )",
-    );
-    composer.addPass(bloom);
-    composer.addPass(new OutputPass());
-  }
-  const resize = () => {
+  const fit = () => {
     const w = canvas.clientWidth || window.innerWidth;
     const h = canvas.clientHeight || window.innerHeight;
+    const { ratio, hair } = pace.look;
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
-    composer?.setPixelRatio(ratio);
-    composer?.setSize(w, h);
-    renderer.getDrawingBufferSize(size);
-    mirror.uScreen.value.copy(size);
-    floorTarget?.setSize(Math.ceil(size.x / 2.5), Math.ceil(size.y / 2.5));
+    pond.setSize(Math.ceil((w * ratio) / 3), Math.ceil((h * ratio) / 3));
+    lion.hair(hair);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    picture = 0;
+    stood.x = 1e4;
   };
-  resize();
-  const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
   const reflectStreet = () => {
-    if (!floorTarget || camera.position.y > 40) {
-      mirror.uShine.value = 0;
-      return;
-    }
-    mirror.uShine.value = 1;
-    camera.updateMatrixWorld();
     below.projectionMatrix.copy(camera.projectionMatrix);
     below.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     below.matrix.copy(flip).multiply(camera.matrixWorld).multiply(swap);
     below.matrixWorld.copy(below.matrix);
     below.matrixWorldInverse.copy(below.matrix).invert();
-    town.roads.visible = false;
-    renderer.setRenderTarget(floorTarget);
-    renderer.clear();
+    mirror.uThrough.value.multiplyMatrices(
+      below.projectionMatrix,
+      below.matrixWorldInverse,
+    );
+    renderer.setRenderTarget(pond);
     renderer.render(scene, below);
     renderer.setRenderTarget(null);
-    // The shadows it cast serve the picture itself as well
-    renderer.shadowMap.autoUpdate = false;
-    town.roads.visible = true;
   };
-  below.matrixWorldAutoUpdate = false;
+  renderer.shadowMap.autoUpdate = false;
+  let picture = 0;
+  const stood = { x: 1e4, z: 0 }; // where the small things were put out for
+  const seen = new Frustum();
+  const lens = new Matrix4();
   const draw = () => {
     renderer.info.reset();
     // The sun stands over whatever is being looked at, in whole steps of its map
@@ -1024,15 +992,28 @@ export async function makeWorld(
     sun.position
       .copy(sun.target.position)
       .addScaledVector(sun.userData.way as Vector3, 200);
-    renderer.shadowMap.autoUpdate = true;
-    reflectStreet();
-    if (composer) composer.render();
-    else renderer.render(scene, camera);
+    scene.updateMatrixWorld();
+    camera.updateMatrixWorld();
+    lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    motorcade.draw(
+      camera.position,
+      seen.setFromProjectionMatrix(lens),
+      pace.look.reach,
+    );
+    // Shadows and the mirror are painted in turns, each every other time
+    const even = picture++ % 2 === 0;
+    const shine = pace.look.mirror && camera.position.y < 40;
+    mirror.uShine.value = shine ? 1 : 0;
+    if (shine && (!even || picture === 1)) reflectStreet();
+    renderer.shadowMap.needsUpdate = even;
+    renderer.render(scene, camera);
   };
+  fit();
+  const observer = new ResizeObserver(fit);
+  observer.observe(canvas);
 
   // --- Each moment ----------------------------------------------------------------------------------------------
   let time = 0;
-  const parkedAt = { x: 1e4, z: 0 };
   let hourTo = options.hour;
   sky.set(options.hour);
   const step = (dt: number) => {
@@ -1062,22 +1043,11 @@ export async function makeWorld(
         else ride.ahead = 0;
       }
       placeRide(ride);
-      const far = Math.hypot(
-        ride.x - camera.position.x,
-        ride.z - camera.position.z,
-      );
-      ride.car.root.visible = far < 260;
-      ride.car.away(far > (high ? 34 : 16));
     }
-    if (
-      Math.hypot(
-        camera.position.x - parkedAt.x,
-        camera.position.z - parkedAt.z,
-      ) > 5
-    ) {
-      parkedAt.x = camera.position.x;
-      parkedAt.z = camera.position.z;
-      town.park(parkedAt.x, parkedAt.z);
+    const { x: ex, z: ez } = camera.position;
+    if (Math.hypot(ex - stood.x, ez - stood.z) > 5) {
+      [stood.x, stood.z] = [ex, ez];
+      town.around(ex, ez, pace.look.reach);
     }
     for (const driver of traffic) {
       const { box, car } = driver;
@@ -1112,33 +1082,35 @@ export async function makeWorld(
         near(spot.heading, lap(...box, 4.5, driver.s + 3).heading) * 0.8,
         driver.rolled,
       );
-      const far = Math.hypot(
-        spot.x - camera.position.x,
-        spot.z - camera.position.z,
-      );
-      car.root.visible = far < 260;
-      car.away(far > (high ? 34 : 16));
     }
     for (const walker of walkers) stroll(walker, dt);
     for (const person of people) {
       person.tick?.(dt);
       const { body } = person;
-      const far = Math.hypot(
-        person.x - camera.position.x,
-        person.z - camera.position.z,
-      );
-      body.root.visible = far < 95;
-      if (!body.root.visible) continue;
+      const far = Math.hypot(person.x - ex, person.z - ez);
+      if (far > 95) {
+        if (body.root.parent) body.root.removeFromParent();
+        continue;
+      }
+      if (!body.root.parent) scene.add(body.root);
       person.y +=
         (solids.floor(person.x, person.y + 0.3, person.z) - person.y) *
         Math.min(1, dt * 14);
       body.root.position.set(person.x, person.y, person.z);
       body.root.rotation.y +=
         near(body.root.rotation.y, person.heading) * Math.min(1, dt * 9);
-      body.move(dt, person.speed, person.act);
+      body.finer(far < 6 ? 0 : far < 22 ? 1 : 2);
+      // From afar nobody sees that they move their legs less often
+      person.owed = (person.owed ?? 0) + dt;
+      person.turn = (person.turn ?? 0) + 1;
+      if (person.turn % (far < 20 ? 1 : far < 45 ? 2 : 3)) continue;
+      body.move(person.owed, person.speed, person.act);
+      person.owed = 0;
     }
     // The lion himself
     const { root } = lion;
+    const close = camera.position.distanceTo(root.position);
+    lion.finer(close < 3 ? 0 : close < 16 ? 1 : 2);
     if (me.ride) {
       const { ride } = me;
       const [sx, sy, sz] = ride.car.make.seat;
@@ -1186,36 +1158,37 @@ export async function makeWorld(
     }
     wing.visible = me.mode === "glide";
     town.tick(time);
-    // Lamps
+    // The two lamps he is closest to, and the headlights of what he drives
     const spot = at();
     const night = Math.max(0, shared.uNight.value - 0.25);
-    if (night > 0) {
-      const closest = town.lamps
-        .map((lamp) => ({
-          lamp,
-          far: Math.hypot(lamp.x - spot.x, lamp.z - spot.z),
-        }))
-        .sort((a, b) => a.far - b.far);
-      lamps.forEach((light, k) => {
-        const { lamp, far } = closest[k];
-        light.position.set(lamp.x, lamp.y - 0.4, lamp.z);
-        light.intensity = 90 * night * clamp((24 - far) / 8);
-        // On stage the lights are his
-        if (view.lights) {
-          light.position.set(
-            view.lights.x + (k ? -3 : 2.4),
-            view.lights.y,
-            view.lights.z,
-          );
-          light.intensity = 70;
+    const [one, two, beam] = shared.uLamps.value;
+    one.w = two.w = beam.w = 0;
+    if (view.lights) {
+      // On stage the lights are his
+      const { x, y, z } = view.lights;
+      one.set(x + 2.4, y, z, 70);
+      two.set(x - 3, y, z, 70);
+    } else if (night > 0) {
+      let [first, second] = [24, 24];
+      for (const { x, y, z } of town.lamps) {
+        const far = Math.hypot(x - spot.x, z - spot.z);
+        if (far >= second) continue;
+        const power = 90 * night * clamp((24 - far) / 8);
+        if (far < first) {
+          two.copy(one);
+          second = first;
+          first = far;
+          one.set(x, y - 0.4, z, power);
+        } else {
+          second = far;
+          two.set(x, y - 0.4, z, power);
         }
-      });
-    } else for (const light of lamps) light.intensity = 0;
-    beam.intensity = me.ride ? 150 * night * night : 0;
+      }
+    }
     if (me.ride && night > 0) {
       const [s, c] = [Math.sin(me.ride.heading), Math.cos(me.ride.heading)];
-      beam.position.set(spot.x + s * 2.4, 0.9, spot.z + c * 2.4);
-      beam.target.position.set(spot.x + s * 20, -1, spot.z + c * 20);
+      beam.set(spot.x + s * 2.4, 0.9, spot.z + c * 2.4, 150 * night * night);
+      shared.uAhead.value.set(s * 17.6, -1.9, c * 17.6).normalize();
     }
     listeners.tick.forEach((tell) => tell(dt, time));
     film(dt);
@@ -1223,7 +1196,6 @@ export async function makeWorld(
   };
 
   // --- The clock ------------------------------------------------------------------------------------------------
-  const clock = new Clock();
   canvas.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
     if (!gone) options.lost();
@@ -1231,32 +1203,49 @@ export async function makeWorld(
   let gone = false;
   let running = false;
   let frame = 0;
-  let slow = 0;
-  let quick = 0;
-  const lowest = 0.62;
-  const loop = () => {
+  const loop = (now: number) => {
     frame = requestAnimationFrame(loop);
-    const real = clock.getDelta();
-    if (document.hidden) return;
-    step(Math.min(real, 0.05));
+    const dt = pace.tick(now);
+    if (!dt || document.hidden) return;
+    // Slow machines take several small steps, so that nothing flies through walls
+    const parts = Math.ceil(dt * 30 - 0.01);
+    for (let k = 0; k < parts; k++) step(dt / parts);
+    pace.before();
     draw();
-    // Fewer pixels when the machine falls behind
-    if (real > 1 / 42 && real < 0.4) slow++;
-    else quick++;
-    if (slow + quick >= 70) {
-      if (slow > 40 && ratio > lowest) {
-        ratio = Math.max(lowest, ratio * 0.84);
-        resize();
-      }
-      slow = quick = 0;
-    }
+    pace.after();
   };
   progress(0.85);
   await breathe();
   step(0.016);
   await renderer.compileAsync(scene, camera).catch(() => undefined);
-  draw();
-  progress(1);
+  progress(0.95);
+
+  // Everything is painted once behind the curtain, each in all its finenesses:
+  // whatever reaches the graphics chip only when it comes into view makes that
+  // picture late
+  const rehearse = () => {
+    const hidden: Object3D[] = [];
+    const culled: Object3D[] = [];
+    const bodies = [lion, ...people.map(({ body }) => body)];
+    for (const { root } of bodies) scene.add(root);
+    scene.traverse((thing) => {
+      if (!thing.visible) hidden.push(thing);
+      if (thing.frustumCulled) culled.push(thing);
+      thing.visible = true;
+      thing.frustumCulled = false;
+    });
+    for (const fineness of [2, 1, 0] as const) {
+      for (const body of bodies) body.finer(fineness);
+      motorcade.rehearse(fineness);
+      renderer.setViewport(0, 0, 4, 4);
+      scene.updateMatrixWorld();
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+    }
+    for (const thing of hidden) thing.visible = false;
+    for (const thing of culled) thing.frustumCulled = true;
+    fit();
+  };
 
   return {
     scene,
@@ -1277,7 +1266,8 @@ export async function makeWorld(
     listeners,
     sound,
     cast: cast as Pack,
-    quality,
+    pace,
+    rehearse,
     look,
     at,
     enter,
@@ -1345,14 +1335,15 @@ export async function makeWorld(
     remove(thing: Object3D) {
       scene.remove(thing);
       thing.traverse((part) => {
-        if (part instanceof Mesh) part.geometry.dispose();
+        if (part instanceof Mesh && !part.geometry.userData.kept)
+          part.geometry.dispose();
       });
     },
     start() {
       if (running) return;
       running = true;
-      clock.getDelta();
-      loop();
+      pace.begin();
+      frame = requestAnimationFrame(loop);
     },
     stop() {
       running = false;
@@ -1373,10 +1364,9 @@ export async function makeWorld(
       gone = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
+      pace.dispose();
       sky.dispose();
-      floorTarget?.dispose();
-      composer?.dispose();
-      bloom?.dispose();
+      pond.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       for (const thing of scene.children)

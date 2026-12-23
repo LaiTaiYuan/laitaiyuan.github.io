@@ -259,11 +259,23 @@ export function makeGame(
   const metal = built();
   const made = new Map<Shape, BufferGeometry>();
   const thing = (shape: Shape) => {
-    if (!made.has(shape)) made.set(shape, shapes[shape]());
+    if (!made.has(shape)) {
+      const geometry = shapes[shape]();
+      geometry.userData.kept = true; // for the next one (see remove in world.ts)
+      made.set(shape, geometry);
+    }
     const mesh = new Mesh(made.get(shape)!, metal);
     mesh.castShadow = true;
     return mesh;
   };
+  // One of everything, never seen: it is there for the rehearsal in world.ts
+  const samples = new Group();
+  samples.visible = false;
+  samples.add(
+    ...(Object.keys(shapes) as Shape[]).map(thing),
+    storey("LAI", "#1b5be0"),
+  );
+  world.add(samples);
 
   // --- What a mission leaves in the city, taken away when it ends -------------------
   let leave = new AbortController();
@@ -295,7 +307,7 @@ export function makeGame(
         map,
         blending: AdditiveBlending,
         transparent: true,
-        opacity: 0.4,
+        opacity: 0.26,
         depthWrite: false,
         side: DoubleSide,
         fog: false,
@@ -513,6 +525,7 @@ export function makeGame(
     await blink(0.45);
     if (signal.aborted) throw new Left();
     during();
+    world.pace.rest();
     await blink(0.25);
     if (signal.aborted) throw new Left();
     tell({ fade: false });
@@ -716,7 +729,7 @@ export function makeGame(
           new MeshBasicMaterial({
             color: "#ff3a2c",
             transparent: true,
-            opacity: 0.2,
+            opacity: 0.13,
             blending: AdditiveBlending,
             depthWrite: false,
             side: DoubleSide,
@@ -1285,7 +1298,10 @@ export function makeGame(
 
   // "cut" goes there at once, "here" is where he stands already, and "first"
   // is what the loading screen gives way to
-  const start = async (id: MissionId, how: "cut" | "here" | "first" = "cut") => {
+  const start = async (
+    id: MissionId,
+    how: "cut" | "here" | "first" = "cut",
+  ) => {
     clean();
     const mission = missions.find((item) => item.id === id)!;
     const spot = starts[id];
@@ -1318,7 +1334,7 @@ export function makeGame(
   const shine = new Group();
   world.add(shine);
   const hung = stars.map(([x, y, z], k) => {
-    const mesh = new Mesh(shapes.star(), metal);
+    const mesh = thing("star");
     mesh.position.set(x, y, z);
     mesh.visible = !hud.stars.includes(k);
     shine.add(mesh);

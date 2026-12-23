@@ -11,16 +11,17 @@ import {
   MeshBasicMaterial,
   Object3D,
   PlaneGeometry,
+  Quaternion,
+  ShaderMaterial,
   TorusGeometry,
 } from "three";
-import type { BufferGeometry, Matrix4 } from "three";
+import type { BufferGeometry, Matrix4, Vector3 } from "three";
 import {
   at,
   ball,
   Clay,
   dice,
   drum,
-  limb,
   plate,
   polygon,
   starShape,
@@ -28,8 +29,8 @@ import {
   v3,
 } from "../worldKit";
 import type { Coat } from "../worldKit";
-import type { Fleet } from "./cars";
-import { coarsen, quarters } from "./pack";
+import type { Motorcade } from "./cars";
+import { quarters } from "./pack";
 import { facade, Walls } from "./facades";
 import { makeGreens } from "./greens";
 import type { Plant } from "./greens";
@@ -46,7 +47,7 @@ import {
 } from "./plan";
 import { screen, Signs } from "./signs";
 import type { SignLook } from "./signs";
-import { built, sculpted, shared } from "./skins";
+import { built, shared } from "./skins";
 
 // LAI CITY, built: houses with their tanks and air conditioners, signs, lamps,
 // trees, scooters along the kerb, and the landmarks of the story.
@@ -58,13 +59,24 @@ export type Town = {
   lamps: { x: number; y: number; z: number }[];
   roof: number; // of the cloud tower
   tick(time: number): void;
-  park(x: number, z: number): void; // the parked scooters around this spot
+  // Small things are only there around this spot
+  around(x: number, z: number, reach: number): void;
 };
 
 const STEEL = "#a9b0b4";
 const CONCRETE = "#8b8a85";
 const DARK = "#23262b";
 const slab = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
+const UP = v3(0, 1, 0);
+// Posts and wires: straight, from a to b, with no more faces than it takes
+const pole = (a: Vector3, b: Vector3, ra: number, rb = ra, sides = 5) => {
+  const way = b.clone().sub(a);
+  const long = way.length();
+  return new CylinderGeometry(rb, ra, long, sides, 1, sides < 8)
+    .translate(0, long / 2, 0)
+    .applyQuaternion(new Quaternion().setFromUnitVectors(UP, way.normalize()))
+    .translate(a.x, a.y, a.z);
+};
 
 const shops = [
   "珍珠奶茶",
@@ -99,13 +111,14 @@ const looks: SignLook[] = [
 ];
 const NAME: SignLook = { back: "#0a3a9e", ink: "#ffffff", edge: "#ffb020" };
 
-export function makeTown(fleet: Fleet, coarse: boolean): Town {
+export function makeTown(fleet: Motorcade, coarse: boolean): Town {
   const group = new Group();
   const solids = new Solids();
   const roll = dice(2024);
   const signs = new Signs();
   const walls = new Walls();
   const clay = new Clay();
+  const bits = new Clay(); // what nobody sees from afar
   const plants: Plant[] = [];
   const lamps: Town["lamps"] = [];
   const material = built();
@@ -115,12 +128,18 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
     geometry: BufferGeometry,
     coat: Coat | string,
     place?: Matrix4,
+    into = clay,
   ) =>
-    clay.add(
+    into.add(
       geometry,
       typeof coat === "string" ? { tint: coat, gloss: 0.15 } : coat,
       place,
     );
+  const detail = (
+    geometry: BufferGeometry,
+    coat: Coat | string,
+    place?: Matrix4,
+  ) => put(geometry, coat, place, bits);
   const block = (
     x: number,
     y: number,
@@ -184,7 +203,7 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
       );
       if (roll() < 0.6) {
         put(
-          limb(v3(h.x, h.h + 8, h.z), v3(h.x, h.h + 28, h.z), 0.22, 0.05, 6),
+          pole(v3(h.x, h.h + 8, h.z), v3(h.x, h.h + 28, h.z), 0.22, 0.05),
           STEEL,
         );
         put(
@@ -197,9 +216,9 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
       // Tanks of steel, a shed of corrugated iron, a vent or two
       for (let k = 0; k < 2; k++) {
         const [x, z] = [h.x + (roll() - 0.5) * h.w, h.z + (roll() - 0.5) * h.d];
-        put(slab(1.3, 0.8, 1.3), CONCRETE, at(x, h.h + 0.4, z));
-        put(
-          drum(0.62, 1.7, 14, 0.2),
+        detail(slab(1.3, 0.8, 1.3), CONCRETE, at(x, h.h + 0.4, z));
+        detail(
+          new CylinderGeometry(0.62, 0.62, 1.7, 10).translate(0, 0.85, 0),
           { tint: STEEL, gloss: 1 },
           at(x, h.h + 0.8, z),
         );
@@ -301,13 +320,13 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
               );
               const [rx, rz] = on(((k + 0.5) / n - 0.5) * half * 2, 0.97);
               for (let b = 0; b < 3; b++)
-                put(
+                detail(
                   slab(ox ? 0.05 : 2.7, 0.05, ox ? 2.7 : 0.05),
                   "#4a5a56",
                   at(rx, y + 0.72 + b * 0.32, rz),
                 );
             } else if (r < 0.62)
-              put(
+              detail(
                 slab(ox ? 0.42 : 0.85, 0.58, ox ? 0.85 : 0.42),
                 "#d3d1c8",
                 at(x, y + 0.42, z),
@@ -339,16 +358,15 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
           y: 7.2,
           z: pz + Math.trunc(dz) * 2.2,
         });
-        put(drum(0.16, 0.7, 10), DARK, at(px, KERB, pz));
-        put(limb(v3(px, KERB, pz), v3(px, 7, pz), 0.09, 0.06, 7), DARK);
+        detail(drum(0.16, 0.7, 10), DARK, at(px, KERB, pz));
+        put(pole(v3(px, KERB, pz), v3(px, 7, pz), 0.09, 0.06, 6), DARK);
         const [ox, oz] = [Math.trunc(dx), Math.trunc(dz)];
         put(
-          limb(
+          pole(
             v3(px, 6.9, pz),
             v3(px + ox * 2.3, 7.3, pz + oz * 2.3),
             0.06,
             0.05,
-            6,
           ),
           DARK,
         );
@@ -406,14 +424,11 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
   const rail = (x0: number, z0: number, x1: number, z1: number) => {
     const long = Math.hypot(x1 - x0, z1 - z0);
     for (const y of [0.55, 1.05])
-      put(
-        limb(v3(x0, KERB + y, z0), v3(x1, KERB + y, z1), 0.035, 0.035, 5),
-        STEEL,
-      );
+      put(pole(v3(x0, KERB + y, z0), v3(x1, KERB + y, z1), 0.035), STEEL);
     for (let k = 0; k <= long / 3; k++) {
       const t = (k * 3) / long;
-      put(
-        new CylinderGeometry(0.04, 0.04, 1.1, 5),
+      detail(
+        new CylinderGeometry(0.04, 0.04, 1.1, 5, 1, true),
         STEEL,
         at(x0 + (x1 - x0) * t, KERB + 0.55, z0 + (z1 - z0) * t),
       );
@@ -423,15 +438,6 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
   rail(226.5, -226, 226.5, MILE - 9);
   rail(226.5, MILE + 9, 226.5, 226);
   // Scooters, side by side as everywhere in Taiwan
-  const spots: [number, number, number][] = [];
-  for (const [x, z, turn] of rows)
-    for (let k = 0; k < 9; k++)
-      if (roll() < 0.8)
-        spots.push([
-          x + Math.cos(turn) * (k - 4) * 0.78,
-          z - Math.sin(turn) * (k - 4) * 0.78,
-          turn + 0.12 + roll() * 0.1,
-        ]);
   const place = new Object3D();
   const paints = [
     "#e9e6dc",
@@ -442,83 +448,25 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
     "#d99a2b",
     "#8a8f94",
   ];
-  const stock = spots.map(([x, z, turn], k) => {
-    place.position.set(x, KERB, z);
-    place.rotation.set(0, turn, 0.09);
-    place.updateMatrix();
-    const whole = place.matrix.clone();
-    const wheels = [0.66, -0.6].map((reach) => {
+  let stood = 0;
+  for (const [x, z, turn] of rows) {
+    const row: Parameters<Motorcade["park"]>[0] = [];
+    for (let k = 0; k < 9; k++) {
+      if (roll() >= 0.8) continue;
       place.position.set(
-        x + Math.sin(turn) * reach,
-        KERB + 0.245,
-        z + Math.cos(turn) * reach,
+        x + Math.cos(turn) * (k - 4) * 0.78,
+        KERB,
+        z - Math.sin(turn) * (k - 4) * 0.78,
       );
-      place.scale.set(0.17, 0.245, 0.245);
+      place.rotation.set(0, turn + 0.12 + roll() * 0.1, 0.09);
       place.updateMatrix();
-      return place.matrix.clone();
-    });
-    place.scale.setScalar(1);
-    return {
-      x,
-      z,
-      whole,
-      wheels,
-      paint: new Color(paints[(k * 5) % paints.length]),
-    };
-  });
-  // Those close by in full, those along the street in outline, no others
-  const parked = [
-    [0, 24, coarse ? 0.03 : 0],
-    [24, coarse ? 75 : 130, 0.1],
-  ].map(([from, to, grain]) => {
-    const [body, trim, wheel] = ["scooter.body", "scooter.trim", "wheel"].map(
-      (name) => {
-        const full = fleet.get(name)!;
-        const shape = grain
-          ? coarsen(full, name === "wheel" ? grain * 3.4 : grain)
-          : full;
-        const mesh = new InstancedMesh(
-          shape,
-          sculpted(),
-          name === "wheel" ? stock.length * 2 : stock.length,
-        );
-        mesh.castShadow = !coarse && name !== "wheel";
-        mesh.receiveShadow = true;
-        mesh.frustumCulled = false;
-        mesh.setColorAt(0, new Color("#fff"));
-        group.add(mesh);
-        return mesh;
-      },
-    );
-    return { from, to, body, trim, wheel };
-  });
-  const white = new Color("#fff");
-  const park = (x: number, z: number) => {
-    for (const { from, to, body, trim, wheel } of parked) {
-      let n = 0;
-      for (const one of stock) {
-        const far = Math.hypot(one.x - x, one.z - z);
-        if (far < from || far >= to) continue;
-        body.setMatrixAt(n, one.whole);
-        body.setColorAt(n, one.paint);
-        trim.setMatrixAt(n, one.whole);
-        trim.setColorAt(n, white);
-        one.wheels.forEach((matrix, w) => {
-          wheel.setMatrixAt(n * 2 + w, matrix);
-          wheel.setColorAt(n * 2 + w, white);
-        });
-        n++;
-      }
-      body.count = trim.count = n;
-      wheel.count = n * 2;
-      for (const mesh of [body, trim, wheel]) {
-        mesh.visible = n > 0;
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.instanceColor!.needsUpdate = true;
-      }
+      row.push({
+        place: place.matrix.clone(),
+        dye: new Color(paints[(stood++ * 5) % paints.length]),
+      });
     }
-  };
-  park(0, 0);
+    if (row.length) fleet.park(row);
+  }
   for (const [x, z, turn] of rows)
     solids.add(
       x,
@@ -678,18 +626,12 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
     for (const dx of [-0.8, 0.8])
       for (const dz of [-0.8, 0.8])
         put(
-          limb(
-            v3(cx + dx, 0, cz + dz),
-            v3(cx + dx, 42, cz + dz),
-            0.12,
-            0.12,
-            5,
-          ),
+          pole(v3(cx + dx, 0, cz + dz), v3(cx + dx, 42, cz + dz), 0.12),
           yellow,
         );
     for (let y = 1; y < 41; y += 2.4) {
       put(
-        limb(
+        pole(
           v3(cx - 0.8, y, cz + 0.8),
           v3(cx + 0.8, y + 2.2, cz + 0.8),
           0.07,
@@ -699,7 +641,7 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
         yellow,
       );
       put(
-        limb(
+        pole(
           v3(cx + 0.8, y, cz - 0.8),
           v3(cx + 0.8, y + 2.2, cz + 0.8),
           0.07,
@@ -711,9 +653,9 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
     }
     put(slab(46, 0.9, 1.2), yellow, at(cx + 14, 43, cz));
     put(slab(3, 2.6, 2.6), CONCRETE, at(cx - 7, 41.4, cz));
-    put(limb(v3(cx, 43, cz), v3(cx, 50, cz), 0.3, 0.1, 6), yellow);
-    put(limb(v3(cx, 50, cz), v3(cx + 34, 43.4, cz), 0.06, 0.06, 4), DARK);
-    put(limb(v3(cx + 25, 43, cz), v3(cx + 25, 24, cz), 0.05, 0.05, 4), DARK);
+    put(pole(v3(cx, 43, cz), v3(cx, 50, cz), 0.3, 0.1), yellow);
+    put(pole(v3(cx, 50, cz), v3(cx + 34, 43.4, cz), 0.06, 0.06, 4), DARK);
+    put(pole(v3(cx + 25, 43, cz), v3(cx + 25, 24, cz), 0.05, 0.05, 4), DARK);
     solids.add(cx, cz, 1.2, 1.2, 40);
     for (let k = 0; k < 4; k++)
       block(x - 22 + k * 7, KERB, z + 24, 5.8, 2.5, 2.4, {
@@ -791,10 +733,7 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
       true,
       0.03,
     );
-    put(
-      limb(v3(x - 24, 0, z + 33), v3(x - 24, 3.4, z + 33), 0.05, 0.05, 6),
-      STEEL,
-    );
+    put(pole(v3(x - 24, 0, z + 33), v3(x - 24, 3.4, z + 33), 0.05), STEEL);
     screens.push(["egroupai", x + 22, 8, z + 8, -0.6]);
   }
   {
@@ -945,12 +884,12 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
     for (const side of [-1, 1])
       for (const dx of [-1, 1]) {
         put(
-          limb(
+          pole(
             v3(cx + side * 2.8, cy, cz),
             v3(cx + side * 4.5, 0, cz + dx * 11),
             0.32,
             0.5,
-            8,
+            10,
           ),
           "#e9e4d8",
         );
@@ -976,10 +915,10 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
       const [y, w] = [Math.cos(a) * 19.5, Math.sin(a) * 19.5];
       for (const side of [-1, 1])
         spin.add(
-          limb(v3(side * 2.4, 0, 0), v3(side * 1.7, y, w), 0.09, 0.09, 5),
+          pole(v3(side * 2.4, 0, 0), v3(side * 1.7, y, w), 0.09),
           k % 2 ? steel : { tint: "#46e0ff", glow: 0.9 },
         );
-      spin.add(limb(v3(-1.7, y, w), v3(1.7, y, w), 0.1, 0.1, 5), steel);
+      spin.add(pole(v3(-1.7, y, w), v3(1.7, y, w), 0.1), steel);
     }
     spin.add(
       drum(1.4, 5.2, 20).rotateZ(Math.PI / 2),
@@ -1000,7 +939,7 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
         { tint: "#14202c", gloss: 0.92, glow: 0.2 },
         at(0, -1.3, 0),
       );
-    const cabins = new InstancedMesh(cabin.build(), sculpted(), 18);
+    const cabins = new InstancedMesh(cabin.build(), material, 18);
     for (let k = 0; k < 18; k++)
       cabins.setColorAt(
         k,
@@ -1065,10 +1004,7 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
         at(x - 15 + k * 3.4, 13, z + 10.2),
       );
     // A microphone waits
-    put(
-      limb(v3(x, KERB + 1.5, z + 13), v3(x, 3.2, z + 13), 0.03, 0.03, 6),
-      STEEL,
-    );
+    put(pole(v3(x, KERB + 1.5, z + 13), v3(x, 3.2, z + 13), 0.03), STEEL);
     put(ball(0.09, 0.11, 0.09, 10, 8), "#ff8a2a", at(x, 3.25, z + 12.95));
   }
   {
@@ -1097,10 +1033,10 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
     });
     for (let k = 0; k < 9; k++) {
       const lz = z - 26 + k * 6.5;
-      put(limb(v3(x - 6, 5.6, lz), v3(x + 6, 5.6, lz), 0.02, 0.02, 4), DARK);
+      detail(pole(v3(x - 6, 5.6, lz), v3(x + 6, 5.6, lz), 0.02, 0.02, 4), DARK);
       for (const dx of [-3.6, 0, 3.6])
         put(
-          ball(0.38, 0.48, 0.38, 12, 9),
+          ball(0.38, 0.48, 0.38, 10, 7),
           { tint: "#e8402c", glow: 0.9 },
           at(x + dx, 5.05, lz),
         );
@@ -1114,12 +1050,12 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
     for (let k = 0; k < 6; k++) {
       const a = (k / 6) * TAU;
       put(
-        limb(
+        pole(
           v3(x + Math.cos(a) * 4.4, 0.5, z + Math.sin(a) * 4.4),
           v3(x + Math.cos(a) * 4.4, 4.4, z + Math.sin(a) * 4.4),
           0.2,
           0.2,
-          9,
+          10,
         ),
         "#8f2a20",
       );
@@ -1157,11 +1093,8 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
   for (let x = 250; x < MILE_END; x += 34) {
     const side = Math.round(x / 34) % 2 ? 1 : -1;
     const z = MILE + side * 7.6;
-    put(limb(v3(x, 0, z), v3(x, 8, z), 0.12, 0.08, 6), "#dcd8ce");
-    put(
-      limb(v3(x, 8, z), v3(x, 8.3, z - side * 2.4), 0.07, 0.05, 5),
-      "#dcd8ce",
-    );
+    put(pole(v3(x, 0, z), v3(x, 8, z), 0.12, 0.08, 6), "#dcd8ce");
+    put(pole(v3(x, 8, z), v3(x, 8.3, z - side * 2.4), 0.07, 0.05), "#dcd8ce");
     put(
       slab(0.4, 0.12, 0.9),
       { tint: "#ffdca8", glow: 1 },
@@ -1174,7 +1107,7 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
   for (const x of [420, 640]) {
     for (const side of [-1, 1]) {
       put(
-        limb(
+        pole(
           v3(x, -5, MILE + side * 9),
           v3(x, 46, MILE + side * 2.4),
           1.1,
@@ -1186,7 +1119,7 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
       for (let k = 1; k < 9; k++)
         for (const way of [-1, 1])
           put(
-            limb(
+            pole(
               v3(x, 46 - k * 2.6, MILE + side * (2.4 + k * 0.33)),
               v3(x + way * k * 11.5, 0.7, MILE + side * 7.5),
               0.05,
@@ -1217,15 +1150,24 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
   }
 
   // --- Put together --------------------------------------------------------------------
-  const add = (mesh: Mesh, cast = true) => {
+  // What is cheap to paint comes first and hides what is not (`order`), and the
+  // wet street mirrors only what stands high enough to be seen in it (layer 1)
+  const add = (mesh: Mesh, order: number, cast = true, mirrored = true) => {
     mesh.castShadow = cast;
     mesh.receiveShadow = true;
+    mesh.renderOrder = order;
+    if (mirrored) mesh.layers.enable(1);
     group.add(mesh);
     return mesh;
   };
-  add(new Mesh(walls.build(), facade()));
-  for (const part of quarters(clay.build(), 90)) add(new Mesh(part, material));
-  add(signs.build(), false);
+  const front = facade();
+  for (const part of quarters(walls.build(), 84)) add(new Mesh(part, front), 2);
+  for (const part of quarters(clay.build(), 84))
+    add(new Mesh(part, material), 1);
+  const small = quarters(bits.build(), 84).map((part) =>
+    add(new Mesh(part, material), 1, !coarse, false),
+  );
+  add(signs.build(), 2, false);
   for (const [work, x, y, z, turn] of screens) {
     const picture = screen(
       `${import.meta.env.BASE_URL}images/works/${work}-${coarse ? 768 : 1280}.webp`,
@@ -1238,7 +1180,7 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
       z + Math.cos(turn) * 0.36,
     );
     picture.rotation.y = turn;
-    group.add(picture);
+    add(picture, 2, false);
     const back = new Clay().add(slab(10, 6.4, 0.6), { tint: DARK, gloss: 0.3 });
     for (const dx of [-3.4, 3.4])
       back.add(
@@ -1246,7 +1188,7 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
         { tint: DARK, gloss: 0.3 },
         at(dx, -3 - (y - 3) / 2, 0),
       );
-    const stand = add(new Mesh(back.build(), material));
+    const stand = add(new Mesh(back.build(), material), 1);
     stand.position.set(x, y, z);
     stand.rotation.y = turn;
     solids.add(
@@ -1289,8 +1231,51 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
     place.updateMatrix();
     pools.setMatrixAt(k, place.matrix);
   });
-  pools.renderOrder = 3;
+  pools.renderOrder = 6;
   group.add(pools);
+  // And the air around every lamp
+  const halos = new InstancedMesh(
+    new PlaneGeometry(2, 2),
+    new ShaderMaterial({
+      transparent: true,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      uniforms: { uNight: shared.uNight },
+      vertexShader: /* glsl */ `
+        varying vec2 vAt; varying float vFar;
+        void main() {
+          vAt = position.xy;
+          vec4 p = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0);
+          vFar = -p.z;
+          p.xyz *= 1.0 - 0.6 / max(vFar, 1.0);
+          p.xy += position.xy * (1.5 + 0.012 * vFar);
+          gl_Position = projectionMatrix * p;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float uNight;
+        varying vec2 vAt; varying float vFar;
+        void main() {
+          float r = max(1.0 - length(vAt), 0.0);
+          float light = (0.3 * r * r + 0.75 * pow(r, 7.0)) * smoothstep(0.3, 0.9, uNight) * smoothstep(1.0, 6.0, vFar) * exp(-vFar * 0.004);
+          gl_FragColor = vec4(vec3(1.0, 0.72, 0.4) * light, 1.0);
+        }`,
+    }),
+    lamps.length,
+  );
+  lamps.forEach(({ x, y, z }, k) => {
+    place.position.set(x, y - 0.1, z);
+    place.updateMatrix();
+    halos.setMatrixAt(k, place.matrix);
+  });
+  halos.frustumCulled = false;
+  halos.renderOrder = 7;
+  group.add(halos);
+  // None of it moves
+  group.updateMatrixWorld(true);
+  group.traverse((thing) => {
+    if (thing !== wheel && thing.parent !== wheel)
+      thing.matrixAutoUpdate = false;
+  });
 
   const cabins = wheel.userData.cabins as InstancedMesh;
   return {
@@ -1299,7 +1284,13 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
     roads,
     lamps,
     roof,
-    park,
+    around(x, z, reach) {
+      for (const mesh of small) {
+        const { center, radius } = mesh.geometry.boundingSphere!;
+        mesh.visible =
+          Math.hypot(center.x - x, center.z - z) - radius * 0.8 < reach;
+      }
+    },
     tick(time) {
       const spin = time * 0.045;
       wheel.children[0].rotation.x = spin;
@@ -1313,7 +1304,7 @@ export function makeTown(fleet: Fleet, coarse: boolean): Town {
       cabins.instanceMatrix.needsUpdate = true;
       const on = Math.max(0, shared.uNight.value - 0.3);
       pool.opacity = on;
-      pools.visible = on > 0.02;
+      halos.visible = pools.visible = on > 0.02;
     },
   };
 }

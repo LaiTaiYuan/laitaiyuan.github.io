@@ -1,4 +1,5 @@
 import { Box3, BufferAttribute, BufferGeometry, Sphere, Vector3 } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 // Reads what scripts/city/build.py writes: sculpted meshes, deflated, each
 // number stored as the step from the one before it.
@@ -87,30 +88,67 @@ export async function unpack(url: string): Promise<Pack> {
 // box of `grain` become one
 export function coarsen(full: BufferGeometry, grain: number) {
   const place = full.getAttribute("position");
-  const first = new Map<string, number>();
+  const first = new Map<number, number>();
   const stand = new Uint32Array(place.count);
+  const cell = (v: number) => (Math.round(v / grain) + 512) & 1023;
   for (let i = 0; i < place.count; i++) {
-    const key = [place.getX(i), place.getY(i), place.getZ(i)]
-      .map((v) => Math.round(v / grain))
-      .join();
-    if (!first.has(key)) first.set(key, i);
-    stand[i] = first.get(key)!;
+    const key =
+      (cell(place.getX(i)) * 1024 + cell(place.getY(i))) * 1024 +
+      cell(place.getZ(i));
+    const before = first.get(key);
+    if (before === undefined) first.set(key, i);
+    stand[i] = before ?? i;
   }
   const faces: number[] = [];
   const index = full.getIndex()!;
   for (let i = 0; i < index.count; i += 3) {
-    const [a, b, c] = [
-      stand[index.getX(i)],
-      stand[index.getX(i + 1)],
-      stand[index.getX(i + 2)],
-    ];
+    const a = stand[index.getX(i)];
+    const b = stand[index.getX(i + 1)];
+    const c = stand[index.getX(i + 2)];
     if (a !== b && b !== c && c !== a) faces.push(a, b, c);
   }
+  return only(full, faces);
+}
+
+// These faces of a shape, with no more points than they need
+function only(full: BufferGeometry, faces: number[]) {
+  const next = new Int32Array(full.getAttribute("position").count).fill(-1);
+  const from: number[] = [];
+  const index = faces.map((v) => {
+    if (next[v] < 0) next[v] = from.push(v) - 1;
+    return next[v];
+  });
   const geometry = new BufferGeometry();
-  for (const [name, attribute] of Object.entries(full.attributes))
-    geometry.setAttribute(name, attribute);
-  geometry.setIndex(faces);
+  for (const [name, attribute] of Object.entries(full.attributes)) {
+    const { array, itemSize: n, normalized } = attribute as BufferAttribute;
+    const kept = new (array.constructor as new (size: number) => typeof array)(
+      from.length * n,
+    );
+    from.forEach((v, i) => {
+      for (let k = 0; k < n; k++) kept[i * n + k] = array[v * n + k];
+    });
+    geometry.setAttribute(name, new BufferAttribute(kept, n, normalized));
+  }
+  geometry.setIndex(index);
   return geometry;
+}
+
+// Several shapes as one, so that they are drawn at once. `part` says on every
+// point which of them it came from
+export function weld(shapes: [shape: BufferGeometry, part: number][]) {
+  const parts = shapes.map(([shape, part]) => {
+    const copy = new BufferGeometry();
+    for (const [name, attribute] of Object.entries(shape.attributes))
+      copy.setAttribute(name, attribute);
+    copy.setIndex(shape.getIndex());
+    const { count } = shape.getAttribute("position");
+    copy.setAttribute(
+      "part",
+      new BufferAttribute(new Float32Array(count).fill(part), 1),
+    );
+    return copy;
+  });
+  return mergeGeometries(parts);
 }
 
 // One big thing cut into squares of the map, so that only those in view (and
@@ -118,11 +156,14 @@ export function coarsen(full: BufferGeometry, grain: number) {
 export function quarters(whole: BufferGeometry, wide: number) {
   const place = whole.getAttribute("position");
   const index = whole.getIndex()!;
-  const parts = new Map<string, { faces: number[]; box: Box3 }>();
+  const parts = new Map<number, { faces: number[]; box: Box3 }>();
   const point = new Vector3();
   for (let i = 0; i < index.count; i += 3) {
     const a = index.getX(i);
-    const key = `${Math.floor(place.getX(a) / wide)},${Math.floor(place.getZ(a) / wide)}`;
+    // With the middle of the map in the middle of a square
+    const key =
+      Math.round(place.getX(a) / wide) * 4096 +
+      Math.round(place.getZ(a) / wide);
     if (!parts.has(key)) parts.set(key, { faces: [], box: new Box3() });
     const part = parts.get(key)!;
     for (let k = 0; k < 3; k++) {
@@ -132,10 +173,7 @@ export function quarters(whole: BufferGeometry, wide: number) {
     }
   }
   return [...parts.values()].map(({ faces, box }) => {
-    const geometry = new BufferGeometry();
-    for (const [name, attribute] of Object.entries(whole.attributes))
-      geometry.setAttribute(name, attribute);
-    geometry.setIndex(faces);
+    const geometry = only(whole, faces);
     geometry.boundingBox = box;
     geometry.boundingSphere = box.getBoundingSphere(new Sphere());
     return geometry;

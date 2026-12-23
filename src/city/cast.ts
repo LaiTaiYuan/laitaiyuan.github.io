@@ -1,6 +1,5 @@
 import {
   Bone,
-  Color,
   Group,
   InstancedBufferGeometry,
   Mesh,
@@ -12,9 +11,11 @@ import {
   Vector3,
 } from "three";
 import type { BufferGeometry, Material, Object3D } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clamp, mix, TAU } from "../worldKit";
+import { coarsen, weld } from "./pack";
 import type { Pack } from "./pack";
-import { fur, sculpted } from "./skins";
+import { fur, LIMIT, sculpted } from "./skins";
 
 // The lion and the others, on their bones: how they stand, walk, run, sit,
 // glide and wave. All of it is worked out from a few numbers, so that one way
@@ -51,6 +52,7 @@ export type Body = {
   // Called every frame: metres a second along the ground, what it is doing,
   // and where it looks (a turn of the head)
   move(dt: number, speed: number, act: Act, look?: number): void;
+  finer(step: 0 | 1 | 2): void; // how fine a shape: 0 is everything there is
   dispose(): void;
 };
 export type Act =
@@ -201,7 +203,33 @@ const dance = (t: number): Pose => {
   };
 };
 
-function rig(pack: Pack) {
+// A shape as fine as it is needed: [as it is, from nearby, from across a street]
+type Fineness = readonly [BufferGeometry, BufferGeometry, BufferGeometry];
+const finenesses = new WeakMap<Pack, Map<string, Fineness>>();
+const fine = (
+  pack: Pack,
+  name: string,
+  parts: [shape: string, part: number][],
+  grains: readonly [number, number],
+): Fineness => {
+  if (!finenesses.has(pack)) finenesses.set(pack, new Map());
+  const known = finenesses.get(pack)!;
+  const before = known.get(name);
+  if (before) return before;
+  const at = (grain: number) =>
+    weld(
+      parts.map(([shape, part]) => {
+        const full = pack.meshes.get(shape)!;
+        return [grain ? coarsen(full, grain) : full, part];
+      }),
+    );
+  const made = [at(0), at(grains[0]), at(grains[1])] as const;
+  known.set(name, made);
+  return made;
+};
+
+function assemble(pack: Pack, shape: BufferGeometry, material: Material) {
+  const root = new Group();
   const bones = pack.bones.map((bone) => {
     const joint = new Bone();
     joint.name = bone.name;
@@ -218,27 +246,35 @@ function rig(pack: Pack) {
   const joints = Object.fromEntries(
     bones.map((bone) => [bone.name, bone]),
   ) as unknown as Record<Joint, Object3D>;
-  return { bones, joints };
-}
-
-function assemble(
-  pack: Pack,
-  parts: [geometry: BufferGeometry, material: Material][],
-) {
-  const root = new Group();
-  const { bones, joints } = rig(pack);
   root.add(joints.hips);
   root.updateMatrixWorld(true);
   const skeleton = new Skeleton(bones);
-  for (const [geometry, material] of parts) {
-    const mesh = new SkinnedMesh(geometry, material);
+  const wear = (geometry: BufferGeometry, coat: Material) => {
+    const mesh = new SkinnedMesh(geometry, coat);
     mesh.bind(skeleton);
     mesh.frustumCulled = false;
-    mesh.castShadow = !(geometry instanceof InstancedBufferGeometry);
     mesh.receiveShadow = true;
     root.add(mesh);
-  }
-  return { root, joints, skeleton };
+    return mesh;
+  };
+  const skin = wear(shape, material);
+  skin.castShadow = true;
+  skin.layers.enable(1);
+  // The graphics chip only hears of the bones when they have moved
+  let moved = true;
+  const update = skeleton.update.bind(skeleton);
+  skeleton.update = () => {
+    if (moved) update();
+    moved = false;
+  };
+  return {
+    root,
+    joints,
+    skeleton,
+    skin,
+    wear,
+    stir: () => void (moved = true),
+  };
 }
 
 const q = new Quaternion();
@@ -246,11 +282,10 @@ const step = new Quaternion();
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
 const Z = new Vector3(0, 0, 1);
-function animate({
-  root,
-  joints,
-  skeleton,
-}: ReturnType<typeof assemble>): Body {
+function animate(
+  { root, joints, skeleton, skin, stir }: ReturnType<typeof assemble>,
+  shapes: Fineness,
+): Body {
   let phase = Math.random() * TAU;
   let time = Math.random() * 20;
   let go = 0;
@@ -258,7 +293,11 @@ function animate({
   return {
     root,
     joints,
+    finer(step) {
+      skin.geometry = shapes[step];
+    },
     move(dt, speed, act, look = 0) {
+      stir();
       time += dt;
       const wanted =
         speed < 0.15
@@ -301,49 +340,53 @@ function animate({
   };
 }
 
-function shells(geometry: BufferGeometry, count: number) {
+function shells(geometry: BufferGeometry) {
   const out = new InstancedBufferGeometry();
   out.index = geometry.index;
   for (const [name, attribute] of Object.entries(geometry.attributes))
     out.setAttribute(name, attribute);
-  out.instanceCount = count;
   return out;
 }
 
-export function makeLion(pack: Pack, coats: number): Body {
-  const plain = sculpted();
-  const get = (name: string) => pack.meshes.get(name)!;
-  const parts: [BufferGeometry, Material][] = [
-    "head",
-    "mane",
-    "gear",
-    "tee",
-    "denim",
-    "arms",
-    "tail",
-    "shoes",
-  ].map((name) => [get(name), plain]);
-  if (coats) {
-    parts.push([shells(get("mane"), coats), fur(coats, 0.085)]);
-    const short = fur(Math.ceil(coats / 2), 0.05);
-    for (const name of ["head", "arms", "tail"])
-      parts.push([shells(get(name), Math.ceil(coats / 2)), short]);
-  }
-  const body = assemble(pack, parts);
+export function makeLion(pack: Pack) {
+  const shapes = fine(
+    pack,
+    "lion",
+    ["head", "mane", "gear", "tee", "denim", "arms", "tail", "shoes"].map(
+      (name) => [name, 0],
+    ),
+    [0.011, 0.03],
+  );
+  const body = assemble(pack, shapes[0], sculpted());
+  const { root, joints, wear } = body;
+  // His hair: long on the mane, short everywhere else. Two hairs apart is as
+  // good as it gets, so it grows on plainer shapes than the skin under it
+  const coats = (
+    [
+      [["mane"], 0.024, 0.085, 1],
+      [["head", "arms", "tail"], 0.02, 0.05, 0.5],
+    ] as const
+  ).map(([names, grain, long, share]) => {
+    const { material, uShells } = fur(long);
+    const hair = shells(
+      weld(names.map((name) => [coarsen(pack.meshes.get(name)!, grain), 0])),
+    );
+    const mesh = wear(hair, material);
+    return (count: number) => {
+      hair.instanceCount = uShells.value = Math.round(count * share);
+      mesh.visible = count > 0;
+    };
+  });
   // Eyes: amber, wet, a little shaded by the brow
   const [x, y, z, r] = pack.eye;
   const [, , , , head] = pack.bones;
-  const ball = new SphereGeometry(r, 20, 14).rotateX(Math.PI / 2);
-  const eye = new MeshStandardMaterial({
-    roughness: 0.04,
-    envMapIntensity: 1.4,
-  });
+  const eye = new MeshStandardMaterial({ roughness: 0.08 });
   eye.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vBall;")
       .replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nvBall = normalize(position);",
+        "#include <begin_vertex>\nvBall = normal;",
       );
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vBall;")
@@ -354,14 +397,20 @@ export function makeLion(pack: Pack, coats: number): Body {
         vec3 white = vec3(0.8, 0.74, 0.66);
         diffuseColor.rgb = vBall.z < 0.0 ? white : mix(mix(vec3(0.005), iris, smoothstep(0.36, 0.44, r)), white, smoothstep(0.95, 1.05, r));
         diffuseColor.rgb *= smoothstep(0.75, 0.2, vBall.y);`,
-      );
+      )
+      .replace("#include <opaque_fragment>", LIMIT);
   };
-  for (const side of [-1, 1]) {
-    const mesh = new Mesh(ball, eye);
-    mesh.position.set(side * x - head.at[0], y - head.at[1], z - head.at[2]);
-    body.joints.head.add(mesh);
-  }
-  return animate(body);
+  const balls = [-1, 1].map((side) =>
+    new SphereGeometry(r, 20, 14)
+      .rotateX(Math.PI / 2)
+      .translate(side * x - head.at[0], y - head.at[1], z - head.at[2]),
+  );
+  joints.head.add(new Mesh(mergeGeometries(balls), eye));
+  return {
+    ...animate(body, shapes),
+    root,
+    hair: (count: number) => coats.forEach((set) => set(count)),
+  };
 }
 
 export function makeAnimal(
@@ -370,25 +419,27 @@ export function makeAnimal(
   shirt: string,
   slacks: string,
 ): Body {
-  const get = (name: string) => pack.meshes.get(name)!;
   const skin = { bear: "#211a18", cat: "#b98a55", rabbit: "#e8e0d4" }[kind];
-  const cloth = (color: string) =>
-    sculpted(`#${new Color(color).getHexString()}`);
-  const plain = sculpted();
   // Their necks are shorter than what the lion hides under his mane
-  const face = get(kind);
+  const face = pack.meshes.get(kind)!;
   if (!face.userData.low) {
     face.translate(0, -0.1, 0.01);
     face.userData.low = true;
   }
-  const body = animate(
-    assemble(pack, [
-      [face, plain],
-      [get("shirt"), cloth(shirt)],
-      [get("slacks"), cloth(slacks)],
-      [get("limbs"), cloth(skin)],
-      [get("kicks"), plain],
-    ]),
+  const shapes = fine(
+    pack,
+    kind,
+    [
+      [kind, 0],
+      ["shirt", 1],
+      ["slacks", 2],
+      ["limbs", 3],
+      ["kicks", 0],
+    ],
+    [0.03, 0.07],
   );
-  return body;
+  return animate(
+    assemble(pack, shapes[0], sculpted("#fff", shirt, slacks, skin)),
+    shapes,
+  );
 }

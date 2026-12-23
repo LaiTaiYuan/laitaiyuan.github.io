@@ -14,7 +14,9 @@
 //   pixels  how long the software takes to paint a frame: only to compare one
 //           version with another on the same machine
 //
-// On a computer with a card, `live` plays by itself for about a minute and tells
+// On a computer with a card, `parts` tells what the card spends its time on: how
+// much less it takes without the shadows, the mirror, the trees and so on. And
+// `live` plays by itself for about a minute and tells
 // how long it took to get in, how evenly the frames came and how long the card
 // worked on each. It needs nothing from the dev server, so URL can be the site as
 // it is published; FLAGS go to the browser, OUT is where pictures are put:
@@ -31,7 +33,8 @@ const wanted = words.filter((word) => word !== quality);
 const jobs = wanted.length ? wanted : ["frames", "late", "sums", "pixels"];
 const url = process.env.URL ?? "http://localhost:5173/city/";
 const live = jobs.includes("live");
-const [wide, high] = (process.env.SIZE ?? (live ? "1600x900" : "640x360"))
+const real = live || jobs.includes("parts"); // needs the graphics card itself
+const [wide, high] = (process.env.SIZE ?? (real ? "1600x900" : "640x360"))
   .split("x")
   .map(Number);
 
@@ -45,7 +48,7 @@ const places = (process.env.PLACES ? JSON.parse(process.env.PLACES) : null) ?? [
 ];
 
 const open = async () => {
-  const flags = live
+  const flags = real
     ? [
         "--disable-background-timer-throttling",
         "--disable-backgrounding-occluded-windows",
@@ -61,7 +64,7 @@ const open = async () => {
         "--js-flags=--expose-gc",
       ];
   const options = {
-    headless: !live || Boolean(process.env.HEADLESS),
+    headless: !real || Boolean(process.env.HEADLESS),
     args: flags,
     ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}),
   };
@@ -70,7 +73,11 @@ const open = async () => {
     const page = await browser.newPage({
       viewport: { width: wide, height: high },
     });
-    return { browser, page, before: (run, arg) => page.addInitScript(run, arg) };
+    return {
+      browser,
+      page,
+      before: (run, arg) => page.addInitScript(run, arg),
+    };
   } catch (error) {
     if (!/Cannot find module/.test(error.message)) throw error;
     const browser = await require("puppeteer-core").launch(options);
@@ -107,6 +114,7 @@ const spy = ({ quality, strict }) => {
     seen: [], // how light the picture was
     look: false,
     state: [], // what covered the picture, from when
+    own: false, // the game times the card itself, and two at once cannot
   });
   const { prototype } = WebGL2RenderingContext;
   const wrap = (name, run) => {
@@ -150,6 +158,18 @@ const spy = ({ quality, strict }) => {
     tally.ask += performance.now() - from;
     return answer;
   };
+  let mine = false;
+  const { beginQuery, getQueryParameter } = prototype;
+  prototype.beginQuery = function (...given) {
+    if (!mine) tally.own = true;
+    return beginQuery.apply(this, given);
+  };
+  prototype.getQueryParameter = function (query, what) {
+    const answer = getQueryParameter.call(this, query, what);
+    if (!mine && what === this.QUERY_RESULT)
+      tally.card.push([performance.now(), answer / 1e6]);
+    return answer;
+  };
   // Frames are timed around whatever the page does in them
   const { requestAnimationFrame: next } = window;
   const small = document.createElement("canvas");
@@ -162,6 +182,7 @@ const spy = ({ quality, strict }) => {
   const during = (run, now) => {
     const { gl } = tally;
     const watch = gl?.getExtension("EXT_disjoint_timer_query_webgl2");
+    mine = true;
     for (const query of [...questions])
       if (gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
         tally.card.push([
@@ -171,11 +192,13 @@ const spy = ({ quality, strict }) => {
         gl.deleteQuery(query);
         questions.splice(questions.indexOf(query), 1);
       }
-    const query = watch && questions.length < 4 && gl.createQuery();
+    const query =
+      watch && !tally.own && questions.length < 4 && gl.createQuery();
     if (query) {
       query.at = now;
       gl.beginQuery(watch.TIME_ELAPSED_EXT, query);
     }
+    mine = false;
     const draws = tally.draws;
     const from = performance.now();
     run(now);
@@ -429,6 +452,118 @@ const reports = {
     }
     await browser.close();
   },
+
+  async parts(kind) {
+    const { browser, page } = await enterDev({ quality: kind });
+    for (const [id, seconds] of places) {
+      const all = await page.evaluate(
+        async ([id, seconds, kind]) => {
+          await window.playTo(id, seconds);
+          const { world, tally } = window;
+          const { gl } = tally;
+          const { scene, renderer, lion, pace } = world;
+          pace.use(kind); // the finest, however slow
+          const watch = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+          const hide = (test) => () => {
+            const gone = [];
+            scene.traverse((thing) => {
+              if (!thing.visible || !thing.material || !test(thing)) return;
+              thing.visible = false;
+              gone.push(thing);
+            });
+            return () => gone.forEach((thing) => (thing.visible = true));
+          };
+          const of =
+            (...names) =>
+            ({ material }) =>
+              names.includes(material.customProgramCacheKey?.());
+          const swap = (thing, key, value) => () => {
+            const before = thing[key];
+            thing[key] = value;
+            return () => (thing[key] = before);
+          };
+          const smaller = (part) => () => {
+            const { ratio } = pace.look;
+            renderer.setPixelRatio(ratio * part);
+            return () => renderer.setPixelRatio(ratio);
+          };
+          const variants = {
+            everything: () => () => {},
+            shadows: swap(renderer.shadowMap, "render", () => {}),
+            mirror: swap(pace.look, "mirror", false),
+            fur: () => {
+              lion.hair(0);
+              return () => lion.hair(pace.look.hair);
+            },
+            figures: hide(of("sculpted", "fur")),
+            cars: hide(of("bodywork", "glass")),
+            walls: hide(of("facade")),
+            clay: hide(of("built")),
+            trees: hide(of("foliage-palm", "foliage-tree")),
+            streets: hide(of("street")),
+            paving: hide(of("paving")),
+            nature: hide(of("lawn", "sand", "water", "woods")),
+            sky: hide((thing) => thing.renderOrder === 5),
+            lamps: hide((thing) => thing.renderOrder > 5),
+            "half the pixels": smaller(Math.SQRT1_2),
+            "a quarter of the pixels": smaller(0.5),
+            "all of it": swap(scene, "visible", false),
+          };
+          const took = Object.fromEntries(
+            Object.keys(variants).map((name) => [name, []]),
+          );
+          const dot = new Uint8Array(4);
+          const wait = () => new Promise((go) => requestAnimationFrame(go));
+          for (let round = 0; round < 7; round++)
+            for (const [name, take] of Object.entries(variants)) {
+              const back = take();
+              world.draw();
+              world.draw();
+              const query = watch && gl.createQuery();
+              const from = performance.now();
+              if (query) gl.beginQuery(watch.TIME_ELAPSED_EXT, query);
+              else gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+              for (let k = 0; k < 4; k++) world.draw();
+              if (query) {
+                gl.endQuery(watch.TIME_ELAPSED_EXT);
+                gl.flush();
+                do await wait();
+                while (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE));
+                took[name].push(
+                  gl.getQueryParameter(query, gl.QUERY_RESULT) / 4e6,
+                );
+                gl.deleteQuery(query);
+              } else {
+                gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+                took[name].push((performance.now() - from) / 4);
+              }
+              back();
+              if (!watch && round > 1) break;
+            }
+          const facts = gl.getExtension("WEBGL_debug_renderer_info");
+          return {
+            card: gl.getParameter(facts.UNMASKED_RENDERER_WEBGL),
+            size: [gl.canvas.width, gl.canvas.height].join("x"),
+            took,
+          };
+        },
+        [id, seconds, kind],
+      );
+      const whole = middle(all.took.everything);
+      console.log(
+        `${kind} ${id}: ${whole.toFixed(2)} ms at ${all.size}, ${all.card}\n  without ${Object.entries(
+          all.took,
+        )
+          .slice(1)
+          .map(
+            ([name, list]) =>
+              `${name} ${(middle(list) - whole).toFixed(2).replace("-", "−")}`,
+          )
+          .join(", ")}`,
+      );
+    }
+    await browser.close();
+  },
 };
 
 const spread = (list) => {
@@ -507,6 +642,13 @@ async function watchLive() {
     ["mile", 14, 12],
   ]) {
     // Through the menu, and from there the lion finds his own way
+    // (a mission that ended meanwhile is put away first)
+    for (let k = 0; k < 3; k++) {
+      await page.evaluate(() =>
+        [...document.querySelectorAll(".city-sheet button")].pop()?.click(),
+      );
+      await pause(200);
+    }
     await page.keyboard.press("KeyM");
     const there = await page.evaluate((row) => {
       const button = document.querySelector(
@@ -557,7 +699,9 @@ async function watchLive() {
     report.places.push({
       name,
       frames: got.frames.length,
-      perSecond: rounded(1000 / (gaps.reduce((a, b) => a + b, 0) / gaps.length)),
+      perSecond: rounded(
+        1000 / (gaps.reduce((a, b) => a + b, 0) / gaps.length),
+      ),
       late: rounded(
         (gaps.filter((ms) => ms > beat * 1.5).length / gaps.length) * 100,
       ),
@@ -578,7 +722,10 @@ async function watchLive() {
   console.log(
     `${report.card}\n${report.refresh.toFixed(0)} Hz, drawn at ${report.pixels?.join("x")}`,
   );
-  console.log("covered by:", report.state.map((row) => row.join(" ")).join(", "));
+  console.log(
+    "covered by:",
+    report.state.map((row) => row.join(" ")).join(", "),
+  );
   console.log("light 0-255:", report.seen.map((row) => row[1]).join(" "));
   console.log("milliseconds are middle / 95% / 99% / longest");
   for (const one of report.places)
