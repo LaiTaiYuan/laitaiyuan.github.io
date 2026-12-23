@@ -10,8 +10,9 @@
 //             closed and open, and its advice on headings and landmarks
 //   contrast  text, and controls that are only an icon, against what is behind
 //             them on the screen (contrast.mjs)
-//   states    the same again with the mouse over everything, and the text of
-//             the controls with everything switched on and unfolded
+//   states    the same again with the mouse over everything, the text of the
+//             controls with everything switched on and unfolded, and of what
+//             comes over the page: the open passport, a new stamp, an offer
 //   widths    the first screen of the homepage in windows from 320 to 1920 px
 //             wide: how far the city behind the desk reaches under the words
 //             changes with every step
@@ -51,10 +52,10 @@
 // 3D version of the homepage and the last mile instead of the flat one; it has
 // controls of its own.
 //
-// With the word lively, contrast and covered go through the pages of people who
-// have not asked for less motion: there the chapters of the story share one
+// With the word lively, contrast, covered and keys go through the pages of those
+// who have not asked for less motion: there the chapters of the story share one
 // stage, the last mile is a film, and what follows the scroll is where the
-// scroll has it.
+// scroll has it. covered begins with the moment the page opens.
 //
 // Needs Playwright and axe-core, which the site itself does not (NODE_PATH).
 // DIST=<folder> checks a copy, so that the next build can go on meanwhile.
@@ -139,6 +140,8 @@ async function open(
   screen = "desktop",
   world = false,
   lively = false,
+  slow = false,
+  { passport = everywhere, reads = language.id } = {},
 ) {
   const { width, height } = screens[screen] ?? screen;
   const touched = screen === "tablet" || Math.min(width, height) < 500;
@@ -150,8 +153,8 @@ async function open(
     reducedMotion: world || lively ? "no-preference" : "reduce",
   });
   await context.addInitScript(
-    ([passport, id, world]) => {
-      localStorage.setItem("language", id);
+    ([passport, reads, world]) => {
+      localStorage.setItem("language", reads);
       localStorage.setItem("passport", passport);
       // Frames come by order: drawn in software they take their time, and
       // nothing may move while a picture is taken
@@ -234,12 +237,17 @@ async function open(
         );
       };
     },
-    [everywhere, language.id, world],
+    [passport, reads, world],
   );
   const tab = await context.newPage();
   tab.on("pageerror", ({ message }) =>
     report("broken", `${language.id} ${page} ${width}px`, message),
   );
+  if (slow) {
+    const devtools = await context.newCDPSession(tab);
+    await devtools.send("Animation.enable");
+    await devtools.send("Animation.setPlaybackRate", { playbackRate: 0.01 });
+  }
   await tab.goto(`${origin}${language.path}${pages[page]}`, {
     waitUntil: "load",
   });
@@ -309,13 +317,34 @@ const placesOn = (tab, way) =>
   }, way);
 
 const controls = "a, button, summary, label";
+// What comes over the page: the open passport, the stamp of someone who is in
+// this city for the first time, and an offer to someone who reads another
+// language (LanguageMenu.tsx)
+const notices = {
+  menu: ".lang",
+  landed: ".lang-landed.is-on",
+  offer: ".lang-offer",
+};
+const poses = [
+  "hover",
+  "on",
+  ...Object.keys(notices).flatMap((name) => [name, `${name} hover`]),
+];
 async function pose(tab, state) {
   // The buttons on the islands' stage are there with the 3D only
   await tab.evaluate(() => {
     for (const part of document.querySelectorAll(".isl-board, .isl-stage"))
       part.dataset.live = "";
   });
-  if (state === "hover") {
+  const [notice] = state.split(" ");
+  if (notice === "menu") {
+    await tab.click(".lang summary");
+    // Down to its end
+    await tab.addStyleTag({
+      content: ".lang-book { max-height: none !important }",
+    });
+  } else if (notice in notices) await tab.waitForSelector(notices[notice]);
+  if (state.endsWith("hover")) {
     const devtools = await tab.context().newCDPSession(tab);
     await devtools.send("DOM.enable");
     await devtools.send("CSS.enable");
@@ -332,8 +361,8 @@ async function pose(tab, state) {
         }),
       ),
     );
-    return;
   }
+  if (state !== "on") return;
   await tab.evaluate(async () => {
     const press = async (name) => {
       document.querySelector(name)?.click();
@@ -370,11 +399,15 @@ async function photo(language, screen) {
 }
 
 // `way`: how the page is looked at. "contrast" flat, "world" in 3D, "sky"
-// before the photo of a sky, "hover" or "on" in a state of its controls,
+// before the photo of a sky, one of the `poses` in a state of its controls,
 // "widths" one window after the other, "moving" one moment after the other,
 // "gallery" on the way past the five works.
 async function contrast(language, page, screen, way) {
-  const state = way === "hover" || way === "on";
+  const state = poses.includes(way);
+  const [name] = way.split(" ");
+  const notice = notices[name];
+  // Each language has the offer in another one; the root goes there by itself
+  if (name === "offer" && !language.path) return "";
   const sky = way === "sky" && (await photo(language, screen));
   const range = way === "widths";
   const moving = way === "moving";
@@ -386,6 +419,11 @@ async function contrast(language, page, screen, way) {
     screen,
     world,
     moving || gallery || (lively && way === "contrast"),
+    false,
+    {
+      landed: { passport: "[]" },
+      offer: { passport: "[]", reads: language.id === "en" ? "ja" : "en" },
+    }[name],
   );
   if (state) await pose(tab, way);
   if (sky) {
@@ -415,24 +453,36 @@ async function contrast(language, page, screen, way) {
     });
     const list = await tab.evaluate(readTexts, {
       over,
-      within: { on: controls, widths: ".lp-hero" }[way],
+      within: notice ?? { on: controls, widths: ".lp-hero" }[way],
     });
     if (!list.length) return;
     const take = () => tab.screenshot({ type: "png", timeout: 60000 });
     const shot = () => take().catch(take); // a font that is long in coming
-    const cover = over ? null : await tab.addStyleTag({ content: nothingOver });
-    const before = await shot();
-    const style = await tab.addStyleTag({ content: lettersOff });
-    const after = await shot();
-    for (const node of [style, cover])
-      await node?.evaluate((node) => node.remove());
-    const found = await desk.evaluate(compare, [
-      before.toString("base64"),
-      after.toString("base64"),
-      list,
-      1,
-    ]);
-    for (const item of found) {
+    let before;
+    const measure = async () => {
+      const cover = over
+        ? null
+        : await tab.addStyleTag({ content: nothingOver });
+      before = await shot();
+      const style = await tab.addStyleTag({ content: lettersOff });
+      const after = await shot();
+      for (const node of [style, cover])
+        await node?.evaluate((node) => node.remove());
+      return desk.evaluate(compare, [
+        before.toString("base64"),
+        after.toString("base64"),
+        list,
+        1,
+      ]);
+    };
+    const weak = ({ ratio, large }) =>
+      ratio !== null && ratio < (large ? 3 : 4.5) - 0.005;
+    const found = await measure();
+    // Everything stands still: what is hard to read is so in the next pictures
+    // as well, or they were taken before the page was painted
+    const again = found.some(weak) ? await measure() : found;
+    for (const [i, first] of found.entries()) {
+      const item = again[i].ratio === null ? first : again[i];
       texts++;
       if (item.ratio === null) {
         if (process.env.VERBOSE > 1)
@@ -440,8 +490,7 @@ async function contrast(language, page, screen, way) {
         continue;
       }
       seen++;
-      const least = item.large ? 3 : 4.5;
-      if (item.ratio >= least - 0.005) continue;
+      if (!weak(item) || !weak(first)) continue;
       if (process.env.SHOTS)
         writeFileSync(
           `${process.env.SHOTS}/${language.id}-${page}-${way}-${screen ?? tab.viewportSize().width}-${y}.png`,
@@ -499,7 +548,8 @@ async function contrast(language, page, screen, way) {
       await go(y);
       await tab.waitForTimeout(250);
       await read(y, false);
-      if (i === 3 || i === 6) await read(y, true);
+      // The header: over the open sky, and further down
+      if (i < 1 || i === 3 || i === 6) await read(y, true);
     }
     const [top, travel] = await tab.evaluate(() => {
       const story = document.querySelector(".lp-story");
@@ -535,7 +585,8 @@ async function contrast(language, page, screen, way) {
       await read(Math.round(y), false);
     }
   }
-  const places = range || moving || gallery ? [] : await placesOn(tab, way);
+  const places =
+    range || moving || gallery ? [] : notice ? [0] : await placesOn(tab, way);
   for (const [step, y] of places
     .slice(0, Number(process.env.STEPS) || undefined)
     .entries()) {
@@ -608,16 +659,16 @@ async function axe(language, page, screen) {
 }
 
 async function states(language, page, screen) {
-  // Nothing hovers over a phone
-  const all = screen === "desktop" ? ["hover", "on"] : ["on"];
   const notes = [];
-  for (const state of all)
-    notes.push(await contrast(language, page, screen, state));
+  for (const state of poses)
+    // Nothing hovers over a phone
+    if (screen === "desktop" || !state.endsWith("hover"))
+      notes.push(await contrast(language, page, screen, state));
   return notes.join(", ");
 }
 
 async function keys(language, page, screen) {
-  const { tab, desk, close } = await open(language, page, screen, live);
+  const { tab, desk, close } = await open(language, page, screen, live, lively);
   const { stops, faults } = await tabThrough(tab, desk);
   await close();
   for (const fault of faults)
@@ -656,22 +707,40 @@ const opened = () =>
 // over the islands
 async function covered(language, page, screen) {
   const { tab, close } = await open(language, page, screen, live, lively);
-  await tab.addStyleTag({
+  const bare = {
     content: `* { pointer-events: auto !important }
       .w3-turns button { opacity: 1 !important }
       .lp-mark-replay { display: inline-flex !important }`,
-  });
+  };
+  await tab.addStyleTag(bare);
   const found = new Map();
-  const note = async (where, part) => {
-    let faults = await tab.evaluate(overlaps, part);
+  const note = async (where, part, on = tab) => {
+    let faults = await on.evaluate(overlaps, part);
     // Still there in a moment? What has just come into the window settles.
     if (faults.length) {
-      await tab.waitForTimeout(700);
-      const still = await tab.evaluate(overlaps, part);
+      await on.waitForTimeout(700);
+      const still = await on.evaluate(overlaps, part);
       faults = faults.filter((fault) => still.includes(fault));
     }
     for (const fault of faults) if (!found.has(fault)) found.set(fault, where);
   };
+  // The first moment of the page, in slow motion: nothing lies on top of
+  // something else while it comes in, and a title that is there stays
+  if (lively) {
+    const first = await open(language, page, screen, false, true, true);
+    if (page === "mile")
+      await first.tab
+        .waitForSelector(".mile-film.is-live", { timeout: 3000 })
+        .catch(() => {}); // it does not fit into this window
+    await first.tab.addStyleTag(bare);
+    await note("as it opens", undefined, first.tab);
+    const gone = await first.tab.evaluate(() => {
+      const title = document.querySelector(".mile-film.is-live h1");
+      return title && Number(getComputedStyle(title).opacity) < 0.9;
+    });
+    if (gone) found.set("the title goes away as the film starts", "");
+    await first.close();
+  }
   // The head of the page with its menu, which the rest then passes under
   await note("top");
   await tab.click(".lang summary");

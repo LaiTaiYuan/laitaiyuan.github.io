@@ -110,6 +110,11 @@
 :root {
   scroll-padding-bottom: 76px;
 }
+/* On a pinned stage everything is in the window as it is. To bring something
+   further up would scroll on, to the next chapter (pinned.ts). */
+:is(.lp-story-stage, .mile-film.is-live .mile-stage) :is(a, button) {
+  scroll-margin-bottom: -76px;
+}
 /* Nothing to hold where the system already asks for less motion */
 @media (prefers-reduced-motion: reduce) {
   .motion-toggle {

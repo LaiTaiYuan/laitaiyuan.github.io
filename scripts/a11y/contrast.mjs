@@ -30,7 +30,8 @@ export function readTexts({ over, within }) {
     for (let at = element; at; at = at.parentElement) {
       const { opacity, position } = getComputedStyle(at);
       alpha *= Number(opacity);
-      if (position === "fixed") fixed = true;
+      // On a phone the header scrolls away, but it lies over the page as well
+      if (position === "fixed" || at.matches(".lp-header")) fixed = true;
       if (at.dataset.reveal !== undefined && opacity < 0.97) moving = true;
     }
     return { alpha, there: alpha >= 0.05 && fixed === over && !moving };
@@ -41,6 +42,9 @@ export function readTexts({ over, within }) {
     right: Math.min(width, Math.ceil(r.right)),
     bottom: Math.min(height, Math.ceil(r.bottom)),
   });
+  // What is cut off by the edge of the window is whole at the next stop
+  const whole = ({ top, bottom }) =>
+    Math.max(-top, bottom - height, 0) < (bottom - top) * 0.3;
   while (walker.nextNode()) {
     const node = walker.currentNode;
     const text = node.data.trim();
@@ -56,12 +60,8 @@ export function readTexts({ over, within }) {
     const { alpha, there } = look(element);
     if (!there) continue;
     range.selectNodeContents(node);
-    // A line cut off by the edge of the window is whole at the next stop
     const rects = [...range.getClientRects()]
-      .filter((r) => {
-        const cut = Math.max(-r.top, r.bottom - height, 0);
-        return cut < (r.bottom - r.top) * 0.3;
-      })
+      .filter(whole)
       .map(inWindow)
       .filter((r) => r.right - r.left > 2 && r.bottom - r.top > 4);
     if (!rects.length) continue;
@@ -95,6 +95,7 @@ export function readTexts({ over, within }) {
     if (!control.checkVisibility({ visibilityProperty: true })) continue;
     if (control.closest(":disabled, [aria-hidden=true]")) continue;
     if (!look(control).there) continue;
+    if (!whole(control.getBoundingClientRect())) continue;
     if (control.querySelector("img")) continue;
     const icons = control.querySelectorAll("svg");
     const inside = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
