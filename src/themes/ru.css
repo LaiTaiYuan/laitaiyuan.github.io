@@ -76,18 +76,18 @@
   font-size: clamp(34px, 5.2vw, 78px);
 }
 
-/* The glass of the globe shines at its edge: the words stay clear of it */
-@media (min-width: 761px) {
-  .lp-hero-intro {
-    max-width: min(34em, 90%);
-  }
-}
 @media (max-width: 760px) {
   .lp-hero-art {
     margin-top: clamp(36px, 43vw - 132px, 116px);
   }
 }
 
+/* The first question begins where the frost of a slab would be */
+.uv .lp-faq-list {
+  background-size:
+    0 0,
+    auto;
+}
 /* Snow lies on whatever stands outside */
 .uv-slab::before {
   content: "";
@@ -137,7 +137,7 @@
 
 /* The names of the products are long in this lettering */
 :root .uv-copy h3 {
-  font-size: clamp(30px, 3.6vw, 52px);
+  font-size: clamp(27px, 3.5vw, 48px);
   letter-spacing: 0;
 }
 
@@ -148,7 +148,12 @@
   padding-top: 0.08em;
 }
 
-/* «Университетские» has to fit into a card in one piece */
+/* «Университетские» has to fit into a card in one piece; as a page, beside the
+   song, there is not always room for it */
+:root .mile-film:not(.is-live) .mile-stop h2 {
+  font-size: clamp(24px, 2.2vw, 28px);
+  hyphens: auto;
+}
 :root .mile-film.is-live .mile-stop h2 {
   font-size: clamp(24px, 2.5vw, 37px);
 }

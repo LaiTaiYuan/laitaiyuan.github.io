@@ -469,7 +469,7 @@
 .isl-lion {
   position: absolute;
   bottom: 14px;
-  left: 14px;
+  inset-inline-start: 14px;
   display: none;
   align-items: flex-end;
   gap: 8px;
@@ -509,13 +509,16 @@
   content: "";
   position: absolute;
   bottom: 8px;
-  left: -9px;
+  inset-inline-start: -9px;
   width: 12px;
   height: 12px;
   background: var(--tb-white);
   border-bottom: 1px solid var(--tb-hairline);
   border-left: 1px solid var(--tb-hairline);
   rotate: 45deg;
+}
+.isl-lion > span:dir(rtl)::before {
+  rotate: 225deg;
 }
 .isl-lion strong {
   display: block;
@@ -844,7 +847,7 @@
   }
   .isl-lion {
     bottom: 10px;
-    left: 10px;
+    inset-inline-start: 10px;
   }
   .isl-lion img {
     width: 46px;

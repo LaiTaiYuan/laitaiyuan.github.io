@@ -86,6 +86,11 @@
   }
 }
 
+/* The names of the products are long in this lettering */
+:root .uv-copy h3 {
+  font-size: clamp(31px, 3.9vw, 53px);
+}
+
 /* Small titles are the enamelled plates of the streets */
 :is(.uv, .cd-page) .lp-eyebrow {
   width: fit-content;

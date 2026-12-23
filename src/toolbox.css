@@ -576,6 +576,7 @@ article {
   background: var(--tb-yellow);
 }
 .toolbox-filter-hint {
+  flex: none;
   color: var(--tb-white);
   font-size: 12px;
 }
@@ -780,10 +781,10 @@ article {
 }
 .toolbox-slide-sheet strong .toolbox-icon {
   position: absolute;
-  left: 127px;
-  top: 7px;
-  width: 45px;
-  height: 45px;
+  inset-inline-end: -9px; /* past the end of the longest line */
+  top: -6px;
+  width: 42px;
+  height: 42px;
   fill: var(--tb-yellow);
   stroke-width: 1;
 }
@@ -808,8 +809,8 @@ article {
 }
 .toolbox-slide-sheet small {
   position: absolute;
-  bottom: 10px;
-  right: 12px;
+  top: 17px;
+  right: 14px;
   font: 8px var(--tb-mono);
 }
 .toolbox-slide-sticker {
@@ -854,6 +855,7 @@ article {
 }
 .toolbox-version {
   display: inline-flex;
+  flex: none;
   align-items: center;
   min-height: 28px;
   gap: 5px;
@@ -993,9 +995,10 @@ article {
 }
 .toolbox-card-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 14px;
+  gap: 8px 14px;
 }
 .toolbox-button--small {
   min-height: 44px;
@@ -1022,6 +1025,7 @@ article {
   min-height: 44px;
   gap: 5px;
   font-size: 12px;
+  white-space: nowrap;
 }
 .toolbox-source-link > .toolbox-icon {
   width: 15px;
@@ -2135,6 +2139,10 @@ article {
 @media (max-width: 1100px) {
   .toolbox-container {
     width: calc(100% - 64px);
+  }
+  .toolbox-filter-bar {
+    flex-wrap: wrap;
+    row-gap: 14px;
   }
   .toolbox-header nav {
     gap: 8px;

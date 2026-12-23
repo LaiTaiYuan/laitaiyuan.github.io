@@ -15,6 +15,14 @@
 //   widths    the first screen of the homepage in windows from 320 to 1920 px
 //             wide: how far the city behind the desk reaches under the words
 //             changes with every step
+//   moving    the first screen of the homepage at ten stops on the way down
+//             from it, where the lion settles away, and in 3D at ten moments
+//             before that: what flies around comes past behind the words. Then
+//             the story, while its dots come together from all over the stage
+//             and while they swirl from one character into the next
+//   gallery   the five works of the homepage in 3D, every fifth of a screen on
+//             the way past them: between two works a gate flies towards the
+//             reader, right behind the words
 //   world     the same over the 3D world of the homepage and the last mile,
 //             drawn in software here: slow
 //   sky       every line of the homepage at every height of the screen, over a
@@ -22,6 +30,12 @@
 //             comes past behind each of them as the page scrolls
 //   keys      Tab from the first to the last control: each shows its focus,
 //             none is hidden under something fixed, the order follows the page
+//   covered   nothing is painted over a text, no two texts or controls are in
+//             one place, words and icons stay inside their buttons, no control
+//             is past the edge of the window, no word, number or name is torn
+//             over two lines, and no paragraph stands in a hole far taller than
+//             its words: the top of the page with its header, the language
+//             menu, then all the way down; flat, and laid out as with the 3D
 //   reflow    320 px wide, which is 400% on a 1280 px screen, and with the
 //             text spacing of 1.4.12: nothing scrolls sideways or is cut off
 //   pause     with the button in the corner pressed nothing moves by itself
@@ -32,21 +46,27 @@
 // The screens are a desktop and a phone; a tablet, where the layouts change
 // over, only when it is named. So is any other size: 1024x768.
 //
-// With the word 3d, axe, keys, pause and widths go through the 3D version of
-// the homepage and the last mile instead of the flat one; it has controls of
-// its own.
+// With the word 3d, axe, keys, pause, covered, widths and moving go through the
+// 3D version of the homepage and the last mile instead of the flat one; it has
+// controls of its own.
+//
+// With the word lively, contrast goes through the pages of people who have not
+// asked for less motion: there the chapters of the story share one stage, and
+// what follows the scroll is where the scroll has it.
 //
 // Needs Playwright and axe-core, which the site itself does not (NODE_PATH).
 // DIST=<folder> checks a copy, so that the next build can go on meanwhile.
 // STEPS=2 measures the contrast of the first two screens of a page only.
+// SHOTS=<folder> keeps a picture of each screen where a text is hard to read.
 // VERBOSE=1 tells how it goes, and each problem as it is found.
 // WORKERS=2 opens two pages at a time instead of four: the 3D takes memory.
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { createServer, preview } from "vite";
 import { compare, lettersOff, nothingOver, readTexts } from "./contrast.mjs";
+import { overlaps } from "./cover.mjs";
 import { cutOff, differ, tabThrough } from "./use.mjs";
 
 const require = createRequire(import.meta.url);
@@ -58,8 +78,11 @@ const checks = [
   "contrast",
   "states",
   "widths",
+  "moving",
+  "gallery",
   "sky",
   "world",
+  "covered",
   "keys",
   "reflow",
   "pause",
@@ -81,6 +104,7 @@ for (const word of asked) {
   if (width) screens[word] = { width: Number(width), height: Number(height) };
 }
 const live = asked.includes("3d");
+const lively = asked.includes("lively");
 const pick = (all) => {
   const named = all.filter((name) => asked.includes(name));
   return named.length ? named : all;
@@ -127,24 +151,68 @@ async function open(
     ([passport, id, world]) => {
       localStorage.setItem("language", id);
       localStorage.setItem("passport", passport);
-      if (!world) return;
       // Frames come by order: drawn in software they take their time, and
       // nothing may move while a picture is taken
       const next = requestAnimationFrame.bind(window);
       let waiting = [];
+      let ahead = 0;
+      let skipping = false;
       window.__still = false;
       window.__frames = 0;
-      window.requestAnimationFrame = (draw) =>
-        next((time) => {
+      window.requestAnimationFrame = (draw) => {
+        if (skipping) return waiting.push(draw);
+        return next((time) => {
           if (window.__still) return waiting.push(draw);
           window.__frames++;
-          draw(time);
+          draw(time + ahead);
         });
+      };
       window.__go = () => {
         window.__still = false;
-        for (const draw of waiting) next(draw);
+        const now = waiting;
         waiting = [];
+        now.forEach(window.requestAnimationFrame);
       };
+      // Seconds go by at once: everything takes its steps, none is drawn
+      window.__skip = async (seconds) => {
+        for (let i = 0; !waiting.length && i < 100; i++)
+          await new Promise((done) => setTimeout(done, 20));
+        skipping = true;
+        for (let i = 0; i < seconds * 20; i++) {
+          ahead += 50;
+          const now = waiting;
+          waiting = [];
+          for (const draw of now) draw(performance.now() + ahead);
+        }
+        skipping = false;
+      };
+      if (!world) return;
+      for (const kind of [WebGLRenderingContext, WebGL2RenderingContext])
+        for (const name of [
+          "drawArrays",
+          "drawArraysInstanced",
+          "drawElements",
+          "drawElementsInstanced",
+        ]) {
+          const draw = kind.prototype[name];
+          if (!draw) continue;
+          kind.prototype[name] = function (...list) {
+            if (skipping) return;
+            draw.apply(this, list);
+            // Petals, flakes and lanterns come past behind every word sooner or
+            // later (sky.ts): here ten times as many are in the air at once
+            if (name !== "drawArrays" || list[0] !== this.POINTS) return;
+            const program = this.getParameter(this.CURRENT_PROGRAM);
+            const time = this.getUniformLocation(program, "uTime");
+            if (!time || !this.getUniformLocation(program, "uDepth")) return;
+            const now = this.getUniform(program, time);
+            for (let i = 1; i < 10; i++) {
+              this.uniform1f(time, now + i * 211.7);
+              draw.apply(this, list);
+            }
+            this.uniform1f(time, now);
+          };
+        }
       // Lets the 3D start without a graphics card
       for (const kind of [WebGLRenderingContext, WebGL2RenderingContext]) {
         const { getParameter } = kind.prototype;
@@ -298,13 +366,22 @@ async function photo(language, screen) {
 
 // `way`: how the page is looked at. "contrast" flat, "world" in 3D, "sky"
 // before the photo of a sky, "hover" or "on" in a state of its controls,
-// "widths" one window after the other.
+// "widths" one window after the other, "moving" one moment after the other,
+// "gallery" on the way past the five works.
 async function contrast(language, page, screen, way) {
   const state = way === "hover" || way === "on";
   const sky = way === "sky" && (await photo(language, screen));
   const range = way === "widths";
-  const world = way === "world" || (range && live);
-  const { tab, desk, close } = await open(language, page, screen, world);
+  const moving = way === "moving";
+  const gallery = way === "gallery";
+  const world = way === "world" || gallery || ((range || moving) && live);
+  const { tab, desk, close } = await open(
+    language,
+    page,
+    screen,
+    world,
+    moving || gallery || (lively && way === "contrast"),
+  );
   if (state) await pose(tab, way);
   if (sky) {
     // As it is in 3D, with the photo in the place of the canvas
@@ -321,13 +398,22 @@ async function contrast(language, page, screen, way) {
   let texts = 0;
   let seen = 0;
   const read = async (y, over) => {
+    // What plays holds still, or is at its end if it has one. What goes with
+    // the scroll stays where the scroll has it, which Playwright would undo.
+    await tab.evaluate(() => {
+      for (const play of document.getAnimations()) {
+        if (!(play.timeline instanceof DocumentTimeline)) continue;
+        const { endTime } = play.effect.getComputedTiming();
+        if (Number.isFinite(endTime)) play.finish();
+        else play.pause();
+      }
+    });
     const list = await tab.evaluate(readTexts, {
       over,
       within: { on: controls, widths: ".lp-hero" }[way],
     });
     if (!list.length) return;
-    const take = () =>
-      tab.screenshot({ type: "png", timeout: 60000, animations: "disabled" });
+    const take = () => tab.screenshot({ type: "png", timeout: 60000 });
     const shot = () => take().catch(take); // a font that is long in coming
     const cover = over ? null : await tab.addStyleTag({ content: nothingOver });
     const before = await shot();
@@ -351,6 +437,11 @@ async function contrast(language, page, screen, way) {
       seen++;
       const least = item.large ? 3 : 4.5;
       if (item.ratio >= least - 0.005) continue;
+      if (process.env.SHOTS)
+        writeFileSync(
+          `${process.env.SHOTS}/${language.id}-${page}-${way}-${screen ?? tab.viewportSize().width}-${y}.png`,
+          before,
+        );
       const known = worst.get(item.name);
       if (!known || known.ratio > item.ratio)
         worst.set(item.name, {
@@ -363,17 +454,19 @@ async function contrast(language, page, screen, way) {
     }
   };
   // The 3D draws what has come into view, then holds still for the pictures
-  const drawn = async () => {
+  const drawn = async (frames) => {
     window.__go();
     const from = window.__frames;
     const began = performance.now();
-    while (window.__frames < from + 8 && performance.now() - began < 2500)
+    while (window.__frames < from + frames && performance.now() - began < 2500)
       await new Promise((done) => setTimeout(done, 60));
     window.__still = true;
   };
+  const skip = (seconds) =>
+    tab.evaluate((seconds) => window.__skip(seconds), seconds);
   const go = async (y) => {
     await tab.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), y);
-    if (world) await tab.evaluate(drawn);
+    if (world) await tab.evaluate(drawn, 8);
   };
   for (const width of range ? widths : []) {
     // Beside the words the picture moves up and down with the height as well;
@@ -389,7 +482,55 @@ async function contrast(language, page, screen, way) {
       }
     }
   }
-  const places = range ? [] : await placesOn(tab, way);
+  if (moving) {
+    const high = await tab.evaluate(
+      () => document.querySelector(".lp-hero").offsetHeight,
+    );
+    await go(0);
+    if (world) await skip(12); // to the end of every entrance
+    for (let i = world ? -9 : 1; i <= 10; i++) {
+      const y = Math.round((Math.max(0, i) * high) / 10);
+      if (world) await skip(3.1);
+      await go(y);
+      await tab.waitForTimeout(250);
+      await read(y, false);
+      if (i === 3 || i === 6) await read(y, true);
+    }
+    const [top, travel] = await tab.evaluate(() => {
+      const story = document.querySelector(".lp-story");
+      const { top, height } = story.getBoundingClientRect();
+      return [top + scrollY, height - innerHeight];
+    });
+    for (const share of [0.1, 0.5]) {
+      const y = Math.round(top + travel * share);
+      await tab.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), y);
+      for (let i = 0; i < 6; i++) {
+        await tab.evaluate(drawn, 2);
+        await read(y, false);
+        await skip(0.15);
+      }
+      await skip(3); // they are all in their places
+    }
+  }
+  if (gallery) {
+    const [first, last, high] = await tab.evaluate(() => {
+      const { top, bottom } = document
+        .querySelector(".uv-works")
+        .getBoundingClientRect();
+      return [top + scrollY, bottom + scrollY, innerHeight];
+    });
+    for (let y = first - high / 2; y < last - high / 2; y += high / 5) {
+      await tab.evaluate(
+        (y) => scrollTo({ top: y, behavior: "instant" }),
+        Math.round(y),
+      );
+      await tab.waitForTimeout(60);
+      await skip(1.5); // everything has followed the page to where it belongs
+      await tab.evaluate(drawn, 3);
+      await read(Math.round(y), false);
+    }
+  }
+  const places = range || moving || gallery ? [] : await placesOn(tab, way);
   for (const [step, y] of places
     .slice(0, Number(process.env.STEPS) || undefined)
     .entries()) {
@@ -496,6 +637,61 @@ async function reflow(language, page) {
   return "";
 }
 
+// Down the page, flat and then with what is there with the 3D only; or once,
+// with the 3D itself, which puts the names over the islands
+async function covered(language, page, screen) {
+  const { tab, close } = await open(language, page, screen, live);
+  await tab.addStyleTag({
+    content: `* { pointer-events: auto !important }
+      .w3-turns button { opacity: 1 !important }
+      .lp-mark-replay { display: inline-flex !important }`,
+  });
+  const found = new Map();
+  const note = async (where, part) => {
+    let faults = await tab.evaluate(overlaps, part);
+    // Still there in a moment? What has just come into the window settles.
+    if (faults.length) {
+      await tab.waitForTimeout(700);
+      const still = await tab.evaluate(overlaps, part);
+      faults = faults.filter((fault) => still.includes(fault));
+    }
+    for (const fault of faults) if (!found.has(fault)) found.set(fault, where);
+  };
+  // The head of the page with its menu, which the rest then passes under
+  await note("top");
+  await tab.click(".lang summary");
+  await tab.waitForTimeout(live ? 900 : 300);
+  await note("menu open", ".lang");
+  await tab.click(".lang summary");
+  await tab.mouse.move(1, 1); // nothing is lifted under the mouse from here on
+  await tab.addStyleTag({ content: nothingOver });
+  for (const way of live ? ["3D"] : ["flat", "laid out as in 3D"]) {
+    if (way === "laid out as in 3D") {
+      const more = await tab.evaluate(() => {
+        document.querySelector(".uv")?.classList.add("is-live");
+        for (const board of document.querySelectorAll(".isl-board, .isl-stage"))
+          board.dataset.live = "";
+        const things = document.querySelectorAll(".w3");
+        for (const thing of things) thing.classList.add("is-3d");
+        return things.length;
+      });
+      if (!more) break;
+      await tab.addStyleTag({
+        content: ".isl-tag { display: none !important }",
+      });
+    }
+    for (const y of await placesOn(tab, "contrast")) {
+      await tab.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), y);
+      await tab.waitForTimeout(live ? 900 : 60);
+      await note(`${way}, y ${y}`);
+    }
+  }
+  for (const [fault, where] of found)
+    report("covered", `${language.id} ${page} ${screen}`, `${fault}  ${where}`);
+  await close();
+  return "";
+}
+
 // Pictures of each place, some frames apart, until two are the same
 async function pause(language, page, screen) {
   const { tab, desk, close } = await open(language, page, screen, live, true);
@@ -578,8 +774,12 @@ for (const check of pick(checks))
         sizes) {
         if ((check === "world" || live) && !["home", "mile"].includes(page))
           continue;
-        if (["sky", "widths"].includes(check) && page !== "home") continue;
-        const task = { axe, states, keys, reflow, pause }[check];
+        if (
+          ["sky", "widths", "moving", "gallery"].includes(check) &&
+          page !== "home"
+        )
+          continue;
+        const task = { axe, states, covered, keys, reflow, pause }[check];
         jobs.push({
           label: `${check} ${language.id} ${page} ${screen ?? "all"}`,
           run: () =>

@@ -71,12 +71,6 @@
 .lp-hero-statement {
   font-size: clamp(27px, 2.4vw, 37px);
 }
-/* The words end where the leaves of the palm begin */
-@media (min-width: 761px) {
-  .lp-hero-intro {
-    max-width: min(34em, 90%);
-  }
-}
 .uv .lp-section h2 {
   font-size: clamp(31px, 4vw, 60px);
 }

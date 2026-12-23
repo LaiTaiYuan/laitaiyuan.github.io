@@ -92,10 +92,11 @@
     0.06em 0.06em 0 #ffd500,
     var(--halo);
 }
-/* On a phone the skyline begins below the headline */
+/* On a phone the skyline begins below the headline; the wider the screen, the
+   higher it is */
 @media (max-width: 760px) {
   .lp-hero-art {
-    margin-top: 18px;
+    margin-top: clamp(50px, 43vw - 118px, 116px);
   }
 }
 .lp-hero-statement {
