@@ -2,7 +2,7 @@
 // what would only go wrong on one.
 //
 //   npm run dev
-//   NODE_PATH=… node scripts/city/measure.mjs [frames | late | sums | pixels] [high | low]
+//   NODE_PATH=… node scripts/city/measure.mjs [frames | late | sums | pixels | again] [high | low]
 //
 //   frames  what one frame asks for in five places: milliseconds of the main
 //           thread, draws, triangles, kilobytes thrown away
@@ -13,6 +13,8 @@
 //           spreads; the software here forgives it. Fails if any place is dark
 //   pixels  how long the software takes to paint a frame: only to compare one
 //           version with another on the same machine
+//   again   in and out of the city six times: what stays behind in memory. Fails
+//           if every visit leaves something
 //
 // Two more are for a computer with a card, in a window that can be seen:
 //
@@ -39,7 +41,8 @@ const jobs = wanted.length ? wanted : ["frames", "late", "sums", "pixels"];
 const url = process.env.URL ?? "http://localhost:5173/city/";
 const live = jobs.includes("live");
 const whole = jobs.includes("all");
-const real = live || jobs.includes("parts"); // needs the graphics card itself
+// Needs the graphics card itself
+const real = live || jobs.includes("parts") || Boolean(process.env.CHROME);
 const [wide, high] = (process.env.SIZE ?? (real ? "1600x900" : "640x360"))
   .split("x")
   .map(Number);
@@ -60,6 +63,8 @@ const open = async () => {
         "--disable-backgrounding-occluded-windows",
         "--disable-renderer-backgrounding",
         "--no-first-run",
+        "--enable-precise-memory-info",
+        "--js-flags=--expose-gc",
         `--window-size=${wide},${high + 90}`,
         ...(process.env.FLAGS ?? "").split(" ").filter(Boolean),
       ]
@@ -437,6 +442,43 @@ const reports = {
         );
       if (bad) process.exitCode = 1;
     }
+    await browser.close();
+  },
+
+  async again(kind) {
+    const { browser, page, until } = await enter({ quality: kind });
+    const left = [];
+    for (let k = 0; k < 6; k++) {
+      await page.click(".city-play:not(:disabled)");
+      await until(
+        () =>
+          document.querySelector(".city-game") &&
+          !document.querySelector(".city-loading:not(.is-over)"),
+      );
+      await new Promise((go) => setTimeout(go, 1500));
+      // Out by the last button of the menu
+      await page.keyboard.press("KeyM");
+      await page.waitForSelector(".city-menu");
+      await page.evaluate(() =>
+        [...document.querySelectorAll(".city-menu button")].at(-1).click(),
+      );
+      await until(() => !document.querySelector(".city-game"));
+      left.push(
+        await page.evaluate(async () => {
+          for (let i = 0; i < 4; i++) {
+            window.gc();
+            await new Promise((go) => setTimeout(go, 100));
+          }
+          return performance.memory.usedJSHeapSize / 1e6;
+        }),
+      );
+    }
+    // The first two bring what is kept for the next time
+    const each = (left.at(-1) - left[1]) / 4;
+    console.log(
+      `${kind} ${each > 4 ? "FAIL" : "ok  "} ${left.map((mb) => mb.toFixed(1)).join(" ")} MB, ${each.toFixed(1)} MB more for each visit`,
+    );
+    if (each > 4) process.exitCode = 1;
     await browser.close();
   },
 
