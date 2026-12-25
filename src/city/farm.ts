@@ -70,7 +70,7 @@ const rice = () =>
 // Water over mud, hardly a finger deep and as still as a mirror
 const paddy = () =>
   surface(
-    { roughness: 0.08, envMapIntensity: 1.2 },
+    { roughness: 0.08 },
     {
       name: "paddy",
       color: /* glsl */ `{

@@ -1,14 +1,16 @@
 import {
+  HalfFloatType,
   LinearFilter,
   LinearMipmapLinearFilter,
   RepeatWrapping,
   ShaderMaterial,
   Vector2,
   WebGLArrayRenderTarget,
+  WebGLRenderTarget,
 } from "three";
-import type { WebGLRenderer } from "three";
+import type { Texture, WebGLRenderer } from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
-import { later } from "./skins";
+import { begin, later } from "./bench";
 
 // What the city is made of, seen from close by: asphalt, tiles, corrugated
 // iron, bark. Nothing of it is downloaded. The graphics chip works out each of
@@ -251,7 +253,9 @@ export const GRAIN = /* glsl */ `
     return a.y > 0.7 ? vec3(slope.x, 0.0, slope.y) : a.x > a.z ? vec3(0.0, slope.y, slope.x) : vec3(slope, 0.0);
   }`;
 
-export function bakeGrain(renderer: WebGLRenderer, size: number) {
+// `texture` is the book, still empty; `paint` fills it. A chip needs a while to
+// understand how, and may begin with that as soon as this is called
+export function makeGrain(renderer: WebGLRenderer, size: number) {
   const book = new WebGLArrayRenderTarget(size, size, grains.length, {
     depthBuffer: false,
     generateMipmaps: true,
@@ -272,13 +276,17 @@ export function bakeGrain(renderer: WebGLRenderer, size: number) {
     uLaps: { value: 0 },
     uWarp: { value: 0 },
     uSize: { value: 1 },
-    uDeep: { value: 0 },
     uRough: { value: 0 },
     uHigh: { value: numbers(parts.length) },
     uLight: { value: numbers(parts.length) },
     uDull: { value: numbers(parts.length) },
   };
-  const sheet = new FullScreenQuad(
+  // First how high, how light and how rough every spot is
+  const draft = new WebGLRenderTarget(size, size, {
+    type: HalfFloatType,
+    depthBuffer: false,
+  });
+  const first = new FullScreenQuad(
     new ShaderMaterial({
       depthTest: false,
       depthWrite: false,
@@ -288,7 +296,7 @@ export function bakeGrain(renderer: WebGLRenderer, size: number) {
       fragmentShader: /* glsl */ `
         varying vec2 vAt;
         uniform vec2 uCells, uJoint, uStrands;
-        uniform float uShift, uLumps, uRibs, uLaps, uWarp, uSize, uDeep, uRough;
+        uniform float uShift, uLumps, uRibs, uLaps, uWarp, uSize, uRough;
         uniform float uHigh[${parts.length}], uLight[${parts.length}], uDull[${parts.length}];
         uint stir(uint v) {
           uint s = v * 747796405u + 2891336453u;
@@ -350,17 +358,33 @@ export function bakeGrain(renderer: WebGLRenderer, size: number) {
           }
           return sum;
         }
+        void main() { gl_FragColor = vec4(look(vAt), 1.0); }`,
+    }),
+  );
+  // Then which way it leans: towards the one beside it
+  const second = new FullScreenQuad(
+    new ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        uDraft: { value: draft.texture as Texture },
+        uSlope: { value: 1 },
+      },
+      vertexShader:
+        "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }",
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uDraft; uniform float uSlope;
+        vec3 look(ivec2 at) { return texelFetch(uDraft, at % ${size}, 0).rgb; }
         void main() {
-          float e = 1.0 / ${size.toFixed(1)};
-          vec3 here = look(vAt);
-          vec2 slope = vec2(look(vAt + vec2(e, 0.0)).x, look(vAt + vec2(0.0, e)).x) - here.x;
-          slope *= uDeep / (uSize * e);
-          gl_FragColor = vec4(here.y, 0.5 - 0.5 * clamp(slope, -1.0, 1.0), here.z);
+          ivec2 at = ivec2(gl_FragCoord.xy);
+          vec3 here = look(at);
+          vec2 slope = vec2(look(at + ivec2(1, 0)).x, look(at + ivec2(0, 1)).x) - here.x;
+          gl_FragColor = vec4(here.y, 0.5 - 0.5 * clamp(slope * uSlope, -1.0, 1.0), here.z);
         }`,
     }),
   );
   const pick = (mix: Mix = {}) => parts.map((part) => mix[part] ?? 0);
-  grains.forEach((grain, k) => {
+  const fill = (grain: Grain, k: number) => {
     const recipe: Recipe = recipes[grain];
     uniforms.uCells.value.set(...(recipe.cells ?? [1, 1]));
     uniforms.uJoint.value.set(...(recipe.joint ?? [0, 0]));
@@ -371,17 +395,29 @@ export function bakeGrain(renderer: WebGLRenderer, size: number) {
     uniforms.uLaps.value = recipe.laps ?? 0;
     uniforms.uWarp.value = recipe.warp ?? 0;
     uniforms.uSize.value = recipe.size;
-    uniforms.uDeep.value = recipe.deep;
     uniforms.uRough.value = recipe.rough;
     uniforms.uHigh.value = pick(recipe.high);
     uniforms.uLight.value = pick(recipe.light);
     uniforms.uDull.value = pick(recipe.dull);
+    renderer.setRenderTarget(draft);
+    first.render(renderer);
+    (second.material as ShaderMaterial).uniforms.uSlope.value =
+      (recipe.deep * size) / recipe.size;
     // The smaller copies for further away are made once, after the last page
     renderer.setRenderTarget(book, k);
-    sheet.render(renderer);
+    second.render(renderer);
     book.texture.generateMipmaps = k === grains.length - 2;
-  });
-  renderer.setRenderTarget(null);
-  later(sheet.material, sheet);
-  return book;
+  };
+  begin(renderer, draft, first.material);
+  begin(renderer, draft, second.material);
+  return {
+    texture: book.texture,
+    paint() {
+      grains.forEach(fill);
+      renderer.setRenderTarget(null);
+      draft.dispose();
+      for (const quad of [first, second]) later(quad.material, quad);
+    },
+    dispose: () => book.dispose(),
+  };
 }

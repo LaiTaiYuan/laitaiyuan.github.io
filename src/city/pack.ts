@@ -1,4 +1,4 @@
-import { Box3, BufferAttribute, BufferGeometry, Sphere, Vector3 } from "three";
+import { Box3, BufferAttribute, BufferGeometry, Sphere } from "three";
 import type { Matrix4 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Clay } from "../worldKit";
@@ -112,27 +112,33 @@ export async function unpack(url: string): Promise<Pack> {
   };
 }
 
-// These faces of a shape, with no more points than they need
-function only(full: BufferGeometry, faces: number[]) {
-  const next = new Int32Array(full.getAttribute("position").count).fill(-1);
-  const from: number[] = [];
-  const index = faces.map((v) => {
-    if (next[v] < 0) next[v] = from.push(v) - 1;
-    return next[v];
-  });
+// These faces of a shape, with no more points than they need. `next` is a sheet
+// to work on, with a -1 for every point of the shape: so it is left behind
+type Numbers = Float32Array | Uint8Array | Int8Array;
+function only(full: BufferGeometry, faces: number[][], next: Int32Array) {
+  const all = faces.reduce((sum, { length }) => sum + length, 0);
+  const from = new Uint32Array(all);
+  const index = new Uint32Array(all);
+  let count = 0;
+  let k = 0;
+  for (const some of faces)
+    for (const v of some) {
+      if (next[v] < 0) from[(next[v] = count++)] = v;
+      index[k++] = next[v];
+    }
   const geometry = new BufferGeometry();
   for (const [name, attribute] of Object.entries(full.attributes)) {
     const { array, itemSize: n, normalized } = attribute as BufferAttribute;
-    const kept = new (array.constructor as new (size: number) => typeof array)(
-      from.length * n,
-    );
-    from.forEach((v, i) => {
-      for (let k = 0; k < n; k++) kept[i * n + k] = array[v * n + k];
-    });
+    const kind = array.constructor as new (size: number) => Numbers;
+    const kept = new kind(count * n);
+    for (let i = 0, to = 0; i < count; i++)
+      for (let v = from[i] * n, end = v + n; v < end; ) kept[to++] = array[v++];
     geometry.setAttribute(name, new BufferAttribute(kept, n, normalized));
   }
-  geometry.setIndex(index);
-  return geometry;
+  for (let i = 0; i < count; i++) next[from[i]] = -1;
+  return geometry.setIndex(
+    new BufferAttribute(count < 65536 ? new Uint16Array(index) : index, 1),
+  );
 }
 
 // Several shapes as one, so that they are drawn at once. `part` says on every
@@ -218,32 +224,41 @@ export class Heap extends Clay {
 // those whose shadow falls there) are drawn. Those of a heap begin with what is
 // big: `until` says how many corners there are up to each size
 export function quarters(whole: BufferGeometry, wide: number) {
-  const place = whole.getAttribute("position");
-  const index = whole.getIndex()!;
+  const { array: spots, count } = whole.getAttribute("position");
+  const { array: index } = whole.getIndex()!;
   const sizes = whole.userData.sizes as number[] | undefined;
   const parts = new Map<number, { faces: number[][]; box: Box3 }>();
-  const point = new Vector3();
-  for (let i = 0; i < index.count; i += 3) {
-    const a = index.getX(i);
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i] * 3;
     // With the middle of the map in the middle of a square
     const key =
-      Math.round(place.getX(a) / wide) * 4096 +
-      Math.round(place.getZ(a) / wide);
-    if (!parts.has(key))
-      parts.set(key, { faces: [[], [], [], []], box: new Box3() });
-    const part = parts.get(key)!;
+      Math.round(spots[a] / wide) * 4096 + Math.round(spots[a + 2] / wide);
+    let part = parts.get(key);
+    if (!part)
+      parts.set(key, (part = { faces: [[], [], [], []], box: new Box3() }));
+    const faces = part.faces[sizes?.[i / 3] ?? 0];
+    const { min, max } = part.box;
     for (let k = 0; k < 3; k++) {
-      const v = index.getX(i + k);
-      part.faces[sizes?.[i / 3] ?? 0].push(v);
-      part.box.expandByPoint(point.fromBufferAttribute(place, v));
+      const v = index[i + k];
+      const x = spots[v * 3];
+      const y = spots[v * 3 + 1];
+      const z = spots[v * 3 + 2];
+      faces.push(v);
+      if (x < min.x) min.x = x;
+      if (y < min.y) min.y = y;
+      if (z < min.z) min.z = z;
+      if (x > max.x) max.x = x;
+      if (y > max.y) max.y = y;
+      if (z > max.z) max.z = z;
     }
   }
+  const sheet = new Int32Array(count).fill(-1);
   return [...parts.values()].map(({ faces, box }) => {
-    const geometry = only(whole, faces.flat());
+    const geometry = only(whole, faces, sheet);
     geometry.boundingBox = box;
     geometry.boundingSphere = box.getBoundingSphere(new Sphere());
-    let count = 0;
-    geometry.userData.until = faces.map(({ length }) => (count += length));
+    let until = 0;
+    geometry.userData.until = faces.map(({ length }) => (until += length));
     return geometry;
   });
 }

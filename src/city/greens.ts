@@ -41,7 +41,6 @@ const foliage = (kind: Leaf) => {
       map,
       alphaTest: 0.42,
       roughness: 0.7,
-      envMapIntensity: 0.7,
     },
     {
       name: `foliage-${kind}`,

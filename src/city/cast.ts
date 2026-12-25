@@ -8,7 +8,6 @@ import {
   LinearFilter,
   Matrix4,
   Mesh,
-  MeshStandardMaterial,
   Quaternion,
   RGBAFormat,
   Skeleton,
@@ -24,7 +23,7 @@ import { clamp, mix, TAU } from "../worldKit";
 import { weld } from "./pack";
 import type { Fineness, Pack, Step } from "./pack";
 import { growLocks } from "./mane";
-import { dressed, fur, LIMIT, locks, sculpted, shade, shared } from "./skins";
+import { dressed, fur, locks, sculpted, shade, surface } from "./skins";
 
 // The lion and the others, on their bones: how they stand, walk, run, sit,
 // glide and wave. All of it is worked out from a few numbers, so that one way
@@ -721,23 +720,16 @@ export function makeLion(pack: Pack) {
   const uGaze = { value: new Vector2() };
   const [x, y, z, r] = pack.eye;
   const [, , , , skull] = pack.bones;
-  const eye = new MeshStandardMaterial({ roughness: 0.08 });
-  eye.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uGlare: shared.uGlare, uLid, uGaze });
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vBall;")
-      .replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\nvBall = normal;",
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        "#include <common>\nvarying vec3 vBall; uniform float uGlare, uLid; uniform vec2 uGaze;",
-      )
-      .replace(
-        "#include <color_fragment>",
-        `float r = length(vBall.xy - uGaze) / 0.62;
+  const eye = surface(
+    { roughness: 0.08 },
+    {
+      name: "eye",
+      uniforms: { uLid, uGaze },
+      vertexHead: "varying vec3 vBall;",
+      world: "vBall = normal;",
+      head: "varying vec3 vBall; uniform float uLid; uniform vec2 uGaze;",
+      color: /* glsl */ `
+        float r = length(vBall.xy - uGaze) / 0.62;
         vec3 iris = mix(vec3(0.95, 0.55, 0.1), vec3(0.32, 0.12, 0.01), smoothstep(0.4, 1.0, r));
         vec3 white = vec3(0.8, 0.74, 0.66);
         diffuseColor.rgb = vBall.z < 0.0 ? white : mix(mix(vec3(0.005), iris, smoothstep(0.36, 0.44, r)), white, smoothstep(0.95, 1.05, r));
@@ -745,13 +737,9 @@ export function makeLion(pack: Pack) {
         // The lid comes down over it, with a dark rim
         float shut = vBall.y - mix(1.2, -0.75, uLid);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05, 0.02, 0.01), vec3(0.5, 0.25, 0.07), smoothstep(0.02, 0.14, shut)), step(0.0, shut));`,
-      )
-      .replace(
-        "#include <roughnessmap_fragment>",
-        "#include <roughnessmap_fragment>\nif (vBall.y > mix(1.2, -0.75, uLid)) roughnessFactor = 0.8;",
-      )
-      .replace("#include <opaque_fragment>", LIMIT);
-  };
+      rough: "if (vBall.y > mix(1.2, -0.75, uLid)) roughnessFactor = 0.8;",
+    },
+  );
   const balls = [-1, 1].map((side) =>
     new SphereGeometry(r, 20, 14)
       .rotateX(Math.PI / 2)

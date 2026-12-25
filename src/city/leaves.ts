@@ -1,3 +1,4 @@
+import type { Texture } from "three";
 import { dice, paint, TAU } from "../worldKit";
 
 // What the trees of LAI CITY have on their twigs, painted: one bunch of it, or
@@ -217,7 +218,7 @@ function blades(c: Pen, roll: Roll) {
 // How rich each of the four is
 const RICH = [1, 0.8, 0.4, 0];
 
-export function leaves(kind: Leaf) {
+const draw = (kind: Leaf) => {
   const roll = dice(
     { frond: 5, leaf: 8, blossom: 9, golden: 12, blade: 14 }[kind],
   );
@@ -260,5 +261,20 @@ export function leaves(kind: Leaf) {
     });
   });
   picture.anisotropy = 4;
+  return picture;
+};
+
+// They take a while: so they are painted ahead, one after another, while the
+// files of the city are still on their way
+const ready = new Map<Leaf, Texture>();
+export async function sprout(breathe: () => Promise<unknown>) {
+  for (const kind of ["leaf", "golden", "blossom", "frond", "blade"] as const) {
+    if (!ready.has(kind)) ready.set(kind, draw(kind));
+    await breathe();
+  }
+}
+export function leaves(kind: Leaf) {
+  const picture = ready.get(kind) ?? draw(kind);
+  ready.delete(kind);
   return picture;
 }

@@ -18,7 +18,7 @@ import { makeGame } from "./city/missions";
 import type { Game, Hud } from "./city/missions";
 import { blockAt, landmarks, LINES, MILE, MILE_END } from "./city/plan";
 import { makeSound, stations } from "./city/sound";
-import type { Quality } from "./city/pace";
+import type { Quality, Worn } from "./city/pace";
 import { makeWorld } from "./city/world";
 import type { World } from "./city/world";
 import { eggs, missions } from "./data/city";
@@ -44,6 +44,7 @@ type Kept = {
   sound?: boolean;
   letters?: boolean; // do letters on the keyboard do anything?
   patient?: boolean; // no clocks (src/city/missions.ts)
+  worn?: Worn; // how fine the pictures were that this machine had time for
 };
 const store = "lai-city";
 function kept(): Kept {
@@ -424,6 +425,7 @@ export default function CityGame({
     // machine shows neither
     const lighter = () => {
       if (gone) return;
+      keep({ worn: undefined });
       if (!again) {
         setQuality("low");
         return setAgain(true);
@@ -438,6 +440,7 @@ export default function CityGame({
       lost: lighter,
       quality: again ? "low" : (kept().quality ?? suits()),
       grows: !again && !kept().quality && isTablet(),
+      worn: again ? undefined : kept().worn,
       sound,
       hour: 0,
       still:
@@ -483,6 +486,7 @@ export default function CityGame({
           );
         }
         end = () => {
+          if (world.pace.worn) keep({ worn: world.pace.worn });
           stop();
           game.dispose();
           world.stop();
@@ -527,6 +531,7 @@ export default function CityGame({
       setHour(Math.round(world.hour));
       // It may have found out by itself that there is time for the finer ones
       if (world.pace.look.glow) setQuality("high");
+      if (world.pace.worn) keep({ worn: world.pace.worn });
       world.stop();
     } else world.start();
     speaker.current?.hold(menu);
@@ -1359,7 +1364,7 @@ export default function CityGame({
                 aria-pressed={quality === kind}
                 onClick={() => {
                   if (kind === quality || !world) return;
-                  keep({ quality: kind });
+                  keep({ quality: kind, worn: undefined });
                   setQuality(kind);
                   world.pace.use(kind);
                   world.pace.weigh(world.draw);

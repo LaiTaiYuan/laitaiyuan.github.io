@@ -16,7 +16,7 @@ import {
   ZeroFactor,
 } from "three";
 import type { WebGLRenderer } from "three";
-import { later } from "./skins";
+import { later } from "./bench";
 
 // Two maps of the ground, painted once from above. One says how much of the sky
 // each spot sees: less at the foot of a wall, under a tree, in an arcade (red

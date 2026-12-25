@@ -46,6 +46,9 @@ export const shared = {
   // 1 where nothing glows by itself (glow.ts) and light has to be painted
   // around the sun and the lamps
   uGlare: { value: 1 },
+  // What shiny things mirror of the sky, and how bright (sky.ts)
+  uHeaven: { value: null as Texture | null },
+  uAmbient: { value: 1 },
   // The air: the sky just above the horizon and a little higher, where the sun
   // is and its colour, and how much of the air one sees a metre
   uAirLow: { value: new Color() },
@@ -313,6 +316,7 @@ const LIGHT_HEAD = /* glsl */ `
     return 1.0;
     #endif
   }
+  uniform samplerCube uHeaven; uniform float uAmbient;
   #ifdef LEAVES
   varying vec3 vLight, vSunny, vSheen; varying vec4 vAir;
   #endif
@@ -374,10 +378,11 @@ const LIGHTS = /* glsl */ `
     vec3 back = gloss * (r.z - 1.04 * edge) + (r.w + 1.04 * edge);
     vec3 way = normalize(mix(inverseTransformDirection(reflect(-eye, normal), viewMatrix), facing, soft2));
     vec3 there = skylight(way);
-    #ifdef ENVMAP_TYPE_CUBE_UV
-    if (dull < 0.6)
-      there = mix(textureCubeUV(envMap, way, dull).rgb * envMapIntensity, there, smoothstep(0.4, 0.6, dull));
-    #endif
+    if (dull < 0.6) {
+      // How wide the piece of the sky is that comes back, in dots of its picture
+      vec3 clear = textureLod(uHeaven, way, 7.35 + 2.0 * log2(dull)).rgb * uAmbient;
+      there = mix(clear, there, smoothstep(0.4, 0.6, dull));
+    }
     #ifdef ACROSS
     if (dull < 0.3) there = across(way, there);
     #endif
@@ -485,20 +490,14 @@ shade.folk.onBeforeCompile = (shader) => {
 };
 shade.folk.customProgramCacheKey = () => "folk";
 
-// What was only needed to build the city. A browser goes on asking after a shader
-// for a while, and complains if it is gone: so it is kept until the city stands
-const spent: { dispose(): void }[] = [];
-export const later = (...things: { dispose(): void }[]) =>
-  spent.push(...things);
-export const clearAway = () => {
-  for (const thing of spent.splice(0)) thing.dispose();
-};
-
 // The pictures one city is painted with. Two may be on their way at once (closed
 // and opened again while it loads), so each puts its own in place before it
 // paints, and takes them away when it is closed: what outlives a city would keep
 // all of it in memory
-type Own = Record<"uNoise" | "uGrain" | "uMoves" | "uOpen" | "uLit", Texture>;
+type Own = Record<
+  "uNoise" | "uGrain" | "uMoves" | "uOpen" | "uLit" | "uHeaven",
+  Texture
+>;
 export const claim = (own: Partial<Own>) => {
   for (const [name, texture] of Object.entries(own))
     (shared[name as keyof Own] as { value: Texture | null }).value = texture;

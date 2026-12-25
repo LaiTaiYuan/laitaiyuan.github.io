@@ -3,7 +3,8 @@ import { clamp } from "../worldKit";
 
 // What keeps LAI CITY smooth. It finds out how long this machine works on one
 // picture before the curtain rises, picks how fine the picture may be, and
-// goes on watching: whoever falls behind gets fewer pixels, not fewer frames.
+// goes on watching: whoever falls behind gets fewer pixels, not fewer frames,
+// and whoever has time left gets a finer picture.
 
 export type Quality = "low" | "high";
 export type Look = {
@@ -12,6 +13,15 @@ export type Look = {
   glow: boolean; // bright light spills over (glow.ts)
   hair: number; // shells of the mane
   reach: number; // how far away small things are still there
+};
+
+// What went well for a while, to begin with the next time: `sure` if something
+// finer did not
+export type Worn = {
+  ratio: number;
+  glow: boolean;
+  every: number;
+  sure: boolean;
 };
 
 // From the finest to the plainest, for a screen with this many dots a pixel
@@ -41,9 +51,9 @@ const ladder = (quality: Quality, dots: number): Look[] => {
     ...ratios.slice(good.length - 1).map(plain),
   ];
 };
-// How much of the work is left with it: some is the same however few the pixels
+// How much work it is beside the others: some is the same however few the pixels
 const weight = ({ ratio, mirror }: Look) =>
-  (0.3 + 0.7 * ratio * ratio) * (mirror ? 1 : 0.75);
+  (0.4 + 0.6 * ratio * ratio) * (mirror ? 1 : 0.85);
 
 const at = (list: number[], share: number) =>
   [...list].sort((a, b) => a - b)[Math.floor((list.length - 1) * share)];
@@ -55,7 +65,7 @@ export function makePace(
   renderer: WebGLRenderer,
   quality: Quality,
   wear: (look: Look) => void,
-  grows = false,
+  { grows, worn }: { grows?: boolean; worn?: Worn } = {},
 ) {
   const gl = renderer.getContext() as WebGL2RenderingContext;
   const timer = gl.getExtension("EXT_disjoint_timer_query_webgl2") as {
@@ -82,18 +92,40 @@ export function makePace(
   let late = 0;
   let heavy = 0; // times in a row that it was too much
   let calm = 0; // times in a row that it was not
+  let loads: number[] = []; // how busy the graphics chip was the last times
+  let trying: number | null = null; // the look it had before the one on trial
+  let settled = 0; // when pictures began to count for the look it has now
+  let slowed = 0; // how often it had to go down to thirty pictures a second
   let asked: WebGLQuery | null = null;
   let waited = 0;
   let timing = false;
+  let weighed = false;
   const tooMuch = new Map<Look, number>(); // how often each of them was
   const note = (look: Look) => tooMuch.set(look, (tooMuch.get(look) ?? 0) + 1);
   const trials: [Look, number[]][] = []; // what every try took (measure.mjs)
 
-  const put = (next: number) => {
+  const before = looks.findIndex(
+    ({ ratio, glow }) => ratio === worn?.ratio && glow === worn.glow,
+  );
+  if (worn && before >= 0) {
+    now = before;
+    every = worn.every;
+    if (worn.sure) looks.slice(0, before).forEach(note);
+  }
+
+  // Whether the shaders of the finer ones have been used before: the first time
+  // takes a while, and has to be behind a curtain
+  let known = looks[now].glow;
+  const put = (next: number, trial = false) => {
+    trying = trial ? now : null;
     now = next;
     frames = late = heavy = calm = 0;
     card = [];
+    loads = [];
+    known ||= looks[now].glow;
     wear(looks[now]);
+    // The first pictures don't count: it has to settle, or the chip to wake up
+    settled = last + (trial ? 650 : 80);
   };
 
   // --- How fast the screen is: listened to while the city is being built ----------
@@ -114,32 +146,70 @@ export function makePace(
   };
   listening = requestAnimationFrame(listen);
 
-  const down = () => {
+  // How busy the chip would be with another look, if it is so busy with this one
+  const guess = (load: number, look: Look) =>
+    (load * weight(look)) / weight(looks[now]);
+  // The next look after this one that `load` allows for, `last` at the latest
+  const plainer = (load: number, most: number, last = looks.length - 1) => {
+    let next = now + 1;
+    while (
+      next < last &&
+      (tooMuch.has(looks[next]) || guess(load, looks[next]) > most)
+    )
+      next++;
+    return next;
+  };
+
+  const down = (load: number | null) => {
     if (beat * (every + 1) < LONG) {
       every++;
       frames = late = heavy = 0;
       card = [];
     } else if (now < looks.length - 1) {
       note(looks[now]);
-      put(now + 1);
+      put(plainer(load ?? 0, 0.85, trying ?? undefined));
     } else if (beat * every < 30) {
       // An even thirty rather than an uneven fifty
       every = Math.max(every + 1, Math.round(33 / beat));
-      frames = late = heavy = 0;
+      frames = late = heavy = calm = 0;
+      slowed++;
     }
   };
   const judge = () => {
     const slips = late / frames;
     const load = card.length > 4 ? at(card, 0.8) / (beat * every) : null;
-    if (
-      load === null ? slips > 0.2 : load > 0.95 || (slips > 0.12 && load > 0.6)
-    )
-      heavy++;
-    else heavy = 0;
+    const over =
+      load === null ? slips > 0.2 : load > 0.95 || (slips > 0.12 && load > 0.6);
+    heavy = over ? heavy + 1 : 0;
     calm = slips < 0.03 && (load ?? 0) < 0.8 ? calm + 1 : 0;
     frames = late = 0;
     card = [];
-    if (heavy > 1 || (load ?? 0) > 1.3) down();
+    if (heavy > (trying === null ? 1 : 0) || (load ?? 0) > 1.3)
+      return down(load);
+    trying = null;
+    if (beat * every > LONG) {
+      // Back from thirty once there is time for it again, but not for ever
+      if (slowed > 3 || calm < (load === null ? 60 : 6)) return;
+      if ((load ?? 0) * every > 0.85) return;
+      every = 1;
+      calm = 0;
+      return;
+    }
+    // Time left, three times in a row: straight to the finest look it should be
+    // enough for, unless that was too much before. A chip with little to do runs
+    // slowly and looks busier than it is: so the first one is tried even if it
+    // seems a little too much. If it is, one knows how busy the chip really gets
+    loads = load === null || slips > 0.05 ? [] : [...loads.slice(-2), load];
+    if (loads.length < 3) return;
+    const least = (Math.max(...loads) * beat * every) / longest();
+    const finer = looks.findIndex(
+      (look, i) =>
+        i < now &&
+        (known || !look.glow) &&
+        !tooMuch.has(look) &&
+        guess(least, look) < (tooMuch.size ? 0.75 : 1.3),
+    );
+    if (finer >= 0) put(finer, true);
   };
 
   // --- How long a picture takes -----------------------------------------------------
@@ -151,12 +221,14 @@ export function makePace(
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
     return (performance.now() - from) / count;
   };
-  // Not all of the time there is: the rest is for the browser, and for places
-  // with more to see than this one
-  const room = () => Math.max(beat * Math.floor(LONG / beat), beat) * 0.62;
+  // The longest a picture may stay up on this screen; and not all of that is for
+  // painting: the rest is for the browser, and for places with more to see
+  const longest = () => Math.max(beat * Math.floor(LONG / beat), beat);
+  const room = () => longest() * 0.62;
   // Batch after batch, until it is fast enough or stays the same. A chip that
   // had little to do runs at half its speed or less, and only shows what it can
-  // do once it has been kept busy for a while: so a no takes longer than a yes
+  // do once it has been kept busy for a while: so a no takes longer than a yes.
+  // One that can be asked shows it while the city is running (judge)
   const cost = (draw: () => void, wake = 600) => {
     const from = performance.now();
     // On a fast screen it is worth knowing whether every refresh gets a picture
@@ -168,10 +240,12 @@ export function makePace(
       all.push(paint(draw, 1));
       least = Math.min(...all);
     }
+    const often = timer ? 80 : 200;
     for (let same = 0; same < 2 && least > enough && least < 60; ) {
-      const took = paint(draw, clamp(Math.round(200 / least), 3, 12));
+      const took = paint(draw, clamp(Math.round(often / least), 3, 12));
       const early = performance.now() - from < wake;
-      same = early || took < least * 0.96 ? 0 : same + 1;
+      if (timer) same = early ? 0 : 2;
+      else same = early || took < least * 0.96 ? 0 : same + 1;
       least = Math.min(least, took);
       all.push(took);
     }
@@ -187,26 +261,31 @@ export function makePace(
     get rate() {
       return 1000 / (beat * every);
     },
+    get worn(): Worn | undefined {
+      const { ratio, glow } = looks[now];
+      const sure = now > 0 && tooMuch.has(looks[now - 1]);
+      return calm < 8 ? undefined : { ratio, glow, every, sure };
+    },
     // A new choice of the visitor's, or another screen
     use(next: Quality) {
       quality = next;
       looks = ladder(quality, window.devicePixelRatio);
       tooMuch.clear();
+      weighed = true;
       put(0);
     },
-    // Finds the finest look this machine has time for, by painting
+    // Finds a look this machine has time for, by painting
     weigh(draw: () => void) {
-      let took = cost(draw);
+      if (before >= 0 && !weighed) {
+        weighed = true;
+        return paint(draw, 2);
+      }
+      let took = cost(draw, timer ? 260 : 600);
       while (took > room() && now < looks.length - 1) {
-        const from = weight(looks[now]);
-        let next = now + 1;
-        while (
-          next < looks.length - 1 &&
-          (took * weight(looks[next])) / from > room()
-        )
-          next++;
+        const next = plainer(took, room());
+        const should = guess(took, looks[next]);
         put(next);
-        took = cost(draw, 120);
+        took = timer ? should : cost(draw, 120);
       }
       every = 1;
       while (beat * every < took * 1.7 && beat * (every + 1) < LONG) every++;
@@ -218,17 +297,21 @@ export function makePace(
     // second, so one that was too much waits for a longer calm (the machine may
     // only have been busy with something else), and not more than twice
     rest(draw: () => void) {
-      const finer = looks[now - 1];
-      const failed = tooMuch.get(finer) ?? 0;
-      if (!finer || failed > 2 || calm < (failed ? 60 : 10)) return;
-      put(now - 1);
-      if (cost(draw) < room()) return;
-      note(finer);
-      put(now + 1);
+      const from = now;
+      const finer = looks.findIndex((look, i) => {
+        const failed = tooMuch.get(look) ?? 0;
+        return i < from && failed < 3 && calm >= (failed ? 60 : 10);
+      });
+      if (finer < 0) return;
+      put(finer);
+      const took = cost(draw);
+      if (took < room()) return;
+      note(looks[finer]);
+      put(plainer(took, room(), from));
     },
     begin() {
       cancelAnimationFrame(listening);
-      last = owed = 0;
+      last = owed = settled = 0;
       frames = late = 0;
       card = [];
     },
@@ -250,24 +333,25 @@ export function makePace(
       const even = beats * beat;
       const passed = Math.abs(owed - even) < beat * 0.4 ? even : owed;
       owed = 0;
-      frames++;
-      if (beats > every) late++;
-      if (frames >= 40) judge();
+      if (time >= settled) {
+        frames++;
+        if (beats > every) late++;
+        if (frames >= (trying === null ? 40 : 20)) judge();
+      }
       return Math.min(passed, 100) / 1000;
     },
-    // Around the drawing of every fifth picture (they take turns: one renews the
-    // shadows, the next the mirror)
+    // Around the drawing of every fifth picture, of every other one on trial
     before() {
       if (!timer) return;
       if (asked) {
         if (gl.getQueryParameter(asked, gl.QUERY_RESULT_AVAILABLE)) {
-          if (!gl.getParameter(timer.GPU_DISJOINT_EXT))
+          if (frames && !gl.getParameter(timer.GPU_DISJOINT_EXT))
             card.push(gl.getQueryParameter(asked, gl.QUERY_RESULT) / 1e6);
         } else if (++waited < 60) return;
         gl.deleteQuery(asked);
         asked = null;
       }
-      if (frames % 5) return;
+      if (frames % (trying === null ? 5 : 2)) return;
       asked = gl.createQuery();
       waited = 0;
       if (!asked) return;

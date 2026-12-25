@@ -303,7 +303,7 @@ const sand = () =>
 
 const water = () =>
   surface(
-    { roughness: 0.14, metalness: 0, envMapIntensity: 1.25 },
+    { roughness: 0.14, metalness: 0 },
     {
       name: "water",
       head: /* glsl */ `

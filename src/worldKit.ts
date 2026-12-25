@@ -1,5 +1,6 @@
 import {
   AdditiveBlending,
+  BufferAttribute,
   BufferGeometry,
   CanvasTexture,
   Color,
@@ -18,12 +19,19 @@ import {
   Shape,
   SphereGeometry,
   SRGBColorSpace,
-  Uint8BufferAttribute,
   Vector2,
   Vector3,
   Vector4,
 } from "three";
-import type { Camera, Curve, Group, IUniform, Ray, Texture } from "three";
+import type {
+  Camera,
+  Curve,
+  Group,
+  InterleavedBufferAttribute,
+  IUniform,
+  Ray,
+  Texture,
+} from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -461,15 +469,52 @@ const byte = (hex: string) => {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 
+// A row of numbers that grows. A town is made of millions of them: kept this way
+// they are ready for the graphics chip, and none has to be put into a box first
+class Row<T extends Float32Array | Uint8Array | Uint32Array> {
+  length = 0;
+  constructor(private all: T) {}
+  // Room for so many more, to be written from `length` on
+  grow(more: number) {
+    const from = this.length;
+    this.length += more;
+    if (this.length > this.all.length) {
+      const wider = new (this.all.constructor as new (size: number) => T)(
+        Math.max(this.length, this.all.length * 2),
+      );
+      wider.set(this.all);
+      this.all = wider;
+    }
+    return [this.all, from] as const;
+  }
+  done() {
+    return this.all.slice(0, this.length) as T;
+  }
+}
+
+// The first `n` numbers of every point, as they are meant: they may have been
+// stored as bytes
+const plain = (
+  list: BufferAttribute | InterleavedBufferAttribute,
+  n: number,
+) => {
+  if (list.itemSize === n && list.array instanceof Float32Array)
+    if (!("isInterleavedBufferAttribute" in list)) return list.array;
+  const all = new Float32Array(list.count * n);
+  for (let i = 0; i < all.length; i++)
+    all[i] = list.getComponent(Math.floor(i / n), i % n);
+  return all;
+};
+
 // Collects painted primitives and welds them into one geometry.
 export class Clay {
-  private position: number[] = [];
-  private normal: number[] = [];
-  private uv: number[] = [];
-  private tint: number[] = [];
-  private glow: number[] = [];
-  private pops: number[] = [];
-  private index: number[] = [];
+  private position = new Row(new Float32Array(768));
+  private normal = new Row(new Float32Array(768));
+  private uv = new Row(new Float32Array(512));
+  private tint = new Row(new Uint8Array(1024));
+  private glow = new Row(new Uint8Array(256));
+  private pops = new Row(new Float32Array(1024));
+  private index = new Row(new Uint32Array(1024));
   private pivot: [number, number, number, number] = [0, 0, 0, 0];
 
   // What follows pops up out of this point, `delay` seconds into the entrance.
@@ -486,53 +531,64 @@ export class Clay {
       glow = 0,
     }: Coat = typeof coat === "string" ? { tint: coat } : coat;
     if (place) geometry.applyMatrix4(place);
-    const position = geometry.getAttribute("position");
-    const normal = geometry.getAttribute("normal");
-    const uv = geometry.getAttribute("uv");
+    const { position: at, normal: way, uv: map } = geometry.attributes;
+    const { count } = at;
+    const [spots, ways] = [plain(at, 3), plain(way, 3)];
+    const flat = map && plain(map, 2);
     const base = this.position.length / 3;
     const a = byte(tint);
     const b = to ? byte(to) : a;
     const shine = Math.round(gloss * 255);
     const self = Math.round(glow * 255);
-    for (let i = 0; i < position.count; i++) {
-      this.position.push(position.getX(i), position.getY(i), position.getZ(i));
-      this.normal.push(normal.getX(i), normal.getY(i), normal.getZ(i));
-      const u = uv ? uv.getX(i) : 0;
-      const v = uv ? uv.getY(i) : 0;
-      this.uv.push(u, v);
-      const t = to ? clamp(v) : 0;
-      this.tint.push(
-        mix(a[0], b[0], t),
-        mix(a[1], b[1], t),
-        mix(a[2], b[2], t),
-        shine,
-      );
-      this.glow.push(self);
-      this.pops.push(...this.pivot);
+    const [position, p] = this.position.grow(count * 3);
+    const [normal, n] = this.normal.grow(count * 3);
+    for (let i = 0; i < count * 3; i++) {
+      position[p + i] = spots[i];
+      normal[n + i] = ways[i];
     }
-    const index = geometry.getIndex();
-    const count = index ? index.count : position.count;
-    for (let i = 0; i < count; i++)
-      this.index.push(base + (index ? index.getX(i) : i));
+    const [uv, u] = this.uv.grow(count * 2);
+    if (flat) for (let i = 0; i < count * 2; i++) uv[u + i] = flat[i];
+    const [colour, c] = this.tint.grow(count * 4);
+    const [glows, g] = this.glow.grow(count);
+    const [pops, o] = this.pops.grow(count * 4);
+    for (let i = 0; i < count; i++) {
+      const t = to && flat ? clamp(flat[i * 2 + 1]) : 0;
+      for (let k = 0; k < 3; k++) colour[c + i * 4 + k] = mix(a[k], b[k], t);
+      colour[c + i * 4 + 3] = shine;
+      glows[g + i] = self;
+      for (let k = 0; k < 4; k++) pops[o + i * 4 + k] = this.pivot[k];
+    }
+    const faces = geometry.getIndex()?.array;
+    const corners = faces?.length ?? count;
+    const [index, f] = this.index.grow(corners);
+    for (let i = 0; i < corners; i++)
+      index[f + i] = base + (faces ? faces[i] : i);
     geometry.dispose();
     return this;
   }
 
   build(options: { pops?: boolean; uv?: boolean } = {}) {
     const geometry = new BufferGeometry();
-    geometry.setAttribute(
-      "position",
-      new Float32BufferAttribute(this.position, 3),
+    const set = (
+      name: string,
+      row: Row<Float32Array | Uint8Array>,
+      n: number,
+    ) =>
+      geometry.setAttribute(
+        name,
+        new BufferAttribute(row.done(), n, name === "tint" || name === "glow"),
+      );
+    set("position", this.position, 3);
+    set("normal", this.normal, 3);
+    set("tint", this.tint, 4);
+    set("glow", this.glow, 1);
+    if (options.uv) set("uv", this.uv, 2);
+    if (options.pops) set("pop", this.pops, 4);
+    const index = this.index.done();
+    const small = this.position.length / 3 < 65536;
+    return geometry.setIndex(
+      new BufferAttribute(small ? new Uint16Array(index) : index, 1),
     );
-    geometry.setAttribute("normal", new Float32BufferAttribute(this.normal, 3));
-    geometry.setAttribute("tint", new Uint8BufferAttribute(this.tint, 4, true));
-    geometry.setAttribute("glow", new Uint8BufferAttribute(this.glow, 1, true));
-    if (options.uv)
-      geometry.setAttribute("uv", new Float32BufferAttribute(this.uv, 2));
-    if (options.pops)
-      geometry.setAttribute("pop", new Float32BufferAttribute(this.pops, 4));
-    geometry.setIndex(this.index);
-    return geometry;
   }
 }
 

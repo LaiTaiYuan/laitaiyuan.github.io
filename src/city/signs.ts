@@ -3,11 +3,10 @@ import {
   CanvasTexture,
   Float32BufferAttribute,
   Mesh,
-  MeshStandardMaterial,
   SRGBColorSpace,
   TextureLoader,
 } from "three";
-import { AIR, LIMIT, shared } from "./skins";
+import { surface } from "./skins";
 
 // Everything written in the city, on one big picture: shop signs, names of
 // places. They stay in Chinese and English in every language, as signs do.
@@ -222,35 +221,13 @@ export function shining(
   map: CanvasTexture | ReturnType<TextureLoader["load"]>,
   power: number,
 ) {
-  const material = new MeshStandardMaterial({
-    map,
-    emissiveMap: map,
-    emissive: "#fff",
-    roughness: 0.35,
-  });
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared);
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vWorld;")
-      .replace(
-        "#include <project_vertex>",
-        "#include <project_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;",
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>\nuniform float uNight; varying vec3 vWorld;\n${AIR}`,
-      )
-      .replace(
-        "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>\ntotalEmissiveRadiance *= mix(0.12, ${power.toFixed(2)}, uNight);`,
-      )
-      .replace(
-        "#include <opaque_fragment>",
-        `outgoingLight = air(outgoingLight, vWorld - cameraPosition);\n${LIMIT}`,
-      );
-  };
-  return material;
+  return surface(
+    { map, emissiveMap: map, emissive: "#fff", roughness: 0.35 },
+    {
+      name: `shining-${power}`,
+      emissive: `totalEmissiveRadiance *= mix(0.12, ${power.toFixed(2)}, uNight);`,
+    },
+  );
 }
 
 export function screen(url: string, wide: number, high: number) {

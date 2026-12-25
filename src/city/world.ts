@@ -27,11 +27,13 @@ import { fetchRooms } from "./facades";
 import { makeFolk } from "./folk";
 import type { Lion } from "./folk";
 import type { Egg, Stage } from "./kit";
+import { clearAway } from "./bench";
 import { likeScreen, makeGlow } from "./glow";
-import { bakeGrain } from "./grain";
+import { makeGrain } from "./grain";
 import { mirror } from "./land";
+import { sprout } from "./leaves";
 import { makePace } from "./pace";
-import type { Quality } from "./pace";
+import type { Quality, Worn } from "./pace";
 import { unpack } from "./pack";
 import type { Pack, Step } from "./pack";
 import { centre, fence, ground, route, works } from "./plan";
@@ -40,7 +42,7 @@ import { Footing } from "./patches";
 import { makeRain } from "./rain";
 import { makeShadows } from "./shadows";
 import { fetchClouds, makeSky } from "./sky";
-import { built, claim, clearAway, forget, makeNoise, shared } from "./skins";
+import { built, claim, forget, makeNoise, shared } from "./skins";
 import type { Sound } from "./sound";
 import { makeTown } from "./town";
 import { makeTraffic } from "./traffic";
@@ -107,6 +109,7 @@ export async function makeWorld(
   options: {
     quality: Quality;
     grows?: boolean; // whether it may turn out to be a finer one (pace.ts)
+    worn?: Worn; // what went well the last time
     sound: Sound;
     progress(done: number): void;
     hour: number;
@@ -126,30 +129,35 @@ export async function makeWorld(
     antialias: !framed,
     powerPreference: "high-performance",
   });
-  const pace = makePace(renderer, options.quality, () => fit(), options.grows);
-  const [cast, fleetPack, clouds, rooms] = await Promise.all([
+  const pace = makePace(renderer, options.quality, () => fit(), options);
+  const files = Promise.all([
     unpack(castFile),
     unpack(fleetFile),
     fetchClouds(),
     fetchRooms(),
+    // The signs are painted with the font of the page, if it comes in time
+    Promise.race([
+      document.fonts
+        ?.load?.('900 40px "Noto Sans TC"', "獅子城")
+        .catch(() => []),
+      new Promise((resolve) => setTimeout(resolve, 2500)),
+    ]),
   ]);
-  const footing = new Footing(coarse ? 160 : 320);
-  const motorcade = new Motorcade(fleetPack, footing);
-  progress(0.3);
-  await breathe();
+  // While they are on their way: what needs none of them
   renderer.toneMapping = CustomToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.info.autoReset = false;
   const noise = makeNoise();
-  const grain = bakeGrain(renderer, coarse ? 256 : 512);
+  const grain = makeGrain(renderer, coarse ? 256 : 512);
   claim({ uNoise: noise, uGrain: grain.texture });
-  // The signs are painted with the font of the page, if it comes in time
-  await Promise.race([
-    document.fonts?.load?.('900 40px "Noto Sans TC"', "獅子城").catch(() => []),
-    new Promise((resolve) => setTimeout(resolve, 2500)),
-  ]);
+  await sprout(breathe);
+  const [cast, fleetPack, clouds, rooms] = await files;
+  const footing = new Footing(coarse ? 160 : 320);
+  const motorcade = new Motorcade(fleetPack, footing);
+  progress(0.3);
+  await breathe();
   const scene = new Scene();
   scene.matrixWorldAutoUpdate = false; // once a picture is enough (see draw)
   const camera = new PerspectiveCamera(58, 1, 0.12, 2800);
@@ -279,6 +287,7 @@ export async function makeWorld(
     uMoves: crowd.moves.texture,
     uOpen: town.maps.uOpen,
     uLit: town.maps.uLit,
+    uHeaven: sky.mirrored,
   };
   claim(own);
   const {
@@ -1261,7 +1270,9 @@ export async function makeWorld(
   progress(0.85);
   await breathe();
   step(0.016);
-  await renderer.compileAsync(scene, camera).catch(() => undefined);
+  const understood = renderer.compileAsync(scene, camera);
+  grain.paint();
+  await understood.catch(() => undefined);
   progress(0.95);
 
   // Everything is painted once behind the curtain, each in all its finenesses:
