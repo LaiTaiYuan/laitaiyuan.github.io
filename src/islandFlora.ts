@@ -455,6 +455,101 @@ function tuft() {
   );
 }
 
+// Clover in flower: a low cushion of round leaves with white pompoms.
+function clover() {
+  const parts: BufferGeometry[] = [];
+  for (let k = 0; k < 9; k++) {
+    const r = 0.022 * Math.sqrt(k) * 1.7;
+    const [x, z] = [Math.cos(k * 2.4) * r, Math.sin(k * 2.4) * r];
+    for (let n = 0; n < 3; n++) {
+      const leaf = sphere(0.019, 6, 4).scale(1, 0.26, 1);
+      leaf.translate(0, 0, 0.017);
+      leaf.rotateX(-0.2);
+      leaf.rotateY((n / 3) * Math.PI * 2 + k);
+      parts.push(
+        dye(leaf, (at) =>
+          mix(nature.leaf, nature.grassPale, clamp(1.1 - at.z * 40) * 0.4),
+        ).translate(x, 0.024 + (k % 3) * 0.006, z),
+      );
+    }
+    if (k % 4 === 1)
+      parts.push(
+        dye(sphere(0.017, 7, 6), (at) =>
+          mix(nature.blossom, new Color("#ffffff"), clamp(at.y * 40 + 0.6)),
+        ).translate(x, 0.056, z),
+      );
+  }
+  return join(parts);
+}
+
+// Toadstools, a big one and two small ones, with spots on their caps.
+function toadstools(cap: Color) {
+  const parts: BufferGeometry[] = [];
+  for (const [x, z, size] of [
+    [0, 0, 1],
+    [0.055, 0.03, 0.62],
+    [-0.04, 0.045, 0.45],
+  ]) {
+    const one = [
+      dye(
+        new CylinderGeometry(0.013, 0.019, 0.055, 8).translate(0, 0.027, 0),
+        nature.sandLight,
+      ),
+      dye(
+        new SphereGeometry(0.045, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2)
+          .scale(1, 0.85, 1)
+          .translate(0, 0.045, 0),
+        (at) => mix(cap, nature.sandLight, clamp(0.35 - (at.y - 0.04) * 14)),
+      ),
+      dye(
+        new CylinderGeometry(0.045, 0.02, 0.008, 14).translate(0, 0.042, 0),
+        nature.sand,
+      ),
+    ];
+    for (let k = 0; k < 6; k++) {
+      const lean = k ? 0.85 : 0.1;
+      const direction = new Vector3(
+        Math.cos(k * 1.26) * Math.sin(lean),
+        Math.cos(lean),
+        Math.sin(k * 1.26) * Math.sin(lean),
+      );
+      one.push(
+        dye(
+          sphere(0.009, 6, 4)
+            .scale(1, 0.45, 1)
+            .applyQuaternion(
+              new Quaternion().setFromUnitVectors(up, direction),
+            ),
+          new Color("#ffffff"),
+        ).translate(
+          direction.x * 0.044,
+          0.045 + direction.y * 0.038,
+          direction.z * 0.044,
+        ),
+      );
+    }
+    parts.push(join(one).scale(size, size, size).translate(x, 0, z));
+  }
+  return join(parts);
+}
+
+// What a cherry in blossom drops around itself.
+function petals() {
+  return join(
+    Array.from({ length: 16 }, (_, k) => {
+      const r = 0.1 + 0.26 * Math.sqrt((k * 7) % 16) * 0.25;
+      return dye(
+        sphere(0.014, 5, 3).scale(1.2, 0.16, 0.8).rotateY(k),
+        k % 3 ? nature.blossom : nature.blossomDeep,
+      ).translate(
+        Math.cos(k * 2.4) * (r + 0.1),
+        0.006,
+        Math.sin(k * 2.4) * (r + 0.1),
+      );
+    }),
+  );
+}
+
 function boulder(seed: number, tall: number) {
   const bare = new IcosahedronGeometry(0.11, 3);
   bare.deleteAttribute("uv");
@@ -557,6 +652,9 @@ export function flora(light = false) {
       tulip(nature.violet),
     ],
     tuft: tuft(),
+    clover: clover(),
+    toadstools: [toadstools(nature.apple), toadstools(nature.orange)],
+    petals: petals(),
     boulders: [boulder(0.4, 0.8), boulder(1.9, 1.15)],
     shell: shell(),
     starfish: starfish(),

@@ -390,6 +390,17 @@
 .isl-turns :first-child svg {
   rotate: 180deg;
 }
+.isl-turns .isl-zooms svg {
+  width: 17px;
+  height: 17px;
+  rotate: none;
+}
+.isl-turns .isl-zooms[aria-disabled="true"] {
+  cursor: default;
+}
+.isl-turns .isl-zooms[aria-disabled="true"] svg {
+  opacity: 0.4;
+}
 .isl-time {
   display: flex;
   gap: 2px;
@@ -471,9 +482,132 @@
   line-height: 1.45;
   animation: isl-pop 0.45s var(--tb-ease-spring) both;
 }
-.isl-lion {
+/* The name of what the mouse is over, floating above it */
+.isl-name-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: max-content;
+  max-width: 70%;
+  translate: -50% calc(-100% - 8px);
+  pointer-events: none;
+}
+.isl-name-tag > span {
+  position: relative;
+  display: block;
+  padding: 7px 16px 8px;
+  background: var(--tb-white);
+  color: var(--tb-ink);
+  border: 1px solid var(--tb-hairline);
+  border-radius: 999px;
+  box-shadow: var(--tb-shadow);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  transform-origin: 50% 130%;
+  animation: isl-pop 0.32s var(--tb-ease-spring) both;
+}
+.isl-name-tag > span::after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  translate: -50% 0;
+  rotate: 45deg;
+  background: var(--tb-white);
+  border-right: 1px solid var(--tb-hairline);
+  border-bottom: 1px solid var(--tb-hairline);
+}
+/* From landmark to landmark with one button, along the bottom */
+.isl-tour {
   position: absolute;
   bottom: 14px;
+  inset-inline-start: 14px;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 28px);
+  padding: 4px;
+  background: var(--tb-white);
+  color: var(--tb-ink);
+  border: 1px solid var(--tb-hairline);
+  border-radius: 24px;
+  box-shadow: var(--tb-shadow);
+  font-size: 14px;
+  font-weight: 700;
+}
+.isl-stage[data-live] .isl-tour {
+  display: flex;
+}
+.isl-tour button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: var(--tb-ink);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    scale 0.2s var(--tb-ease-spring);
+}
+/* Inside the button: outside it the ring would run into the bar's edge */
+.isl-tour button:focus-visible {
+  outline: 3px solid var(--tb-ink);
+  outline-offset: -5px;
+}
+.isl-tour button:active {
+  scale: 0.95;
+}
+.isl-tour .isl-tour-back {
+  padding: 0;
+}
+.isl-tour-back svg {
+  rotate: 180deg;
+}
+.isl-tour .isl-tour-next {
+  background: var(--tb-yellow);
+}
+.isl-tour button:hover {
+  background: var(--tb-yellow-light);
+}
+.isl-tour .isl-tour-next:hover {
+  background: var(--tb-coral);
+}
+.isl-tour svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.isl-tour:dir(rtl) svg {
+  scale: -1 1;
+}
+.isl-tour-name {
+  min-width: 0;
+  padding-inline: 6px;
+  line-height: 1.3;
+}
+.isl-tour-name:empty {
+  display: none;
+}
+.isl-tour-name small {
+  margin-inline-end: 4px;
+  font: 700 12px var(--tb-mono);
+}
+.isl-lion {
+  position: absolute;
+  /* Above the tour, however many lines its name takes (islandWorld.ts) */
+  bottom: calc(24px + var(--isl-tour, 50px));
   inset-inline-start: 14px;
   display: none;
   align-items: flex-end;
@@ -859,8 +993,17 @@
     font-size: 10px;
   }
   .isl-lion {
+    bottom: calc(18px + var(--isl-tour, 50px));
+    inset-inline-start: 10px;
+  }
+  .isl-tour {
     bottom: 10px;
     inset-inline-start: 10px;
+    max-width: calc(100% - 20px);
+    font-size: 13px;
+  }
+  .isl-tour button {
+    padding: 0 13px;
   }
   .isl-lion img {
     width: 46px;
@@ -876,6 +1019,51 @@
     color: transparent;
   }
 }
+/* The narrowest phones: the arrow alone says "next" once the tour is on, the
+   round buttons stand two by two, and poking and turning back are their
+   pictures only */
+@media (max-width: 370px) {
+  .isl-hud-main {
+    flex: 0 1 114px;
+    flex-flow: row wrap;
+    gap: 6px;
+  }
+  .isl-turns {
+    flex-wrap: wrap;
+    gap: 4px;
+    width: 72px;
+  }
+  .isl-turns .isl-back {
+    width: 34px;
+    height: 34px;
+  }
+  .isl-poke,
+  .isl-straighten {
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    font-size: 0;
+  }
+  .isl-poke > span,
+  .isl-straighten > span {
+    font-size: 15px;
+  }
+  .isl-time button {
+    width: 28px;
+  }
+  .isl-tour-back ~ .isl-tour-next > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .isl-tour-back ~ .isl-tour-next {
+    padding: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .isl-canvas,
   .isl-tag,
@@ -885,6 +1073,7 @@
     transition: none;
   }
   .isl-lion > span,
+  .isl-name-tag > span,
   .isl-back,
   .isl-toast > span,
   .isl-film > span {

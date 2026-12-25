@@ -1054,5 +1054,22 @@
   "音符到線上時，按下它的按鈕": "Press a note's button when it reaches the line",
   "飛越雲端": "Above the clouds",
   "（過關了）": "(completed)",
-  "賴泰元（Leonard Lai）的 3D 開放世界遊戲：跟著獅子走進海邊城市，開車、滑翔、上台唱歌。每過一關，就認識他做過的一件事：Java 後端、AWS 認證、醫療 AI、AIEC 送測、五個上線產品與自己寫的歌。手機、電腦打開網頁就能玩。": "Leonard Lai 賴泰元's 3D open-world game: follow the lion into a seaside city to drive, glide and sing. Each mission shows something he has done: Java back ends, AWS certification, medical AI, AIEC evaluation, five live products and his own songs. Plays in the browser on phones and computers."
+  "賴泰元（Leonard Lai）的 3D 開放世界遊戲：跟著獅子走進海邊城市，開車、滑翔、上台唱歌。每過一關，就認識他做過的一件事：Java 後端、AWS 認證、醫療 AI、AIEC 送測、五個上線產品與自己寫的歌。手機、電腦打開網頁就能玩。": "Leonard Lai 賴泰元's 3D open-world game: follow the lion into a seaside city to drive, glide and sing. Each mission shows something he has done: Java back ends, AWS certification, medical AI, AIEC evaluation, five live products and his own songs. Plays in the browser on phones and computers.",
+  "小獅子導遊": "Tour guide lion",
+  "嗨！想去哪裡，點一下地面，我走過去 🦁": "Hi! Tap the ground anywhere and I'll walk there 🦁",
+  "耳機裡在放歌，走路都有節拍 🎧": "Music in my headphones, so every step has a beat 🎧",
+  "背包裡有筆電、水壺，還有三包餅乾 🎒": "In my backpack: a laptop, a water bottle and three packs of cookies 🎒",
+  "逛累了嗎？長椅跟帳篷都可以休息 ⛺": "Tired? Rest on a bench or in the tent ⛺",
+  "收到，出發！點哪裡我就走到哪裡 🐾": "Got it, let's go! I walk wherever you tap 🐾",
+  "哇，視野真好！上面的空氣不錯 🦁": "Wow, what a view! The air is nice up here 🦁",
+  "到站！謝謝你的直達車 🐾": "We've arrived! Thanks for the express ride 🐾",
+  "噗嚕嚕……獅子是貓科，但我會游泳 💦": "Blub blub… lions are cats, but I can swim 💦",
+  "用方向鍵可以帶小獅子走動": "Use the arrow keys to walk the lion around",
+  "放大": "Zoom in",
+  "縮小": "Zoom out",
+  "點地面，小獅子就走過去": "Tap the ground and the lion walks there",
+  "一站一站逛": "Take the tour",
+  "上一站": "Previous stop",
+  "回到天空": "Back to the sky",
+  "下一站": "Next stop"
 }
