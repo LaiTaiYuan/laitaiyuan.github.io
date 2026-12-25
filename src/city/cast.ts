@@ -15,6 +15,7 @@ import {
   SkinnedMesh,
   Sphere,
   SphereGeometry,
+  Vector2,
   Vector3,
 } from "three";
 import type { BufferGeometry, Material, Object3D } from "three";
@@ -715,12 +716,14 @@ export function makeLion(pack: Pack) {
     (name) => pack.meshes.get(name)![0],
   );
   wear(growLocks(mane, [gear, head], 0.022), locks());
-  // Eyes: amber, wet, a little shaded by the brow
+  // Eyes: amber, wet, a little shaded by the brow. They blink, and look about
+  const uLid = { value: 0 }; // 1 is shut
+  const uGaze = { value: new Vector2() };
   const [x, y, z, r] = pack.eye;
   const [, , , , skull] = pack.bones;
   const eye = new MeshStandardMaterial({ roughness: 0.08 });
   eye.onBeforeCompile = (shader) => {
-    shader.uniforms.uGlare = shared.uGlare;
+    Object.assign(shader.uniforms, { uGlare: shared.uGlare, uLid, uGaze });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vBall;")
       .replace(
@@ -730,15 +733,22 @@ export function makeLion(pack: Pack) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vBall; uniform float uGlare;",
+        "#include <common>\nvarying vec3 vBall; uniform float uGlare, uLid; uniform vec2 uGaze;",
       )
       .replace(
         "#include <color_fragment>",
-        `float r = length(vBall.xy) / 0.62;
+        `float r = length(vBall.xy - uGaze) / 0.62;
         vec3 iris = mix(vec3(0.95, 0.55, 0.1), vec3(0.32, 0.12, 0.01), smoothstep(0.4, 1.0, r));
         vec3 white = vec3(0.8, 0.74, 0.66);
         diffuseColor.rgb = vBall.z < 0.0 ? white : mix(mix(vec3(0.005), iris, smoothstep(0.36, 0.44, r)), white, smoothstep(0.95, 1.05, r));
-        diffuseColor.rgb *= smoothstep(0.75, 0.2, vBall.y);`,
+        diffuseColor.rgb *= smoothstep(0.75, 0.2, vBall.y);
+        // The lid comes down over it, with a dark rim
+        float shut = vBall.y - mix(1.2, -0.75, uLid);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05, 0.02, 0.01), vec3(0.5, 0.25, 0.07), smoothstep(0.02, 0.14, shut)), step(0.0, shut));`,
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        "#include <roughnessmap_fragment>\nif (vBall.y > mix(1.2, -0.75, uLid)) roughnessFactor = 0.8;",
       )
       .replace("#include <opaque_fragment>", LIMIT);
   };
@@ -748,9 +758,40 @@ export function makeLion(pack: Pack) {
       .translate(side * x - skull.at[0], y - skull.at[1], z - skull.at[2]),
   );
   joints.head.add(new Mesh(mergeGeometries(balls), eye));
+  let blinked = 0; // how long ago
+  let again = 3; // and when he does next
+  let stares = 0;
+  const sees = new Vector2();
+  const moves = animate(body, lion, true);
   return {
-    ...animate(body, lion, true),
+    ...moves,
     root,
+    move(dt: number, speed: number, act: Act, look = 0) {
+      moves.move(dt, speed, act, look);
+      blinked += dt;
+      if (blinked > again) {
+        blinked = 0;
+        again = Math.random() < 0.16 ? 0.3 : 2.2 + Math.random() * 3.6;
+      }
+      uLid.value =
+        blinked < 0.1
+          ? clamp(blinked / 0.06)
+          : 1 - clamp((blinked - 0.1) / 0.13);
+      // Eyes jump from one thing to the next, and are there before the head is
+      stares -= dt;
+      if (stares < 0) {
+        stares = 0.7 + Math.random() * 2.4;
+        const away = Math.random() < 0.45 ? 0 : 0.24;
+        sees.set(
+          (Math.random() - 0.5) * 2 * away,
+          (Math.random() - 0.5) * 0.8 * away,
+        );
+      }
+      const { value: gaze } = uGaze;
+      const soon = 1 - Math.exp(-dt * 26);
+      gaze.x += (sees.x + clamp(look, -0.8, 0.8) * 0.22 - gaze.x) * soon;
+      gaze.y += (sees.y - gaze.y) * soon;
+    },
     hair: (count: number) => coats.forEach((set) => set(count)),
   };
 }
