@@ -183,11 +183,26 @@ export const live = <T extends Object3D>(object: T) => {
   object.userData.live = true;
   return object;
 };
+// As round as can be seen from the closest view, and no rounder: small things
+// make do with fewer triangles (there are thousands of them).
+const enough = (r: number) =>
+  r < 0.022 ? 8 : r < 0.045 ? 11 : r < 0.08 ? 14 : 30;
 export const rounded = (w: number, h: number, d: number, r = 0.04) =>
-  new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2, h / 2, d / 2));
-export const ball = (r: number, w = 18, h = 14) => new SphereGeometry(r, w, h);
+  new RoundedBoxGeometry(
+    w,
+    h,
+    d,
+    Math.min(w, h, d) < 0.06 || r < 0.02 ? 1 : 2,
+    Math.min(r, w / 2, h / 2, d / 2),
+  );
+export const ball = (r: number, w = 18, h = 14) =>
+  new SphereGeometry(
+    r,
+    Math.min(w, enough(r)),
+    Math.min(h, Math.ceil(enough(r) * 0.75)),
+  );
 export const pill = (r: number, length: number) =>
-  new CapsuleGeometry(r, length, 6, 14);
+  new CapsuleGeometry(r, length, r < 0.05 ? 4 : 6, Math.min(14, enough(r)));
 export const disc = (r: number, h: number, segments = 28) =>
   new CylinderGeometry(r, r, h, segments);
 export const lathe = (
@@ -744,7 +759,8 @@ function potted(kit: Kit, size: number, bloom: Color) {
   return group;
 }
 
-export const blink = (t: number, seed: number) => ((t + seed) % 3.9 < 0.13 ? 0.12 : 1);
+export const blink = (t: number, seed: number) =>
+  (t + seed) % 3.9 < 0.13 ? 0.12 : 1;
 // A cat's slow blink, `s` seconds after it starts: the cat's way of saying
 // it trusts you.
 const slowBlink = (s: number) =>
@@ -766,7 +782,10 @@ type LionHead = { group: Group; eyes: Group[] };
 
 // A cartoon lion's head after the homepage lion: golden face, spiky mane,
 // big eyes; Leonard's own wears round glasses and blue headphones.
-export function lionHead(kit: Kit, options: { glasses?: boolean; phones?: boolean }) {
+export function lionHead(
+  kit: Kit,
+  options: { glasses?: boolean; phones?: boolean },
+) {
   const { c } = kit;
   const group = new Group();
   const back = put(
@@ -2075,15 +2094,15 @@ export function magpie(kit: Kit): Flyer {
   const group = new Group();
   const body = live(put(group, new Group(), 0, 0, 0));
   const blue = kit.paint(c.blue);
-  put(body, kit.solid(birdBody(0.36, 0.085), blue), 0, 0, 0);
+  put(body, kit.solid(birdBody(0.38, 0.104), blue), 0, 0, 0);
   const hood = put(
     body,
-    kit.solid(ball(0.074), kit.paint(c.ink)),
+    kit.solid(ball(0.106, 20, 15), kit.paint(c.ink)),
     0,
-    0.03,
-    0.15,
+    0.055,
+    0.155,
   );
-  hood.scale.set(1, 1, 1.1);
+  hood.scale.set(1.04, 0.98, 1);
   const belly = put(
     body,
     kit.solid(ball(0.07), kit.paint(c.magpieBelly)),
@@ -2092,25 +2111,56 @@ export function magpie(kit: Kit): Flyer {
     0.0,
   );
   belly.scale.set(0.9, 0.7, 1.6);
-  const beak = new ConeGeometry(0.024, 0.085, 10);
+  const beak = new ConeGeometry(0.032, 0.085, 12);
   beak.rotateX(Math.PI / 2);
-  put(body, kit.solid(beak, kit.paint(c.coral)), 0, 0.02, 0.255);
+  put(body, kit.solid(beak, kit.paint(c.coral)), 0, 0.035, 0.27);
+  // Round yellow eyes, wide awake, and a letter carrier's cap
   for (const side of [-1, 1]) {
-    put(
-      body,
-      kit.solid(ball(0.016, 8, 6), kit.paint(c.yellow)),
-      side * 0.05,
-      0.055,
-      0.19,
+    const eye = put(body, new Group(), side * 0.056, 0.078, 0.236);
+    eye.rotation.set(-0.2, side * 0.62, 0);
+    const ring = put(
+      eye,
+      kit.solid(ball(0.034, 16, 12), kit.paint(c.yellow)),
+      0,
+      0,
+      0,
     );
+    ring.scale.z = 0.5;
+    const pupil = put(
+      eye,
+      kit.solid(ball(0.022, 12, 9), kit.paint(c.ink)),
+      0,
+      0,
+      0.009,
+    );
+    pupil.scale.z = 0.5;
     put(
-      body,
-      kit.solid(ball(0.009, 6, 5), kit.paint(c.ink)),
-      side * 0.058,
-      0.057,
-      0.197,
+      eye,
+      kit.solid(ball(0.008, 8, 6), kit.paint(c.white, 0.7)),
+      -0.006,
+      0.009,
+      0.018,
     );
   }
+  const cap = put(body, new Group(), 0, 0.145, 0.142);
+  cap.rotation.x = -0.12;
+  put(cap, kit.solid(disc(0.066, 0.04, 22), kit.paint(c.yellow)), 0, 0.012, 0);
+  const crown = put(
+    cap,
+    kit.solid(ball(0.076, 18, 10), kit.paint(c.yellow)),
+    0,
+    0.034,
+    0,
+  );
+  crown.scale.y = 0.36;
+  const peak = put(
+    cap,
+    kit.solid(disc(0.05, 0.01, 18), kit.paint(c.coral)),
+    0,
+    0,
+    0.05,
+  );
+  peak.rotation.x = 0.2;
   const wings = [-1, 1].map((side) => {
     const pivot = live(put(body, new Group(), side * 0.06, 0.03, 0.02));
     const points = wingShape(0.36, 0.2, 3).map(
@@ -2291,24 +2341,40 @@ export function seaTurtle(kit: Kit): Swimmer {
   ring.scale.set(1, 1, 1.3);
   const skin = kit.paint(c.skin);
   const head = live(put(body, new Group(), 0, 0.03, 0.38));
-  const skull = put(head, kit.solid(ball(0.085, 16, 12), skin), 0, 0, 0);
-  skull.scale.set(0.95, 0.82, 1.15);
+  const skull = put(head, kit.solid(ball(0.116, 22, 16), skin), 0, 0.03, 0.02);
+  skull.scale.set(1.04, 0.9, 1.04);
   for (const side of [-1, 1]) {
-    put(
-      head,
-      kit.solid(ball(0.016, 8, 6), kit.paint(c.ink)),
-      side * 0.05,
-      0.03,
-      0.06,
+    const eye = put(head, new Group(), side * 0.066, 0.052, 0.112);
+    eye.rotation.set(-0.16, side * 0.52, 0);
+    const pupil = put(
+      eye,
+      kit.solid(ball(0.024, 14, 10), kit.paint(c.ink)),
+      0,
+      0,
+      0,
     );
+    pupil.scale.set(0.82, 1.25, 0.56);
     put(
-      head,
-      kit.solid(ball(0.006, 6, 4), kit.paint(c.white, 0.5)),
-      side * 0.046,
-      0.04,
-      0.072,
+      eye,
+      kit.solid(ball(0.0085, 8, 6), kit.paint(c.white, 0.7)),
+      -0.005,
+      0.012,
+      0.011,
     );
+    const cheek = put(
+      head,
+      kit.solid(ball(0.022, 12, 8), kit.paint(c.blush)),
+      side * 0.094,
+      0.008,
+      0.088,
+    );
+    cheek.rotation.y = side * 0.8;
+    cheek.scale.set(1.15, 0.7, 0.4);
   }
+  const smile = new TorusGeometry(0.026, 0.0046, 5, 14, Math.PI * 0.8);
+  smile.rotateZ(Math.PI * 1.1);
+  put(head, kit.solid(smile, kit.paint(c.ink)), 0, 0.022, 0.138).rotation.x =
+    0.1;
   const paddle = (length: number, width: number) =>
     slab(
       [
@@ -2468,10 +2534,17 @@ export function dolphin(kit: Kit): Model {
     flipper.rotation.z = side * -0.3;
     put(
       group,
-      kit.solid(ball(0.014, 8, 6), kit.paint(c.ink)),
-      side * 0.07,
-      0.03,
+      kit.solid(ball(0.021, 12, 9), kit.paint(c.ink)),
+      side * 0.066,
+      0.035,
       length * 0.3,
+    );
+    put(
+      group,
+      kit.solid(ball(0.008, 8, 6), kit.paint(c.white, 0.7)),
+      side * 0.08,
+      0.045,
+      length * 0.31,
     );
   }
   return { group, height: 0.3 };

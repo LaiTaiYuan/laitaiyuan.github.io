@@ -93,10 +93,7 @@ function villager(kit: Kit, look: Look): Villager {
     put(hip, kit.solid(pill(0.04, 0.05), coat), 0, -0.06, 0);
     const foot = put(
       hip,
-      kit.solid(
-        ball(0.05, 14, 10),
-        look.shoes ? kit.paint(look.shoes) : paws,
-      ),
+      kit.solid(ball(0.05, 14, 10), look.shoes ? kit.paint(look.shoes) : paws),
       0,
       -0.112,
       0.018,
@@ -105,9 +102,7 @@ function villager(kit: Kit, look: Look): Villager {
     return hip;
   });
   const arms = [-1, 1].map((side) => {
-    const shoulder = live(
-      put(body, new Group(), side * 0.09 * wide, 0.272, 0),
-    );
+    const shoulder = live(put(body, new Group(), side * 0.09 * wide, 0.272, 0));
     put(shoulder, kit.solid(pill(0.037, 0.06), top), 0, -0.046, 0);
     if (look.hem) {
       const cuff = new TorusGeometry(0.034, 0.009, 6, 16);
@@ -243,7 +238,11 @@ const idle = (who: Villager, t: number, seed: number) => {
 export function bearBarista(kit: Kit): Model {
   const { c } = kit;
   const coat = mix(c.bear, c.woodDark, 0.16);
-  const who = villager(kit, { coat, paws: mix(coat, c.snout, 0.16), stout: 1.14 });
+  const who = villager(kit, {
+    coat,
+    paws: mix(coat, c.snout, 0.16),
+    stout: 1.14,
+  });
   const { group, body, head, arms, tail } = who;
   // The V of its kind, above the apron
   const v = new Shape([
@@ -343,13 +342,7 @@ export function bearBarista(kit: Kit): Model {
     0,
   );
   crown.scale.set(1.05, 0.5, 1.05);
-  put(
-    cap,
-    kit.solid(disc(0.078, 0.03, 24), kit.paint(c.coral)),
-    0,
-    0.002,
-    0,
-  );
+  put(cap, kit.solid(disc(0.078, 0.03, 24), kit.paint(c.coral)), 0, 0.002, 0);
   // The cup in its right hand
   const cup = put(arms[1], new Group(), 0, -0.13, 0.05);
   cup.rotation.x = 0.5;

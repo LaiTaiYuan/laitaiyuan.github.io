@@ -841,6 +841,9 @@ export type IslandWorld = {
   stroll(dx: number, dy: number): void;
   // Every landmark and animal at once, with fireworks (the Konami code).
   party(): void;
+  // How a joke went down: snow for a cold one, everybody jumps for a good
+  // one, and the whole party for the last.
+  mood(kind: "cold" | "cheer" | "party"): void;
   // Turn the view back to the way it was framed.
   straighten(): void;
   // The stage has the whole screen, or is part of the page again. Then
@@ -869,6 +872,8 @@ export type IslandEvents = {
   hand(pet: { id: PlayId; held: boolean } | null): void;
   // What the mouse is over, for the name above it.
   over(id: PlayId | null): void;
+  // One of the bottles out at sea was picked up (only where there are any).
+  bottle(): void;
   // How far in the view is: whether there is any further to go.
   zoomed(in_: boolean, out: boolean): void;
 };
@@ -921,6 +926,8 @@ export function createIslandWorld(
   canvas: HTMLCanvasElement,
   events: IslandEvents,
   still: boolean,
+  // Bottles with a pun in them drift by (Traditional Chinese only)
+  bottled = false,
 ): IslandWorld | null {
   let renderer: WebGLRenderer;
   try {
@@ -2801,6 +2808,124 @@ export function createIslandWorld(
 
   // A present on a balloon drifts across now and then. Pop it, and the box
   // comes down on the island (or in the sea) and showers sparks.
+  // Bottles with a message in them bob in the channels between the islands.
+  // Picked up, one drifts in again somewhere else.
+  const drifts: Spot[] = [
+    [62, 104],
+    [161, 118],
+    [88, 183],
+    [153, 186],
+    [58, 78],
+    [147, 80],
+    [40, 186],
+  ];
+  const bottles = (bottled ? [0, 1, 2] : []).map((at) => {
+    const group = new Group();
+    const glass = lathe(
+      [
+        [0, -0.2],
+        [0.082, -0.2],
+        [0.098, -0.17],
+        [0.098, 0.03],
+        [0.08, 0.09],
+        [0.036, 0.14],
+        [0.034, 0.21],
+        [0.046, 0.215],
+        [0.046, 0.24],
+        [0, 0.24],
+      ],
+      18,
+    );
+    put(
+      group,
+      kit.solid(glass, paint(mix(c.green, c.sky, 0.62), 0.14)),
+      0,
+      0,
+      0,
+    );
+    // The letter shows through as a band, tied with a ribbon
+    const letter = new CylinderGeometry(0.1, 0.1, 0.13, 18, 1, true);
+    put(group, kit.solid(letter, paint(c.paper)), 0, -0.07, 0);
+    const ribbon = new CylinderGeometry(0.102, 0.102, 0.026, 18, 1, true);
+    put(group, kit.solid(ribbon, paint(c.coral)), 0, -0.07, 0);
+    put(group, kit.solid(disc(0.034, 0.07, 12), paint(c.wood)), 0, 0.26, 0);
+    bake(group, false);
+    group.scale.setScalar(1.7);
+    scene.add(group);
+    return { group, at, gone: -10 };
+  });
+  const floatBottles = (t: number, time: number) => {
+    for (const [k, bottle] of bottles.entries()) {
+      const [x, y] = drifts[bottle.at];
+      const away = t - bottle.gone;
+      const size = away < 6 ? 0 : smooth(clamp((away - 6) / 1.2, 0, 1));
+      bottle.group.visible = size > 0.01;
+      if (!bottle.group.visible) continue;
+      bottle.group.scale.setScalar(1.7 * size);
+      bottle.group.position.set(
+        wx(x) + Math.sin(time * 0.21 + k * 2) * 0.24,
+        0.02 + Math.sin(time * 1.5 + k * 1.9) * 0.035,
+        wz(y) + Math.cos(time * 0.17 + k) * 0.18,
+      );
+      bottle.group.rotation.set(
+        Math.sin(time * 1.1 + k) * 0.16,
+        k * 1.3 + Math.sin(time * 0.3 + k) * 0.5,
+        1.02 + Math.sin(time * 1.3 + k * 2) * 0.13,
+      );
+    }
+  };
+
+  // Snow over whatever the camera looks at, when a joke was a cold one.
+  const snow = (() => {
+    const count = small ? 150 : 260;
+    const flakes = Array.from({ length: count }, (_, k) => ({
+      x: (k * 0.618) % 1,
+      z: (k * 0.414) % 1,
+      y: (k * 0.732) % 1,
+      pace: 0.8 + (k % 5) * 0.11,
+    }));
+    const geometry = new BufferGeometry();
+    geometry.setAttribute(
+      "position",
+      new Float32BufferAttribute(new Float32Array(count * 3), 3),
+    );
+    const points = new Points(
+      geometry,
+      new PointsMaterial({
+        map: art.dot.texture,
+        color: c.white,
+        size: 0.12,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    points.frustumCulled = false;
+    points.visible = false;
+    scene.add(points);
+    return { points, flakes, until: -10, from: -10 };
+  })();
+  const letItSnow = (t: number, at: Vector3, distance: number) => {
+    const left = snow.until - t;
+    snow.points.visible = left > 0 && !still;
+    if (!snow.points.visible) return;
+    const wide = distance * 0.9;
+    const tall = distance * 0.5;
+    const where = snow.points.geometry.getAttribute("position");
+    snow.flakes.forEach(({ x, y, z, pace }, k) => {
+      const fall = (y + ((t - snow.from) * pace) / 5) % 1;
+      where.setXYZ(
+        k,
+        at.x + (x - 0.5) * wide + Math.sin(t * 0.9 + k) * 0.12,
+        (1 - fall) * tall,
+        at.z + (z - 0.5) * wide,
+      );
+    });
+    where.needsUpdate = true;
+    const material = snow.points.material as PointsMaterial;
+    material.size = distance * 0.019;
+    material.opacity = Math.min(1, (t - snow.from) * 2, left);
+  };
+
   const balloon = new Group();
   const bag = put(balloon, new Group(), 0, 0, 0);
   {
@@ -3313,6 +3438,7 @@ export function createIslandWorld(
     | { kind: "dolphin"; model: Model }
     | { kind: "landmark"; index: number }
     | { kind: "balloon" }
+    | { kind: "bottle"; index: number }
     | { kind: "cloud"; index: number }
     | { kind: "island"; id: IslandId; at: Vector3 };
   const shown = (root: Object3D, out: Object3D[] = []) => {
@@ -3353,6 +3479,11 @@ export function createIslandWorld(
       raycaster.intersectObjects(shown(balloon), false).length
     )
       return { kind: "balloon" };
+    const index = bottles.findIndex(
+      ({ group }) =>
+        group.visible && raycaster.intersectObjects(shown(group), false).length,
+    );
+    if (index >= 0) return { kind: "bottle", index };
     const first = raycaster.intersectObjects(
       [...proxies, ...cloudMeshes, ...pickables],
       false,
@@ -3554,6 +3685,16 @@ export function createIslandWorld(
     popBalloon(t);
     events.play("balloon", "poke", ["balloon"]);
   };
+  const openBottle = (index: number, t: number) => {
+    const bottle = bottles[index];
+    splash(bottle.group.position, t);
+    bottle.gone = t;
+    // Next time in a place where none of the others is
+    do bottle.at = (bottle.at + 1) % drifts.length;
+    while (bottles.some((one) => one !== bottle && one.at === bottle.at));
+    events.bottle();
+    wake();
+  };
   const pokeCloud = (index: number, t: number) => {
     const { cloud } = clouds[index];
     cloud.userData.bounce = t;
@@ -3687,6 +3828,7 @@ export function createIslandWorld(
       if (!still && t - flight.start < FLIGHT * 0.85) return;
       if (hit.kind === "dolphin") return pokeDolphin(hit.model, t);
       if (hit.kind === "balloon") return pokeBalloon(t);
+      if (hit.kind === "bottle") return openBottle(hit.index, t);
       if (hit.kind === "cloud") return pokeCloud(hit.index, t);
       if (hit.kind === "landmark" && landmarks[hit.index].island === focused) {
         const item = landmarks[hit.index];
@@ -4684,6 +4826,8 @@ export function createIslandWorld(
     tend(t, dt);
     flutter(time);
     float(t, dt);
+    floatBottles(t, time);
+    letItSnow(t, seen.target, seen.distance);
     // Dolphins.
     if (!still) {
       const local = t - leap.start;
@@ -4961,12 +5105,14 @@ export function createIslandWorld(
               ? pod.find((model) => model.group.visible)?.group
               : kind === "balloon"
                 ? balloon.visible && balloon
-                : kind === "cloud"
-                  ? clouds[nth]?.cloud
-                  : proxies.find(
-                      (proxy) =>
-                        landmarkId(landmarks[proxy.userData.landmark]) === id,
-                    ));
+                : kind === "bottle"
+                  ? bottles[nth]?.group
+                  : kind === "cloud"
+                    ? clouds[nth]?.cloud
+                    : proxies.find(
+                        (proxy) =>
+                          landmarkId(landmarks[proxy.userData.landmark]) === id,
+                      ));
           if (!target) return null;
           target.getWorldPosition(probe);
           if (target.userData.landmark !== undefined)
@@ -4983,6 +5129,16 @@ export function createIslandWorld(
             y: rect.top + (-probe.y * 0.5 + 0.5) * rect.height,
           };
         },
+        // Puts an animal or a landmark in the middle, that much closer.
+        centre(name: string, zoom: number) {
+          if (!this.find(name)) return;
+          const animal = critters.find(({ id }) => id === name);
+          animal?.group.getWorldPosition(probe);
+          lens.aim.copy(probe).sub(current.target).setY(0);
+          lens.pan.copy(lens.aim);
+          lens.to = lens.zoom = zoom;
+          wake();
+        },
         census() {
           const list: [string, number][] = [];
           scene.traverse((object) => {
@@ -4992,11 +5148,12 @@ export function createIslandWorld(
               (mesh.geometry.index?.count ??
                 mesh.geometry.getAttribute("position").count) / 3;
             list.push([
-              mesh.type + (mesh.count ?? ""),
+              (mesh.isInstancedMesh ? "Plants" : mesh.type) +
+                (mesh.count ?? ""),
               each * (mesh.count ?? 1),
             ]);
           });
-          return list.sort((a, b) => b[1] - a[1]).slice(0, 24);
+          return list.sort((a, b) => b[1] - a[1]).slice(0, 60);
         },
         draws: () => ({
           calls: renderer.info.render.calls,
@@ -5133,6 +5290,18 @@ export function createIslandWorld(
         from.x + (Math.cos(turn) * dx + Math.sin(turn) * dy) * 0.7,
         from.z + (-Math.sin(turn) * dx + Math.cos(turn) * dy) * 0.7,
       );
+    },
+    mood(kind) {
+      const t = clock();
+      if (kind === "party") return this.party();
+      if (kind === "cold") {
+        if (t > snow.until) snow.from = t;
+        snow.until = t + 6;
+      } else
+        critters.forEach((critter, k) => {
+          if (critter.motion.mode === "home") critter.boing = t + k * 0.05;
+        });
+      wake();
     },
     party() {
       const t = clock();

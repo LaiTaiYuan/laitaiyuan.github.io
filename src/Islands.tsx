@@ -1,7 +1,14 @@
 import { english, withNames } from "./foreign";
-import { gap, source, t } from "./i18n";
+import { gap, language, source, t } from "./i18n";
 import { Rows } from "./Rows";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { FocusEvent, KeyboardEvent } from "react";
 import { track } from "./analytics";
 import { useFullStage } from "./fullStage";
@@ -18,9 +25,14 @@ import type { IslandId } from "./data/islands";
 import type { IslandEvents, IslandWorld } from "./islandWorld";
 import { useDaypart } from "./motion";
 import type { Daypart } from "./motion";
+import type { PhoneTab } from "./IslandPhone";
 import { Chevron } from "./Universe";
 
 const base = import.meta.env.BASE_URL;
+// The residents' phone: puns do not survive translation, so it is there in
+// Chinese only (data/islandPhone.ts).
+const hasPhone = language.id === "zh-Hant";
+const IslandPhone = lazy(() => import("./IslandPhone"));
 const dayparts: readonly { id: Daypart; short: string; label: string }[] = [
   { id: "morning", short: t("晨"), label: t("清晨") },
   { id: "day", short: t("日"), label: t("白天") },
@@ -57,7 +69,7 @@ const konami = [
 
 type Handlers = Pick<
   IslandEvents,
-  "pick" | "look" | "play" | "turned" | "hand" | "over" | "zoomed"
+  "pick" | "look" | "play" | "turned" | "hand" | "over" | "zoomed" | "bottle"
 >;
 
 // Loads the three.js world (src/islandWorld.ts) once the section is near, and
@@ -110,10 +122,12 @@ function useIslandWorld(handlers: Handlers) {
               hand: (pet) => handlersRef.current.hand(pet),
               over: (id) => handlersRef.current.over(id),
               zoomed: (more, less) => handlersRef.current.zoomed(more, less),
+              bottle: () => handlersRef.current.bottle(),
               reveal: () => setRevealed(true),
               lost: drop,
             },
             still,
+            hasPhone,
           );
           if (!world) return;
           worldRef.current = world;
@@ -277,11 +291,6 @@ function useIslandPlay() {
     }
   }, []);
   useEffect(() => {
-    if (!say) return;
-    const timer = window.setTimeout(() => setSay(null), 5200);
-    return () => window.clearTimeout(timer);
-  }, [say]);
-  useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 3800);
     return () => window.clearTimeout(timer);
@@ -344,7 +353,9 @@ function useIslandPlay() {
     aloud.current = performance.now() + 2500;
     act();
   }, []);
-  return { say, toast, found, heard, play, hint, out };
+  // What was said stays until something else is said or done (WCAG 2.2.1)
+  const hush = useCallback(() => setSay(null), []);
+  return { say, toast, found, heard, play, hint, out, hush };
 }
 
 export function IslandsSection() {
@@ -370,7 +381,7 @@ export function IslandsSection() {
   // The lion has been sent somewhere: the bubble need not say how any more.
   const [walked, setWalked] = useState(false);
   const fun = useIslandPlay();
-  const { play } = fun;
+  const { play, hush } = fun;
   // 賴導's take (the director's chair, three claps in a row): the stage goes
   // widescreen for a moment.
   const [take, setTake] = useState(0);
@@ -379,6 +390,22 @@ export function IslandsSection() {
     const timer = window.setTimeout(() => setTake(0), 3600);
     return () => window.clearTimeout(timer);
   }, [take]);
+  // The residents' phone, and the bottles with a pun in them out at sea
+  const [phone, setPhone] = useState<PhoneTab | null>(null);
+  const [bottle, setBottle] = useState(0);
+  const phoneButton = useRef<HTMLButtonElement>(null);
+  const openPhone = (tab: PhoneTab) => {
+    setPhone(tab);
+    hush();
+    track(`island/phone/${tab}`, "打開島民機");
+  };
+  const closePhone = () => {
+    setPhone(null);
+    // It is reachable again only once the phone is gone
+    requestAnimationFrame(() =>
+      phoneButton.current?.focus({ preventScroll: true }),
+    );
+  };
   const world = useIslandWorld({
     pick: choose,
     look: setLook,
@@ -387,10 +414,17 @@ export function IslandsSection() {
       if (act === "walk") setWalked(true);
       play(id, act, eggs);
     },
-    turned: setTurned,
+    turned: (on) => {
+      setTurned(on);
+      if (on) hush();
+    },
     hand: setPet,
     over: setOver,
     zoomed: (more, less) => setZoom({ more, less }),
+    bottle: () => {
+      setBottle((count) => count + 1);
+      openPhone("puns");
+    },
   });
   const { worldRef, live, stageRef } = world;
   const { full, enter, leave: shrink } = useFullStage(stageRef);
@@ -444,6 +478,9 @@ export function IslandsSection() {
   const looking = look === null ? undefined : current?.spots[look];
   // Which islands, and which stories on them, people open.
   useEffect(() => {
+    hush();
+  }, [focus, look, hush]);
+  useEffect(() => {
     if (current)
       track(`island/visit/${current.id}`, `上島：${source(current.name)}`);
   }, [current]);
@@ -494,7 +531,7 @@ export function IslandsSection() {
     if (look !== null) setLook(null);
     else if (focus) choose(null);
   };
-  // Some buttons over the stage come and go (「放下」, 「轉回正面」, the way
+  // Some buttons over the stage come and go (「放下」, 「回到原位」, the way
   // back). One that goes while it has the focus hands it to the one before it,
   // so that the keyboard stays where it was and Escape keeps working.
   const at = useRef<{ button: HTMLElement; place: number } | null>(null);
@@ -553,7 +590,7 @@ export function IslandsSection() {
             {t("還有一座留給你。等鏡頭從海面飛上天空，")}
             {gap}
             <br />
-            {t("再點一座島，走進它的風景。拖曳可以轉動群島、")}
+            {t("再點一座島，走進它的風景。可以拖著整張地圖走、")}
             {gap}
             <br />
             {t("抱起島上的動物，還藏著 {0} 個彩蛋。", islandEggs.length)}
@@ -631,6 +668,7 @@ export function IslandsSection() {
             <div
               className="isl-hud"
               ref={hudRef}
+              inert={phone !== null}
               onFocus={(event) => place(event.target)}
               onBlur={leave}
             >
@@ -729,7 +767,7 @@ export function IslandsSection() {
                     onClick={() => worldRef.current?.straighten()}
                   >
                     <span aria-hidden="true">↺</span>
-                    {t(" 轉回正面")}
+                    {t(" 回到原位")}
                   </button>
                 )}
               </div>
@@ -773,6 +811,18 @@ export function IslandsSection() {
                   ))}
                 </div>
                 <div className="isl-corner">
+                  {hasPhone && live && (
+                    <button
+                      type="button"
+                      className="isl-eggs isl-phone-open"
+                      ref={phoneButton}
+                      aria-haspopup="dialog"
+                      onClick={() => openPhone("feed")}
+                    >
+                      <span aria-hidden="true">📱</span>
+                      <span className="isl-phone-name">島民機</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="isl-eggs"
@@ -884,7 +934,7 @@ export function IslandsSection() {
                 ) : world.revealed ? (
                   <>
                     <strong>{t("從上面看，是 LAI 😎")}</strong>
-                    {t("點島飛過去，拖曳可以轉一圈")}
+                    {t("點島飛過去，拖著地圖到處逛")}
                   </>
                 ) : (
                   t("抓好，要起飛囉 ✈️")
@@ -894,6 +944,7 @@ export function IslandsSection() {
             <div
               className="isl-tour"
               role="group"
+              inert={phone !== null}
               aria-label={t("一站一站逛")}
               onKeyDown={stroll}
             >
@@ -961,6 +1012,21 @@ export function IslandsSection() {
                 {walkLine}
               </span>
             </div>
+            {phone && (
+              <Suspense fallback={null}>
+                <IslandPhone
+                  tab={phone}
+                  bottle={bottle}
+                  setTab={setPhone}
+                  close={closePhone}
+                  go={({ island, look: at }) => {
+                    closePhone();
+                    choose(island, at);
+                  }}
+                  mood={(kind) => worldRef.current?.mood(kind)}
+                />
+              </Suspense>
+            )}
           </div>
 
           {full && <div style={{ height: room }} />}
