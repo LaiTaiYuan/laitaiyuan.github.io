@@ -153,6 +153,11 @@ export function makePace(
     const enough = beat * 2 < LONG ? beat / 1.7 : room();
     let least = paint(draw, 1);
     const all = [least];
+    // The very first may still have to fetch what it paints with
+    for (let k = 0; k < 2 && least >= 60; k++) {
+      all.push(paint(draw, 1));
+      least = Math.min(...all);
+    }
     for (let same = 0; same < 2 && least > enough && least < 60; ) {
       const took = paint(draw, clamp(Math.round(200 / least), 3, 12));
       const early = performance.now() - from < wake;

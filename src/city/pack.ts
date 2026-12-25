@@ -37,6 +37,9 @@ const pointsOf = (shape: BufferGeometry) => {
 const again = (shape: BufferGeometry, faces: BufferAttribute | number[]) =>
   pointsOf(shape).setIndex(faces);
 
+// The same shape once more, for other places
+export const twin = (shape: BufferGeometry) => again(shape, shape.getIndex()!);
+
 export async function unpack(url: string): Promise<Pack> {
   const response = await fetch(url);
   if (!response.ok || !response.body) throw new Error(`${url}: no answer`);
@@ -130,9 +133,10 @@ function only(full: BufferGeometry, faces: number[]) {
 }
 
 // Several shapes as one, so that they are drawn at once. `part` says on every
-// point which of them it came from; some are only there from a fineness on
+// point which of them it came from; some are only there from a fineness on, or
+// up to one
 export function weld(
-  shapes: [shape: Fineness, part: number, since?: number][],
+  shapes: [shape: Fineness, part: number, since?: number, until?: number][],
 ): Fineness {
   const whole = mergeGeometries(
     shapes.map(([[shape], part]) => {
@@ -146,13 +150,34 @@ export function weld(
   return ([0, 1, 2] as const).map((step) => {
     const faces: number[] = [];
     let from = 0;
-    for (const [shape, , since = 0] of shapes) {
-      if (step >= since)
+    for (const [shape, , since = 0, until = 2] of shapes) {
+      if (step >= since && step <= until)
         for (const v of shape[step].getIndex()!.array) faces.push(v + from);
       from += shape[0].getAttribute("position").count;
     }
     return again(whole, faces);
   }) as unknown as Fineness;
+}
+
+// The same shape with its numbers stored the way another one has them: only then
+// can they be welded together
+export function like(shape: BufferGeometry, other: BufferGeometry) {
+  const geometry = new BufferGeometry().setIndex(shape.getIndex());
+  for (const [name, attribute] of Object.entries(other.attributes)) {
+    const { array, itemSize, normalized } = attribute as BufferAttribute;
+    const given = shape.getAttribute(name);
+    const kind = array.constructor as new (size: number) => typeof array;
+    const made = new BufferAttribute(
+      new kind(given.count * itemSize),
+      itemSize,
+      normalized,
+    );
+    for (let i = 0; i < given.count; i++)
+      for (let k = 0; k < Math.min(itemSize, given.itemSize); k++)
+        made.setComponent(i, k, given.getComponent(i, k));
+    geometry.setAttribute(name, made);
+  }
+  return geometry;
 }
 
 // Somewhere else, or of another size

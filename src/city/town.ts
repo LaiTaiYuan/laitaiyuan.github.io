@@ -261,7 +261,11 @@ export function makeTown(
           y: 7.2,
           z: pz + Math.trunc(dz) * 2.2,
         });
-        detail(drum(0.16, 0.7, 10), DARK, at(px, KERB, pz));
+        detail(
+          new CylinderGeometry(0.15, 0.17, 0.7, 8, 1, true),
+          DARK,
+          at(px, KERB + 0.35, pz),
+        );
         put(pole(v3(px, KERB, pz), v3(px, 7, pz), 0.09, 0.06, 6), DARK);
         const [ox, oz] = [Math.trunc(dx), Math.trunc(dz)];
         put(
@@ -1152,7 +1156,8 @@ export function makeTown(
       y + 3,
     );
   }
-  group.add(makeGreens(plants, bark()));
+  const greens = makeGreens(plants, bark());
+  group.add(greens.group);
 
   // What stands on the ground takes light from it, and the lamps give some
   for (const { x, z, w, d, top, low } of solids.all) {
@@ -1226,6 +1231,7 @@ export function makeTown(
     roof,
     posts,
     around(x, z, reach) {
+      greens.around(x, z);
       for (const mesh of small) {
         const { center, radius } = mesh.geometry.boundingSphere!;
         mesh.visible =

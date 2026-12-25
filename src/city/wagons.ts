@@ -1,7 +1,13 @@
-import { BoxGeometry, CylinderGeometry, SphereGeometry } from "three";
+import {
+  BoxGeometry,
+  CircleGeometry,
+  CylinderGeometry,
+  SphereGeometry,
+} from "three";
 import type { BufferGeometry } from "three";
 import { at, box, Clay } from "../worldKit";
 import type { Coat } from "../worldKit";
+import { like } from "./pack";
 import type { Fineness, Pack } from "./pack";
 
 // What is not worth a sculptor: the bus, the little blue truck that carries
@@ -245,8 +251,33 @@ const garbage = () =>
     arches(put, 1.18, 0.45, [2.35, -1.65]);
   });
 
+// A wheel from afar, a metre high and wide: it does not turn, so it can be part
+// of the car
+const disc = () => {
+  const clay = new Clay().add(
+    new CylinderGeometry(1, 1, 1, 10, 1).rotateZ(Math.PI / 2),
+    { tint: "#15171a", gloss: 0.2 },
+  );
+  for (const side of [-1, 1])
+    clay.add(
+      new CircleGeometry(0.62, 8).rotateY((side * Math.PI) / 2),
+      { tint: "#9aa1a6", gloss: 0.8 },
+      at(side * 0.51, 0, 0),
+    );
+  const shape = clay.build();
+  shape.deleteAttribute("glow");
+  return shape;
+};
+
 export function addWagons(pack: Pack) {
   if (pack.meshes.has("bus.body")) return;
+  // Once for those cars and once for the sculpted ones, which keep their
+  // numbers in other widths
+  const plain = disc();
+  const same = (shape: BufferGeometry) =>
+    [shape, shape, shape] as unknown as Fineness;
+  pack.meshes.set("disc", same(like(plain, pack.meshes.get("wheel")![0])));
+  pack.meshes.set("disc.built", same(plain));
   for (const [name, make] of [
     ["bus", bus],
     ["truck", truck],
@@ -255,10 +286,6 @@ export function addWagons(pack: Pack) {
     for (const [part, clay] of Object.entries(make())) {
       const shape = clay.build();
       shape.deleteAttribute("glow");
-      pack.meshes.set(`${name}.${part}`, [
-        shape,
-        shape,
-        shape,
-      ] as unknown as Fineness);
+      pack.meshes.set(`${name}.${part}`, same(shape));
     }
 }

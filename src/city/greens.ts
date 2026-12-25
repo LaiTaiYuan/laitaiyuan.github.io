@@ -9,6 +9,7 @@ import {
   InstancedMesh,
   Object3D,
   Quaternion,
+  Sphere,
   Vector3,
 } from "three";
 import type { Material } from "three";
@@ -242,8 +243,14 @@ const stick = (a: Vector3, b: Vector3, ra: number, rb: number, sides: number) =>
     )
     .translate(a.x, a.y, a.z);
 
-const stem = (way: Vector3[], thick: (t: number) => number) =>
-  sweep(new CatmullRomCurve3(way), thick, 7, 9);
+const stem = (
+  way: Vector3[],
+  thick: (t: number) => number,
+  fine: boolean,
+  steps = 7,
+  sides = 9,
+) =>
+  sweep(new CatmullRomCurve3(way), thick, fine ? steps : 3, fine ? sides : 5);
 
 type Bunch = [x: number, y: number, z: number, r: number, cards: number];
 // A crown is made of several bunches of twigs, each round on its own, with the
@@ -316,9 +323,14 @@ function limbs(
   all: Bunch[],
   ra: number,
   rb: number,
+  fine: boolean,
 ) {
   for (const [x, y, z] of all) {
     const to = v3(x, y - 0.2, z);
+    if (!fine) {
+      clay.add(stick(from, to, ra, rb, 3), BARK);
+      continue;
+    }
     const bend = from
       .clone()
       .lerp(to, 0.5)
@@ -327,7 +339,7 @@ function limbs(
     clay.add(stick(bend, to, (ra + rb) / 2, rb, 5), BARK);
   }
 }
-function camphor() {
+function camphor(fine: boolean) {
   const all: Bunch[] = [
     [0.1, 5.7, 0, 1.32, 12],
     [1.45, 4.75, 0.35, 1.08, 9],
@@ -343,13 +355,14 @@ function camphor() {
     stem(
       [v3(0, -0.2, 0), v3(0.05, 1.2, 0.02), v3(0, 2.75, 0)],
       (t) => 0.15 + 0.03 * (1 - t) + 0.13 * Math.max(0, 0.22 - t) * 4,
+      fine,
     ),
     BARK,
   );
-  limbs(clay, v3(0, 2.6, 0), all, 0.1, 0.035);
+  limbs(clay, v3(0, 2.6, 0), all, 0.1, 0.035, fine);
   return { trunk: clay.build(), crown: bunches(all, 0.86, 0.86, 31) };
 }
-function flame() {
+function flame(fine: boolean) {
   // As wide as it is high, and flat on top
   const all: Bunch[] = [[0, 5.75, 0, 1.6, 12]];
   for (let k = 0; k < 7; k++) {
@@ -367,13 +380,14 @@ function flame() {
     stem(
       [v3(0, -0.2, 0), v3(0.2, 1.5, 0.1), v3(0, 3.05, 0)],
       (t) => 0.2 + 0.05 * (1 - t) + 0.16 * Math.max(0, 0.25 - t) * 4,
+      fine,
     ),
     BARK,
   );
-  limbs(clay, v3(0, 2.9, 0), all, 0.13, 0.04);
+  limbs(clay, v3(0, 2.9, 0), all, 0.13, 0.04, fine);
   return { trunk: clay.build(), crown: bunches(all, 1.02, 0.5, 7) };
 }
-function banyan() {
+function banyan(fine: boolean) {
   const roll = dice(43);
   const all: Bunch[] = [
     [0, 7.1, 0, 2, 13],
@@ -393,27 +407,28 @@ function banyan() {
   }
   const clay = new Clay();
   // Many stems that have grown into one
-  for (let k = 0; k < 8; k++) {
+  for (let k = 0; k < 8; k += fine ? 1 : 2) {
     const a = (k / 8) * TAU;
     const [x, z] = [Math.cos(a), Math.sin(a)];
     clay.add(
-      sweep(
-        new CatmullRomCurve3([
+      stem(
+        [
           v3(x * 0.95, -0.2, z * 0.95),
           v3(x * 0.42, 0.7, z * 0.42),
           v3(Math.cos(a + 0.7) * 0.36, 2, Math.sin(a + 0.7) * 0.36),
           v3(Math.cos(a + 1.2) * 0.62, 3.5, Math.sin(a + 1.2) * 0.62),
-        ]),
-        (t) => 0.31 - 0.1 * t,
+        ],
+        (t) => (fine ? 0.31 : 0.42) - 0.1 * t,
+        fine,
         6,
         6,
       ),
       BARK,
     );
   }
-  limbs(clay, v3(0, 3.2, 0), all, 0.24, 0.06);
+  limbs(clay, v3(0, 3.2, 0), all, 0.24, 0.06, fine);
   // Roots that hang down from its branches, some of them to the ground
-  for (let k = 0; k < 46; k++) {
+  for (let k = 0; k < (fine ? 46 : 0); k++) {
     const a = roll() * TAU;
     const far = 0.9 + roll() * 3.1;
     const top = v3(Math.cos(a) * far, 4.6 + roll() * 0.6, Math.sin(a) * far);
@@ -468,28 +483,24 @@ function fronds(
   }
   return sheets.build();
 }
-function palm() {
+function palm(fine: boolean) {
   const top = v3(0.72, 7.8, 0.12);
   const trunk = new Clay().add(
-    sweep(
-      new CatmullRomCurve3([
-        v3(0, -0.2, 0),
-        v3(0.12, 2.4, 0),
-        v3(0.5, 5.2, 0.1),
-        top.clone(),
-      ]),
+    stem(
+      [v3(0, -0.2, 0), v3(0.12, 2.4, 0), v3(0.5, 5.2, 0.1), top.clone()],
       (t) =>
         0.24 -
         0.11 * t +
         0.02 * Math.sin(t * 90) +
         0.12 * Math.max(0, 0.08 - t) * 8,
+      fine,
       10,
       7,
     ),
     { tint: "#6f5f4c", to: "#94826a", gloss: 0.05 },
   );
   // Coconuts
-  for (let k = 0; k < 5; k++) {
+  for (let k = 0; k < (fine ? 5 : 0); k++) {
     const a = (k / 5) * TAU;
     trunk.add(
       new CylinderGeometry(0.02, 0.12, 0.26, 6).translate(
@@ -502,24 +513,19 @@ function palm() {
   }
   return { trunk: trunk.build(), crown: fronds(top, 17) };
 }
-function royal() {
+function royal(fine: boolean) {
   const top = v3(0, 9.4, 0);
   const trunk = new Clay()
     .add(
-      sweep(
-        new CatmullRomCurve3([
-          v3(0, -0.2, 0),
-          v3(0, 2.4, 0),
-          v3(0, 5.4, 0),
-          v3(0, 7.9, 0),
-        ]),
+      stem(
+        [v3(0, -0.2, 0), v3(0, 2.4, 0), v3(0, 5.4, 0), v3(0, 7.9, 0)],
         (t) => 0.27 + 0.05 * Math.sin(t * 3.4) + 0.006 * Math.sin(t * 160),
+        fine,
         12,
-        9,
       ),
       PALE,
     )
-    .add(stick(v3(0, 7.8, 0), v3(0, 9.4, 0), 0.24, 0.12, 9), {
+    .add(stick(v3(0, 7.8, 0), v3(0, 9.4, 0), 0.24, 0.12, fine ? 9 : 5), {
       tint: "#5f7f3a",
       to: "#6f9442",
       gloss: 0.4,
@@ -535,17 +541,14 @@ function royal() {
     }),
   };
 }
-function betel() {
+function betel(fine: boolean) {
   const top = v3(0.1, 9.6, 0);
   const trunk = new Clay()
     .add(
-      sweep(
-        new CatmullRomCurve3([
-          v3(0, -0.2, 0),
-          v3(0.12, 4, 0.05),
-          v3(0.1, 8.7, 0),
-        ]),
+      stem(
+        [v3(0, -0.2, 0), v3(0.12, 4, 0.05), v3(0.1, 8.7, 0)],
         (t) => 0.1 - 0.025 * t + 0.004 * Math.sin(t * 190),
+        fine,
         8,
         6,
       ),
@@ -566,7 +569,7 @@ function betel() {
     }),
   };
 }
-function bamboo() {
+function bamboo(fine: boolean) {
   const roll = dice(61);
   const clay = new Clay();
   const sheets = new Sheets();
@@ -589,7 +592,7 @@ function bamboo() {
           at((n + 1) / 5),
           0.052 - n * 0.008,
           0.046 - n * 0.008,
-          5,
+          fine ? 5 : 3,
         ),
         { tint: green, gloss: 0.4 },
       );
@@ -616,7 +619,10 @@ function bamboo() {
 
 const species: Record<
   Species,
-  [leaf: Leaf, grow: () => { trunk: BufferGeometry; crown: BufferGeometry }]
+  [
+    leaf: Leaf,
+    grow: (fine: boolean) => { trunk: BufferGeometry; crown: BufferGeometry },
+  ]
 > = {
   palm: ["frond", palm],
   royal: ["frond", royal],
@@ -635,25 +641,33 @@ export type Plant = {
   size: number;
   kind: Species;
 };
+const WIDE = 84; // how big a patch is
+const FAR = 62; // from here on their trunks are plainer
+const SHINE = 90; // and from here on the wet street does without them
+
 export function makeGreens(plants: Plant[], bark: Material) {
   const group = new Group();
   const roll = dice(77);
   const coats = new Map<Leaf, Material>();
+  const near: Record<"fine" | "plain" | "green", Object3D>[] = [];
   for (const kind of Object.keys(species) as Species[]) {
     const all = plants.filter((plant) => plant.kind === kind);
     if (!all.length) continue;
     const [leaf, grow] = species[kind];
-    const { trunk, crown } = grow();
+    const { trunk, crown } = grow(true);
+    const { trunk: stump, crown: spare } = grow(false);
+    spare.dispose();
     if (!coats.has(leaf)) coats.set(leaf, foliage(leaf));
     const coat = coats.get(leaf)!;
     // In patches, so that those behind one's back are not drawn
     const patches = new Map<string, Plant[]>();
     for (const plant of all) {
-      const key = `${Math.floor((plant.x + 300) / 150)},${Math.floor((plant.z + 300) / 150)}`;
+      const key = `${Math.round(plant.x / WIDE)},${Math.round(plant.z / WIDE)}`;
       patches.set(key, [...(patches.get(key) ?? []), plant]);
     }
     for (const patch of patches.values()) {
       const wood = new InstancedMesh(trunk, bark, patch.length);
+      const plain = new InstancedMesh(stump, bark, patch.length);
       const green = new InstancedMesh(crown, coat, patch.length);
       const spot = new Object3D();
       patch.forEach(({ x, y, z, size }, k) => {
@@ -662,23 +676,35 @@ export function makeGreens(plants: Plant[], bark: Material) {
         const grown = size * (0.86 + roll() * 0.3);
         spot.scale.set(grown, grown * (0.92 + roll() * 0.2), grown);
         spot.updateMatrix();
-        wood.setMatrixAt(k, spot.matrix);
-        green.setMatrixAt(k, spot.matrix);
+        for (const item of [wood, plain, green])
+          item.setMatrixAt(k, spot.matrix);
         const light = 0.8 + roll() * 0.4;
         green.setColorAt(
           k,
           new Color(light, light * (0.95 + roll() * 0.1), light * 0.9),
         );
       });
-      wood.customDepthMaterial = shade.crowd;
-      for (const item of [wood, green]) {
+      wood.customDepthMaterial = plain.customDepthMaterial = shade.crowd;
+      for (const item of [wood, plain, green]) {
         stays(item).receiveShadow = true;
-        item.renderOrder = item === wood ? 1 : 3;
-        item.layers.enable(1);
+        item.renderOrder = item === green ? 3 : 1;
         item.computeBoundingSphere();
         group.add(item);
       }
+      near.push({ fine: wood, plain, green });
     }
   }
-  return group;
+  // What shows from here: the plain trunks far away, and always in the wet street
+  const around = (x: number, z: number) => {
+    for (const { fine, plain, green } of near) {
+      const { center, radius } = (green as InstancedMesh).boundingSphere!;
+      const far = Math.hypot(center.x - x, center.z - z) - radius;
+      const shines = far < SHINE ? 2 : 0;
+      fine.visible = far < FAR;
+      green.layers.mask = fine.layers.mask | shines;
+      plain.layers.mask = far < FAR ? shines : green.layers.mask;
+    }
+  };
+  around(0, 0);
+  return { group, around };
 }

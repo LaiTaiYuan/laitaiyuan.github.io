@@ -1,5 +1,12 @@
-import { BoxGeometry, CylinderGeometry, SphereGeometry } from "three";
-import type { BufferGeometry } from "three";
+import {
+  BoxGeometry,
+  BufferGeometry,
+  CircleGeometry,
+  CylinderGeometry,
+  Float32BufferAttribute,
+  OctahedronGeometry,
+  SphereGeometry,
+} from "three";
 import { at, Clay, dice, lathe, TAU } from "../worldKit";
 import type { Coat as Clothes } from "../worldKit";
 import type { Coat, Room, Walls } from "./facades";
@@ -188,6 +195,45 @@ const DARK = "#26292d";
 
 const slab = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
 
+// Leaves that come out of one spot and bend over, seen from both sides
+function sprout(roll: () => number, many: number, size: number) {
+  const position: number[] = [];
+  const normal: number[] = [];
+  const index: number[] = [];
+  for (let k = 0; k < many; k++) {
+    const turn = k * 2.4 + roll();
+    const [s, c] = [Math.sin(turn), Math.cos(turn)];
+    const long = (0.3 + 0.22 * roll()) * size;
+    const wide = (0.055 + 0.03 * roll()) * size * (many < 9 ? 1.5 : 1);
+    const lean = 0.25 + 0.85 * ((k % 5) / 5) + roll() * 0.2;
+    const points = [
+      [0, 0, 0],
+      [-wide, long * 0.62, long * 0.42 * lean],
+      [wide, long * 0.62, long * 0.42 * lean],
+      [0, long * (1.02 - 0.3 * lean), long * lean],
+    ];
+    for (const side of [1, -1]) {
+      const base = position.length / 3;
+      for (const [x, y, z] of points) {
+        position.push(x * c + z * s, y, z * c - x * s);
+        // As if it were round: lit from above and from its own side
+        normal.push(s * 0.55, 0.8, c * 0.55);
+      }
+      const [a, b] = side > 0 ? [1, 2] : [2, 1];
+      index.push(base, base + b, base + a, base + a, base + b, base + 3);
+    }
+  }
+  const leaves = new BufferGeometry();
+  leaves.setAttribute("position", new Float32BufferAttribute(position, 3));
+  leaves.setAttribute("normal", new Float32BufferAttribute(normal, 3));
+  leaves.setAttribute(
+    "uv",
+    new Float32BufferAttribute(new Array((position.length / 3) * 2).fill(0), 2),
+  );
+  leaves.setIndex(index);
+  return leaves;
+}
+
 // Everything below is built onto a side of a block
 export function builder(site: Site, seed: number) {
   const { walls, clay, bits, irons, signs, floor, solids, posts } = site;
@@ -295,39 +341,45 @@ export function builder(site: Site, seed: number) {
   };
 
   // --- Small things ---------------------------------------------------------------
+  // A pot and what grows in it: up on the balconies with fewer leaves
   const plant = (s: Side, a: number, y: number, o: number, size: number) => {
+    const near = y < 3;
     put(
       s,
       a,
       y + 0.13 * size,
       o,
-      new CylinderGeometry(0.16 * size, 0.11 * size, 0.26 * size, 8),
+      new CylinderGeometry(
+        0.16 * size,
+        0.11 * size,
+        0.26 * size,
+        near ? 8 : 5,
+        1,
+        true,
+      ),
       pick(["#9a4a2e", "#23262b", "#e4e0d4", "#3f5f8a"]),
       bits,
     );
-    const green = pick(["#3f6e2e", "#54803a", "#2f5a34", "#6d8f3a"]);
-    for (let k = 0; k < 4; k++) {
-      const t = roll() * TAU;
-      put(
-        s,
-        a + Math.cos(t) * 0.1 * size,
-        y + (0.38 + 0.12 * k) * size,
-        o + Math.sin(t) * 0.1 * size,
-        new SphereGeometry(0.16 * size, 6, 4).scale(1, 0.8, 1),
-        green,
-        bits,
-      );
-    }
+    put(
+      s,
+      a,
+      y + 0.22 * size,
+      o,
+      sprout(roll, near ? 15 : 7, size),
+      pick(["#3f6e2e", "#54803a", "#2f5a34", "#6d8f3a"]),
+      bits,
+    );
     if (roll() < 0.3)
-      put(
-        s,
-        a,
-        y + 0.8 * size,
-        o,
-        new SphereGeometry(0.08 * size, 5, 4),
-        pick(["#d8302c", "#e06a9a", "#f0b030"]),
-        bits,
-      );
+      for (let k = 0; k < (near ? 4 : 2); k++)
+        put(
+          s,
+          a + (roll() - 0.5) * 0.3 * size,
+          y + (0.55 + roll() * 0.25) * size,
+          o + (roll() - 0.5) * 0.3 * size,
+          new OctahedronGeometry(0.06 * size),
+          pick(["#d8302c", "#e06a9a", "#f0b030"]),
+          bits,
+        );
   };
   const stool = (s: Side, a: number, o: number, tint = "#c8261c") => {
     put(
@@ -348,11 +400,10 @@ export function builder(site: Site, seed: number) {
       a - 0.14,
       y + 0.3,
       o + 0.165,
-      new CylinderGeometry(0.21, 0.21, 0.02, 12).rotateX(Math.PI / 2),
+      new CircleGeometry(0.21, 10),
       "#3a3d40",
       into,
     );
-    put(s, a, y - 0.02, o - 0.02, slab(0.9, 0.05, 0.42), "#6d7276", into);
   };
   const cage = (
     s: Side,
@@ -394,14 +445,13 @@ export function builder(site: Site, seed: number) {
     clay.add(
       lathe(
         [
-          [0.5, 0],
-          [0.66, 0.08],
-          [0.66, 1.3],
-          [0.6, 1.42],
-          [0.2, 1.56],
+          [0.56, 0],
+          [0.66, 0.1],
+          [0.66, 1.32],
+          [0.24, 1.55],
           [0, 1.58],
         ],
-        12,
+        10,
       ),
       STEEL,
       at(x, y + 0.5, z, 0, 0, 0, size),
@@ -498,9 +548,9 @@ export function builder(site: Site, seed: number) {
     if (roll() < 0.5)
       for (let k = 0; k < 4; k++)
         bits.add(
-          new SphereGeometry(0.3 + roll() * 0.2, 6, 5),
+          sprout(roll, 9, 1.3 + roll() * 0.5),
           pick(["#3f6e2e", "#54803a", "#2f5a34"]),
-          at(x0 + 0.7 + k * 0.6, y + 0.5, z1 - 0.7),
+          at(x0 + 0.7 + k * 0.6, y + 0.04, z1 - 0.7),
         );
   };
 
@@ -761,7 +811,7 @@ export function builder(site: Site, seed: number) {
             a + (roll() - 0.5) * 0.5,
             y + 0.9 + roll() * 0.1,
             back + (roll() - 0.5) * 0.5,
-            new SphereGeometry(0.11, 7, 5),
+            new SphereGeometry(0.11, 6, 4),
             pick(["#ffb0c8", "#f6c61e", "#8fd0ff", "#c98a4a", "#ffffff"]),
             bits,
           );

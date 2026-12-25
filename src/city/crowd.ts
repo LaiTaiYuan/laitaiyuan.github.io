@@ -18,6 +18,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { at, Clay, TAU } from "../worldKit";
 import { animalShape, bakeMoves, skins } from "./cast";
 import type { Animal, Move } from "./cast";
+import { twin } from "./pack";
 import type { Fineness, Pack } from "./pack";
 import { folk, shade } from "./skins";
 
@@ -308,14 +309,14 @@ class Many {
     shape: BufferGeometry,
     material: ReturnType<typeof folk>,
     most: number,
-    cast: boolean,
+    { cast = false, mirrored = false },
   ) {
     this.mesh = new InstancedMesh(shape, material, most);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = cast;
     this.mesh.receiveShadow = true;
     this.mesh.customDepthMaterial = shade.folk;
-    this.mesh.layers.enable(1);
+    if (mirrored) this.mesh.layers.set(1);
     const each = (name: string) => {
       const attribute = new InstancedBufferAttribute(
         new Float32Array(most * 4),
@@ -360,6 +361,7 @@ class Many {
 
 const NEAR = 5.5;
 const MIDDLE = 24;
+const SHINE = 32; // how far away the wet street still mirrors them
 
 export class Crowd {
   group = new Group();
@@ -374,14 +376,24 @@ export class Crowd {
     this.lots = Object.fromEntries(
       kinds.map((kind) => [
         kind,
-        dressed(pack, kind).map((shape, step) => {
-          const made = new Many(shape, material, most, step < 2);
+        this.shapes(pack, kind).map((shape, step) => {
+          const made = new Many(shape, material, most, {
+            cast: step < 2,
+            mirrored: step > 2,
+          });
           this.group.add(made.mesh);
           this.all.push(made);
           return made;
         }),
       ]),
     ) as Record<Animal, Many[]>;
+  }
+
+  // In three finenesses, and once more as the wet street mirrors them: there the
+  // plainest will do
+  private shapes(pack: Pack, kind: Animal) {
+    const shapes = dressed(pack, kind);
+    return [...shapes, twin(shapes[2])];
   }
 
   clear() {
@@ -398,10 +410,10 @@ export class Crowd {
     // Behind one's back, his shadow may still be in front
     if (far > 14 && !view.intersectsSphere(ball)) return;
     const size = far * zoom;
-    this.lots[who.kind][size < NEAR ? 0 : size < MIDDLE ? 1 : 2].put(
-      who,
-      moves.line(who.move, who.round),
-    );
+    const lots = this.lots[who.kind];
+    const line = moves.line(who.move, who.round);
+    lots[size < NEAR ? 0 : size < MIDDLE ? 1 : 2].put(who, line);
+    if (far < SHINE) lots[3].put(who, line);
   }
   send() {
     for (const lot of this.all) lot.send();
@@ -410,20 +422,21 @@ export class Crowd {
   rehearse(step: 0 | 1 | 2) {
     this.clear();
     for (const kind of kinds)
-      this.lots[kind][step].put(
-        {
-          kind,
-          size: 1,
-          shirt: new Color("#fff"),
-          slacks: new Color("#fff"),
-          things: 255,
-          hue: 0,
-          move: "stand",
-          round: 0,
-          place: new Matrix4(),
-        },
-        this.moves.line("stand", 0),
-      );
+      for (const lot of [step, 3])
+        this.lots[kind][lot].put(
+          {
+            kind,
+            size: 1,
+            shirt: new Color("#fff"),
+            slacks: new Color("#fff"),
+            things: 255,
+            hue: 0,
+            move: "stand",
+            round: 0,
+            place: new Matrix4(),
+          },
+          this.moves.line("stand", 0),
+        );
     this.send();
   }
 }
