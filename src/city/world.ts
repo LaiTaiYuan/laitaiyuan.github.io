@@ -898,6 +898,7 @@ export async function makeWorld(
     shared.uGlare.value = glows ? 0 : 1;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    shadows.afresh();
     stood.x = 1e4;
   };
   let detail: Step = 0; // how fine the lion is just now

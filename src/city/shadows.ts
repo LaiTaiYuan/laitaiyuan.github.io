@@ -204,6 +204,12 @@ export function makeShadows(
       place(second, wide, way, spot(wide, way));
       paint(wide, TOWN);
     },
+    // Nothing that was kept is good any more
+    afresh() {
+      first = true;
+      near.way.setScalar(0);
+      far.way.setScalar(0);
+    },
     dispose() {
       nowhere.dispose();
       ground.dispose();
