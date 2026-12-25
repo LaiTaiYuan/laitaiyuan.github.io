@@ -42,6 +42,21 @@
     rgb(8 6 26 / 0.94)
   );
 }
+/* A screen that is held upright gets a picture of its own: the lion and the
+   wheel above the words, not behind them */
+@media (max-aspect-ratio: 1/1) {
+  .city-poster {
+    object-position: 62% 0;
+  }
+  .city-hero::after {
+    background: linear-gradient(
+      180deg,
+      transparent 22%,
+      rgb(8 6 26 / 0.66) 46%,
+      rgb(8 6 26 / 0.94)
+    );
+  }
+}
 .city-hero-copy {
   padding-block: 40vh 52px;
   color: #fff;
@@ -1190,8 +1205,9 @@ html.city-open #root {
   .city-hero {
     min-height: 0;
   }
+  /* The way in is on the first screen, above the note about the new stamp */
   .city-hero-copy {
-    padding-block: 46vh 40px;
+    padding-block: 30vh 40px;
   }
   .city-side {
     min-width: 50vw;

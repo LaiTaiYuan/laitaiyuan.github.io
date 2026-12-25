@@ -114,6 +114,15 @@ const poster = {
   lion: [-132.6, 39.2, 1.3, "talk"],
   fill: [-125.6, 4.4, 34.8],
 };
+// For a screen that is held upright: he and the wheel fill the upper third, the
+// words lie over the road below
+const tall = {
+  from: [-128.9, 1.1, 38.3],
+  to: [-139.6, -0.1, 44.4],
+  angle: 66,
+  lion: [-131.7, 39.2, 1.5, "wave"],
+  fill: [-125.6, 4.4, 34.8],
+};
 
 const browser = await chromium.launch({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
@@ -279,22 +288,34 @@ const stills = async () => {
   await page.close();
 };
 jobs.push(stills, stills);
-if (!wanted.length || wanted.includes("poster"))
-  jobs.push(async () => {
-    const page = await open(1600, 900, 1.5);
-    await page.evaluate(() => {
-      const { world, game } = window;
-      game.roam();
-      world.setTarget(null);
-      world.setHour(0.92, true);
-      Object.assign(world.roadster, { x: -138.2, z: 44.8, heading: 0.95 });
-    });
-    await page.evaluate((shot) => window.frame(shot), poster);
-    for (const width of [2400, 1600, 800])
-      await save(page, `poster-${width}.webp`, width, (width * 9) / 16);
-    await save(page, "share.jpg", 1200, 630, "image/jpeg", 0.86);
-    await page.close();
+const posters = async (shot, width, height, sizes, name, quality) => {
+  const page = await open(width, height, sizes[0] / width);
+  await page.evaluate(() => {
+    const { world, game } = window;
+    game.roam();
+    world.setTarget(null);
+    world.setHour(0.92, true);
+    Object.assign(world.roadster, { x: -138.2, z: 44.8, heading: 0.95 });
   });
+  await page.evaluate((shot) => window.frame(shot), shot);
+  for (const size of sizes)
+    await save(
+      page,
+      `${name}-${size}.webp`,
+      size,
+      (size * height) / width,
+      "image/webp",
+      quality,
+    );
+  if (shot === poster)
+    await save(page, "share.jpg", 1200, 630, "image/jpeg", 0.86);
+  await page.close();
+};
+if (!wanted.length || wanted.includes("poster"))
+  jobs.push(
+    () => posters(poster, 1600, 900, [2400, 1600, 800], "poster", 0.84),
+    () => posters(tall, 800, 1200, [1600, 1200, 800], "poster-tall", 0.72),
+  );
 // Two at a time: a third city would starve the others of the machine
 await Promise.all(
   [0, 1].map(async () => {

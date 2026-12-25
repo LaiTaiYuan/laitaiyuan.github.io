@@ -46,7 +46,7 @@ export const pages = [
     page: "city",
     file: "city/index.html",
     entry: "src/city-main.tsx",
-    updated: "2026-12-23",
+    updated: "2026-12-25",
     images: ["images/city/share.jpg", "images/city/poster-1600.webp"],
   },
   {

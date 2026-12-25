@@ -833,7 +833,9 @@ function CitySection() {
             src={file(1600)}
             srcSet={`${file(800)} 800w, ${file(1600)} 1600w`}
             sizes="(max-width: 900px) 100vw, 780px"
-            alt={t("夕陽下的海邊城市，獅子開著藍色敞篷車，前面是摩天輪與高樓")}
+            alt={t(
+              "夕陽下的海邊路口，獅子站在街上，後面是藍色敞篷車、棕櫚樹與摩天輪",
+            )}
             width="1600"
             height="900"
             loading="lazy"

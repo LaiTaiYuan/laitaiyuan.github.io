@@ -18,6 +18,10 @@ import { SiteLinks } from "./SiteLinks";
 // presses play.
 const CityGame = lazy(() => import("./CityGame"));
 const base = import.meta.env.BASE_URL;
+const poster = (name: string, sizes: number[]) =>
+  sizes
+    .map((size) => `${base}images/city/${name}-${size}.webp ${size}w`)
+    .join(", ");
 
 export default function City() {
   const [game, setGame] = useState<{ first: MissionId | null } | null>(null);
@@ -55,16 +59,27 @@ export default function City() {
 
       <main id="main">
         <section className="city-hero" aria-labelledby="city-title">
-          <img
-            className="city-poster"
-            src={`${base}images/city/poster-1600.webp`}
-            srcSet={`${base}images/city/poster-800.webp 800w, ${base}images/city/poster-1600.webp 1600w, ${base}images/city/poster-2400.webp 2400w`}
-            sizes="100vw"
-            alt={t("夕陽下的海邊城市，獅子開著藍色敞篷車，前面是摩天輪與高樓")}
-            width="2400"
-            height="1350"
-            fetchPriority="high"
-          />
+          <picture>
+            <source
+              media="(max-aspect-ratio: 1/1)"
+              srcSet={poster("poster-tall", [800, 1200, 1600])}
+              sizes="100vw"
+              width="1600"
+              height="2400"
+            />
+            <img
+              className="city-poster"
+              src={`${base}images/city/poster-1600.webp`}
+              srcSet={poster("poster", [800, 1600, 2400])}
+              sizes="100vw"
+              alt={t(
+                "夕陽下的海邊路口，獅子站在街上，後面是藍色敞篷車、棕櫚樹與摩天輪",
+              )}
+              width="2400"
+              height="1350"
+              fetchPriority="high"
+            />
+          </picture>
           <div className="mile-container city-hero-copy">
             <p className="city-sign" lang={english} aria-hidden="true">
               LAI CITY
