@@ -89,6 +89,7 @@ SEO 提供搜尋引擎所需的基礎內容與標記，不代表已被收錄或�
 目標是 WCAG 2.2 AA，13 種語言、五個頁面、3D 與平面版都算在內。規則寫在 `DESIGN.md` 的「無障礙」。
 
 - `npm test` 會算出每套主題配色的對比，不合格就失敗。
+- `npm run build` 會照臺灣「網站無障礙規範」A 與 AA 的機器檢測碼查每一頁與每一份樣式（`scripts/a11y/codes.mjs`），不合格就失敗。
 - `scripts/a11y/check.mjs` 用真的瀏覽器檢查建置好的網站：axe-core 的規則、文字、只有圖示的按鈕與背後畫面的實際對比（含 3D、滑鼠移上去與展開後的樣子、天空裡的日月飄到字後面時）、只用鍵盤走完整頁、400% 放大與加大字距、暫停鈕按下後是否全部停住。需要 Playwright 與 axe-core（用 `NODE_PATH` 指過去），用法寫在檔頭：
 
 ```sh
@@ -96,6 +97,8 @@ npm run build
 NODE_PATH=<node_modules> node scripts/a11y/check.mjs            # 全部，很久
 NODE_PATH=<node_modules> node scripts/a11y/check.mjs contrast ja home phone
 NODE_PATH=<node_modules> node scripts/a11y/check.mjs pause 3d ko tablet   # 3D 版，平板
+NODE_PATH=<node_modules> node scripts/a11y/check.mjs covered large desktop # 瀏覽器字級調成兩倍
+NODE_PATH=<node_modules> node scripts/a11y/check.mjs islands phone         # LAI 島舞台的每個畫面
 ```
 
 ## 部署

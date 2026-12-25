@@ -76,6 +76,10 @@ function find(from, name) {
   );
 }
 
+// The emoji in them, each of which src/emoji.ts has a name for
+const emoji = /\p{Emoji_Presentation}|\p{Emoji}\uFE0F/gu;
+const emojiUsed = new Set();
+
 export function textsFrom(entry) {
   const texts = new Set();
   const seen = new Set();
@@ -96,6 +100,8 @@ export function textsFrom(entry) {
       file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
     );
     const visit = (node) => {
+      if (ts.isStringLiteralLike(node) || ts.isJsxText(node))
+        for (const [mark] of node.text.matchAll(emoji)) emojiUsed.add(mark);
       if (ts.isImportDeclaration(node))
         read(find(file, node.moduleSpecifier.text));
       if (ts.isCallExpression(node)) {
@@ -183,5 +189,11 @@ if (
       if (problems.length) process.exitCode = 1;
       console.log(`${id}: ${problems.length ? problems.join("\n  ") : "ok"}`);
     }
+    const named = readFileSync(resolve(root, "src/emoji.ts"), "utf8");
+    for (const mark of emojiUsed)
+      if (!named.includes(`"${mark}": t(`)) {
+        process.exitCode = 1;
+        console.log(`src/emoji.ts has no name for ${mark}`);
+      }
   }
 }

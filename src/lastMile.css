@@ -930,8 +930,12 @@ html:has(.mile-page) {
   display: flex;
   flex-wrap: wrap;
   column-gap: 0.9em;
+  padding: 0;
+  margin-bottom: 0;
+  list-style: none;
 }
 .mile-credits-songs a {
+  display: block;
   padding-block: 4px;
   text-decoration: underline;
   text-underline-offset: 5px;
@@ -940,7 +944,7 @@ html:has(.mile-page) {
 .mile-credits-songs a:hover {
   color: var(--tb-paper);
 }
-.mile-credits-list dd small {
+.mile-credits-list dd :is(small, ul) {
   display: block;
   margin-top: 4px;
   font-size: 12px;

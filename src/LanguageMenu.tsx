@@ -4,6 +4,7 @@ import { arrive, nextStop, place, placeOf, timeAt } from "./data/places";
 import { language, t } from "./i18n";
 import { languages } from "./languages";
 import type { Language } from "./languages";
+import { Link } from "./Link";
 import { remember, trip, worldImage } from "./travel";
 
 // Said in the language on offer, not the one of the page
@@ -59,14 +60,14 @@ export function NextStop({
   const next = nextStop(stamps);
   const [before, after] = t("下一站：{0}").split("{0}");
   return (
-    <a {...trip(next, page, top)}>
+    <Link {...trip(next, page, top)}>
       <span>
         {before}
         <span lang={next.id}>{placeOf(next).city}</span>
         {after}
       </span>
       {children}
-    </a>
+    </Link>
   );
 }
 
@@ -195,8 +196,9 @@ export function LanguageMenu({ page }: { page: string }) {
               const been = stamps.includes(item.id);
               return (
                 <li key={item.id}>
-                  <a
+                  <Link
                     {...trip(item, page)}
+                    title={item.name}
                     lang={item.id}
                     dir={item.dir ?? "ltr"}
                     aria-current={item.id === language.id ? "true" : undefined}
@@ -221,7 +223,7 @@ export function LanguageMenu({ page }: { page: string }) {
                         <span className="toolbox-sr-only">{t("已蓋章")}</span>
                       </span>
                     )}
-                  </a>
+                  </Link>
                 </li>
               );
             })}
@@ -264,7 +266,7 @@ export function LanguageMenu({ page }: { page: string }) {
       {offer && (
         <div className="lang-offer" lang={offer.id} dir={offer.dir ?? "ltr"}>
           <Globe />
-          <a {...trip(offer, page)}>{offers[offer.id]}</a>
+          <Link {...trip(offer, page)}>{offers[offer.id]}</Link>
           <button
             type="button"
             aria-label={t("維持目前的語言")}

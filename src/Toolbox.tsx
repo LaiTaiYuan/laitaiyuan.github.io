@@ -4,10 +4,11 @@ import { gap, language, pageBase, source, t, tAll } from "./i18n";
 import { useSyncExternalStore } from "react";
 import { useHeroParallax, useReveal } from "./motion";
 import { place } from "./data/places";
+import { Link } from "./Link";
 import { MotionToggle } from "./MotionToggle";
 import { SiteLinks } from "./SiteLinks";
 import { worldImage } from "./travel";
-import type { CSSProperties, ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import tools from "./data/toolbox.json";
 import snapshot from "./data/toolboxReleases.json";
 import scene from "./data/toolboxScene.json";
@@ -124,26 +125,12 @@ function Icon({
   );
 }
 
-function ExternalLink({
-  href,
-  children,
-  className = "",
-}: {
-  href: string;
-  children: ReactNode;
-  className?: string;
-}) {
+function ExternalLink({ children, ...rest }: ComponentProps<typeof Link>) {
   return (
-    <a
-      className={className}
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
+    <Link out {...rest}>
       {children}
       <Icon name="arrow" />
-      <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
-    </a>
+    </Link>
   );
 }
 
@@ -634,6 +621,7 @@ function ToolPreview({ tool }: { tool: Tool }) {
 
 function ToolCard({ tool }: { tool: Tool }) {
   const release = releases[tool.id];
+  const code = `https://github.com/${tool.repository}`;
   return (
     <article
       className={`toolbox-card toolbox-card--${tool.category}`}
@@ -648,10 +636,10 @@ function ToolCard({ tool }: { tool: Tool }) {
             <Icon name={categoryIcon(tool.category)} />
             {tool.categoryLabel}
           </span>
-          <a className="toolbox-version" href={`#update-${tool.id}`}>
+          <Link className="toolbox-version" href={`#update-${tool.id}`}>
             {release?.version ? `v${release.version}` : t("版本待確認")}
             <Icon name="down" />
-          </a>
+          </Link>
         </div>
         <h3 id={`title-${tool.id}`}>{tool.name}</h3>
         <p className="toolbox-card-eyebrow">{tool.eyebrow}</p>
@@ -693,19 +681,18 @@ function ToolCard({ tool }: { tool: Tool }) {
           >
             {tool.websiteLabel}
           </ExternalLink>
-          <ExternalLink
-            href={`https://github.com/${tool.repository}`}
-            className="toolbox-source-link"
-          >
-            <Icon name="code" />
-            {t("原始碼")}
-          </ExternalLink>
+          {/* Some live on GitHub: then it is the same link */}
+          {code !== tool.website && (
+            <ExternalLink href={code} className="toolbox-source-link">
+              <Icon name="code" />
+              {t("原始碼")}
+            </ExternalLink>
+          )}
         </div>
         <div className="toolbox-license">
-          <a href={tool.licenseUrl} target="_blank" rel="noopener noreferrer">
+          <Link href={tool.licenseUrl} out>
             {tool.licenseLabel}
-            <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
-          </a>
+          </Link>
           <span>{tool.licenseNote}</span>
         </div>
       </div>
@@ -818,13 +805,17 @@ export default function Toolbox() {
   }
   return (
     <div className="toolbox-page" id="top">
-      <a className="toolbox-skip" href="#collection">
+      <Link className="toolbox-skip" href="#collection">
         {t("跳至工具收藏")}
-      </a>
+      </Link>
       <MotionToggle />
       <header className="toolbox-header">
         <div className="toolbox-container toolbox-header-inner">
-          <a className="toolbox-brand" href={`${pageBase}tools/`}>
+          <Link
+            className="toolbox-brand"
+            href={`${pageBase}tools/`}
+            title={t("工具小舖")}
+          >
             <span className="toolbox-brand-icon">
               <Icon name="box" />
             </span>
@@ -833,12 +824,12 @@ export default function Toolbox() {
               <strong>{t("工具小舖")}</strong>
             </span>
             <span className="toolbox-sr-only">{t("首頁")}</span>
-          </a>
+          </Link>
           <nav aria-label={t("工具小舖導覽")}>
-            <a href={pageBase}>{t("個人首頁")}</a>
-            <a href="#collection">{t("工具收藏")}</a>
-            <a href="#updates">{t("更新小報")}</a>
-            <a href="#about">{t("關於這裡")}</a>
+            <Link href={pageBase}>{t("個人首頁")}</Link>
+            <Link href="#collection">{t("工具收藏")}</Link>
+            <Link href="#updates">{t("更新小報")}</Link>
+            <Link href="#about">{t("關於這裡")}</Link>
           </nav>
           <span className="toolbox-open-sign">
             <span />
@@ -875,14 +866,14 @@ export default function Toolbox() {
                 {t("做影片、玩簡報、探索程式碼，從這一站出發！")}
               </p>
               <div className="toolbox-hero-actions">
-                <a className="toolbox-button" href="#collection">
+                <Link className="toolbox-button" href="#collection">
                   {t("開始逛工具")}
                   <Icon name="down" />
-                </a>
-                <a className="toolbox-hero-note" href="#updates">
+                </Link>
+                <Link className="toolbox-hero-note" href="#updates">
                   {t("工具最近更新了什麼？")}
                   <Icon name="arrow" />
-                </a>
+                </Link>
               </div>
             </div>
           </div>
@@ -1045,9 +1036,9 @@ export default function Toolbox() {
             </p>
             <p>
               {t("想多認識我的作品與故事，歡迎到")}
-              <a href={pageBase}>
+              <Link href={pageBase}>
                 {withNames(t("賴泰元 Leonard Lai 的個人首頁"))}
-              </a>
+              </Link>
               {t("。")}
             </p>
             <span className="toolbox-signature">
@@ -1090,10 +1081,10 @@ export default function Toolbox() {
                 </div>
               </li>
             </ol>
-            <a href="#collection" className="toolbox-back-link">
+            <Link href="#collection" className="toolbox-back-link">
               {t("好，來挑個工具")}
               <Icon name="arrow" />
-            </a>
+            </Link>
           </div>
         </section>
       </main>
@@ -1101,19 +1092,19 @@ export default function Toolbox() {
       <footer className="toolbox-footer">
         <div className="toolbox-container">
           <SiteLinks here="tools/" />
-          <a href="#top" className="toolbox-footer-brand">
+          <Link href="#top" className="toolbox-footer-brand">
             <Icon name="box" />
             {t("Leonard 的工具小舖")}
-          </a>
+          </Link>
           <p>
             © {new Date().getUTCFullYear()}
             {withNames(t(" 賴泰元 Leonard Lai"))} ·{" "}
             {t("保持好奇，也記得動手玩。")}
           </p>
-          <a href="#top" className="toolbox-to-top">
+          <Link href="#top" className="toolbox-to-top">
             {t("回到頂端")}
             <Icon name="arrow" />
-          </a>
+          </Link>
         </div>
       </footer>
     </div>

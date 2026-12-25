@@ -6,6 +6,7 @@ import type { MissionId } from "./data/city";
 import { english, withNames } from "./foreign";
 import { gap, pageBase, t } from "./i18n";
 import { LanguageMenu } from "./LanguageMenu";
+import { Link } from "./Link";
 import { OutMark } from "./Marks";
 import { MotionToggle } from "./MotionToggle";
 import { Dotted } from "./Rows";
@@ -29,13 +30,13 @@ export default function City() {
   };
   return (
     <div className="mile-page city-page" id="top">
-      <a className="toolbox-skip" href="#main">
+      <Link className="toolbox-skip" href="#main">
         {t("跳至主要內容")}
-      </a>
+      </Link>
       <MotionToggle />
       <header className="mile-header">
         <div className="mile-container mile-header-inner">
-          <a className="mile-brand" href={pageBase}>
+          <Link className="mile-brand" href={pageBase} title={t("首頁")}>
             <span className="mile-monogram" aria-hidden="true">
               <BrandLogo />
             </span>
@@ -43,10 +44,10 @@ export default function City() {
               LEONARD LAI<small>{withNames(t("賴泰元的創作基地"))}</small>
             </span>
             <span className="toolbox-sr-only">{t("首頁")}</span>
-          </a>
+          </Link>
           <nav aria-label={t("主要導覽")}>
-            <a href={pageBase}>{t("個人首頁")}</a>
-            <a href="#missions">{t("關卡")}</a>
+            <Link href={pageBase}>{t("個人首頁")}</Link>
+            <Link href="#missions">{t("關卡")}</Link>
           </nav>
           <LanguageMenu page="city/" />
         </div>
@@ -89,7 +90,7 @@ export default function City() {
               >
                 {t("進入 LAI CITY")}
               </button>
-              <a href="#missions">{t("先看故事")}</a>
+              <Link href="#missions">{t("先看故事")}</Link>
             </div>
             <noscript>
               <p>{t("需要開啟 JavaScript 才能遊玩。")}</p>
@@ -154,26 +155,12 @@ export default function City() {
                         {t("玩這一關")}
                         <span className="toolbox-sr-only">{`: ${title}`}</span>
                       </button>
-                      {deed.links.map(({ text, href, out }) =>
-                        out ? (
-                          <a
-                            key={href}
-                            href={href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            {withNames(text)}
-                            <OutMark />
-                            <span className="toolbox-sr-only">
-                              {t("（另開分頁）")}
-                            </span>
-                          </a>
-                        ) : (
-                          <a key={href} href={href}>
-                            {text}
-                          </a>
-                        ),
-                      )}
+                      {deed.links.map(({ text, href, out }) => (
+                        <Link key={href} href={href} out={out}>
+                          {withNames(text)}
+                          {out && <OutMark />}
+                        </Link>
+                      ))}
                     </p>
                   </div>
                 </li>
@@ -190,7 +177,7 @@ export default function City() {
             © {new Date().getUTCFullYear()}
             {withNames(t(" 賴泰元 Leonard Lai"))}
           </p>
-          <a href="#top">{t("回到頂端 ↑")}</a>
+          <Link href="#top">{t("回到頂端 ↑")}</Link>
         </div>
       </footer>
       {game && (

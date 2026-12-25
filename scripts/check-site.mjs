@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { createServer } from "vite";
+import { codes, sizes } from "./a11y/codes.mjs";
 import { moved, pages } from "./i18n-keys.mjs";
 
 for (const route of [
@@ -209,10 +210,7 @@ for (const { page: name, file } of pages) {
       pictures.add(picture);
     // For those who listen to the page: what is in its pictures, and a way
     // past the header (WCAG 1.1.1, 2.4.1)
-    assert(
-      ![...html.matchAll(/<img\b[^>]*>/g)].some(([img]) => !/ alt="/.test(img)),
-      `${route} says something, or that there is nothing to say, of each image`,
-    );
+    assert.deepEqual(codes(html), [], `${route} passes the machine codes`);
     assert(
       html.includes('<a class="toolbox-skip" href="#'),
       `${route} lets people skip the header`,
@@ -270,6 +268,16 @@ assert(
   bundles.some((code) => code.includes("leonardlai.goatcounter.com/count")),
   "Pages count visits on GoatCounter",
 );
+const lost = await readFile("dist/404.html", "utf8");
+assert.deepEqual(codes(lost), [], "404.html passes the machine codes");
+const styles = files.filter((file) => file.endsWith(".css"));
+for (const [file, css] of [
+  ["404.html", lost],
+  ...(await Promise.all(
+    styles.map(async (file) => [file, await readFile(`dist/${file}`, "utf8")]),
+  )),
+])
+  assert.deepEqual(sizes(css), [], `${file} lets the letters grow`);
 const socialImage = await readFile("dist/og-image.png");
 assert.equal(socialImage.readUInt32BE(16), 1200, "Share image width");
 assert.equal(socialImage.readUInt32BE(20), 630, "Share image height");

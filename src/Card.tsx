@@ -7,6 +7,7 @@ import { track } from "./analytics";
 import { BrandLogo } from "./BrandLogo";
 import { Card3D, CardQr } from "./Card3D";
 import { businessCard, profile } from "./data/profile";
+import { Link } from "./Link";
 import { MotionToggle } from "./MotionToggle";
 import { Soft } from "./Rows";
 import { SiteLinks } from "./SiteLinks";
@@ -94,32 +95,6 @@ const icons = {
   ),
 };
 
-function Out({
-  href,
-  children,
-  className,
-  trackAs,
-}: {
-  href: string;
-  children: ReactNode;
-  className?: string;
-  trackAs?: [string, string];
-}) {
-  return (
-    <a
-      href={href}
-      className={className}
-      target="_blank"
-      rel="noopener noreferrer"
-      data-track={trackAs?.[0]}
-      data-track-title={trackAs?.[1]}
-    >
-      {children}
-      <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
-    </a>
-  );
-}
-
 // LINE, Facebook, Instagram and WeChat open links in their own browser,
 // which cannot hand a contact file to the address book.
 function useInAppBrowser() {
@@ -187,13 +162,13 @@ export default function Card() {
         : t("分享名片");
   return (
     <div className="portfolio-page cd-page" id="top">
-      <a className="toolbox-skip" href="#main">
+      <Link className="toolbox-skip" href="#main">
         {t("跳至主要內容")}
-      </a>
+      </Link>
       <MotionToggle />
       <header className="lp-header cd-header">
         <div className="lp-container lp-header-inner">
-          <a className="lp-brand" href={pageBase}>
+          <Link className="lp-brand" href={pageBase} title={t("首頁")}>
             <span className="lp-monogram" aria-hidden="true">
               <BrandLogo />
             </span>
@@ -201,12 +176,12 @@ export default function Card() {
               LEONARD LAI<small>{withNames(t("賴泰元的創作基地"))}</small>
             </span>
             <span className="toolbox-sr-only">{t("首頁")}</span>
-          </a>
+          </Link>
           <nav aria-label={t("主要導覽")}>
-            <a className="cd-back" href={pageBase}>
+            <Link className="cd-back" href={pageBase}>
               {icons.back}
               <span>{t("回到首頁")}</span>
-            </a>
+            </Link>
           </nav>
           <LanguageMenu page="card/" />
         </div>
@@ -253,15 +228,17 @@ export default function Card() {
               )}
 
               <div className="cd-actions">
-                <Out
+                <Link
+                  out
                   href={businessCard.url}
                   className="lp-button cd-save"
-                  trackAs={["card/lynkyou", "LynkYou 電子名片"]}
+                  data-track="card/lynkyou"
+                  data-track-title="LynkYou 電子名片"
                 >
                   {t("打開我的 LynkYou 電子名片")}
                   {icons.out}
-                </Out>
-                <a
+                </Link>
+                <Link
                   className="lp-button lp-button-white cd-save cd-vcard"
                   href={businessCard.vcard}
                   data-track="card/save-contact"
@@ -269,7 +246,7 @@ export default function Card() {
                 >
                   {icons.save}
                   {t("存進通訊錄")}
-                </a>
+                </Link>
                 <p className="cd-save-hint">
                   {t(
                     "下載聯絡人檔（.vcf）：手機會直接跳出「新增聯絡人」，電腦可用通訊錄或 Outlook 開啟。",
@@ -277,22 +254,28 @@ export default function Card() {
                 </p>
                 <ul className="cd-ways" aria-label={t("其他聯絡方式")}>
                   <li>
-                    <Out
+                    <Link
+                      out
                       href={businessCard.line}
+                      title="LINE"
                       className="cd-way"
-                      trackAs={["card/line", "加 LINE 好友"]}
+                      data-track="card/line"
+                      data-track-title="加 LINE 好友"
                     >
                       {icons.chat}
                       <span>
                         LINE<small>{t("加好友")}</small>
                       </span>
-                    </Out>
+                    </Link>
                   </li>
                   <li>
-                    <Out
+                    <Link
+                      out
                       href={links.linkedin}
+                      title="LinkedIn"
                       className="cd-way"
-                      trackAs={["card/linkedin", "LinkedIn"]}
+                      data-track="card/linkedin"
+                      data-track-title="LinkedIn"
                     >
                       {icons.work}
                       <span>
@@ -301,7 +284,7 @@ export default function Card() {
                           {profile.chineseName}
                         </small>
                       </span>
-                    </Out>
+                    </Link>
                   </li>
                   <li>
                     <button
@@ -391,47 +374,51 @@ export default function Card() {
                 <div>
                   <dt>{t("公司")}</dt>
                   <dd>
-                    <Out
+                    <Link
+                      out
                       href={businessCard.companyAbout}
-                      trackAs={["card/company", "認識 eGroupAI"]}
+                      data-track="card/company"
+                      data-track-title="認識 eGroupAI"
                     >
                       <span>
                         {businessCard.company}・
                         {withNames(businessCard.companyLegal)}
                       </span>
                       {icons.out}
-                    </Out>
+                    </Link>
                   </dd>
                 </div>
                 <div>
                   <dt>{t("地址")}</dt>
                   <dd>
-                    <Out
+                    <Link
+                      out
                       href={businessCard.companyMap}
-                      trackAs={["card/map", "公司地圖"]}
+                      data-track="card/map"
+                      data-track-title="公司地圖"
                     >
                       <span>
                         <Soft>{businessCard.companyAddress}</Soft>
                       </span>
                       {icons.pin}
-                    </Out>
+                    </Link>
                   </dd>
                 </div>
                 <div>
                   <dt>{t("公司電話")}</dt>
                   <dd>
-                    <a href={businessCard.companyTel}>
+                    <Link href={businessCard.companyTel}>
                       {businessCard.companyPhone}
-                    </a>
+                    </Link>
                   </dd>
                 </div>
                 <div>
                   <dt>{t("公司網站")}</dt>
                   <dd>
-                    <Out href={businessCard.companySite}>
+                    <Link out href={businessCard.companySite}>
                       www.egroupai.com
                       {icons.out}
-                    </Out>
+                    </Link>
                   </dd>
                 </div>
               </dl>
@@ -446,27 +433,19 @@ export default function Card() {
                 )}
               </p>
               <ul className="cd-links">
-                <li>
-                  <a href={`${pageBase}#work`}>
-                    <strong>{t("精選實作")}</strong>
-                    {gap}
-                    <span>{t("好理家在、醫療 AI")}</span>
-                  </a>
-                </li>
-                <li>
-                  <a href={`${pageBase}#about`}>
-                    <strong>{t("關於我")}</strong>
-                    {gap}
-                    <span>{t("經歷、AIEC 送測、AWS 認證")}</span>
-                  </a>
-                </li>
-                <li>
-                  <a href={`${pageBase}#music`}>
-                    <strong>{t("音樂作品")}</strong>
-                    {gap}
-                    <span>{t("以 LeonardLai 發表的單曲")}</span>
-                  </a>
-                </li>
+                {[
+                  ["work", t("精選實作"), t("好理家在、醫療 AI")],
+                  ["about", t("關於我"), t("經歷、AIEC 送測、AWS 認證")],
+                  ["music", t("音樂作品"), t("以 LeonardLai 發表的單曲")],
+                ].map(([id, name, inside]) => (
+                  <li key={id}>
+                    <Link href={`${pageBase}#${id}`} title={name}>
+                      <strong>{name}</strong>
+                      {gap}
+                      <span>{inside}</span>
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </div>
           </div>
@@ -480,7 +459,7 @@ export default function Card() {
             {withNames(t(" 賴泰元 Leonard Lai"))}
           </p>
           <span lang={english}>KEEP CURIOUS. KEEP CREATING.</span>
-          <a href="#top">{t("回到頂端 ↑")}</a>
+          <Link href="#top">{t("回到頂端 ↑")}</Link>
         </div>
       </footer>
     </div>

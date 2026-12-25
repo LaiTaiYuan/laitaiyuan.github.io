@@ -25,6 +25,7 @@ import { eggs, missions } from "./data/city";
 import type { EggId, MissionId } from "./data/city";
 import { english, langOf, withNames } from "./foreign";
 import { gap, t } from "./i18n";
+import { Link } from "./Link";
 import { OutMark } from "./Marks";
 import { Dotted } from "./Rows";
 import { isHeld } from "./still";
@@ -343,11 +344,10 @@ function Stick({ move }: { move(x: number, y: number): void }) {
 }
 
 const Out = ({ href, children }: { href: string; children: ReactNode }) => (
-  <a href={href} target="_blank" rel="noopener noreferrer">
+  <Link href={href} out>
     {children}
     <OutMark />
-    <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
-  </a>
+  </Link>
 );
 
 export default function CityGame({
@@ -1133,9 +1133,9 @@ export default function CityGame({
           {hud.card.photos.length > 0 && (
             <nav className="city-strip" aria-label={hud.card.mission.title}>
               {hud.card.photos.map((src, k) => (
-                <a key={k} href={src} download={`lai-city-${k + 1}.jpg`}>
+                <Link key={k} href={src} download={`lai-city-${k + 1}.jpg`}>
                   <img src={src} alt={t("下載第 {0} 張照片", k + 1)} />
-                </a>
+                </Link>
               ))}
             </nav>
           )}

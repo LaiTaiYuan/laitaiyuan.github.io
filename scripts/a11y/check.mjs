@@ -7,7 +7,8 @@
 // The checks, all of them unless some are named:
 //
 //   axe       axe-core's rules for WCAG 2.2 A and AA, with the language menu
-//             closed and open, and its advice on headings and landmarks
+//             closed and open, and its advice on headings and landmarks; then
+//             what a machine looks for in Taiwan (codes.mjs)
 //   contrast  text, and controls that are only an icon, against what is behind
 //             them on the screen (contrast.mjs)
 //   states    the same again with the mouse over everything, the text of the
@@ -41,6 +42,10 @@
 //             of the page with its header, the language menu, then all the way
 //             down; flat, and laid out as with the 3D.
 //             With 3d every scene of the last mile, between its black bars
+//   islands   the stage of the LAI islands on the homepage, in 3D, in each of
+//             its states: from above, at an island, at a landmark, on the full
+//             screen, and with the residents' phone in Chinese (islands.mjs).
+//             axe, contrast and covered again, for what is there
 //   reflow    320 px wide, which is 400% on a 1280 px screen, and with the
 //             text spacing of 1.4.12: nothing scrolls sideways or is cut off
 //   pause     with the button in the corner pressed nothing moves by itself
@@ -60,10 +65,16 @@
 // stage, the last mile is a film, and what follows the scroll is where the
 // scroll has it. covered begins with the moment the page opens.
 //
+// With the word large, all of them go through the pages of those who have set
+// letters twice as large in their browser: 32 px instead of 16 (WCAG 1.4.4).
+// With the word spacing, through the pages of those who have set more space
+// between lines, letters and words (WCAG 1.4.12).
+//
 // Needs Playwright and axe-core, which the site itself does not (NODE_PATH).
 // DIST=<folder> checks a copy, so that the next build can go on meanwhile.
 // STEPS=2 measures the contrast of the first two screens of a page only.
-// SHOTS=<folder> keeps a picture of each screen where a text is hard to read.
+// SHOTS=<folder> keeps a picture of each screen where a text is hard to read,
+// and of the islands in all of their states.
 // VERBOSE=1 tells how it goes, and each problem as it is found.
 // WORKERS=2 opens two pages at a time instead of four: the 3D takes memory.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -71,6 +82,7 @@ import { createRequire } from "node:module";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { createServer, preview } from "vite";
+import { codes } from "./codes.mjs";
 import {
   compare,
   lettersOff,
@@ -80,7 +92,8 @@ import {
   taken,
 } from "./contrast.mjs";
 import { overlaps } from "./cover.mjs";
-import { cutOff, differ, tabThrough } from "./use.mjs";
+import { press, statesOf, turnTo } from "./islands.mjs";
+import { cutOff, differ, spread, tabThrough } from "./use.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -103,6 +116,7 @@ const checks = [
   "world",
   "covered",
   "keys",
+  "islands",
   "reflow",
   "pause",
 ];
@@ -124,6 +138,8 @@ for (const word of asked) {
 }
 const live = asked.includes("3d");
 const lively = asked.includes("lively");
+const large = asked.includes("large");
+const spacing = asked.includes("spacing");
 const pick = (all) => {
   const named = all.filter((name) => asked.includes(name));
   return named.length ? named : all;
@@ -278,14 +294,19 @@ async function open(
   tab.on("pageerror", ({ message }) =>
     report("broken", `${language.id} ${page} ${width}px`, message),
   );
+  const devtools = await context.newCDPSession(tab);
+  if (large)
+    await devtools.send("Page.setFontSizes", {
+      fontSizes: { standard: 32, fixed: 26 },
+    });
   if (slow) {
-    const devtools = await context.newCDPSession(tab);
     await devtools.send("Animation.enable");
     await devtools.send("Animation.setPlaybackRate", { playbackRate: 0.01 });
   }
   await tab.goto(`${origin}${language.path}${pages[page]}`, {
     waitUntil: "load",
   });
+  if (spacing) await spread(tab);
   // Fonts come from elsewhere, and may never arrive
   await tab.evaluate(() =>
     Promise.race([
@@ -430,6 +451,57 @@ async function photo(language, screen) {
   return shot.toString("base64");
 }
 
+const keep = (picture, name) =>
+  process.env.SHOTS &&
+  writeFileSync(`${process.env.SHOTS}/${name}.png`, picture);
+
+// Every text and icon in the window, or in a part of the page, against what is
+// behind it: `over` those of what lies fixed over the page, or the others
+async function legible(tab, desk, over, within) {
+  // What plays holds still, or is at its end if it has one. What goes with
+  // the scroll stays where the scroll has it, which Playwright would undo.
+  await tab.evaluate(() => {
+    for (const play of document.getAnimations()) {
+      if (!(play.timeline instanceof DocumentTimeline)) continue;
+      const { endTime } = play.effect.getComputedTiming();
+      if (Number.isFinite(endTime)) play.finish();
+      else play.pause();
+    }
+  });
+  const list = await tab.evaluate(readTexts, { over, within });
+  if (!list.length) return { found: [] };
+  const take = () => tab.screenshot({ type: "png", timeout: 60000 });
+  const shot = () => take().catch(take); // a font that is long in coming
+  let picture;
+  const measure = async () => {
+    const cover = over ? null : await tab.addStyleTag({ content: nothingOver });
+    picture = await shot();
+    const style = await tab.addStyleTag({ content: lettersOff });
+    const after = await shot();
+    for (const node of [style, cover])
+      await node?.evaluate((node) => node.remove());
+    return desk.evaluate(compare, [
+      picture.toString("base64"),
+      after.toString("base64"),
+      list,
+      1,
+    ]);
+  };
+  const weak = ({ ratio, large }) =>
+    ratio !== null && ratio < (large ? 3 : 4.5) - 0.005;
+  const first = await measure();
+  // Everything stands still: what is hard to read is so in the next pictures
+  // as well, or they were taken before the page was painted
+  const again = first.some(weak) ? await measure() : first;
+  const found = first.map((item, i) => {
+    const last = again[i].ratio === null ? item : again[i];
+    return { ...last, weak: weak(last) && weak(item) };
+  });
+  return { found, picture };
+}
+const asTold = ({ ratio, middle, large, name, text }) =>
+  `${ratio.toFixed(2)} (middle ${middle.toFixed(1)}, needs ${large ? 3 : 4.5})  ${name}  “${text}”`;
+
 // `way`: how the page is looked at. "contrast" flat, "world" in 3D, "sky"
 // before the photo of a sky, one of the `poses` in a state of its controls,
 // "widths" one window after the other, "moving" one moment after the other,
@@ -473,67 +545,25 @@ async function contrast(language, page, screen, way) {
   let texts = 0;
   let seen = 0;
   const read = async (y, over) => {
-    // What plays holds still, or is at its end if it has one. What goes with
-    // the scroll stays where the scroll has it, which Playwright would undo.
-    await tab.evaluate(() => {
-      for (const play of document.getAnimations()) {
-        if (!(play.timeline instanceof DocumentTimeline)) continue;
-        const { endTime } = play.effect.getComputedTiming();
-        if (Number.isFinite(endTime)) play.finish();
-        else play.pause();
-      }
-    });
-    const list = await tab.evaluate(readTexts, {
-      over,
-      within: notice ?? { on: controls, widths: ".lp-hero" }[way],
-    });
-    if (!list.length) return;
-    const take = () => tab.screenshot({ type: "png", timeout: 60000 });
-    const shot = () => take().catch(take); // a font that is long in coming
-    let before;
-    const measure = async () => {
-      const cover = over
-        ? null
-        : await tab.addStyleTag({ content: nothingOver });
-      before = await shot();
-      const style = await tab.addStyleTag({ content: lettersOff });
-      const after = await shot();
-      for (const node of [style, cover])
-        await node?.evaluate((node) => node.remove());
-      return desk.evaluate(compare, [
-        before.toString("base64"),
-        after.toString("base64"),
-        list,
-        1,
-      ]);
-    };
-    const weak = ({ ratio, large }) =>
-      ratio !== null && ratio < (large ? 3 : 4.5) - 0.005;
-    const found = await measure();
-    // Everything stands still: what is hard to read is so in the next pictures
-    // as well, or they were taken before the page was painted
-    const again = found.some(weak) ? await measure() : found;
-    for (const [i, first] of found.entries()) {
-      const item = again[i].ratio === null ? first : again[i];
-      texts++;
+    const within = notice ?? { on: controls, widths: ".lp-hero" }[way];
+    const { found, picture } = await legible(tab, desk, over, within);
+    const wide = tab.viewportSize().width;
+    texts += found.length;
+    for (const item of found) {
       if (item.ratio === null) {
         if (process.env.VERBOSE > 1)
           console.log("  not seen", item.name, item.text);
         continue;
       }
       seen++;
-      if (!weak(item) || !weak(first)) continue;
-      if (process.env.SHOTS)
-        writeFileSync(
-          `${process.env.SHOTS}/${language.id}-${page}-${way}-${screen ?? tab.viewportSize().width}-${y}.png`,
-          before,
-        );
+      if (!item.weak) continue;
+      keep(picture, `${language.id}-${page}-${way}-${screen ?? wide}-${y}`);
       const known = worst.get(item.name);
       if (!known || known.ratio > item.ratio)
         worst.set(item.name, {
           ...item,
           y: y + item.rects.top,
-          wide: tab.viewportSize().width,
+          wide,
           count: (known?.count ?? 0) + 1,
         });
       else known.count++;
@@ -669,23 +699,23 @@ async function contrast(language, page, screen, way) {
     if (step < 2 && !sky) await read(y, true);
   }
   await close();
-  for (const [name, item] of worst)
+  for (const item of worst.values())
     report(
       state ? "states" : way,
       `${language.id} ${page} ${screen ?? `${item.wide}px`}${state ? ` (${way})` : ""}`,
-      `${item.ratio.toFixed(2)} (middle ${item.middle.toFixed(1)}, needs ${item.large ? 3 : 4.5}) ×${item.count}  ${name}  “${item.text}”  y ${item.y}  ${item.color}`,
+      `${asTold(item)} ×${item.count}  y ${item.y}  ${item.color}`,
     );
   return `${seen}/${texts} texts`;
 }
 
 const axeSource = () =>
   readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
-async function axe(language, page, screen) {
-  const { tab, close } = await open(language, page, screen, live);
-  await tab.evaluate(axeSource());
-  const run = async (state) => {
-    const { violations } = await tab.evaluate(() =>
-      window.axe.run(document, {
+// What axe-core finds in a page or a part of it, and a machine in Taiwan in all
+// of the page
+async function rules(tab, part) {
+  const { violations } = await tab.evaluate(
+    (part) =>
+      window.axe.run(part ?? document, {
         runOnly: [
           "wcag2a",
           "wcag2aa",
@@ -697,13 +727,22 @@ async function axe(language, page, screen) {
         // Measured on the screen instead (contrast.mjs)
         rules: { "color-contrast": { enabled: false } },
       }),
-    );
-    for (const { id, nodes, help } of violations)
-      report(
-        "axe",
-        `${language.id} ${page} ${screen}${state}`,
+    part,
+  );
+  return [
+    ...violations.map(
+      ({ id, nodes, help }) =>
         `${id}: ${help} ×${nodes.length}  ${nodes[0].target.join(" ")}  ${(nodes[0].failureSummary ?? "").split("\n")[1] ?? ""}`,
-      );
+    ),
+    ...codes(await tab.content()),
+  ];
+}
+async function axe(language, page, screen) {
+  const { tab, close } = await open(language, page, screen, live);
+  await tab.evaluate(axeSource());
+  const run = async (state) => {
+    for (const fault of await rules(tab))
+      report("axe", `${language.id} ${page} ${screen}${state}`, fault);
   };
   await run("");
   await tab.click(".lang summary");
@@ -774,6 +813,16 @@ const opened = () =>
     },
   );
 
+// What lies on what in a part of the page, and still does in a moment: what has
+// just come into the window settles
+async function lying(tab, part) {
+  const faults = await tab.evaluate(overlaps, part);
+  if (!faults.length) return faults;
+  await tab.waitForTimeout(700);
+  const still = await tab.evaluate(overlaps, part);
+  return faults.filter((fault) => still.includes(fault));
+}
+
 // Down the page, flat, then with what is there with the 3D only, then with every
 // question and an island open; or once, with the 3D itself, which puts the names
 // over the islands
@@ -787,14 +836,8 @@ async function covered(language, page, screen) {
   await tab.addStyleTag(bare);
   const found = new Map();
   const note = async (where, part, on = tab) => {
-    let faults = await on.evaluate(overlaps, part);
-    // Still there in a moment? What has just come into the window settles.
-    if (faults.length) {
-      await on.waitForTimeout(700);
-      const still = await on.evaluate(overlaps, part);
-      faults = faults.filter((fault) => still.includes(fault));
-    }
-    for (const fault of faults) if (!found.has(fault)) found.set(fault, where);
+    for (const fault of await lying(on, part))
+      if (!found.has(fault)) found.set(fault, where);
   };
   // The first moment of the page, in slow motion: nothing lies on top of
   // something else while it comes in, and a title that is there stays
@@ -871,6 +914,46 @@ async function covered(language, page, screen) {
     report("covered", `${language.id} ${page} ${screen}`, `${fault}  ${where}`);
   await close();
   return "";
+}
+
+async function islands(language, page, screen) {
+  const { tab, desk, close } = await open(language, page, screen, true);
+  await tab.evaluate(axeSource());
+  await turnTo(tab, 0);
+  await tab.waitForSelector(".isl-stage[data-live]", { timeout: 60000 });
+  let texts = 0;
+  for (const step of statesOf(language.id)) {
+    const { state, times, part = ".isl-stage", leaves = 1 } = step;
+    if (step.press) await press(tab, step.press, times);
+    if (!state) continue;
+    const where = `${language.id} ${page} ${screen} (${state})`;
+    await turnTo(tab, 0);
+    await tab.waitForTimeout(1200); // a machine without a graphics card
+    for (const fault of await rules(tab, ".isl-board"))
+      report("islands", where, fault);
+    for (let leaf = 0; leaf < leaves; leaf++) {
+      const last = await turnTo(tab, leaf);
+      const bare = await tab.addStyleTag({
+        content: `* { pointer-events: auto !important } ${nothingOver}`,
+      });
+      for (const fault of await lying(tab, part))
+        report("islands", where, fault);
+      await bare.evaluate((node) => node.remove());
+      const over = await tab.evaluate(
+        () => document.querySelector(".isl-stage").dataset.full !== undefined,
+      );
+      const { found, picture } = await legible(tab, desk, over, part);
+      if (!found.length) report("islands", where, "nothing to read");
+      texts += found.length;
+      const name = `${language.id}-${screen}-${state.replaceAll(/\W+/g, "-")}`;
+      if (found.length) keep(picture, `${name}-${leaf}`);
+      for (const item of found)
+        if (item.weak) report("islands", where, asTold(item));
+      if (last) break;
+    }
+  }
+  await close();
+  return `${texts} texts`;
 }
 
 // Pictures of each place, some frames apart, until two are the same
@@ -956,11 +1039,13 @@ for (const check of pick(checks))
         if ((check === "world" || live) && !["home", "mile"].includes(page))
           continue;
         if (
-          ["sky", "widths", "moving", "gallery"].includes(check) &&
+          ["sky", "widths", "moving", "gallery", "islands"].includes(check) &&
           page !== "home"
         )
           continue;
-        const task = { axe, states, covered, keys, reflow, pause }[check];
+        const task = { axe, states, covered, keys, islands, reflow, pause }[
+          check
+        ];
         jobs.push({
           label: `${check} ${language.id} ${page} ${screen ?? "all"}`,
           run: () =>
@@ -971,7 +1056,7 @@ for (const check of pick(checks))
       }
 // Now and then the browser loses a page, which then never answers: that one is
 // asked once more. If it keeps silent it is a fault, not the end of the round.
-const minutes = live ? 30 : 5;
+const minutes = live || asked.includes("islands") ? 30 : 10;
 const silence = new Error(`no answer in ${minutes} minutes`);
 async function inTime(run) {
   let bell;

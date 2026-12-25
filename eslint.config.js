@@ -22,4 +22,17 @@ export default [
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
     },
   },
+  {
+    files: ["src/**/*.tsx"],
+    ignores: ["src/Link.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXOpeningElement[name.name='a']",
+          message: "Use Link (src/Link.tsx), which brings the title along.",
+        },
+      ],
+    },
+  },
 ];
