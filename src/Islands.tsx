@@ -903,7 +903,7 @@ export function IslandsSection() {
             <p className="toolbox-sr-only" aria-live="polite">
               {withEmoji(fun.heard)}
             </p>
-            <p
+            <div
               className="isl-lion"
               data-said={fun.say || pet?.held ? "" : undefined}
               aria-hidden="true"
@@ -957,7 +957,7 @@ export function IslandsSection() {
                   withEmoji(t("抓好，要起飛囉 ✈️"))
                 )}
               </span>
-            </p>
+            </div>
             <div
               className="isl-tour"
               role="group"

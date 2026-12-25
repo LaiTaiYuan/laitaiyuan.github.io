@@ -29,11 +29,25 @@ html:has(.cd-page) {
   padding-block: 80px 104px;
   overflow-x: clip;
 }
+/* The header is higher here, with the eaves of each country over it: what gets
+   the focus from below stops under it, not behind it */
+@media (min-width: 761px) {
+  :root {
+    scroll-padding-top: 160px;
+  }
+}
+/* Written in the order of a phone, which the Tab key and screen readers follow:
+   the card, who and how to reach him, the QR code */
 .cd-hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
-  gap: 72px;
+  grid-template:
+    "intro card" auto
+    "intro qr" 1fr / minmax(0, 1fr) minmax(0, 1.02fr);
+  gap: 24px 72px;
   align-items: start;
+}
+.cd-intro {
+  grid-area: intro;
 }
 .cd-intro h1 {
   display: flex;
@@ -257,17 +271,18 @@ html:has(.cd-page) {
   width: 16px;
   height: 16px;
 }
-.cd-visual {
-  display: grid;
-  gap: 24px;
-  max-width: 520px;
+.cd-card,
+.cd-qr {
   justify-self: end;
   width: 100%;
+  max-width: 520px;
 }
 .cd-card {
+  grid-area: card;
   padding-bottom: 12px;
 }
 .cd-qr {
+  grid-area: qr;
   display: flex;
   align-items: center;
   gap: 22px;
@@ -421,7 +436,7 @@ html:has(.cd-page) {
 }
 @media (max-width: 1100px) {
   .cd-hero-grid {
-    gap: 48px;
+    column-gap: 48px;
   }
   .cd-ways {
     gap: 8px;
@@ -450,19 +465,13 @@ html:has(.cd-page) {
   .cd-hero {
     padding-block: 24px 64px;
   }
-  /* Phones: the card first, then who and how to reach him, then the QR */
   .cd-hero-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template: "card" "intro" "qr" / minmax(0, 1fr);
     gap: 28px;
   }
-  .cd-visual {
-    display: contents;
-  }
-  .cd-card {
-    order: -1;
-  }
+  .cd-card,
   .cd-qr {
-    order: 1;
+    max-width: none;
   }
   .cd-intro h1 {
     font-size: clamp(38px, 11vw, 52px);
