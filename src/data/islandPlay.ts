@@ -385,7 +385,7 @@ export const islandEggs: readonly {
     id: "cloud-rain",
     name: t("雲端下雨"),
     line: t("雲端下雨了，先 git push 再收衣服 ☂️"),
-    hint: t("把鏡頭往下拖到看見地平線，點一朵雲看看"),
+    hint: t("飛在天空的時候多按幾次「戳一下」，會戳到一朵雲"),
   },
   {
     id: "balloon",
@@ -415,7 +415,7 @@ export const islandEggs: readonly {
     id: "back-view",
     name: t("從背面看"),
     line: t("從背面看，LAI 變成 IAL 了 🤔"),
-    hint: t("把群島拖到背面，名字還是 LAI 嗎？"),
+    hint: t("按箭頭把群島轉到背面，名字還是 LAI 嗎？"),
   },
   {
     id: "konami",
