@@ -31,9 +31,17 @@
 }
 @media (min-width: 761px) {
   :is(.lp-header, .mile-header, .toolbox-header) nav a,
-  :is(.lp-brand, .mile-brand, .toolbox-brand, .toolbox-open-sign) {
+  .toolbox-open-sign {
     flex: none;
     white-space: nowrap;
+  }
+  /* The brand on one line, or on more for those who set more space between
+     their letters (WCAG 1.4.12). Its mark keeps its shape. */
+  :root :is(.lp-brand, .mile-brand, .toolbox-brand) {
+    flex: 0 1 auto;
+  }
+  :is(.lp-monogram, .toolbox-brand-icon) {
+    flex: none;
   }
 }
 .lang summary {
@@ -358,6 +366,12 @@
     display: none;
   }
 }
+/* Only just wide enough for the second line of these two */
+@media (min-width: 816px) and (max-width: 830px) {
+  :root:is(:lang(en), :lang(ru)) .lp-header-inner {
+    gap: 18px;
+  }
+}
 @media (min-width: 761px) and (max-width: 860px) {
   :root:lang(vi) .lp-header:not(.cd-header) .lp-brand small {
     display: none;
@@ -376,7 +390,8 @@
   }
   .lp-header nav,
   .toolbox-header nav {
-    gap: 10px;
+    flex-wrap: wrap; /* for more space between the letters */
+    gap: 0 10px;
   }
   .mile-header-inner {
     gap: 14px;

@@ -46,8 +46,9 @@
 //             its states: from above, at an island, at a landmark, on the full
 //             screen, and with the residents' phone in Chinese (islands.mjs).
 //             axe, contrast and covered again, for what is there
-//   reflow    320 px wide, which is 400% on a 1280 px screen, and with the
-//             text spacing of 1.4.12: nothing scrolls sideways or is cut off
+//   reflow    320 px wide, which is 400% on a 1280 px screen, without and with
+//             the text spacing of 1.4.12, and a phone with that spacing: nothing
+//             scrolls sideways or is cut off
 //   pause     with the button in the corner pressed nothing moves by itself
 //             any more, from the top of the page to its end
 //
@@ -797,15 +798,16 @@ async function keys(language, page, screen) {
 }
 
 async function reflow(language, page) {
-  for (const spaced of [false, true]) {
-    const { tab, close } = await open(language, page, {
-      width: spaced ? 390 : 320,
-      height: 700,
-    });
+  for (const [width, spaced] of [
+    [320, false],
+    [320, true],
+    [390, true],
+  ]) {
+    const { tab, close } = await open(language, page, { width, height: 700 });
     for (const fault of await cutOff(tab, spaced))
       report(
         "reflow",
-        `${language.id} ${page} ${spaced ? "390 spaced" : "320"}`,
+        `${language.id} ${page} ${width}${spaced ? " spaced" : ""}`,
         fault,
       );
     await close();
