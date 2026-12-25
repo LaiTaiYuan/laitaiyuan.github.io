@@ -860,14 +860,13 @@ export async function makeWorld(
   const fit = () => {
     const w = canvas.clientWidth || window.innerWidth;
     const h = canvas.clientHeight || window.innerHeight;
-    const { ratio, hair, mirror: shines, glow: glows } = pace.look;
+    const { ratio, mirror: shines, glow: glows } = pace.look;
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
     const [wide, high] = [canvas.width, canvas.height];
     if (shines) pond.setSize(Math.ceil(wide / 3), Math.ceil(high / 3));
     if (paper()) glow.fit(wide, high);
     shared.uGlare.value = glows ? 0 : 1;
-    lion.hair(hair);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     stood.x = 1e4;
@@ -1174,7 +1173,11 @@ export async function makeWorld(
   const rehearse = () => {
     const hidden: Object3D[] = [];
     const culled: Object3D[] = [];
-    const bodies = [lion, ...people.map(({ body }) => body)];
+    // Whoever joins in a mission too
+    const guests = (["bear", "cat", "rabbit"] as const).map((kind) =>
+      makeAnimal(cast, kind, "#fff", "#fff"),
+    );
+    const bodies = [lion, ...people.map(({ body }) => body), ...guests];
     for (const { root } of bodies) scene.add(root);
     // The shadows of the town first: a card paints nothing where a map of them
     // is still missing
@@ -1199,6 +1202,10 @@ export async function makeWorld(
       renderer.render(scene, camera);
     }
     if (paper()) glow.develop(1, sky.glare);
+    for (const { root, dispose } of guests) {
+      root.removeFromParent();
+      dispose();
+    }
     for (const thing of hidden) thing.visible = false;
     for (const thing of culled) thing.frustumCulled = true;
     fit();

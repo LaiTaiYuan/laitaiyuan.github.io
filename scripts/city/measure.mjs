@@ -39,8 +39,9 @@ import process from "node:process";
 
 const require = createRequire(import.meta.url);
 const words = process.argv.slice(2);
-const quality = words.find((word) => /^(high|low)$/.test(word));
-const wanted = words.filter((word) => word !== quality);
+const chosen = words.filter((word) => /^(high|low)$/.test(word));
+const [quality] = chosen;
+const wanted = words.filter((word) => !chosen.includes(word));
 const jobs = wanted.length
   ? wanted
   : ["frames", "late", "sums", "ghosts", "pixels"];
@@ -300,10 +301,16 @@ const spy = ({ quality, strict }) => {
 
 const enter = async (settings) => {
   const { browser, page, before, until } = await open();
-  page.on("pageerror", (error) => console.log("error:", error.message));
+  const wrong = (text) => {
+    console.log("error:", text.slice(0, 300));
+    process.exitCode = 1;
+  };
+  page.on("pageerror", (error) => wrong(error.message));
+  // What the graphics chip refuses to paint is only a warning to the browser
   page.on("console", (message) => {
-    if (/error/.test(message.type()))
-      console.log("error:", message.text().slice(0, 300));
+    const text = message.text();
+    if (/error/.test(message.type()) || /INVALID|GL ERROR/.test(text))
+      wrong(text);
   });
   await before(spy, settings);
   await page.goto(url, { waitUntil: "domcontentloaded" });
@@ -474,6 +481,8 @@ const reports = {
           const canvas = renderer.domElement;
           [paper.width, paper.height] = [canvas.width, canvas.height];
           const c = paper.getContext("2d", { willReadFrequently: true });
+          // The alpha of a dot says how bright it was, not what is behind it
+          c.globalCompositeOperation = "copy";
           const seen = () => {
             world.draw();
             c.drawImage(canvas, 0, 0);
@@ -925,6 +934,6 @@ if (live) await watchLive();
 else
   for (const job of jobs) {
     console.log(`\n${job}`);
-    for (const kind of quality ? [quality] : ["high", "low"])
+    for (const kind of chosen.length ? chosen : ["high", "low"])
       await reports[job](kind);
   }
