@@ -166,6 +166,7 @@ function bunches(
   ];
   const middle = v3(0, (low + top) / 2, 0);
   const reach = Math.max(...all.map(([x, , z, r]) => dist(x, z) + r));
+  const flat = Math.min(1, squash / 0.8);
   for (const [x, y, z, r, cards] of all)
     for (let k = 0; k < cards; k++) {
       const high = 1 - ((k + 0.5) / cards) * 1.72;
@@ -177,7 +178,7 @@ function bunches(
       // On a flat crown they lie flat
       const face = v3(roll() - 0.5, roll() - 0.5, roll() - 0.5)
         .addScaledVector(way, 0.95)
-        .multiply(v3(squash, 1, squash))
+        .multiply(v3(flat, 1, flat))
         .normalize();
       const side = v3(0, 1, 0)
         .cross(face)
@@ -188,7 +189,7 @@ function bunches(
         .cross(side)
         .normalize()
         .multiplyScalar(card * (0.8 + roll() * 0.3))
-        .multiply(v3(1, 0.4 + 0.6 * squash, 1));
+        .multiply(v3(1, 0.3 + 0.7 * flat, 1));
       const lit = way
         .clone()
         .multiplyScalar(0.75)
