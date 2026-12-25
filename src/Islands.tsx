@@ -4,6 +4,7 @@ import { Rows } from "./Rows";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent } from "react";
 import { track } from "./analytics";
+import { useFullStage } from "./fullStage";
 import { brandLogo } from "./data/brandMark";
 import { allEggsLine, islandEggs, playLines } from "./data/islandPlay";
 import type { EggId, PlayAct, PlayId } from "./data/islandPlay";
@@ -392,6 +393,16 @@ export function IslandsSection() {
     zoomed: (more, less) => setZoom({ more, less }),
   });
   const { worldRef, live, stageRef } = world;
+  const { full, enter, leave: shrink } = useFullStage(stageRef);
+  // The room the stage leaves in the page while it has the screen
+  const [room, setRoom] = useState(0);
+  useEffect(() => {
+    worldRef.current?.full(full);
+  }, [full, live, worldRef]);
+  // The world went away (the graphics card did): so does the way back
+  useEffect(() => {
+    if (full && !live) shrink();
+  }, [full, live, shrink]);
 
   // ↑↑↓↓←→←→BA while the islands are on screen: everyone parties.
   useEffect(() => {
@@ -478,7 +489,8 @@ export function IslandsSection() {
   const toggleLook = (index: number) =>
     setLook((value) => (value === index ? null : index));
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape") return;
+    // Over the whole screen, Escape closes that first (fullStage.ts)
+    if (event.key !== "Escape" || full) return;
     if (look !== null) setLook(null);
     else if (focus) choose(null);
   };
@@ -557,6 +569,7 @@ export function IslandsSection() {
             data-spot={spot ?? undefined}
             data-look={look ?? undefined}
             data-time={time}
+            data-full={full ? "" : undefined}
           >
             <IslandMap focus={focus} pick={choose} />
             <canvas
@@ -759,24 +772,57 @@ export function IslandsSection() {
                     </button>
                   ))}
                 </div>
-                <button
-                  type="button"
-                  className="isl-eggs"
-                  aria-label={t(
-                    "彩蛋：找到 {0} 個，共 {1} 個。聽一個提示",
-                    fun.found.size,
-                    islandEggs.length,
-                  )}
-                  title={t("彩蛋提示")}
-                  data-track="island/hint"
-                  data-track-title="聽彩蛋提示"
-                  onClick={() => fun.out(fun.hint)}
-                >
-                  <span aria-hidden="true">🥚</span>
-                  <span>
-                    <b>{fun.found.size}</b>/{islandEggs.length}
-                  </span>
-                </button>
+                <div className="isl-corner">
+                  <button
+                    type="button"
+                    className="isl-eggs"
+                    aria-label={t(
+                      "彩蛋：找到 {0} 個，共 {1} 個。聽一個提示",
+                      fun.found.size,
+                      islandEggs.length,
+                    )}
+                    title={t("彩蛋提示")}
+                    data-track="island/hint"
+                    data-track-title="聽彩蛋提示"
+                    onClick={() => fun.out(fun.hint)}
+                  >
+                    <span aria-hidden="true">🥚</span>
+                    <span>
+                      <b>{fun.found.size}</b>/{islandEggs.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="isl-back isl-full"
+                    aria-label={full ? t("離開全螢幕") : t("全螢幕")}
+                    title={full ? t("離開全螢幕") : t("全螢幕")}
+                    data-track="island/full"
+                    data-track-title="群島全螢幕"
+                    onClick={() => {
+                      if (full) return shrink();
+                      setRoom(stageRef.current?.offsetHeight ?? 0);
+                      void enter();
+                    }}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d={
+                          full
+                            ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"
+                            : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"
+                        }
+                      />
+                    </svg>
+                  </button>
+                </div>
               </div>
             </div>
             <p className="isl-toast" role="status">
@@ -790,7 +836,11 @@ export function IslandsSection() {
             <p className="toolbox-sr-only" aria-live="polite">
               {fun.heard}
             </p>
-            <p className="isl-lion" aria-hidden="true">
+            <p
+              className="isl-lion"
+              data-said={fun.say || pet?.held ? "" : undefined}
+              aria-hidden="true"
+            >
               <img
                 src={`${base}images/lion/head.webp`}
                 alt=""
@@ -847,6 +897,31 @@ export function IslandsSection() {
               aria-label={t("一站一站逛")}
               onKeyDown={stroll}
             >
+              {/* The guide beside the stage is out of sight then */}
+              {full && looking && (
+                <div className="isl-story">
+                  <p>{withNames(looking.text)}</p>
+                  <a
+                    href={looking.link.href}
+                    {...(looking.link.external
+                      ? { target: "_blank", rel: "noopener noreferrer" }
+                      : {})}
+                    onClick={(event) => {
+                      if (!looking.link.href.startsWith("#")) return;
+                      event.preventDefault();
+                      shrink(looking.link.href);
+                    }}
+                  >
+                    {looking.link.label}
+                    {looking.link.external && (
+                      <span className="toolbox-sr-only">
+                        {t("（另開分頁）")}
+                      </span>
+                    )}{" "}
+                    <span aria-hidden="true">→</span>
+                  </a>
+                </div>
+              )}
               {focus && (
                 <button
                   type="button"
@@ -887,6 +962,8 @@ export function IslandsSection() {
               </span>
             </div>
           </div>
+
+          {full && <div style={{ height: room }} />}
 
           <div className="isl-index">
             <p className="isl-index-head">

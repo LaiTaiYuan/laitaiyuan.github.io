@@ -455,6 +455,21 @@
 .isl-eggs:hover {
   background: var(--tb-yellow-light);
 }
+.isl-corner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.isl-corner .isl-full {
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+.isl-full svg {
+  width: 17px;
+  height: 17px;
+}
 /* An easter egg found */
 .isl-toast {
   position: absolute;
@@ -923,6 +938,63 @@
   font-weight: 700;
 }
 
+/* Over the whole screen (fullStage.ts), without a frame, whatever the theme
+   puts around it. Twice the class, to come before the themes'. */
+.isl-stage.isl-stage[data-full] {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  height: 100dvh;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  box-shadow: none;
+}
+.isl-stage[data-full] .isl-canvas {
+  touch-action: none;
+}
+html.has-full-stage {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+  overscroll-behavior: none;
+}
+/* Up close, the bar at the bottom tells the landmark's story too */
+.isl-tour:has(.isl-story) {
+  flex-wrap: wrap;
+  width: 380px;
+  border-radius: 20px;
+}
+.isl-tour:has(.isl-story) .isl-tour-name {
+  flex: 1;
+}
+.isl-story {
+  flex: 0 0 100%;
+  padding: 8px 12px 4px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+.isl-story p {
+  margin: 0 0 4px;
+}
+.isl-story a {
+  display: inline-block;
+  padding-block: 3px;
+  border-bottom: 1px solid currentColor;
+  color: var(--tb-ink);
+  font-weight: 700;
+}
+.isl-story a:focus-visible {
+  outline: 3px solid var(--tb-ink);
+  outline-offset: 2px;
+}
+
 @media (max-width: 1100px) {
   .isl-board {
     grid-template-columns: minmax(0, 1fr) 300px;
@@ -1062,6 +1134,28 @@
   }
   .isl-tour-back ~ .isl-tour-next {
     padding: 0;
+  }
+}
+/* With the story there, the lion only speaks when it has something to say */
+@media (max-width: 760px), (max-height: 560px) {
+  .isl-stage:has(.isl-story) .isl-lion:not([data-said]) {
+    display: none;
+  }
+}
+/* A phone on its side: the buttons stay in a row, the bar narrow */
+@media (max-height: 480px) {
+  .isl-stage[data-full] .isl-hud-main {
+    flex-direction: row;
+  }
+  .isl-stage[data-full] .isl-lion:not([data-said]) {
+    display: none;
+  }
+  .isl-tour:has(.isl-story) {
+    width: 300px;
+  }
+  .isl-story {
+    font-size: 12.5px;
+    line-height: 1.5;
   }
 }
 @media (prefers-reduced-motion: reduce) {

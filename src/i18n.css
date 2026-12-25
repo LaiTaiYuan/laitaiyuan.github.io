@@ -884,10 +884,11 @@ bdi:lang(zh) {
     .lp-faq-go,
     .toolbox-arrow,
     .cd-back .cd-icon,
-    .isl-spots a > [aria-hidden]
+    .isl-spots a > [aria-hidden],
+    .isl-story a > [aria-hidden]
   ) {
   scale: -1 1;
 }
-[dir="rtl"] .isl-spots a > [aria-hidden] {
+[dir="rtl"] :is(.isl-spots, .isl-story) a > [aria-hidden] {
   display: inline-block;
 }
