@@ -49,7 +49,7 @@ const skies: Record<Daypart, string> = {
   night: "M20 14.6A8.4 8.4 0 1 1 9.4 4a6.7 6.7 0 0 0 10.6 10.6Z",
 };
 const carryLine = t("要放哪裡？點一下那個地方，或用方向鍵帶著走。");
-const walkLine = t("用方向鍵可以帶小獅子走動");
+const walkLine = t("用方向鍵可以移動地圖，上了島就帶小獅子走動");
 // Every landmark in turn, island by island: the tour of the arrows below.
 const stops = islands.flatMap((island) =>
   island.spots.map((spot, look) => ({ island: island.id, look, spot })),
@@ -511,7 +511,8 @@ export function IslandsSection() {
     choose(to?.island ?? null, to?.look);
   };
   const last = look !== null && stop === stops.length - 1;
-  // The arrow keys lead the lion on while the tour's buttons have the focus.
+  // While the tour's buttons have the focus, the arrow keys lead the lion on,
+  // or move the map from above.
   const stroll = (event: KeyboardEvent) => {
     const step = {
       ArrowLeft: [-1, 0],
@@ -519,7 +520,7 @@ export function IslandsSection() {
       ArrowUp: [0, -1],
       ArrowDown: [0, 1],
     }[event.key];
-    if (!step || !focus || !live) return;
+    if (!step || !live) return;
     event.preventDefault();
     worldRef.current?.stroll(step[0], step[1]);
   };

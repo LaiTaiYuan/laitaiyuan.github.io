@@ -2922,7 +2922,7 @@ export function createIslandWorld(
     });
     where.needsUpdate = true;
     const material = snow.points.material as PointsMaterial;
-    material.size = distance * 0.019;
+    material.size = distance * 0.022;
     material.opacity = Math.min(1, (t - snow.from) * 2, left);
   };
 
@@ -5296,7 +5296,7 @@ export function createIslandWorld(
       if (kind === "party") return this.party();
       if (kind === "cold") {
         if (t > snow.until) snow.from = t;
-        snow.until = t + 6;
+        snow.until = t + 9;
       } else
         critters.forEach((critter, k) => {
           if (critter.motion.mode === "home") critter.boing = t + k * 0.05;
