@@ -54,6 +54,7 @@ import {
 } from "./plan";
 import { stays } from "./shadows";
 import { Steam } from "./steam";
+import { makeFarm } from "./farm";
 import { makeMarket } from "./market";
 import { makeTemple } from "./temple";
 import { makeOldStreet } from "./oldstreet";
@@ -222,13 +223,13 @@ export function makeTown(
   };
   const steam = new Steam();
   const ticks: Place["ticks"] = [];
+  const eggs: Place["eggs"] = [];
   const site: Place = {
     ...{ walls, clay, bits, irons, signs, floor, solids, posts, park },
-    ...{ plants, lamps, steam, group, ticks },
+    ...{ plants, lamps, steam, group, ticks, eggs },
   };
   const lived = new Set<string>();
   for (const [i, j, tall, tower] of [
-    [0, 0, 4, 0],
     [3, 0, 5, 14],
     [4, 0, 4, 10],
     [4, 2, 5, 13],
@@ -248,6 +249,8 @@ export function makeTown(
   lived.add("1,0");
   makeMarket(site, 1, 4);
   lived.add("1,4");
+  makeFarm(site, 0, 0);
+  lived.add("0,0");
 
   // --- Streets: lamps, trees, scooters ----------------------------------------------
   const rows: [number, number, number][] = [];

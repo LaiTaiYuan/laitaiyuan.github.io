@@ -550,14 +550,19 @@ export const sculpted = (...dyes: string[]) =>
 
 // The people of the city, however many they are (crowd.ts): `shirt` and `slacks`
 // are what each of them wears, `act` what each does, `act.z` the colour of what
-// he has with him
+// he has with him, `shirt.a` the colour of his fur. Whoever stands right before
+// the camera thins out, as he would only be in the way
 export const folk = () =>
   surface(
     {},
     {
       ...TINT,
       name: "folk",
-      vertexHead: `${TINT.vertexHead} ${BEND_HEAD} attribute vec4 shirt, slacks; varying vec4 vDye;
+      vertexHead: `${TINT.vertexHead} ${BEND_HEAD} attribute vec4 shirt, slacks; varying vec3 vDye; varying float vNear;
+      const vec3 FURS[12] = vec3[12](
+        vec3(1.0), vec3(0.32, 0.36, 0.42), vec3(1.9, 1.75, 1.5), vec3(2.6, 3.1, 3.4),
+        vec3(1.0), vec3(0.62, 1.05, 1.9), vec3(0.16, 0.2, 0.3), vec3(1.5, 1.75, 2.3),
+        vec3(1.0), vec3(0.42, 0.42, 0.44), vec3(0.72, 0.5, 0.33), vec3(0.36, 0.22, 0.13));
       const vec3 HUES[8] = vec3[8](vec3(0.75, 0.04, 0.03), vec3(0.03, 0.14, 0.5), vec3(0.85, 0.42, 0.02), vec3(0.02, 0.02, 0.025), vec3(0.8, 0.78, 0.72), vec3(0.03, 0.3, 0.16), vec3(0.8, 0.22, 0.34), vec3(0.18, 0.32, 0.5));`,
       start: `${BEND}
       objectNormal = vec3(dot(bend0.xyz, normal), dot(bend1.xyz, normal), dot(bend2.xyz, normal));`,
@@ -565,13 +570,16 @@ export const folk = () =>
       world: `${TINT.world}
       {
         int p = int(part + 0.5);
-        vDye = p == 1 ? shirt : p == 2 ? slacks : vec4(vec3(1.0), shirt.a);
+        vDye = p == 1 ? shirt.rgb : p == 2 ? slacks.rgb : vec3(1.0);
+        // Fur: his face and his hands, but not his eyes and his shoes
+        if (p == 3 || (p == 0 && position.y > 1.2)) vDye = FURS[int(shirt.a + 0.5)];
         // White things of his own are of his colour
-        if (p > 3 && min(tint.r, min(tint.g, tint.b)) > 0.97) vDye.rgb = HUES[int(act.z + 0.5) & 7];
-        vDye.a = p > 3 ? act.w : 0.0;
+        if (p > 3 && min(tint.r, min(tint.g, tint.b)) > 0.97) vDye = HUES[int(act.z + 0.5) & 7];
+        vNear = distance(cameraPosition.xz, (modelMatrix * instanceMatrix[3]).xz);
       }`,
-      head: `${TINT.head} varying vec4 vDye;`,
-      color: `diffuseColor.rgb = unroot(vTint.rgb) * vDye.rgb;`,
+      head: `${TINT.head} varying vec3 vDye; varying float vNear;`,
+      color: `if (vNear < 1.6 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > (vNear - 0.8) / 0.8) discard;
+      diffuseColor.rgb = unroot(vTint.rgb) * vDye;`,
     },
   );
 

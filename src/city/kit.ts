@@ -21,7 +21,22 @@ import type { Steam } from "./steam";
 // What the special places of LAI CITY are built with: roofs of tiles whose ends
 // sweep up, lanterns, stone lions, painted boards.
 
+// Something to find, by its name in src/data/city.ts
+export type Egg = {
+  id: string;
+  x: number;
+  z: number;
+  reach: number; // how close he has to come
+  // It wants to be asked: the big button, or E
+  press?: boolean;
+  // What happens there then
+  play?: () => void;
+  // Only now is it there
+  when?: () => boolean;
+};
+
 export type Place = Site & {
+  eggs: Egg[];
   plants: Plant[];
   lamps: { x: number; y: number; z: number }[];
   steam: Steam;
@@ -174,6 +189,16 @@ export function spot(site: Place, x: number, z: number, turn = 0, seed = 7) {
     plantOf: (kind: Plant["kind"], a: number, o: number, size: number) => {
       const [px, pz] = from.on(a, o);
       site.plants.push({ x: px, y: 0.16, z: pz, size, kind });
+    },
+    egg: (
+      id: string,
+      a: number,
+      o: number,
+      reach = 2.6,
+      more: Partial<Egg> = {},
+    ) => {
+      const [px, pz] = from.on(a, o);
+      site.eggs.push({ id, x: px, z: pz, reach, ...more });
     },
     light: (a: number, o: number, reach: number, color: string, power = 1) =>
       site.floor.lamp(...from.on(a, o), reach, color, power),

@@ -210,7 +210,7 @@ export class Signs {
     const map = new CanvasTexture(used);
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 8;
-    return new Mesh(geometry, shining(map, 0.85));
+    return new Mesh(geometry, shining(map, 1.3));
   }
 }
 

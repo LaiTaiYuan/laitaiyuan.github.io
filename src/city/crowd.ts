@@ -47,6 +47,7 @@ export type Someone = {
   size: number;
   shirt: Color;
   slacks: Color;
+  fur: number; // one of the four his kind has
   things: number;
   hue: number; // of what he has with him, 0 to 7
   move: Move;
@@ -332,13 +333,14 @@ class Many {
   clear() {
     this.mesh.count = 0;
   }
-  put({ place, shirt, slacks, things, hue }: Someone, line: number) {
+  put({ place, kind, shirt, slacks, fur, things, hue }: Someone, line: number) {
     const { mesh, act } = this;
     const k = mesh.count;
     if (k >= mesh.instanceMatrix.count) return;
     place.toArray(mesh.instanceMatrix.array, k * 16);
     act.setXYZW(k, line, things, hue, 0);
-    this.shirt.setXYZW(k, shirt.r, shirt.g, shirt.b, 1);
+    const coat = kinds.indexOf(kind) * 4 + fur;
+    this.shirt.setXYZW(k, shirt.r, shirt.g, shirt.b, coat);
     this.slacks.setXYZW(k, slacks.r, slacks.g, slacks.b, 1);
     mesh.count++;
   }
@@ -429,6 +431,7 @@ export class Crowd {
             size: 1,
             shirt: new Color("#fff"),
             slacks: new Color("#fff"),
+            fur: 0,
             things: 255,
             hue: 0,
             move: "stand",
@@ -483,6 +486,7 @@ export function someone(
     size: roll() < 0.14 ? 0.62 + roll() * 0.16 : 0.92 + roll() * 0.14,
     shirt: of(shirts, roll),
     slacks: of(trousers, roll),
+    fur: Math.floor(roll() * 4),
     things: bits,
     hue: Math.floor(roll() * 8),
     move: "stand",

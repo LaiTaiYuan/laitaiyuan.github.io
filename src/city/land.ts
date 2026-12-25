@@ -467,6 +467,7 @@ export function makeLand() {
     [17, 17, 30, 30],
     [-30, 17, -17, 30],
     [17, -30, 30, -17], // cloud
+    [-202, -202, -134, -134], // the farm
   ].map(([a, b, c, d]) => flat(a, b, c, d, y));
   add(mergeGeometries(lawns), green);
   // Beach and sea

@@ -257,7 +257,7 @@ function stall(p: Spot, what: Stall, guests: number) {
     p.detail(rod(0.008, 0.34, 3), "#1c1d20", a, 2.2, 0.35);
     p.detail(orb(0.075, 8, 6), { tint: "#ffe8b8", glow: 1 }, a, 2.16, 0.35);
   }
-  p.light(0, 1.1, 4.6, "#ffd59a", 0.95);
+  p.light(0, 0.9, 5.4, "#ffd59a", 1.7);
   what.goods(p);
   // Who sells, who queues
   p.someone((roll() - 0.5) * 1.2, -0.78, 0, pick(["hold", "stand", "chat", "sweep"]), { things: having("cap") }); // prettier-ignore
@@ -296,8 +296,8 @@ function booth(p: Spot, name: string, back: string, wide: number) {
     (_, t) =>
     p.detail(orb(0.05, 6, 4), { tint: "#ffe39a", glow: 1 }, t * wide, 2.68, 0.54), // prettier-ignore
   );
-  p.light(0, 0.6, 6, "#ffe0b0", 1);
-  p.light(0, -1.2, 4, "#ffe0b0", 1);
+  p.light(0, 1, 7.5, "#ffe0b0", 1.7);
+  p.light(0, -1.2, 4, "#ffe0b0", 1.8);
 }
 // Balloons on a wall, and a row of toys above them
 function balloons(p: Spot) {
@@ -478,7 +478,7 @@ function gate(p: Spot) {
     (k, t) =>
     p.detail(orb(0.07, 6, 5), { tint: k % 2 ? "#ffe39a" : "#ff9ac8", glow: 1 }, t * 9, 5.35 + (k % 2) * 0.02, 0.2), // prettier-ignore
   );
-  p.light(0, 0, 11, "#ff9ab0", 0.9);
+  p.light(0, 0, 11, "#ff9ab0", 1.2);
 }
 
 export function makeMarket(site: Place, i: number, j: number) {
@@ -503,7 +503,7 @@ export function makeMarket(site: Place, i: number, j: number) {
           n++;
         }
   // Bulbs from one side to the other, all the way
-  for (const lane of [-10.4, 0, 10.4])
+  for (const lane of [-20, -10.4, 0, 10.4])
     for (let k = 0; k < 13; k++) {
       const o = -27 + k * 4.5;
       const [from, to] = k % 2 ? [-2.5, 2.5] : [2.5, -2.5];
@@ -554,7 +554,7 @@ export function makeMarket(site: Place, i: number, j: number) {
     if (k % 3 === 1) {
       p.detail(rod(0.03, 3.3, 5), STEEL, a + 2.2, KERB, o);
       p.detail(orb(0.13, 9, 7), { tint: "#fff0c8", glow: 1 }, a + 2.2, 3.5, o);
-      p.light(a, o, 8, "#ffe0b0", 0.85);
+      p.light(a, o, 9, "#ffe0b0", 1.5);
     }
   }
   // Those who only look
