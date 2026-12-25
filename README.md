@@ -50,11 +50,17 @@ npm run preview
 - `scripts/build-lion-scene.py`、`scripts/build-images.py`：由原始插畫與照片產生首頁獅子場景圖層與 WebP／AVIF 響應式圖片，見 `docs/lion-art.md`。
 - `last-mile/index.html`、`src/LastMile.tsx`、`src/lastMile.css`：「我的人生最後一哩路」頁，一部用歌寫成的人生電影；`src/mileWorld.ts` 是 3D 版（鏡頭、倒影、點擊與拖曳、效能調節），`src/mileScenery.ts` 是天空、湖、山林、燈與公路，`src/mileModels.ts` 是音符、水晶休止符、唱片與引路的光；`src/mileRoad.ts` 是捲動場景、手勢與 Web Audio 鈴聲，以及不支援 3D 時的 2D canvas 公路，`src/MileGlyph.tsx` 以同一組形狀畫出音符與休止符（首頁音樂區的入口也用它）。
 - `city/index.html`、`src/City.tsx`、`src/city.css`：「LAI CITY」頁。頁面本身是文字與圖片；按下開始才下載遊戲（`src/CityGame.tsx`：畫面上的按鈕、地圖、選單與鍵盤）。每一關的名稱、台詞與介紹在 `src/data/city.ts`。遊戲在 `src/city/`：
-  - `missions.ts` 是 14 關的流程；`world.ts` 是鏡頭、走路、開車、滑翔、碰撞與每一格怎麼畫；`plan.ts` 是街道與地標的位置。
-  - `pace.ts` 讓畫面順：開場前先量這台機器畫一格要多久，選出來得及的細緻度，玩的時候繼續看。`skins.ts` 是所有材質（會被演員與景物共用，所以著色器很少）；`glow.ts` 是夕陽、路燈與車燈的光暈。
-  - `town.ts`、`facades.ts`、`signs.ts`、`land.ts`、`greens.ts`、`sky.ts` 是街屋、招牌、地面、樹與天空；`cast.ts` 是獅子與路人，`cars.ts` 是車子；`sound.ts` 是音效與電台，全部用 Web Audio 合成。
-  - `cast.bin`、`fleet.bin` 是獅子、路人與車子的模型，由 `scripts/city/build.py`（Python，套件在 `requirements.txt`）用數學式做出來，`pack.ts` 讀取。重做之後要接著跑 `node scripts/city/plainer.mjs`：它把三角形排成顯示卡喜歡的順序，並加上遠看用的兩種精簡版。
-  - `scripts/city/play.mjs` 從頭玩到尾檢查每一關過得了；`scripts/city/shoot.mjs` 拍海報、分享圖與每關的圖片到 `public/images/city/`。改了造型、街景或光線要重拍；`OUT=<資料夾> … shoot.mjs starts` 拍每一關剛開始的畫面，看招牌有沒有被切掉、要做的事看不看得到。`scripts/city/measure.mjs` 量每一格要畫多少東西、過關途中還有沒有在準備材料，並用跟真的顯示卡一樣嚴格的算法檢查畫面會不會變黑（`sums`），進出城市六次有沒有東西留在記憶體裡（`again`）；改了著色器、光暈或模型要跑。三個都要先開 `npm run dev`。有顯示卡的電腦再跑 `measure.mjs live all`（自己玩過 14 關，量每一格準不準時）與 `parts`（顯示卡的時間花在哪裡），用法在檔頭。
+  - `missions.ts` 是 14 關的流程，`eggs.ts` 是 43 個彩蛋；`world.ts` 是鏡頭、走路、開車、滑翔、碰撞與每一格怎麼畫；`plan.ts` 是街道、地標與紅綠燈的時間。
+  - `pace.ts` 讓畫面順：開場前量這台機器畫一格要多久，選出來得及的細緻度；玩的時候繼續看，有餘力就試更細的，跑得順的記住下次用。`bench.ts` 讓蓋城市的準備工作提早在背景開始。
+  - 光線與材質：`skins.ts` 是所有材質與算光的方法（會被演員與景物共用，所以著色器很少），`grain.ts` 是柏油、磁磚、鐵皮近看的紋理，`floor.ts` 是地面哪裡被燈照亮、哪裡曬不到，`shadows.ts` 是影子，`patches.ts` 是腳下與車底的陰影、車燈，`glow.ts` 是光暈與夕陽的光芒，`sky.ts` 是六個時刻的天空，`rain.ts` 是午後雷陣雨。
+  - 城市：`town.ts` 把整座城市擺好；`homes.ts`、`facades.ts`、`irons.ts` 是街屋、窗戶後面的房間與鐵窗，`signs.ts` 是招牌，`streets.ts` 是紅綠燈、路名牌、電線與標線，`squares.ts` 是 13 個關卡廣場，`temple.ts`、`oldstreet.ts`、`market.ts`、`farm.ts`、`coast.ts`、`tower.ts` 是廟埕、老街、夜市、三合院與稻田、海岸與山邊、竹節塔；`land.ts`、`grass.ts`、`greens.ts`、`leaves.ts` 是地面、草、樹與葉子；`steam.ts` 是熱氣與香煙；`kit.ts` 是大家共用的小零件。
+  - 角色與車：`cast.ts` 是獅子與路人的骨架和動作，`mane.ts` 是鬃毛；`crowd.ts` 把路人一次畫完，`folk.ts` 決定誰在哪裡做什麼；`cars.ts`、`wagons.ts` 是車子、公車與發財車，`traffic.ts` 是車流，`chauffeur.ts` 是「自動前往」怎麼開車。`sound.ts` 是音效與電台，全部用 Web Audio 合成。
+  - 用程式做出來的檔案（套件在 `scripts/city/requirements.txt`）：`cast.bin`、`fleet.bin` 是獅子、路人與車子的模型，由 `scripts/city/build.py` 用數學式做出來，`pack.ts` 讀取；重做之後要接著跑 `node scripts/city/plainer.mjs`，它把三角形排成顯示卡喜歡的順序，並加上遠看用的三種精簡版。`clouds.webp` 是雲（`clouds.py`），`rooms.webp` 是 28 間室內（`rooms.py`）。`scripts/city/stage.html` 可以單獨看一個模型。
+  - 檢查（都要先開 `npm run dev`，用法在各檔檔頭）：
+    - `scripts/city/play.mjs` 從頭玩到尾，看每一關過不過得了；`eggs.mjs` 一個一個去找彩蛋；`access.mjs` 只用鍵盤、不限時間玩一遍，並檢查念給螢幕報讀軟體的字；`hud.mjs` 量 13 種語言、11 種螢幕大小時畫面上的東西有沒有互相遮住。
+    - `scripts/city/measure.mjs` 改了著色器、光暈或模型就要跑：`sums` 用跟真的顯示卡一樣嚴格的算法看會不會變黑，`ghosts` 把同一刻畫兩次看有沒有殘影，`late` 看玩到一半還有沒有在準備材料，`again` 進出城市六次看記憶體有沒有還回來，`entry` 看進城的時間花在哪裡。有顯示卡的電腦再跑 `live all`（自己玩過 14 關，量每一格準不準時）與 `parts`（顯示卡的時間花在哪裡）。
+    - `scripts/city/shoot.mjs` 拍海報、分享圖與每關的圖片到 `public/images/city/`，改了造型、街景或光線要重拍；`OUT=<資料夾> … shoot.mjs starts` 拍每一關剛開始的畫面，看招牌有沒有被切掉、要做的事看不看得到。
+    - 100 分的評分表與每次量到的數字在 `docs/verification.md`。
 - `src/data/lastMile.ts`：這一哩路上的每一站。寫好一首新歌時，把那一站的 `songs` 改成首數，休止符就會變成音符、首頁與片尾名單的數字一起更新；每站的 `story` 可以直接改成自己的話。
 - `src/Islands.tsx`、`src/islands.css`：首頁「LAI 群島」區塊（舞台、島嶼導覽、平面地圖後備）；`src/islandWorld.ts` 是 three.js 的群島世界（島形取自品牌標誌、擺放、動物路線、鏡頭、近看與晨昏），`src/islandLand.ts` 是地形、海岸、地面貼圖與黏土質感的材質，`src/islandFlora.ts` 是樹、花、礁石與貝殼，`src/islandModels.ts` 是地標與動物模型，`src/islandProps.ts` 是圍籬、長椅、帳篷等擺設，`src/islandVillagers.ts` 是用兩隻腳走路的島民，`src/IslandPhone.tsx` 與 `src/data/islandPhone.ts` 是「島民機」的貼文、諧音梗與測驗（只在繁體中文頁面，按了才下載），`src/islandWalk.ts` 讓小獅子導遊繞過樹與房子找路，`src/fullStage.ts` 讓舞台佔滿整個螢幕（不隨 chunk 延後載入），其餘都只在區塊接近畫面時以獨立 chunk 載入；島、地標與說明文字在 `src/data/islands.ts`，地標連到網站上對應的作品或頁面；點地標、抱動物與彩蛋的對白在 `src/data/islandPlay.ts`。
 - `card/index.html`、`src/Card.tsx`、`src/card.css`：電子名片頁（`/card/`），打開 LynkYou 電子名片、一鍵存進通訊錄（官方 vCard）、LINE、LinkedIn、分享與 QR code。名片文字與連結在 `src/data/profile.ts` 的 `businessCard`。

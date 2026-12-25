@@ -52,13 +52,14 @@ const foliage = (kind: Leaf) => {
         transformed += vec3(sin(uTime * 1.4 + root.x + transformed.y * 0.8 + uv.x * 3.0), 0.6 * sin(uTime * 1.9 + root.z + uv.x * 2.0), cos(uTime * 1.1 + root.z + transformed.x)) * loose;
       }`,
       world: LEAFY.world,
-      color:
-        kind === "frond"
-          ? ""
-          : /* glsl */ `{
-          // Seen from its edge a bunch of leaves would be a stroke in the air
+      color: /* glsl */ `{
+          ${
+            kind === "frond"
+              ? ""
+              : `// Seen from its edge a bunch of leaves would be a stroke in the air
           vec3 face = cross(dFdx(vWorld), dFdy(vWorld));
-          diffuseColor.a *= smoothstep(0.05, 0.34, abs(dot(face, normalize(vWorld - cameraPosition))) / max(length(face), 1e-9));
+          diffuseColor.a *= smoothstep(0.05, 0.34, abs(dot(face, normalize(vWorld - cameraPosition))) / max(length(face), 1e-9));`
+          }
           // From afar the gaps would eat up what is between them
           vec2 dots = fwidth(vMapUv) * ${(DOTS * bunchesOf(kind)).toFixed(1)};
           diffuseColor.a *= 1.0 + 0.25 * max(log2(max(max(dots.x, dots.y), 1.0)), 0.0);
@@ -355,36 +356,65 @@ function banyan(fine: boolean) {
   }
   return { trunk: clay.build(), crown: bunches(all, 1.2, 0.62, 5) };
 }
-// Fronds around the top of a stem
+// Fronds around the top of a stem. The blades hang from the rib to both sides,
+// the more so towards the tip. Under the green ones hang a few that have dried up
 function fronds(
   top: Vector3,
   many: number,
-  { long = 3.1, first = 0.95, last = -0.4, wide = 0.78, seed = 17 } = {},
+  {
+    long = 3.1,
+    first = 0.95,
+    last = -0.4,
+    wide = 0.82,
+    dry = 3,
+    seed = 17,
+  } = {},
 ) {
   const roll = dice(seed);
   const sheets = new Sheets();
-  for (let k = 0; k < many; k++) {
-    const a = (k / many) * TAU * 2.62;
-    const share = k / many;
-    const rise = first + (last - first) * share;
-    const reach = long * (0.9 + roll() * 0.24);
+  for (let k = 0; k < many + dry; k++) {
+    const old = k >= many;
+    const a = (k / many) * TAU * 2.62 + (old ? 0.9 : 0);
+    const share = Math.min(1, k / many);
+    const rise = old ? -1.2 - roll() * 0.5 : first + (last - first) * share;
+    const reach = long * (old ? 0.5 : 0.9 + roll() * 0.24);
     const out = v3(Math.cos(a), 0, Math.sin(a));
     const side = v3(-out.z, 0, out.x);
-    sheets.strip(
-      Array.from({ length: 7 }, (_, j) => {
-        const t = j / 6;
-        const at = top.clone().addScaledVector(out, reach * t * (1 - 0.12 * t));
-        at.y +=
-          rise * reach * t * 0.7 - reach * 0.55 * t * t * (1.15 - rise * 0.35);
-        return [
-          at,
-          side.clone().multiplyScalar(wide),
-          v3(out.x * 0.45, 0.85, out.z * 0.45).normalize(),
-          t,
-          (0.42 + 0.58 * t) * (1 - share * 0.35),
-        ] as [Vector3, Vector3, Vector3, number, number];
-      }),
-    );
+    const on = (t: number) => {
+      const at = top.clone().addScaledVector(out, reach * t * (1 - 0.12 * t));
+      at.y +=
+        rise * reach * t * 0.7 - reach * 0.55 * t * t * (1.15 - rise * 0.35);
+      return at;
+    };
+    const steps = 5;
+    for (const half of [-1, 1])
+      sheets.strip(
+        Array.from({ length: steps + 1 }, (_, j) => {
+          const t = j / steps;
+          const along = on(t + 0.02)
+            .sub(on(t - 0.02))
+            .normalize();
+          const up = along.clone().cross(side).normalize();
+          const hang = 0.32 + 0.5 * t + (old ? 0.4 : 0);
+          const edge = side
+            .clone()
+            .multiplyScalar(half * Math.cos(hang))
+            .addScaledVector(up, -Math.sin(hang))
+            .multiplyScalar(wide / 2);
+          return [
+            on(t).add(edge),
+            edge,
+            up
+              .multiplyScalar(0.8)
+              .addScaledVector(side, half * 0.5)
+              .add(v3(out.x * 0.2, 0.35, out.z * 0.2))
+              .normalize(),
+            t,
+            (0.42 + 0.58 * t) * (1 - share * 0.35),
+          ] as [Vector3, Vector3, Vector3, number, number];
+        }),
+        (u, v) => [u, (old ? 0.25 : 0.75) + half * 0.25 * v],
+      );
   }
   return sheets.build();
 }
@@ -416,7 +446,7 @@ function palm(fine: boolean) {
       { tint: k % 2 ? "#6f7a2e" : "#8a6a34", gloss: 0.2 },
     );
   }
-  return { trunk: trunk.build(), crown: fronds(top, 17) };
+  return { trunk: trunk.build(), crown: fronds(top, 16) };
 }
 function royal(fine: boolean) {
   const top = v3(0, 9.4, 0);
@@ -441,7 +471,8 @@ function royal(fine: boolean) {
       long: 3.3,
       first: 1.15,
       last: -0.15,
-      wide: 0.72,
+      wide: 0.76,
+      dry: 1,
       seed: 3,
     }),
   };
@@ -469,7 +500,8 @@ function betel(fine: boolean) {
       long: 1.7,
       first: 1.1,
       last: -0.1,
-      wide: 0.5,
+      wide: 0.54,
+      dry: 1,
       seed: 8,
     }),
   };

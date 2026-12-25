@@ -1,7 +1,7 @@
 """Writes src/city/clouds.webp, the clouds over LAI CITY.
 
     pip install -r scripts/city/requirements.txt
-    python scripts/city/clouds.py [wide]     # three minutes at the full 3072
+    python scripts/city/clouds.py [wide]     # about a minute at the full 3072
 
 A summer sky: heaps of cumulus with flat feet, each one of round lumps upon
 lumps, a few big ones above the mountains and out over the sea, and feathers of

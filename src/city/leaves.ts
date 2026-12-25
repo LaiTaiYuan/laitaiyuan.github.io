@@ -169,32 +169,59 @@ function plume(c: Pen, roll: Roll, seeds: boolean) {
   }
 }
 
-function frond(c: Pen, roll: Roll) {
-  // From its foot (left) to its tip
+// A frond of a palm, from its foot (left) to its tip: a rib with a blade next to
+// another on both sides, light between them. A green one on the upper half of the
+// picture, one that has dried up on the lower
+function frond(c: Pen, roll: Roll, dry: boolean) {
   c.lineCap = "round";
-  for (let i = 0; i < 74; i++) {
-    const t = i / 73;
-    const long = 236 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.86)) ** 0.7;
+  const [middle, count] = [dry ? 384 : 128, 44];
+  for (let i = 0; i < count; i++) {
+    const t = i / (count - 1);
+    const x = 8 + t * 474;
+    const most = 121 * (0.32 + 0.68 * Math.sin(Math.PI * t ** 0.72));
     for (const side of [-1, 1]) {
-      c.strokeStyle = `hsl(${84 + roll() * 26} ${38 + roll() * 22}% ${17 + roll() * 17}%)`;
-      c.lineWidth = 7.5 - t * 3.5;
+      if (roll() < (dry ? 0.16 : 0.02)) continue;
+      const way = 1.32 - 0.82 * t + (roll() - 0.5) * (dry ? 0.4 : 0.12);
+      const long = most * (0.88 + roll() * 0.12);
+      const [cos, sin] = [Math.cos(way), Math.sin(way) * side];
+      const [tx, ty] = [x + cos * long, middle + sin * long];
+      // It leaves the rib steeply and bends towards the tip
+      const [mx, my] = [x + cos * long * 0.36, middle + sin * long * 0.56];
+      const wide = (dry ? 6 : 8.6) - 2.6 * t;
+      c.fillStyle = dry
+        ? `hsl(${32 + roll() * 12} ${32 + roll() * 18}% ${24 + roll() * 18}%)`
+        : `hsl(${80 + roll() * 24} ${36 + roll() * 20}% ${14 + roll() * 13 + t * 4}%)`;
       c.beginPath();
-      c.moveTo(12 + t * 470, 256);
+      c.moveTo(x - 2, middle);
       c.quadraticCurveTo(
-        12 + t * 470 + long * 0.22,
-        256 + side * long * 0.6,
-        12 + t * 470 + long * 0.42,
-        256 + side * long,
+        mx - sin * side * wide,
+        my + cos * side * wide,
+        tx,
+        ty,
       );
+      c.quadraticCurveTo(
+        mx + sin * side * wide,
+        my - cos * side * wide,
+        x + 3,
+        middle,
+      );
+      c.fill();
+      c.strokeStyle = dry ? "#d8b98a40" : "#c4d08a4d";
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(x, middle);
+      c.quadraticCurveTo(mx, my, tx, ty);
       c.stroke();
     }
   }
-  c.strokeStyle = "#7d7a3c";
-  c.lineWidth = 9;
-  c.beginPath();
-  c.moveTo(0, 256);
-  c.lineTo(490, 256);
-  c.stroke();
+  for (let i = 0; i < 24; i++) {
+    c.strokeStyle = dry ? "#94754a" : "#8d8f48";
+    c.lineWidth = 7.5 - i * 0.24;
+    c.beginPath();
+    c.moveTo((i / 24) * 490, middle);
+    c.lineTo(((i + 1) / 24) * 490, middle);
+    c.stroke();
+  }
 }
 
 // Bamboo: bunches of long leaves that hang from thin twigs
@@ -228,7 +255,10 @@ const draw = (kind: Leaf) => {
     // are not the black of nothing at all
     c.fillStyle = kind === "blossom" ? "#6a3a1214" : "#3c5a1e14";
     c.fillRect(0, 0, DOTS * cells, DOTS * cells);
-    if (kind === "frond") return frond(c, roll);
+    if (kind === "frond") {
+      frond(c, roll, false);
+      return frond(c, roll, true);
+    }
     if (kind === "blade") return blades(c, roll);
     if (kind === "leaf") return twigs(c, roll, 30, 13, 6.4, 13, 92);
     RICH.forEach((much, cell) => {

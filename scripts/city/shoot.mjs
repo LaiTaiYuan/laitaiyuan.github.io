@@ -6,8 +6,8 @@
 //   NODE_PATH=… node scripts/city/shoot.mjs [poster | mission …]
 //
 // OUT puts them somewhere else, to compare them first. Not for the page but to
-// look at, and only with OUT: `starts`, what a visitor sees first in every
-// mission. Are the signs whole, and is what to do in sight?
+// look at, and only with OUT: `starts [mission …]`, what a visitor sees first in
+// every mission. Are the signs whole, and is what to do in sight?
 import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import process from "node:process";
@@ -75,7 +75,7 @@ const missions = {
     from: [-153.4, 1.4, 79],
     to: [-166, 5.6, 79.6],
     angle: 58,
-    lion: [-156.2, 78.2, 1.4, "photo"],
+    lion: [-156.2, 78.2, 1.4, "wave"],
     fill: [-147.6, 5, 73],
   },
   expo: {
@@ -250,14 +250,15 @@ const save = async (
 };
 
 const wanted = process.argv.slice(2);
-const todo = Object.keys(missions).filter(
-  (id) => !wanted.length || wanted.includes(id),
-);
+const starts = wanted.includes("starts") && process.env.OUT;
+const some = Object.keys(missions).filter((id) => wanted.includes(id));
+const all = some.length ? some : Object.keys(missions);
+const todo = starts || (wanted.length && !some.length) ? [] : all;
 const jobs = [];
-if (wanted.includes("starts") && process.env.OUT)
+if (starts)
   jobs.push(async () => {
     const page = await open(1280, 720, 1);
-    for (const id of Object.keys(missions)) {
+    for (const id of all) {
       await page.evaluate((id) => window.play(id, 3, false), id);
       await save(page, `start-${id}.jpg`, 1280, 720, "image/jpeg");
     }

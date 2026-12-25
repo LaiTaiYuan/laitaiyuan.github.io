@@ -1244,8 +1244,15 @@ export function makeTown(
     );
     picture.rotation.y = turn;
     add(picture, 2, false);
-    // Its back is still to let, as there is always one in Taiwan
-    signs.add("廣告招租", x, y, z, 9.6, 6, turn + Math.PI, TO_LET, false, 0.32, toLet); // prettier-ignore
+    // Where one comes from behind, it shows on that side too. Elsewhere its back
+    // is still to let, as there is always one in Taiwan
+    if (work === "familyfinhealth" || work === "gooldays") {
+      const other = picture.clone();
+      other.position.set(2 * x - picture.position.x, y, 2 * z - picture.position.z);
+      other.rotation.y = turn + Math.PI;
+      add(other, 2, false);
+    } else
+      signs.add("廣告招租", x, y, z, 9.6, 6, turn + Math.PI, TO_LET, false, 0.32, toLet); // prettier-ignore
     const frame = { tint: DARK, gloss: 0.3 };
     const back = new Clay().add(slab(10, 6.4, 0.5), frame, at(0, 0, 0.03));
     for (const dx of [-3.4, 3.4])
