@@ -26,6 +26,7 @@ import {
 import type { Material, Object3D, SpriteMaterial, Texture } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { PlayId } from "./data/islandPlay";
+import { bearBarista, leopardCat, lionCub } from "./islandVillagers";
 
 // The models of 「LAI 群島」: landmarks for each of Leonard's stories and the
 // animals that live on the islands (he asked for animals, not people). Built
@@ -197,7 +198,7 @@ export const lathe = (
     profile.map(([x, y]) => new Vector2(x, y)),
     segments,
   );
-const tube = (
+export const tube = (
   points: readonly (readonly [number, number, number])[],
   radius: number,
 ) =>
@@ -208,7 +209,7 @@ const tube = (
     7,
   );
 // A round bar from one point to another: chair frames, braces, tripod legs.
-const strut = (
+export const strut = (
   from: readonly [number, number, number],
   to: readonly [number, number, number],
   radius: number,
@@ -275,7 +276,7 @@ const slab = (
   return geometry;
 };
 // A shape standing in the xy-plane, facing +z.
-const plate = (shape: Shape, depth: number, bevel = depth * 0.35) => {
+export const plate = (shape: Shape, depth: number, bevel = depth * 0.35) => {
   const geometry = new ExtrudeGeometry(shape, {
     depth,
     bevelEnabled: true,
@@ -743,7 +744,7 @@ function potted(kit: Kit, size: number, bloom: Color) {
   return group;
 }
 
-const blink = (t: number, seed: number) => ((t + seed) % 3.9 < 0.13 ? 0.12 : 1);
+export const blink = (t: number, seed: number) => ((t + seed) % 3.9 < 0.13 ? 0.12 : 1);
 // A cat's slow blink, `s` seconds after it starts: the cat's way of saying
 // it trusts you.
 const slowBlink = (s: number) =>
@@ -765,7 +766,7 @@ type LionHead = { group: Group; eyes: Group[] };
 
 // A cartoon lion's head after the homepage lion: golden face, spiky mane,
 // big eyes; Leonard's own wears round glasses and blue headphones.
-function lionHead(kit: Kit, options: { glasses?: boolean; phones?: boolean }) {
+export function lionHead(kit: Kit, options: { glasses?: boolean; phones?: boolean }) {
   const { c } = kit;
   const group = new Group();
   const back = put(
@@ -1809,138 +1810,6 @@ export function whiteRabbit(kit: Kit): Bunny {
   };
 }
 
-export type Cub = Model & {
-  // Pose for walking (step phase) or waving hello.
-  walk(t: number, moving: boolean): void;
-};
-
-// A lion cub on four legs, for carrying stories and for greeting visitors.
-export function lionCub(kit: Kit, carry?: "code"): Cub {
-  const { c } = kit;
-  const group = new Group();
-  const body = live(put(group, new Group(), 0, 0, 0));
-  const fur = kit.paint(c.fur);
-  const torso = pill(0.115, 0.17);
-  torso.rotateX(Math.PI / 2);
-  put(body, kit.solid(torso, fur), 0, 0.21, -0.02);
-  const belly = put(
-    body,
-    kit.solid(ball(0.09), kit.paint(c.cream)),
-    0,
-    0.17,
-    0.04,
-  );
-  belly.scale.set(0.95, 0.7, 1.2);
-  const head = lionHead(kit, {});
-  head.group.scale.setScalar(0.6);
-  live(put(body, head.group, 0, 0.38, 0.17));
-  const legs = [
-    [-0.07, 0.09],
-    [0.07, 0.09],
-    [-0.07, -0.11],
-    [0.07, -0.11],
-  ].map(([x, z]) => {
-    const pivot = live(put(body, new Group(), x, 0.16, z));
-    const limb = pill(0.04, 0.08);
-    limb.translate(0, -0.07, 0);
-    put(pivot, kit.solid(limb, fur), 0, 0, 0);
-    put(
-      pivot,
-      kit.solid(ball(0.045, 10, 8), kit.paint(c.cream)),
-      0,
-      -0.13,
-      0.01,
-    );
-    return pivot;
-  });
-  const tail = live(put(body, new Group(), 0, 0.24, -0.15));
-  put(
-    tail,
-    kit.solid(
-      tube(
-        [
-          [0, 0, 0],
-          [0, 0.05, -0.1],
-          [0.03, 0.17, -0.16],
-        ],
-        0.018,
-      ),
-      fur,
-    ),
-    0,
-    0,
-    0,
-  );
-  put(
-    tail,
-    kit.solid(ball(0.045, 10, 8), kit.paint(c.mane)),
-    0.03,
-    0.18,
-    -0.16,
-  );
-  let sign: Sprite | null = null;
-  if (carry) {
-    put(
-      body,
-      kit.solid(rounded(0.17, 0.11, 0.14, 0.03), kit.paint(c.coral)),
-      0,
-      0.35,
-      -0.06,
-    );
-    put(
-      body,
-      kit.solid(disc(0.012, 0.28, 6), kit.paint(c.woodDark)),
-      0.06,
-      0.5,
-      -0.1,
-    );
-    sign = live(put(body, kit.icon(carry, 0.32), 0.06, 0.7, -0.1));
-  }
-  const seed = Math.random() * 10;
-  let cheered = -10;
-  return {
-    group,
-    height: 0.75,
-    poke(t) {
-      cheered = t;
-    },
-    walk(t, moving) {
-      const step = t * 11 + seed;
-      body.position.y = moving ? Math.abs(Math.sin(step)) * 0.03 : 0;
-      legs.forEach((leg, k) => {
-        leg.rotation.x = moving
-          ? Math.sin(step + (k === 0 || k === 3 ? 0 : Math.PI)) * 0.6
-          : 0;
-      });
-      tail.rotation.y = Math.sin(t * 4 + seed) * 0.45;
-      head.group.rotation.y = Math.sin(t * 0.9 + seed) * 0.35;
-      head.group.rotation.x = moving ? Math.sin(step * 2) * 0.04 : 0;
-      for (const [k, eye] of head.eyes.entries())
-        eye.scale.y = blink(t, seed + k * 0.05);
-      if (sign) sign.position.y = 0.7 + Math.abs(Math.sin(step)) * 0.02;
-    },
-    tick(t) {
-      // Sitting up and waving a big front paw, for the visitor's island;
-      // a poke gets both paws up.
-      const cheer = t - cheered < 2.2;
-      body.rotation.x = -0.5;
-      body.position.set(0, 0.06 + Math.abs(Math.sin(t * 3.5)) * 0.012, -0.04);
-      legs[0].scale.setScalar(cheer ? 1.6 : 1);
-      legs[0].rotation.x = cheer ? -0.35 : 0.35;
-      legs[0].rotation.z = cheer ? -2.3 - Math.sin(t * 14) * 0.32 : 0;
-      legs[1].scale.setScalar(1.6);
-      legs[1].rotation.x = -0.35;
-      legs[1].rotation.z = 2.3 + Math.sin(t * (cheer ? 14 : 7)) * 0.32;
-      legs[2].rotation.x = legs[3].rotation.x = -1.1;
-      tail.rotation.y = Math.sin(t * 5) * 0.55;
-      head.group.rotation.x = 0.35;
-      head.group.rotation.z = Math.sin(t * 2.2) * 0.12;
-      for (const [k, eye] of head.eyes.entries())
-        eye.scale.y = blink(t, seed + k * 0.05);
-    },
-  };
-}
-
 export type Explorer = Model & {
   // `phase` runs on with every step, `pace` is 0 (standing) to 1 (running),
   // `greet` when it last waved.
@@ -2606,204 +2475,6 @@ export function dolphin(kit: Kit): Model {
     );
   }
   return { group, height: 0.3 };
-}
-
-// --- Land animals ---------------------------------------------------------------
-
-// A Formosan black bear running the Java café: black coat, the white V on
-// its chest, a coral apron and a cup it keeps sipping from.
-export function bearBarista(kit: Kit): Model {
-  const { c } = kit;
-  const group = new Group();
-  const coat = kit.paint(c.bear);
-  const body = live(put(group, new Group(), 0, 0, 0));
-  put(body, kit.solid(pill(0.17, 0.2), coat), 0, 0.33, 0);
-  const apron = put(
-    body,
-    kit.solid(rounded(0.24, 0.2, 0.04, 0.02), kit.paint(c.coral)),
-    0,
-    0.27,
-    0.15,
-  );
-  apron.rotation.x = -0.12;
-  const v = new Shape([
-    new Vector2(-0.11, 0.05),
-    new Vector2(-0.07, 0.06),
-    new Vector2(0, -0.04),
-    new Vector2(0.07, 0.06),
-    new Vector2(0.11, 0.05),
-    new Vector2(0, -0.08),
-  ]);
-  put(
-    body,
-    kit.solid(plate(v, 0.012, 0.004), kit.paint(c.cream)),
-    0,
-    0.46,
-    0.155,
-  );
-  for (const side of [-1, 1])
-    put(body, kit.solid(pill(0.065, 0.08), coat), side * 0.09, 0.08, 0.02);
-  const head = live(put(body, new Group(), 0, 0.67, 0.02));
-  put(head, kit.solid(ball(0.16, 18, 14), coat), 0, 0, 0);
-  for (const side of [-1, 1]) {
-    put(head, kit.solid(ball(0.06, 12, 10), coat), side * 0.12, 0.12, -0.01);
-    put(
-      head,
-      kit.solid(ball(0.032, 8, 6), kit.paint(c.snout)),
-      side * 0.12,
-      0.12,
-      0.025,
-    );
-    put(
-      head,
-      kit.solid(ball(0.02, 8, 6), kit.paint(c.white, 0.4)),
-      side * 0.06,
-      0.04,
-      0.145,
-    );
-    put(
-      head,
-      kit.solid(ball(0.012, 6, 5), kit.paint(c.ink)),
-      side * 0.06,
-      0.04,
-      0.16,
-    );
-  }
-  const snout = put(
-    head,
-    kit.solid(ball(0.075, 14, 10), kit.paint(c.snout)),
-    0,
-    -0.04,
-    0.12,
-  );
-  snout.scale.set(1.1, 0.8, 0.9);
-  put(head, kit.solid(ball(0.028, 8, 6), kit.paint(c.ink)), 0, -0.01, 0.19);
-  const arm = live(put(body, new Group(), 0.16, 0.45, 0.02));
-  const limb = pill(0.055, 0.16);
-  limb.translate(0, -0.1, 0);
-  put(arm, kit.solid(limb, coat), 0, 0, 0);
-  put(
-    arm,
-    kit.solid(
-      lathe(
-        [
-          [0, 0],
-          [0.035, 0],
-          [0.04, 0.06],
-          [0, 0.06],
-        ],
-        16,
-      ),
-      kit.paint(c.white),
-    ),
-    0,
-    -0.22,
-    0.03,
-  );
-  put(body, kit.solid(pill(0.055, 0.14), coat), -0.17, 0.36, 0.03).rotation.z =
-    -0.25;
-  let sipped = -10;
-  return {
-    group,
-    height: 0.9,
-    poke(t) {
-      sipped = t;
-    },
-    tick(t) {
-      // A sip every few seconds, and one at once when poked.
-      const sip =
-        t - sipped < 1.6 ? 0.62 + ((t - sipped) / 1.6) * 0.3 : (t % 5.2) / 5.2;
-      const raise =
-        sip > 0.62 && sip < 0.92 ? Math.sin(((sip - 0.62) / 0.3) * Math.PI) : 0;
-      arm.rotation.x = -0.5 - raise * 1.5;
-      arm.rotation.z = 0.15 + raise * 0.4;
-      head.rotation.x = -raise * 0.18 + Math.sin(t * 1.3) * 0.03;
-      head.rotation.y = Math.sin(t * 0.6) * 0.3 * (1 - raise);
-      body.scale.y = 1 + Math.sin(t * 2.1) * 0.012;
-    },
-  };
-}
-
-// A Taiwan leopard cat (石虎) bobbing its head to the record.
-export function leopardCat(kit: Kit): Model {
-  const { c } = kit;
-  const group = new Group();
-  const coat = kit.paint(c.cat);
-  const body = put(group, kit.solid(pill(0.085, 0.12), coat), 0, 0.16, 0);
-  body.rotation.x = -0.25;
-  const spots = kit.paint(c.catSpot);
-  for (const [x, y, z] of [
-    [-0.07, 0.2, 0.03],
-    [0.075, 0.17, 0.02],
-    [-0.06, 0.11, -0.05],
-    [0.065, 0.24, -0.03],
-    [0, 0.26, -0.07],
-  ] as const)
-    put(group, kit.solid(ball(0.016, 6, 5), spots), x, y, z);
-  const head = live(put(group, new Group(), 0, 0.33, 0.04));
-  put(head, kit.solid(ball(0.09, 16, 12), coat), 0, 0, 0);
-  for (const side of [-1, 1]) {
-    const ear = put(
-      head,
-      kit.solid(new ConeGeometry(0.035, 0.07, 8), coat),
-      side * 0.055,
-      0.08,
-      -0.01,
-    );
-    ear.rotation.z = side * -0.3;
-    put(
-      head,
-      kit.solid(rounded(0.012, 0.06, 0.01, 0.004), kit.paint(c.white)),
-      side * 0.018,
-      0.05,
-      0.078,
-    ).rotation.z = side * 0.15;
-    put(
-      head,
-      kit.solid(ball(0.017, 8, 6), kit.paint(c.ink)),
-      side * 0.035,
-      0.01,
-      0.078,
-    );
-  }
-  put(head, kit.solid(ball(0.03, 10, 8), kit.paint(c.cream)), 0, -0.035, 0.07);
-  put(head, kit.solid(ball(0.01, 6, 5), kit.paint(c.nose)), 0, -0.02, 0.098);
-  const tail = live(put(group, new Group(), 0, 0.07, -0.1));
-  put(
-    tail,
-    kit.solid(
-      tube(
-        [
-          [0, 0, 0],
-          [0.06, 0.02, -0.12],
-          [0.16, 0.06, -0.1],
-          [0.2, 0.14, -0.02],
-        ],
-        0.02,
-      ),
-      coat,
-    ),
-    0,
-    0,
-    0,
-  );
-  put(tail, kit.solid(ball(0.022, 8, 6), spots), 0.2, 0.14, -0.02);
-  let grooved = -10;
-  return {
-    group,
-    height: 0.5,
-    poke(t) {
-      grooved = t;
-    },
-    tick(t) {
-      // Bobs to the record; a poke gets it headbanging for a moment.
-      const hype = t - grooved < 2.4 ? 1 : 0;
-      const beat = t * (4.2 + hype * 4.2);
-      head.rotation.z = Math.sin(beat) * (0.16 + hype * 0.12);
-      head.rotation.x = Math.abs(Math.sin(beat)) * -(0.12 + hype * 0.2);
-      tail.rotation.y = Math.sin(t * (1.6 + hype * 6)) * 0.35;
-    },
-  };
 }
 
 // --- Landmarks -------------------------------------------------------------------

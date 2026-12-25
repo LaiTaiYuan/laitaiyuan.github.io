@@ -556,7 +556,7 @@ export function turf(air: Air, split?: number) {
       float lighter = smoothstep( -0.05, 0.05, p.x - uSplit + ( fine.g - 0.5 ) * 0.12 );
       grass = mix( grass, uHalf, lighter * 0.62 );
       float w = weave( p );
-      grass = mix( grass, w > 0.0 ? uGrassLight : uGrassDark, abs( w ) * 0.42 );
+      grass = mix( grass, w > 0.0 ? uGrassLight : uGrassDark, abs( w ) * 0.58 );
       grass *= 0.95 + 0.1 * blades;
       float drape = 1.0 - smoothstep( 0.55, 0.98, vUp );
       grass = mix( grass, uGrassLight, ( 1.0 - drape ) * smoothstep( 0.999, 0.93, vUp ) * 0.5 );

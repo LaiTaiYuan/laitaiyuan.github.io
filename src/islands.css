@@ -178,7 +178,7 @@
   background: var(--tb-yellow);
   translate: 0 -4px;
 }
-.isl-stage[data-focus] .isl-tag {
+.isl-stage[data-focus]:not([data-away]) .isl-tag {
   opacity: 0;
   pointer-events: none;
 }

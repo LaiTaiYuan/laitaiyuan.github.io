@@ -6,6 +6,7 @@ import {
   CylinderGeometry,
   Float32BufferAttribute,
   IcosahedronGeometry,
+  Matrix4,
   Quaternion,
   SphereGeometry,
   TubeGeometry,
@@ -52,7 +53,8 @@ const spread = (count: number) =>
     return new Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
   });
 
-let puffDetail = 5;
+let puffDetail = 4;
+let leaves = 30;
 
 // A clump of leaves: a ball covered in soft puffs, dark in the creases and
 // light where the sun lands.
@@ -126,6 +128,66 @@ function leafBlade(length: number, width: number, fold = 0.25) {
   return geometry;
 }
 
+// Round leaves over a clump of the given radius, each overlapping the one
+// below it. They take the light as the ball under them does, so the crown
+// stays soft and only its outline and its colours turn leafy.
+function shingles(radius: number, size: number, low: Color, high: Color) {
+  const outline = [
+    [0, 0],
+    [-0.36, 0.2],
+    [-0.5, 0.58],
+    [-0.27, 0.9],
+    [0, 1.02],
+    [0.27, 0.9],
+    [0.5, 0.58],
+    [0.36, 0.2],
+  ];
+  const basis = new Matrix4();
+  return spread(leaves).flatMap((out, k) => {
+    if (out.y < -0.72) return [];
+    const down = up
+      .clone()
+      .negate()
+      .addScaledVector(out, out.y)
+      .addScaledVector(
+        new Vector3(Math.sin(k * 5.1), 0, Math.cos(k * 3.7)),
+        0.45,
+      )
+      .normalize();
+    const along = down.addScaledVector(out, 0.3).normalize();
+    const across = along.clone().cross(out).normalize();
+    const face = across.clone().cross(along);
+    const at: number[] = [];
+    const light: number[] = [];
+    const tint: number[] = [];
+    const wide = size * 0.86;
+    const long = size * (0.9 + (k % 3) * 0.12);
+    const tone = clamp(out.y * 0.4 + 0.42 + (k % 4) * 0.07);
+    for (let n = 0; n < outline.length; n++)
+      for (const p of [null, (n + 1) % outline.length, n]) {
+        // Domed: the middle stands higher than the edge
+        const [u, v] = p === null ? [0, 0.52] : outline[p];
+        at.push(u * wide, (v - 0.35) * long, p === null ? size * 0.16 : 0);
+        light.push(u * 0.5, (v - 0.5) * 0.4, 1);
+        mix(low, high, clamp(tone + (p === null ? 0.12 : v * 0.16))).toArray(
+          tint,
+          tint.length,
+        );
+      }
+    const leaf = new BufferGeometry();
+    leaf.setAttribute("position", new Float32BufferAttribute(at, 3));
+    leaf.setAttribute("normal", new Float32BufferAttribute(light, 3));
+    leaf.setAttribute("color", new Float32BufferAttribute(tint, 3));
+    leaf.applyMatrix4(basis.makeBasis(across, along, face));
+    leaf.normalizeNormals();
+    return leaf.translate(
+      out.x * radius,
+      out.y * radius * 0.89,
+      out.z * radius,
+    );
+  });
+}
+
 const point = (geometry: BufferGeometry, direction: Vector3) =>
   geometry.applyQuaternion(new Quaternion().setFromUnitVectors(up, direction));
 
@@ -161,26 +223,12 @@ function broadleaf(low: Color, high: Color, fruit?: Color, petals = false) {
   const parts = [trunk(0.42, 0.075, 0.055)];
   for (const [x, y, z, r, puffs] of crown) {
     parts.push(clump(x, y, z, r, puffs, low, high));
-    // Single leaves break up the outline.
-    spread(18).forEach((direction, k) => {
-      if (direction.y < -0.55) return;
-      const leaf = leafBlade(
-        petals ? 0.045 : 0.07,
-        petals ? 0.05 : 0.062,
-        0.12,
-      );
-      const tip = direction
-        .clone()
-        .add(new Vector3(Math.sin(k * 5.1) * 1.5, 0.5, Math.cos(k * 3.7) * 1.5))
-        .normalize();
-      parts.push(
-        dye(point(leaf, tip), mix(low, high, 0.55 + (k % 3) * 0.24)).translate(
-          x + direction.x * r * 0.99,
-          y + direction.y * r * 0.87,
-          z + direction.z * r * 0.97,
-        ),
-      );
-    });
+    // Leaves laid over it like shingles, tips hanging out a little.
+    parts.push(
+      ...shingles(r, petals ? 0.082 : 0.112, low, high).map((leaf) =>
+        leaf.translate(x, y, z),
+      ),
+    );
   }
   if (fruit)
     for (const [x, y, z] of [
@@ -623,7 +671,8 @@ function starfish() {
 
 // `light` keeps fewer triangles in them, for small screens.
 export function flora(light = false) {
-  puffDetail = light ? 4 : 5;
+  puffDetail = light ? 3 : 4;
+  leaves = light ? 20 : 30;
   const { leaf, leafLight, leafDeep } = nature;
   return {
     trees: [
