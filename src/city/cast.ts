@@ -23,7 +23,7 @@ import { clamp, mix, TAU } from "../worldKit";
 import { weld } from "./pack";
 import type { Fineness, Pack, Step } from "./pack";
 import { growLocks } from "./mane";
-import { dressed, fur, LIMIT, locks, sculpted, shade } from "./skins";
+import { dressed, fur, LIMIT, locks, sculpted, shade, shared } from "./skins";
 
 // The lion and the others, on their bones: how they stand, walk, run, sit,
 // glide and wave. All of it is worked out from a few numbers, so that one way
@@ -709,6 +709,7 @@ export function makeLion(pack: Pack) {
   const [, , , , skull] = pack.bones;
   const eye = new MeshStandardMaterial({ roughness: 0.08 });
   eye.onBeforeCompile = (shader) => {
+    shader.uniforms.uGlare = shared.uGlare;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vBall;")
       .replace(
@@ -716,7 +717,10 @@ export function makeLion(pack: Pack) {
         "#include <begin_vertex>\nvBall = normal;",
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vBall;")
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 vBall; uniform float uGlare;",
+      )
       .replace(
         "#include <color_fragment>",
         `float r = length(vBall.xy) / 0.62;

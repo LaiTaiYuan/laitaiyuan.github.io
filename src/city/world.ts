@@ -17,7 +17,7 @@ import { Clay, clamp, dice, limb, mix, TAU, v3 } from "../worldKit";
 import castFile from "./cast.bin?url";
 import { makeAnimal, makeLion } from "./cast";
 import type { Act, Animal, Body } from "./cast";
-import { Motorcade } from "./cars";
+import { EMPTY, Motorcade } from "./cars";
 import { makeChauffeur } from "./chauffeur";
 import { Crowd, FEET } from "./crowd";
 import type { Car, CarKind } from "./cars";
@@ -35,7 +35,8 @@ import { unpack } from "./pack";
 import type { Pack, Step } from "./pack";
 import { centre, fence, ground, route, works } from "./plan";
 import type { Spot } from "./plan";
-import { Footing, makeShadows } from "./shadows";
+import { Footing } from "./patches";
+import { makeShadows } from "./shadows";
 import { fetchClouds, makeSky } from "./sky";
 import { built, claim, forget, makeNoise, shared } from "./skins";
 import type { Sound } from "./sound";
@@ -656,7 +657,7 @@ export async function makeWorld(
     const floor = Math.max(ground(ride.x, ride.z), ride.x < -236 ? -9 : 0);
     ride.y += (floor - ride.y) * Math.min(1, dt * 12);
     ride.rolled += ride.ahead * dt;
-    ride.car.brake.value = mine && (gas < 0 || brake) ? 1 : 0;
+    ride.car.brake.value = !mine ? EMPTY : gas < 0 || brake ? 1 : 0;
     const wantLean =
       ride.car.kind === "scooter"
         ? clamp(-spin * ride.ahead * 0.055, -0.6, 0.6)
@@ -671,9 +672,8 @@ export async function makeWorld(
       root.rotation.z = ride === me.ride ? ride.lean : 0.1;
     else
       frame.rotation.set(
-        -ride.car.brake.value *
-          Math.min(0.02, Math.abs(ride.ahead) * 0.002) *
-          -1,
+        Math.max(0, ride.car.brake.value) *
+          Math.min(0.02, Math.abs(ride.ahead) * 0.002),
         0,
         ride.lean,
       );
@@ -941,9 +941,9 @@ export async function makeWorld(
     lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     seen.setFromProjectionMatrix(lens);
     footing.clear();
-    motorcade.draw(camera.position, seen, pace.look.reach, zoom());
-    crowd.clear();
     const { reach } = pace.look;
+    motorcade.draw(camera.position, seen, reach, zoom(), me.ride?.car.root);
+    crowd.clear();
     folk.draw(camera.position, seen, reach, zoom(), lionAt, time - drewAt);
     driving.draw(camera.position, seen, reach, zoom());
     crowd.send();
@@ -962,6 +962,7 @@ export async function makeWorld(
       footing.put(foot, wide, long, soft, dark * less);
     }
     footing.send();
+    town.grass.draw(camera.position, seen, lion.root.position);
     shadows.follow(spot.x, spot.y, spot.z, view.yaw, shared.uSunWay.value);
     // Not before there are shadows to look up
     const shine =

@@ -59,6 +59,7 @@ import { Steam } from "./steam";
 import { makeCoast } from "./coast";
 import { makeEggs, placeKept } from "./eggs";
 import { makeFarm } from "./farm";
+import type { Grass } from "./grass";
 import { makeMarket } from "./market";
 import { makeTemple } from "./temple";
 import { makeOldStreet } from "./oldstreet";
@@ -66,7 +67,7 @@ import { screen, Signs } from "./signs";
 import { makeSquares } from "./squares";
 import { furnish } from "./streets";
 import { makeTower } from "./tower";
-import type { SignLook } from "./signs";
+import type { Painter, SignLook } from "./signs";
 import { bark, built, LIGHT, shade, shared } from "./skins";
 
 // LAI CITY, built: houses with their tanks and air conditioners, signs, lamps,
@@ -85,6 +86,7 @@ export type Town = {
   // Small things are only there around this spot
   around(x: number, z: number, reach: number): void;
   maps: ReturnType<Floor["bake"]>; // of its ground (floor.ts)
+  grass: Grass;
 };
 
 const STEEL = "#a9b0b4";
@@ -111,6 +113,29 @@ const looks: SignLook[] = [
   { back: "#161022", ink: "#ff5fae", edge: "#ff5fae" },
   { back: "#101a2a", ink: "#46e0ff", edge: "#46e0ff" },
 ];
+// A sheet of canvas that has hung there for a while, with ropes at its corners
+const TO_LET: SignLook = { back: "#efe9d8", ink: "#c0181f", fine: 2 };
+const toLet: Painter = (c, w, h) => {
+  c.fillStyle = "#efe9d8";
+  c.fillRect(0, 0, w, h);
+  const roll = dice(29);
+  for (let k = 0; k < 26; k++) {
+    // Rain has run down it
+    c.fillStyle = `rgb(110 96 70 / ${(0.03 + roll() * 0.06).toFixed(3)})`;
+    c.fillRect(roll() * w, 0, w * (0.004 + roll() * 0.02), h * roll());
+  }
+  c.strokeStyle = "#c0181f";
+  c.lineWidth = h * 0.022;
+  c.strokeRect(h * 0.06, h * 0.06, w - h * 0.12, h * 0.88);
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillStyle = "#c0181f";
+  c.font = `900 ${h * 0.36}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+  c.fillText("廣告招租", w / 2, h * 0.41);
+  c.fillStyle = "#1d2f6f";
+  c.font = `700 ${h * 0.145}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+  c.fillText("意者請洽：獅子", w / 2, h * 0.76);
+};
 const NAME: SignLook = { back: "#0a3a9e", ink: "#ffffff", edge: "#ffb020" };
 
 export function makeTown(
@@ -132,7 +157,7 @@ export function makeTown(
   const posts: Post[] = [];
   const lamps: Town["lamps"] = [];
   const material = built();
-  const { group: land, roads } = makeLand();
+  const { group: land, roads, grass } = makeLand(coarse);
   group.add(land);
   const put = (
     geometry: BufferGeometry,
@@ -179,6 +204,15 @@ export function makeTown(
     walls.add({ x, z, w, d, h, style, tint, seed, ...more });
     const low = more.low ?? 0;
     solids.add(x, z, w, d, low + h, low - 0.5);
+    // What is lit behind glass lights the pavement before it
+    if (more.below && low < 1)
+      for (const [px, pz, wide, turn] of [
+        [x, z + d, w, 0],
+        [x + w, z, d, Math.PI / 2],
+        [x, z - d, w, Math.PI],
+        [x - w, z, d, -Math.PI / 2],
+      ])
+        floor.spill(px, pz, wide * 0.96, turn, 9, "#fff0d6", 0.62);
   };
 
   // --- Where people live ----------------------------------------------------------
@@ -1171,7 +1205,6 @@ export function makeTown(
   const grilles = quarters(irons.build(), 84).map((part) =>
     add(new Mesh(part, bars), 3, false, false),
   );
-  add(signs.build(), 2, false);
   for (const [work, x, y, z, turn] of screens) {
     const picture = screen(
       `${import.meta.env.BASE_URL}images/works/${work}-${coarse ? 768 : 1280}.webp`,
@@ -1185,19 +1218,10 @@ export function makeTown(
     );
     picture.rotation.y = turn;
     add(picture, 2, false);
-    // Whoever comes from behind sees the frame that holds it
+    // Its back is still to let, as there is always one in Taiwan
+    signs.add("廣告招租", x, y, z, 9.6, 6, turn + Math.PI, TO_LET, false, 0.32, toLet); // prettier-ignore
     const frame = { tint: DARK, gloss: 0.3 };
-    const back = new Clay()
-      .add(slab(10, 6.4, 0.4), frame, at(0, 0, 0.1))
-      .add(
-        slab(9.7, 6.1, 0.1),
-        { tint: "#79828a", gloss: 0.35 },
-        at(0, 0, -0.1),
-      );
-    for (const dx of [-4.8, -2.4, 0, 2.4, 4.8])
-      back.add(slab(0.16, 6.4, 0.2), frame, at(dx, 0, -0.2));
-    for (const dy of [-3.1, -1, 1, 3.1])
-      back.add(slab(10, 0.16, 0.16), frame, at(0, dy, -0.2));
+    const back = new Clay().add(slab(10, 6.4, 0.5), frame, at(0, 0, 0.03));
     for (const dx of [-3.4, 3.4])
       back.add(slab(0.4, y - 3, 0.4), frame, at(dx, -3 - (y - 3) / 2, 0));
     const stand = add(new Mesh(back.build(), material), 1);
@@ -1211,6 +1235,7 @@ export function makeTown(
       y + 3,
     );
   }
+  add(signs.build(), 2, false);
   const greens = makeGreens(plants, bark());
   group.add(greens.group);
 
@@ -1225,10 +1250,13 @@ export function makeTown(
   const crowns: Partial<Record<Species, number>> = {
     ...{ banyan: 5.4, bamboo: 2.2, bush: 0.8, bloom: 0.8 },
   };
-  for (const { x, z, size, kind } of plants)
+  for (const { x, z, size, kind } of plants) {
     if (!/palm|betel|royal/.test(kind))
       floor.shade(x, z, 0, 0, 0.45, (crowns[kind] ?? 3.4) * size);
-  for (const { x, z } of lamps) floor.lamp(x, z, 13, "#ffb56a", 0.95);
+    if (kind === "flame" || kind === "gold")
+      floor.shed(x, z, (kind === "gold" ? 4 : 5.4) * size, kind === "gold");
+  }
+  for (const { x, z } of lamps) floor.lamp(x, z, 13.5, "#ffc588", 1);
   const maps = floor.bake(renderer, coarse ? 512 : 1024);
   // And the air around every lamp
   const halos = new InstancedMesh(
@@ -1252,7 +1280,7 @@ export function makeTown(
         void main() {
           float r = max(1.0 - length(vAt), 0.0);
           float light = (0.3 * r * r + 0.75 * pow(r, 7.0)) * smoothstep(0.3, 0.9, uNight) * smoothstep(1.0, 6.0, vFar) * exp(-vFar * 0.004);
-          gl_FragColor = vec4(vec3(1.0, 0.72, 0.4) * light, 1.0);
+          gl_FragColor = vec4(vec3(1.0, 0.79, 0.52) * light, 1.0);
         }`,
     }),
     lamps.length,
@@ -1317,5 +1345,6 @@ export function makeTown(
       halos.visible = shared.uNight.value > 0.32 && shared.uGlare.value > 0;
     },
     maps,
+    grass,
   };
 }

@@ -33,6 +33,7 @@ export const shared = {
   uTime: { value: 0 },
   uNight: { value: 0 }, // 0 by day, 1 when every lamp is on
   uWet: { value: 0.35 },
+  uRain: { value: 0 }, // 1 when it pours (rain.ts)
   uNoise: { value: null as Texture | null },
   // By night: the two lamps closest to him and his headlights, each with where
   // it is and how strong (below 0 it only glitters); and the way the headlights
@@ -64,7 +65,7 @@ export const shared = {
 // What is far away goes over into the sky behind it: into the light around the
 // sun on that side, into blue on the other. There is less air the higher one gets
 export const AIR = /* glsl */ `
-  uniform vec3 uAirLow, uAirMiddle, uAirSun, uSunWay; uniform float uAir;
+  uniform vec3 uAirLow, uAirMiddle, uAirSun, uSunWay; uniform float uAir, uGlare;
   vec3 horizon(vec3 d) {
     float s = max(dot(d, uSunWay), 0.0), s2 = s * s;
     float beside = max(dot(normalize(d.xz + 1e-4), normalize(uSunWay.xz)), 0.0);
@@ -197,10 +198,12 @@ export function haze(color: string, strength: number, fall = 0, foot = 0.05) {
   });
 }
 // How bright it was before the screen made white of it, for the glow around it
-// (glow.ts): 1 is not bright at all, 0 is 64 times as bright as white
+// (glow.ts): 1 is not bright at all, 0 is 64 times as bright as white. Where
+// nothing glows the picture goes straight to the screen, and nobody may see
+// through it there: not the page behind it, nor a photo
 export const bright = (light: string) => `{
     float much = dot(${light}, vec3(0.2126, 0.7152, 0.0722));
-    gl_FragColor.a = 1.0 - smoothstep(1.2, 1.7, much) * log2(max(much, 1.0)) / 6.0;
+    gl_FragColor.a = max(uGlare, 1.0 - smoothstep(1.2, 1.7, much) * log2(max(much, 1.0)) / 6.0);
   }`;
 // One impossible sum (0 / 0, the root of a negative number) makes a pixel that
 // is no colour at all, and whatever samples it afterwards passes it on
@@ -342,7 +345,7 @@ const LIGHTS = /* glsl */ `{
         float fade = clamp(1.0 - pow4(far / (k < 2 ? 22.0 : 46.0)), 0.0, 1.0);
         float power = abs(uLamps[k].w) * fade * fade * pow(far, k < 2 ? -1.6 : -1.2) * clamp(dot(facing, to), 0.0, 1.0);
         if (k == 2) power *= smoothstep(0.765, 1.0, -dot(to, uAhead));
-        vec3 light = power * (k < 2 ? vec3(1.0, 0.46, 0.13) : vec3(1.0, 0.87, 0.66));
+        vec3 light = power * (k < 2 ? vec3(1.0, 0.56, 0.25) : vec3(1.0, 0.87, 0.66));
         float mirrored = clamp(dot(facing, normalize(to + look + vec3(0.0, 1e-4, 0.0))), 0.0, 1.0);
         float spread = mirrored * mirrored * (soft2 - 1.0) + 1.0;
         // That of a street lamp is on the map already: here it only glitters
@@ -794,9 +797,10 @@ export const bodywork = () =>
       rough: `${TINT.rough}
       if (vPart > 0.5 && vPart < 1.5) { roughnessFactor = 0.2; metalnessFactor = 0.35; }
       if (vPart > 1.5) { roughnessFactor = vPart > 2.5 ? 0.06 : 0.25; metalnessFactor = 0.0; }`,
-      // Headlights by night, brakes when it brakes
+      // Headlights by night, brakes when it brakes, and nothing where nobody is
+      // at the wheel (below 0)
       emissive: `if (vPart > 1.5 && vPart < 2.5)
-        totalEmissiveRadiance += unroot(vTint.rgb) * (vTint.g < 0.4 ? 0.35 + uNight * 1.6 + vDye.a * 5.0 : 0.5 + uNight * 7.0);`,
+        totalEmissiveRadiance += unroot(vTint.rgb) * (vDye.a < -0.5 ? 0.12 : vTint.g < 0.4 ? 0.35 + uNight * 1.6 + vDye.a * 5.0 : 0.5 + uNight * 7.0);`,
     },
   );
 export const darkGlass = () =>

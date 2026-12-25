@@ -10,8 +10,9 @@ import {
 import type { BufferGeometry, Frustum, Material, Vector3 } from "three";
 import { placed, twin, weld } from "./pack";
 import type { Fineness, Pack, Step } from "./pack";
-import type { Footing } from "./shadows";
-import { bodywork, darkGlass, shade } from "./skins";
+import { Beams, Glints } from "./patches";
+import type { Footing } from "./patches";
+import { bodywork, darkGlass, shade, shared } from "./skins";
 import { addWagons } from "./wagons";
 
 // Cars from the sculpted parts (scripts/city/cars.py), and how each drives.
@@ -145,6 +146,8 @@ const PLAIN = { car: [8, 26, 60], scooter: [5, 15, 34] };
 const SIGHT = 260;
 const SHINE = 70; // how far away the wet street still mirrors them
 const SHADE = 60; // and how far away it is dark under them
+const LAMPS = 100; // how far away their lamps light the road by night
+export const EMPTY = -1; // for a brake: nobody is in it, no lamp is on
 
 // Many of one shape, drawn at once
 class Lot {
@@ -192,6 +195,20 @@ class Lot {
   }
 }
 
+// Where its lamps are, at one end of it: to the side, up, along
+const ends = (shape: BufferGeometry, { length }: Make, end: 1 | -1) => {
+  const at = shape.getAttribute("position");
+  const sum = [0, 0, 0];
+  let count = 0;
+  for (let k = 0; k < at.count; k++) {
+    if (at.getZ(k) * end < length * 0.6) continue;
+    count++;
+    sum[0] += Math.abs(at.getX(k));
+    sum[1] += at.getY(k);
+    sum[2] += at.getZ(k);
+  }
+  return sum.map((one) => one / Math.max(1, count));
+};
 type Row = { ball: Sphere; scooters: { place: Matrix4; dye: Color }[] };
 const spots = ({ track, front, back }: Make) =>
   track
@@ -220,10 +237,14 @@ export class Motorcade {
   private wheels: Lot[];
   private all: Lot[] = [];
 
+  private lamps = new Map<CarKind, number[][]>(); // before and behind
+  private beams = new Beams(90);
+  private glints = new Glints(180);
   private footing: Footing;
 
   constructor(pack: Pack, footing: Footing) {
     this.footing = footing;
+    this.group.add(this.beams.mesh, this.glints.mesh);
     addWagons(pack);
     const paint = bodywork();
     const glass = darkGlass();
@@ -258,6 +279,12 @@ export class Motorcade {
         [get(`${name}.body`), 1],
         [get(`${name}.lights`), 2],
       ];
+      const [lights] = get(`${name}.lights`);
+      if (kind !== "parked")
+        this.lamps.set(kind, [
+          ends(lights, makes[name], 1),
+          ends(lights, makes[name], -1),
+        ]);
       const marks = pack.meshes.get(`${name}.marks`);
       if (marks) parts.push([marks, 0, 0, name === "scooter" ? 0 : 1]);
       // From afar the windows are dark paint
@@ -324,6 +351,7 @@ export class Motorcade {
   // A car that stands there
   leave(kind: CarKind, dye: string, x: number, z: number, heading: number) {
     const car = this.add(kind, dye);
+    car.brake.value = EMPTY;
     car.root.position.set(x, 0, z);
     car.root.rotation.y = heading;
   }
@@ -331,6 +359,21 @@ export class Motorcade {
   private shade(place: Matrix4, { track, width, length }: Make) {
     if (track) this.footing.put(place, width - 0.12, length - 0.12, 0.42, 0.62);
     else this.footing.put(place, 0.12, length - 0.2, 0.26, 0.45);
+  }
+
+  private light(car: Car, own: boolean) {
+    const { matrix } = car.root;
+    const [front, back] = this.lamps.get(car.kind)!;
+    const two = car.make.track > 0;
+    const red = 0.22 + 0.3 * Math.min(1, car.brake.value);
+    // His own lamps light all there is, not only the road (uLamps in skins.ts)
+    if (!own) this.beams.put(matrix, front[0], front[2], two ? 15 : 10, 0.4);
+    this.beams.put(matrix, back[0], back[2], 3.4, -red);
+    if (shared.uGlare.value < 1) return;
+    for (const e of two ? [-1, 1] : [0]) {
+      this.glints.put(matrix, e * front[0], front[1], front[2], 0.85);
+      this.glints.put(matrix, e * back[0], back[1], back[2], -red * 2);
+    }
   }
 
   // One of each, wherever it is, in one of its finenesses
@@ -341,11 +384,25 @@ export class Motorcade {
     for (const lot of this.windows.values()) lot.put(whole);
     this.wheels[step].put(whole, white);
     for (const lot of this.all) lot.send();
+    for (const some of [this.beams, this.glints]) {
+      some.clear();
+      some.put(whole, 0.6, 1, 2, 0.5);
+      some.send();
+    }
   }
 
   // Before every frame: who is seen from here
-  draw(eye: Vector3, view: Frustum, reach: number, zoom: number) {
+  draw(
+    eye: Vector3,
+    view: Frustum,
+    reach: number,
+    zoom: number,
+    own?: Object3D,
+  ) {
     for (const lot of this.all) lot.clear();
+    this.beams.clear();
+    this.glints.clear();
+    const dark = shared.uNight.value > 0.35;
     for (const car of this.cars) {
       const { root, frame, kind, make, dye } = car;
       const far = root.position.distanceTo(eye);
@@ -362,6 +419,8 @@ export class Motorcade {
       lots[step].put(whole, dye, car.brake.value);
       if (far < SHINE) lots[4].put(whole, dye, car.brake.value);
       if (far < SHADE) this.shade(root.matrix, make);
+      if (dark && far < LAMPS && car.brake.value > EMPTY)
+        this.light(car, root === own);
       if (step > 1) continue;
       this.windows.get(kind)?.put(whole);
       const wide = make.track ? 0.38 : 0.17;
@@ -381,12 +440,14 @@ export class Motorcade {
       const lots = this.bodies.get("parked")!;
       const lot = lots[fineness(far * zoom, true)];
       for (const { place, dye } of scooters) {
-        lot.put(place, dye);
-        if (far < SHINE * 0.6) lots[4].put(place, dye);
+        lot.put(place, dye, EMPTY);
+        if (far < SHINE * 0.6) lots[4].put(place, dye, EMPTY);
         if (far < SHADE * 0.5) this.shade(place, makes.scooter);
       }
     }
     for (const lot of this.all) lot.send();
+    this.beams.send();
+    this.glints.send();
   }
 }
 const fineness = (far: number, small: boolean) =>

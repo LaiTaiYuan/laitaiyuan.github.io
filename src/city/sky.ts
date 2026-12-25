@@ -124,7 +124,7 @@ const hours: Hour[] = [
     high: 0.56,
     glow: 1,
     night: 1,
-    ambient: 1.7,
+    ambient: 2.4,
     lit: "#4a4c58",
     dark: "#262b3a",
     thick: 0.09,
@@ -257,7 +257,7 @@ export function makeSky(
       varying vec3 vWay;
       uniform sampler2D uNoise, uClouds;
       uniform vec3 uZenith, uLit, uDark;
-      uniform float uStars, uTime, uDisc, uGlare, uEast;
+      uniform float uStars, uTime, uDisc, uEast;
       ${AIR}
       void main() {
         vec3 d = normalize(vWay);

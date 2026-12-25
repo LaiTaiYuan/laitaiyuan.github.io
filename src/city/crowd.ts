@@ -20,7 +20,7 @@ import { animalShape, bakeMoves, skins } from "./cast";
 import type { Animal, Move } from "./cast";
 import { twin } from "./pack";
 import type { Fineness, Pack, Step } from "./pack";
-import type { Footing } from "./shadows";
+import type { Footing } from "./patches";
 import { folk, shade } from "./skins";
 
 // The people of LAI CITY, all of them painted at once: nine draws however many

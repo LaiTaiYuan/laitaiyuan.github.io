@@ -18,8 +18,8 @@ import {
 import type { WebGLRenderer } from "three";
 
 // Two maps of the ground, painted once from above. One says how much of the sky
-// each spot sees: less at the foot of a wall, under a tree, in an arcade. The
-// other says what light falls there by night, from lamps and shops and signs.
+// each spot sees: less at the foot of a wall, under a tree, in an arcade (red
+// and green), and where petals lie (blue and alpha). The other says what light falls there by night, from lamps and shops and signs.
 // Every surface of the city looks itself up in them (skins.ts), so a thousand
 // lamps cost as much as one, and nothing stands on the ground as if pasted on.
 
@@ -45,13 +45,21 @@ export class Floor {
     this.shades.push([
       ...[x, z, w, d],
       ...[0, reach, 0, 0],
-      ...(far ? [0, strength, 0] : [strength, 0, 0]),
+      ...(far ? [0, strength, 0, 0] : [strength, 0, 0, 0]),
+    ]);
+  }
+  // Petals under a tree: red ones, or golden
+  shed(x: number, z: number, reach: number, golden: boolean) {
+    this.shades.push([
+      ...[x, z, 0, 0],
+      ...[0, reach, 0, 0],
+      ...(golden ? [0, 0, 0, 0.8] : [0, 0, 0.8, 0]),
     ]);
   }
   // Light from above, round
   lamp(x: number, z: number, reach: number, color: string, power: number) {
     const { r, g, b } = this.hue.set(color).multiplyScalar(power);
-    this.lamps.push([x, z, 0, 0, 0, reach, 0, 0, r, g, b]);
+    this.lamps.push([x, z, 0, 0, 0, reach, 0, 0, r, g, b, 0]);
   }
   // Light out of a window or off a sign: it begins at a wall, `wide` metres of
   // it (half), and falls into the street that way
@@ -65,7 +73,7 @@ export class Floor {
     power: number,
   ) {
     const { r, g, b } = this.hue.set(color).multiplyScalar(power);
-    this.lamps.push([x, z, wide, 0, turn, reach, 1, 0, r, g, b]);
+    this.lamps.push([x, z, wide, 0, turn, reach, 1, 0, r, g, b, 0]);
   }
 
   bake(renderer: WebGLRenderer, size: number) {
@@ -82,12 +90,12 @@ export class Floor {
       for (const [name, from, wide] of [
         ["box", 0, 4],
         ["way", 4, 4],
-        ["hue", 8, 3],
+        ["hue", 8, 4],
       ] as const) {
         const part = new Float32Array(spots.length * wide);
         for (let k = 0; k < spots.length; k++)
           for (let i = 0; i < wide; i++)
-            part[k * wide + i] = all[k * 11 + from + i];
+            part[k * wide + i] = all[k * 12 + from + i];
         sheet.setAttribute(name, new InstancedBufferAttribute(part, wide));
       }
       sheet.instanceCount = spots.length;
@@ -104,8 +112,8 @@ export class Floor {
             }),
         premultipliedAlpha: true,
         vertexShader: /* glsl */ `
-          attribute vec4 box, way; attribute vec3 hue;
-          varying vec2 vAt; varying vec4 vWay; varying vec2 vHalf; varying vec3 vHue;
+          attribute vec4 box, way, hue;
+          varying vec2 vAt; varying vec4 vWay, vHue; varying vec2 vHalf;
           void main() {
             vHalf = box.zw; vWay = way; vHue = hue;
             vAt = position.xy * (box.zw + way.y);
@@ -115,7 +123,7 @@ export class Floor {
             gl_Position = vec4(at / ${WIDE.toFixed(1)}, 0.0, 1.0);
           }`,
         fragmentShader: /* glsl */ `
-          varying vec2 vAt; varying vec4 vWay; varying vec2 vHalf; varying vec3 vHue;
+          varying vec2 vAt; varying vec4 vWay, vHue; varying vec2 vHalf;
           void main() {
             vec2 off = max(abs(vAt) - vHalf, 0.0);
             float near = clamp(1.0 - length(off) / vWay.y, 0.0, 1.0);
@@ -124,8 +132,8 @@ export class Floor {
                 ? `float light = near * near * (3.0 - 2.0 * near) * near;
             // Out of a window it falls to one side only
             if (vWay.z > 0.5) light = clamp(1.0 - vAt.y / vWay.y, 0.0, 1.0) * near * smoothstep(-0.8, 0.8, vAt.y);
-            gl_FragColor = vec4(vHue * light, 1.0);`
-                : `gl_FragColor = vec4(1.0 - vHue * near * near, 1.0);`
+            gl_FragColor = vec4(vHue.rgb * light, 1.0);`
+                : `gl_FragColor = 1.0 - vHue * near * near;`
             }
           }`,
       });

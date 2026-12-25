@@ -12,6 +12,8 @@ import type { Material, Texture } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clamp, dice } from "../worldKit";
 import { page } from "./grain";
+import { makeGrass } from "./grass";
+import type { Lawn } from "./grass";
 import type { Grain } from "./grain";
 import {
   blockAt,
@@ -38,6 +40,19 @@ export const mirror = {
 
 // Which page of the book of materials (grain.ts) the shaders below look at
 const PAGE = (grain: Grain) => `${page(grain)}`;
+
+// What the flame trees and the gold ones have let fall (Floor.shed)
+const STREWN = /* glsl */ `{
+    vec2 fell = 1.0 - texture2D(uOpen, onFloor()).ba, cells = vWorld.xz * 11.0, id = floor(cells);
+    float many = 0.75 * max(fell.x, fell.y), far = smoothstep(0.35, 1.1, length(fwidth(cells)));
+    if (many > 0.01 && vFace.y > 0.5) {
+      float a = hash1(id), b = hash1(id + 17.3), c = hash1(id + 5.9);
+      vec2 q = mat2(cos(a * 40.0), sin(a * 40.0), -sin(a * 40.0), cos(a * 40.0)) * (fract(cells) - 0.5 - (vec2(b, c) - 0.5) * 0.44);
+      float petal = smoothstep(0.27, 0.2, length(q * vec2(1.0, 1.8))) * step(a, many);
+      vec3 hue = fell.x > fell.y ? vec3(0.42, 0.045, 0.012) : vec3(0.5, 0.33, 0.03);
+      diffuseColor.rgb = mix(diffuseColor.rgb, hue * (0.55 + 0.9 * c), mix(petal, many * 0.13, far));
+    }
+  }`;
 
 const street = () =>
   surface(
@@ -200,7 +215,8 @@ const paving = () =>
           }
           diffuseColor.rgb = c;
           smooth1 = uWet * smoothstep(0.55, 0.4, texture2D(uNoise, vWorld.xz * 0.02).r);
-        }`,
+        }
+        ${STREWN}`,
       rough: "roughnessFactor = mix(stone.a, 0.34, smooth1);",
       normal:
         "normal = normalize(normal + mat3(viewMatrix) * leaning(vFace, stone.gb * 2.0 - 1.0) * (1.0 - 0.6 * smooth1));",
@@ -221,7 +237,8 @@ const lawn = () =>
           // Bare where everybody takes the shorter way
           c = mix(c, vec3(0.17, 0.135, 0.08), 0.8 * smoothstep(0.74, 0.84, n.g + 0.2 * f.r));
           diffuseColor.rgb = c * (0.05 + 1.9 * blades.r);
-        }`,
+        }
+        ${STREWN}`,
       normal:
         "normal = normalize(normal + mat3(viewMatrix) * leaning(vFace, blades.gb * 2.0 - 1.0));",
     },
@@ -402,7 +419,26 @@ const slab = (
     stone,
   );
 
-export function makeLand() {
+const lawns: readonly Lawn[] = [
+  [-119, -119, -100, -93],
+  [-119, -76, -100, -52],
+  [-68, -119, -49, -93],
+  [-68, -76, -49, -52], // campus
+  [-198, -114, -174, -90],
+  [-162, -114, -138, -90],
+  [-198, -78, -174, -54],
+  [-162, -78, -138, -54], // park
+  [-114, -30, -98, -12],
+  [-70, 12, -54, 30],
+  [-114, 12, -98, 30],
+  [-70, -30, -54, -12], // plaza
+  [-30, -30, -17, -17],
+  [17, 17, 30, 30],
+  [-30, 17, -17, 30],
+  [17, -30, 30, -17], // cloud
+];
+
+export function makeLand(coarse: boolean) {
   const group = new Group();
   const add = (geometry: BufferGeometry, material: Material, name = "") => {
     const mesh = new Mesh(geometry, material);
@@ -457,29 +493,14 @@ export function makeLand() {
     slab(228, MILE + ROAD, MILE_END, MILE + ROAD + 0.9, grey, 0.72, -1),
   );
   add(mergeGeometries(slabs), paving()).castShadow = false;
-  // Lawns, a little above their paving
-  const green = lawn();
+  // Lawns, a little above their paving, and the farm
   const y = KERB + 0.05;
-  const lawns = [
-    [-119, -119, -100, -93],
-    [-119, -76, -100, -52],
-    [-68, -119, -49, -93],
-    [-68, -76, -49, -52], // campus
-    [-198, -114, -174, -90],
-    [-162, -114, -138, -90],
-    [-198, -78, -174, -54],
-    [-162, -78, -138, -54], // park
-    [-114, -30, -98, -12],
-    [-70, 12, -54, 30],
-    [-114, 12, -98, 30],
-    [-70, -30, -54, -12], // plaza
-    [-30, -30, -17, -17],
-    [17, 17, 30, 30],
-    [-30, 17, -17, 30],
-    [17, -30, 30, -17], // cloud
-    [-202, -202, -134, -134], // the farm
-  ].map(([a, b, c, d]) => flat(a, b, c, d, y));
-  add(mergeGeometries(lawns), green);
+  const green = [...lawns, [-202, -202, -134, -134] as const].map(
+    ([a, b, c, d]) => flat(a, b, c, d, y),
+  );
+  add(mergeGeometries(green), lawn());
+  const grass = makeGrass(lawns, y, coarse);
+  group.add(grass.mesh);
   // Beach and sea
   const beach = flat(-300, -420, -236, 420, 0, 32, 1);
   const p = beach.getAttribute("position");
@@ -539,5 +560,5 @@ export function makeLand() {
     far.push(strip);
   });
   add(mergeGeometries(far), ranges()).name = "ranges";
-  return { group, roads };
+  return { group, roads, grass };
 }

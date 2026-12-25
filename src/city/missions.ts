@@ -878,7 +878,7 @@ export function makeGame(
         const [s, c] = [Math.sin(van.heading), Math.cos(van.heading)];
         robot.position.set(van.x - s * 0.7, van.y + 2.08, van.z - c * 0.7);
         robot.rotation.set(
-          -van.car.brake.value * 0.08,
+          -Math.max(0, van.car.brake.value) * 0.08,
           van.heading,
           van.lean * 3,
         );

@@ -19,6 +19,7 @@ export type SignLook = {
   ink: string;
   edge?: string;
   font?: string;
+  fine?: number; // how much sharper than others, for what one sees close up
 };
 
 // Whoever paints a picture himself gets a sheet of w by h dots
@@ -58,10 +59,12 @@ export class Signs {
     const before = this.plates.get(key);
     if (before) return before;
     // As sharp as its longer side deserves
-    const scale = Math.min(
-      upright ? 340 / high : (wide > 6 ? 620 : 440) / wide,
-      128 / Math.min(wide, high),
-    );
+    const scale =
+      (look.fine ?? 1) *
+      Math.min(
+        upright ? 340 / high : (wide > 6 ? 620 : 440) / wide,
+        128 / Math.min(wide, high),
+      );
     const w = Math.max(40, Math.round(wide * scale));
     const h = Math.max(40, Math.round(high * scale));
     const plate = { text, paint, look, upright, w, h, x: 0, y: 0 };
