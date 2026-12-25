@@ -282,6 +282,7 @@ function tetrapods(site: Place) {
 
 // --- On the beach --------------------------------------------------------------------
 function beach(site: Place) {
+  const { stage } = site;
   const { solids } = site;
   const sand = (x: number) => ground(x, 0) - 0.03;
   // Out of the sea looks one who has been here longer than the town
@@ -376,7 +377,15 @@ function beach(site: Place) {
       p.put(inner, { tint: "#28609f", gloss: 0.3 }, 0, y + 0.32, o);
     }
     solids.add(x, z, 1.4, 1.6, y + 0.36);
-    p.egg("slipper", 0, 0, 2.4);
+    // Whoever steps on it flies
+    p.egg("slipper", 0, 0, 1.9, {
+      when: () => !stage.me.fall && stage.me.y > y + 0.2,
+      play: () => {
+        stage.me.y += 0.1;
+        stage.me.fall = 15;
+        stage.sound.play("jump");
+      },
+    });
   }
   // Parasols, towels, a ball, and a castle whose master is known
   const roll = dice(55);

@@ -17,7 +17,12 @@ export type Noise =
   | "ring"
   | "shutter"
   | "win"
-  | "tick";
+  | "tick"
+  | "woof"
+  | "boom"
+  | "taiko"
+  | "gong"
+  | "pop";
 export type Station = { id: string; name: string; bpm: number };
 export const stations: readonly Station[] = [
   { id: "sunset", name: "LAI FM 98.1 · SUNSET DRIVE", bpm: 100 },
@@ -27,6 +32,47 @@ export const stations: readonly Station[] = [
 export type Sound = ReturnType<typeof makeSound>;
 
 const hz = (note: number) => 440 * 2 ** ((note - 69) / 12);
+
+// What the garbage truck plays in Taiwan: the beginning of Beethoven's "Für
+// Elise", as notes and eighths of a beat
+const ELISE = [
+  [76, 1],
+  [75, 1],
+  [76, 1],
+  [75, 1],
+  [76, 1],
+  [71, 1],
+  [74, 1],
+  [72, 1],
+  [69, 3],
+  [60, 1],
+  [64, 1],
+  [69, 1],
+  [71, 3],
+  [64, 1],
+  [68, 1],
+  [71, 1],
+  [72, 3],
+  [64, 1],
+  [76, 1],
+  [75, 1],
+  [76, 1],
+  [75, 1],
+  [76, 1],
+  [71, 1],
+  [74, 1],
+  [72, 1],
+  [69, 3],
+  [60, 1],
+  [64, 1],
+  [69, 1],
+  [71, 3],
+  [64, 1],
+  [72, 1],
+  [71, 1],
+  [69, 4],
+  [0, 3],
+];
 
 export function makeSound() {
   let audio: AudioContext | null = null;
@@ -47,6 +93,7 @@ export function makeSound() {
   let beat = 0;
   let timer = 0;
   let stepped = 0;
+  const truck = { next: 0, note: 0 };
   const ears = { x: 0, z: 0, yaw: 0 };
 
   // Only ever called from a press of something
@@ -318,6 +365,31 @@ export function makeSound() {
         );
       case "tick":
         return tone(to, 84, t, 0.06, 0.12, "square", 4000);
+      case "woof":
+        return [0, 0.2].forEach((late, k) => {
+          tone(to, 57 - k, t + late, 0.13, 0.34 * loud, "sawtooth", 1300, 0.012, -9); // prettier-ignore
+          burst(to, t + late, 0.09, 0.2 * loud, 700);
+        });
+      case "boom":
+        return (
+          tone(to, 34, t, 0.7, 0.5 * loud, "sine", 500, 0.006, -10),
+          burst(to, t, 0.5, 0.42 * loud, 320, "lowpass"),
+          burst(to, t + 0.55, 0.7, 0.07 * loud, 5200, "highpass")
+        );
+      case "taiko":
+        return (
+          tone(to, 41, t, 0.3, 0.6 * loud, "sine", 700, 0.004, -9),
+          burst(to, t, 0.06, 0.24 * loud, 900)
+        );
+      case "gong":
+        return [63, 70.4, 77.7].forEach((note, k) =>
+          tone(to, note, t, 0.9 - k * 0.2, 0.16 * loud, "square", 5200, 0.003),
+        );
+      case "pop":
+        return (
+          burst(to, t, 0.05, 0.8 * loud, 1700),
+          tone(to, 74, t, 0.07, 0.3 * loud, "triangle", 5000, 0.002, -16)
+        );
       case "win": {
         // A phrase of its own for a mission done
         const line = [60, 64, 67, 72, 71, 74, 79];
@@ -360,6 +432,23 @@ export function makeSound() {
       if (!audio || !on) return;
       kick(audio.currentTime, loud);
       burst(effects, audio.currentTime, 0.05, 0.08, 7000, "highpass");
+    },
+    // The truck that everybody runs after, how loud it is from here
+    truck(loud: number) {
+      if (!audio || !on || audio.state !== "running" || loud < 0.03) return;
+      const now = audio.currentTime;
+      if (truck.next < now - 1) truck.next = now;
+      while (truck.next < now + 0.2) {
+        const [note, long] = ELISE[truck.note++ % ELISE.length];
+        const last = long * 0.17;
+        if (note)
+          for (const [up, power] of [
+            [0, 0.1],
+            [12, 0.035],
+          ])
+            tone(effects, note + up, truck.next, last + 0.18, power * loud, "square", 2600, 0.008); // prettier-ignore
+        truck.next += last;
+      }
     },
     steps(speed: number, dt: number) {
       stepped += dt * (2.6 + speed * 1.42);

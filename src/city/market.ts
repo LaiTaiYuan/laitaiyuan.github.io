@@ -3,6 +3,7 @@ import { TAU } from "../worldKit";
 import { having } from "./crowd";
 import type { Coat } from "./facades";
 import { LINE } from "./homes";
+import { balloonWall } from "./eggs";
 import { bow, orb, rod, slab, spot, turned } from "./kit";
 import type { Place, Spot } from "./kit";
 import { blockAt, KERB } from "./plan";
@@ -259,6 +260,8 @@ function stall(p: Spot, what: Stall, guests: number) {
   }
   p.light(0, 0.9, 5.4, "#ffd59a", 1.7);
   what.goods(p);
+  if (what.name === "臭豆腐") p.egg("tofu", 0, 1.5, 1.8);
+  if (what.name === "珍珠奶茶") bubble(p, 0, 1.4);
   // Who sells, who queues
   p.someone((roll() - 0.5) * 1.2, -0.78, 0, pick(["hold", "stand", "chat", "sweep"]), { things: having("cap") }); // prettier-ignore
   for (let k = 0; k < guests; k++)
@@ -270,6 +273,15 @@ function stall(p: Spot, what: Stall, guests: number) {
       { size: roll() < 0.2 ? 0.68 : 0.95 + roll() * 0.1 },
     );
 }
+
+// A cup of it, and he runs as if it were nothing
+export const bubble = (p: Spot, a: number, o: number) =>
+  p.egg("bubble", a, o, 1.6, {
+    play: () => {
+      p.site.stage.boost(15);
+      p.site.stage.sound.play("good");
+    },
+  });
 
 // --- Games ------------------------------------------------------------------------------
 const TINTS = [
@@ -302,17 +314,7 @@ function booth(p: Spot, name: string, back: string, wide: number) {
 // Balloons on a wall, and a row of toys above them
 function balloons(p: Spot) {
   booth(p, "射氣球", "#c4201c", 5);
-  for (let i = 0; i < 11; i++)
-    for (let j = 0; j < 5; j++) {
-      if (p.roll() < 0.12) continue;
-      p.detail(
-        orb(0.16, 9, 7).scale(1, 1.18, 0.9),
-        { tint: p.pick(TINTS), gloss: 0.75 },
-        (i - 5) * 0.4,
-        0.95 + j * 0.36,
-        -2.0,
-      );
-    }
+  p.egg("balloon", 0, 1.7, 2.6, { play: balloonWall(p.site, p, TINTS) });
   each(6, (k, t) => plush(p, t * 4.2, 2.42, -1.95, TINTS[k % 5]));
   p.someone(-0.9, 1, Math.PI, "lift");
   p.someone(0.9, 1.2, Math.PI, "stand", { size: 0.7 });
@@ -325,6 +327,7 @@ function plush(p: Spot, a: number, y: number, o: number, tint: string) {
 }
 function fishing(p: Spot) {
   booth(p, "撈金魚", "#0d57b8", 4.6);
+  p.egg("goldfish", 0, 2.4, 2.8);
   for (const a of [-1.15, 1.15]) {
     p.block(a, 1.7, 1.05, 0.75, KERB, 0.56, { tint: "#2b8fe0" });
     p.detail(slab(1.96, 0.02, 1.36), { tint: "#6ac0e8", gloss: 0.96 }, a, 0.57, 1.7); // prettier-ignore

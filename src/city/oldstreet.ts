@@ -1,4 +1,4 @@
-import { CylinderGeometry, SphereGeometry } from "three";
+import { CylinderGeometry, SphereGeometry, Vector3 } from "three";
 import { plate, polygon, TAU } from "../worldKit";
 import { having } from "./crowd";
 import { builder, LINE, side } from "./homes";
@@ -366,6 +366,170 @@ function house(
   return TOP;
 }
 
+// Wings to stand before, and what one drank here when he was small
+const wings: Painter = (c, w, h) => {
+  // Whitewash, with the bricks coming through where it has worn off
+  c.fillStyle = "#e6dcc4";
+  c.fillRect(0, 0, w, h);
+  c.fillStyle = "#8f5a42";
+  for (let k = 0; k < 46; k++) {
+    const [x, y] = [(k * 0.618) % 1, Math.floor(((k * 0.381) % 1) * 26) / 26];
+    const edge = Math.min(x, 1 - x, y, 1 - y);
+    if (edge > 0.13) continue;
+    c.fillRect((x - 0.02) * w, y * h, w * 0.045, h / 29);
+  }
+  c.fillStyle = "#d3c6a8";
+  for (let k = 0; k < 9; k++) c.fillRect(((k * 0.27 + 0.03) % 1) * w, 0, w * 0.006, h * (0.1 + ((k * 0.37) % 0.3))); // prettier-ignore
+  c.translate(w / 2, h * 0.52);
+  const u = h / 100;
+  const rows: [many: number, long: number, tint: string][] = [
+    [9, 74, "#e8861c"],
+    [8, 58, "#f2b52c"],
+    [7, 42, "#ffd87a"],
+    [6, 26, "#fff3d0"],
+  ];
+  for (const e of [-1, 1])
+    for (const [many, long, tint] of rows)
+      for (let k = 0; k < many; k++) {
+        const t = k / (many - 1);
+        c.save();
+        c.translate(e * 12 * u, (-20 + t * 34) * u);
+        c.rotate(e * (-0.95 + t * 1.75));
+        c.fillStyle = tint;
+        c.strokeStyle = "#7a3a14";
+        c.lineWidth = 0.9 * u;
+        c.beginPath();
+        const far = e * long * (1 - 0.42 * t) * u;
+        c.moveTo(0, -4.5 * u);
+        c.quadraticCurveTo(far * 0.7, -8 * u, far, 0);
+        c.quadraticCurveTo(far * 0.7, 8 * u, 0, 4.5 * u);
+        c.fill();
+        c.stroke();
+        c.restore();
+      }
+  // A crown over the place in the middle
+  c.fillStyle = "#ffd23c";
+  c.beginPath();
+  c.moveTo(-9 * u, -36 * u);
+  for (const [x, y] of [
+    [-10, -47],
+    [-4, -41],
+    [0, -49],
+    [4, -41],
+    [10, -47],
+    [9, -36],
+  ])
+    c.lineTo(x * u, y * u);
+  c.fill();
+};
+const soda: Painter = (c, w, h) => {
+  c.fillStyle = "#1f5f7a";
+  c.fillRect(0, 0, w, h);
+  c.fillStyle = "#e8d9b0";
+  c.fillRect(w * 0.025, h * 0.04, w * 0.95, h * 0.92);
+  c.fillStyle = "#2f7f94";
+  c.fillRect(w * 0.045, h * 0.07, w * 0.91, h * 0.86);
+  // A bottle with its marble, bubbles all round
+  c.fillStyle = "#a8e0d8";
+  c.beginPath();
+  c.roundRect(w * 0.13, h * 0.42, w * 0.13, h * 0.44, w * 0.025);
+  c.roundRect(w * 0.16, h * 0.16, w * 0.07, h * 0.24, w * 0.02);
+  c.fill();
+  c.fillStyle = "#f4fff8";
+  const drop = (x: number, y: number, r: number) => {
+    c.beginPath();
+    c.arc(w * x, h * y, w * r, 0, TAU);
+    c.fill();
+  };
+  drop(0.195, 0.33, 0.026);
+  for (let k = 0; k < 13; k++)
+    drop(
+      0.1 + ((k * 0.37) % 1) * 0.22,
+      0.14 + ((k * 0.61) % 1) * 0.7,
+      0.004 * (1 + (k % 3)),
+    );
+  c.fillStyle = "#c8321c";
+  c.beginPath();
+  c.roundRect(w * 0.12, h * 0.54, w * 0.15, h * 0.17, 4);
+  c.fill();
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillStyle = "#fff3cc";
+  c.font = `900 ${h * 0.115}px ${FONT}`;
+  c.fillText("獅吼", w * 0.195, h * 0.627, w * 0.14);
+  c.font = `900 ${h * 0.3}px ${FONT}`;
+  c.fillText("彈珠汽水", w * 0.63, h * 0.38, w * 0.6);
+  c.fillStyle = "#ffd23c";
+  c.font = `900 ${h * 0.15}px ${FONT}`;
+  c.fillText("冰涼透心　一瓶五角", w * 0.63, h * 0.7, w * 0.58);
+  // A hundred summers have been at it
+  c.globalAlpha = 0.5;
+  c.fillStyle = "#96573f";
+  for (let k = 0; k < 90; k++) {
+    const r = 0.004 + 0.02 * ((k * 0.37) % 1) ** 3;
+    c.fillRect(((k * 0.618) % 1) * w, ((k * 0.381) % 1) * h, r * w * 2, r * h * 2); // prettier-ignore
+  }
+  c.globalAlpha = 1;
+};
+function murals(site: Place, x: number, z: number) {
+  const p = spot(site, x - HALF - 7.9, z, 0, 44);
+  p.board("wings", 0, 1.95, 0.06, 5.4, 3, { paint: wings, deep: 0.02 });
+  p.board("soda", (HALF + 7.9) * 2, 2, 0.06, 6.4, 2.7, { paint: soda, deep: 0.02 }); // prettier-ignore
+  p.light(0, 1.5, 5, "#ffe0b0", 1);
+  p.egg("wings", 0, 1.1, 2.4, {
+    play: () => {
+      const { me, show, sound } = site.stage;
+      const [mx, mz] = p.s.on(0, 0.62);
+      Object.assign(me, { x: mx, z: mz, heading: 0, speed: 0, act: "wave" });
+      show(new Vector3(mx, 1.75, mz + 4.4), new Vector3(mx, 1.6, mz), 5);
+      window.setTimeout(() => sound.play("shutter"), 1800);
+      window.setTimeout(() => {
+        if (me.act === "wave") me.act = null;
+      }, 5000);
+    },
+  });
+}
+// Holes under coloured paper, and a small prize behind each
+const holes: Painter = (c, w, h) => {
+  c.fillStyle = "#fff3d0";
+  c.fillRect(0, 0, w, h);
+  c.fillStyle = "#c8261c";
+  c.fillRect(0, 0, w, h * 0.17);
+  c.fillStyle = "#ffe08a";
+  c.font = `900 ${h * 0.12}px ${FONT}`;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText("戳戳樂", w / 2, h * 0.09);
+  for (let j = 0; j < 7; j++)
+    for (let i = 0; i < 6; i++) {
+      const open = (i * 5 + j * 3) % 11 === 2;
+      c.fillStyle = open
+        ? "#2a1810"
+        : ["#e85a4a", "#f2b52c", "#4aa8d8", "#6ab85a", "#e88ab0"][
+            (i + j * 2) % 5
+          ];
+      c.beginPath();
+      c.arc((w * (i + 0.75)) / 6.5, h * (0.25 + j * 0.112), w * 0.062, 0, TAU);
+      c.fill();
+      if (open) continue;
+      c.strokeStyle = "#fff8e0";
+      c.lineWidth = w * 0.008;
+      c.stroke();
+    }
+};
+function poke(site: Place, x: number, z: number, turn: number) {
+  const p = spot(site, x, z, turn, 45);
+  p.block(0, 0, 0.5, 0.24, KERB, 0.74, { tint: "#7a5030", grain: "planks" });
+  p.board("holes", 0, 1.3, 0.05, 0.92, 1.1, { paint: holes, back: "#fff3d0", deep: 0.06 }); // prettier-ignore
+  for (const e of [-1, 1]) p.put(rod(0.03, 1.8, 5), WOOD, e * 0.48, KERB, 0);
+  p.egg("poke", 0, 0.9, 1.9, {
+    play: () => {
+      site.stage.sound.play("pop");
+      site.stage.sound.play("pick");
+    },
+  });
+}
+
 export function makeOldStreet(site: Place, i: number, j: number) {
   const [x, z] = [blockAt(i), blockAt(j)];
   // New houses along the two outer sides
@@ -388,6 +552,8 @@ export function makeOldStreet(site: Place, i: number, j: number) {
         k === 0,
         k === widths.length - 1,
       ]);
+      if (trades[index % trades.length][0] === "阿嬤的柑仔店")
+        poke(site, ...s.on(a + w / 2 + 1, 0.42), s.turn);
       const [lx, lz] = s.on(a + w / 2, 1.2);
       if (k % 2 === 0) site.floor.lamp(lx, lz, 7, "#ffb060", 0.75);
       const [wx, wz] = s.on(a + w / 2, -1.4);
@@ -396,6 +562,7 @@ export function makeOldStreet(site: Place, i: number, j: number) {
       index++;
     });
   }
+  murals(site, x, z + LINE - 0.6);
   // Lanterns from house to house
   for (let k = 0; k < 9; k++) {
     const o = -27 + k * 6.7;

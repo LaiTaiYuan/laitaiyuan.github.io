@@ -251,7 +251,7 @@ export const facade = (sheet: Texture) =>
           c = mix(c, unroot(vPaint.rgb) * 0.9 + 0.05, sill * 0.7);
           c = mix(c, bar * (0.8 + 0.4 * n.r) * (1.0 - 0.35 * smoothstep(0.55, 0.8, fine.g)), max(slats, frame));
           float clear = pane * (1.0 - frame);
-          c = mix(c, kind == 3 ? vec3(0.17, 0.225, 0.26) : vec3(0.0), clear);
+          c = mix(c, kind == 3 ? 0.48 * unroot(vPaint.rgb) : vec3(0.0), clear);
           diffuseColor.rgb = c;
         }`,
       rough: /* glsl */ `

@@ -10,7 +10,7 @@ import {
 } from "three";
 import type { Material, Texture } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { dice } from "../worldKit";
+import { clamp, dice } from "../worldKit";
 import { page } from "./grain";
 import type { Grain } from "./grain";
 import {
@@ -520,7 +520,10 @@ export function makeLand() {
         high * 0.5 * folds(x * 0.00052 + seed * 1.7, seed + 3);
       // They come round towards the sea on the east side
       const bow = Math.max(0, x - 500) ** 2 / 4200;
-      p.setXYZ(k, x, p.getY(k) > 0 ? top : -30, z + bow);
+      // and go down to it at both ends
+      const end = clamp((wide / 2 - Math.abs(x + 200)) / 900);
+      const share = end * end * (3 - 2 * end);
+      p.setXYZ(k, x, p.getY(k) > 0 ? top * share - 8 : -30, z + bow);
     }
     strip.computeVertexNormals();
     far.push(strip);

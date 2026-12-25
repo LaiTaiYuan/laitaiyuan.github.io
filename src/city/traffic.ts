@@ -161,6 +161,10 @@ export function makeTraffic(
     add("bus", of(["#f2f4f2", "#cfe8d8"]));
   for (let k = 0; k < (coarse ? 1 : 3); k++) add("truck", "#1f5fae");
   for (let k = 0; k < (coarse ? 14 : 34); k++) add("scooter", of(saddles));
+  // The one that everybody runs after
+  add("garbage", "#f0b41c");
+  const truck = all[all.length - 1];
+  truck.want = 4.6;
 
   const closest = (v: number) =>
     LINES.reduce(
@@ -332,5 +336,5 @@ export function makeTraffic(
       crowd.put(at, eye, view, reach, zoom);
     }
   };
-  return { all, step, draw };
+  return { all, truck, step, draw };
 }

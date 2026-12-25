@@ -15,8 +15,8 @@ import {
 import type { BufferGeometry } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mileStops } from "../data/lastMile";
-import { cheers, missions, questions } from "../data/city";
-import type { Mission, MissionId } from "../data/city";
+import { cheers, eggs, missions, questions } from "../data/city";
+import type { EggId, Mission, MissionId } from "../data/city";
 import { works } from "../data/works";
 import { t } from "../i18n";
 import {
@@ -31,6 +31,7 @@ import {
   starShape,
   TAU,
 } from "../worldKit";
+import type { Egg } from "./kit";
 import { centre, ground, KERB, MILE, MILE_END } from "./plan";
 import type { Spot } from "./plan";
 import { built, haze } from "./skins";
@@ -64,6 +65,7 @@ export type Hud = {
   fade: boolean;
   done: MissionId[];
   stars: number[];
+  eggs: EggId[]; // what he has come across (src/data/city.ts)
 };
 const blank: Hud = {
   mission: null,
@@ -83,6 +85,7 @@ const blank: Hud = {
   fade: false,
   done: [],
   stars: [],
+  eggs: [],
 };
 
 // Where each one starts
@@ -247,12 +250,12 @@ export type Game = ReturnType<typeof makeGame>;
 
 export function makeGame(
   world: World,
-  kept: { done: MissionId[]; stars: number[] },
+  kept: Pick<Hud, "done" | "stars" | "eggs">,
   save: (hud: Hud) => void,
 ) {
   const { me, sound, view } = world;
   const later = new Set<() => void>();
-  let hud: Hud = { ...blank, done: kept.done, stars: kept.stars };
+  let hud: Hud = { ...blank, ...kept };
   const tell = (part: Partial<Hud>) => {
     hud = { ...hud, ...part };
     later.forEach((listen) => listen());
@@ -1353,9 +1356,53 @@ export function makeGame(
     return mesh;
   });
 
+  // --- What else there is to find -------------------------------------------------------------------------
+  // The places have put it there (src/city/eggs.ts and theirs). Coming close is
+  // enough for most of it; for the rest the big button says what one may do
+  const about = new Map(eggs.map((egg) => [egg.id, egg]));
+  let beside: Egg | null = null; // waits for the button
+  let within = new Set<Egg>();
+  let rest = 0; // before the button does it once more
+  const find = ({ id }: Egg) => {
+    const egg = about.get(id)!;
+    const news = !hud.eggs.includes(id);
+    if (news) {
+      tell({ eggs: [...hud.eggs, id] });
+      save(hud);
+      const { length } = hud.eggs;
+      sound.play(length === eggs.length ? "win" : "ring");
+      toast(t("彩蛋 {0} / {1}：{2}", length, eggs.length, egg.title), 4);
+    }
+    if (hud.mission || !(news || egg.ask)) return;
+    say(egg.text);
+    if (news && hud.eggs.length === eggs.length) {
+      say(t("彩蛋全部找到了！你比我還熟這座城市。"), 9);
+      world.town.eggs.find(({ id }) => id === "fireworks")?.play?.();
+    }
+  };
+  const seek = (who: { x: number; z: number }) => {
+    beside = null;
+    if (me.held || hud.card || hud.failed) return;
+    const now = new Set<Egg>();
+    for (const egg of world.town.eggs) {
+      if (Math.hypot(egg.x - who.x, egg.z - who.z) > egg.reach) continue;
+      if (egg.when && !egg.when()) continue;
+      if (about.get(egg.id)!.ask) {
+        if (!me.ride && me.mode === "foot") beside ??= egg;
+        continue;
+      }
+      now.add(egg);
+      if (within.has(egg)) continue;
+      find(egg);
+      egg.play?.();
+    }
+    within = now;
+  };
+
   let turn = 0;
   const tick = (dt: number) => {
     turn += dt;
+    rest -= dt;
     for (const each of [...ticks]) each(dt);
     if (toastFor > 0 && (toastFor -= dt) <= 0) tell({ toast: "" });
     if (lineFor > 0 && (lineFor -= dt) <= 0) tell({ line: "" });
@@ -1378,6 +1425,7 @@ export function makeGame(
       toast(t("找到隱藏星星 {0} / {1}", hud.stars.length, stars.length), 3);
       save(hud);
     });
+    seek(who);
     // Beside the start of a mission, the button starts it
     if (!hud.mission) {
       const here =
@@ -1399,9 +1447,13 @@ export function makeGame(
             ? Math.abs(me.ride.ahead) < 4 && hud.mission !== "mile"
               ? t("下車")
               : ""
-            : ride
-              ? t("上車")
-              : "";
+            : beside
+              ? rest > 0
+                ? ""
+                : about.get(beside.id)!.ask!
+              : ride
+                ? t("上車")
+                : "";
     if (label !== hud.button) tell({ button: label });
   };
   world.listeners.tick.add(tick);
@@ -1428,6 +1480,11 @@ export function makeGame(
       else if (me.ride) {
         if (Math.abs(me.ride.ahead) < 4 && hud.mission !== "mile")
           world.leave();
+      } else if (beside) {
+        if (rest > 0) return;
+        rest = 1.6;
+        find(beside);
+        beside.play?.();
       } else {
         const ride = world.nearestRide();
         if (ride) world.enter(ride);

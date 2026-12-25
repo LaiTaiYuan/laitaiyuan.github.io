@@ -40,7 +40,7 @@ import { makeGreens } from "./greens";
 import { builder } from "./homes";
 import { Irons, ironwork } from "./irons";
 import type { Plant, Species } from "./greens";
-import type { Place } from "./kit";
+import type { Egg, Place, Stage } from "./kit";
 import { makeLand } from "./land";
 import {
   bays,
@@ -55,12 +55,14 @@ import {
 import { stays } from "./shadows";
 import { Steam } from "./steam";
 import { makeCoast } from "./coast";
+import { makeEggs, placeKept } from "./eggs";
 import { makeFarm } from "./farm";
 import { makeMarket } from "./market";
 import { makeTemple } from "./temple";
 import { makeOldStreet } from "./oldstreet";
 import { screen, Signs } from "./signs";
 import { furnish } from "./streets";
+import { makeTower } from "./tower";
 import type { SignLook } from "./signs";
 import { bark, built, LIGHT, shade, shared } from "./skins";
 
@@ -74,6 +76,8 @@ export type Town = {
   lamps: { x: number; y: number; z: number }[];
   roof: number; // of the cloud tower
   posts: Post[]; // who stands or sits where
+  eggs: Egg[]; // what there is to find
+  stage: Stage; // for them; filled in by whoever runs the town
   tick(time: number, dt: number, me: { x: number; z: number }): void;
   // Small things are only there around this spot
   around(x: number, z: number, reach: number): void;
@@ -224,14 +228,15 @@ export function makeTown(
   };
   const steam = new Steam();
   const ticks: Place["ticks"] = [];
-  const eggs: Place["eggs"] = [];
+  const eggs: Egg[] = [];
+  const stage = {} as Stage;
+  const clear: Place["clear"] = [];
   const site: Place = {
     ...{ walls, clay, bits, irons, signs, floor, solids, posts, park },
-    ...{ plants, lamps, steam, group, ticks, eggs },
+    ...{ plants, lamps, steam, group, ticks, eggs, stage, clear },
   };
   const lived = new Set<string>();
   for (const [i, j, tall, tower] of [
-    [3, 0, 5, 14],
     [4, 0, 4, 10],
     [4, 2, 5, 13],
     [4, 3, 5, 12],
@@ -252,7 +257,11 @@ export function makeTown(
   lived.add("1,4");
   makeFarm(site, 0, 0);
   lived.add("0,0");
-  makeCoast(site);
+  // The tall one stands between two rows of houses
+  builder(site, 98).block(3, 0, { tall: 4, tower: 0, only: [1, 3] });
+  makeTower(site, 3, 0);
+  lived.add("3,0");
+  makeEggs(site, makeCoast(site));
 
   // --- Streets: lamps, trees, scooters ----------------------------------------------
   const rows: [number, number, number][] = [];
@@ -262,7 +271,9 @@ export function makeTown(
     ),
   );
   // Sides of a block with a gate in the middle: no tree before it
-  const gates = new Set(["2,0,2", "1,0,2", "1,0,0", "1,4,0", "1,4,2"]);
+  const gates = new Set([
+    ...["2,0,2", "1,0,2", "1,0,0", "1,4,0", "1,4,2", "3,0,0"],
+  ]);
   // What grows along each street, from the west and from the north
   const avenues: Record<"down" | "across", Species[]> = {
     down: ["palm", "flame", "tree", "gold", "tree", "tree"],
@@ -381,8 +392,20 @@ export function makeTown(
 
   const furniture = furnish(site, lived);
   // Whoever found a place to park
+  let kept = 0;
   for (const { x, z, northSouth, side } of bays()) {
-    if (roll() < (coarse ? 0.6 : 0.4)) continue;
+    const heading = northSouth
+      ? side > 0
+        ? Math.PI
+        : 0
+      : (side * Math.PI) / 2;
+    if (roll() < (coarse ? 0.6 : 0.4)) {
+      // or found chairs in it
+      if (++kept % 26 === 5) placeKept(site, x, z, heading - Math.PI / 2);
+      continue;
+    }
+    if (clear.some((spot) => Math.hypot(spot.x - x, spot.z - z) < spot.r))
+      continue;
     // Nobody parks in a gate
     const [i, j] = [x, z].map((v, axis) => {
       const on = (v + 210) / 84;
@@ -402,11 +425,6 @@ export function makeTown(
             Math.floor(roll() * 6)
           ];
     // They stand the way they came: on the right
-    const heading = northSouth
-      ? side > 0
-        ? Math.PI
-        : 0
-      : (side * Math.PI) / 2;
     const slip = (roll() - 0.5) * 0.5;
     const [px, pz] = northSouth ? [x, z + slip] : [x + slip, z];
     fleet.leave(kind, dye, px, pz, heading + (roll() - 0.5) * 0.03);
@@ -1263,6 +1281,8 @@ export function makeTown(
     lamps,
     roof,
     posts,
+    eggs,
+    stage,
     around(x, z, reach) {
       greens.around(x, z);
       for (const mesh of small) {

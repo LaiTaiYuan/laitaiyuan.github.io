@@ -14,8 +14,8 @@ import { makeSound, stations } from "./city/sound";
 import type { Quality } from "./city/pace";
 import { makeWorld } from "./city/world";
 import type { World } from "./city/world";
-import { missions } from "./data/city";
-import type { MissionId } from "./data/city";
+import { eggs, missions } from "./data/city";
+import type { EggId, MissionId } from "./data/city";
 import { english, langOf, withNames } from "./foreign";
 import { gap, t } from "./i18n";
 import { OutMark } from "./Marks";
@@ -30,6 +30,7 @@ import { isHeld } from "./still";
 type Kept = {
   done: MissionId[];
   stars: number[];
+  eggs: EggId[];
   quality?: Quality;
   sound?: boolean;
 };
@@ -45,9 +46,10 @@ function kept(): Kept {
         missions.some((mission) => mission.id === id),
       ),
       stars: all.stars ?? [],
+      eggs: (all.eggs ?? []).filter((id) => eggs.some((egg) => egg.id === id)),
     };
   } catch {
-    return { done: [], stars: [] };
+    return { done: [], stars: [], eggs: [] };
   }
 }
 const keep = (part: Partial<Kept>) => {
@@ -392,9 +394,9 @@ export default function CityGame({
     })
       .then((world) => {
         if (gone) return world.dispose();
-        const { done, stars } = kept();
-        const game = makeGame(world, { done, stars }, (now) =>
-          keep({ done: now.done, stars: now.stars }),
+        const { done, stars, eggs } = kept();
+        const game = makeGame(world, { done, stars, eggs }, (now) =>
+          keep({ done: now.done, stars: now.stars, eggs: now.eggs }),
         );
         const stop = game.listen(() => setHud(game.hud));
         const map = mapRef.current;
@@ -1029,9 +1031,10 @@ export default function CityGame({
           </div>
           <p className="city-menu-sum">
             {t(
-              "過了 {0} 關 · 找到 {1} 顆隱藏星星",
+              "過了 {0} 關 · 找到 {1} 顆隱藏星星 · {2} 個彩蛋",
               hud?.done.length ?? 0,
               hud?.stars.length ?? 0,
+              hud?.eggs.length ?? 0,
             )}
           </p>
           <h3>{t("直接前往任何一關")}</h3>

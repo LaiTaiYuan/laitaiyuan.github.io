@@ -265,3 +265,320 @@ export const questions: { text: string; right: boolean; why: string }[] = [
 
 // What he says when nothing special is going on, now and then
 export const cheers = [t("漂亮！"), t("太神啦！"), t("就是這樣！")];
+
+// What there is to find in the city besides the story: things everybody in
+// Taiwan knows, most of them with a lion in it. `ask` is what the big button
+// says there; without one, coming close is enough. Where they are is in
+// src/city, in the module of the place they belong to
+const at = {
+  temple: t("廟口"),
+  old: t("老街"),
+  market: t("夜市"),
+  farm: t("田邊"),
+  sea: t("海邊"),
+  hills: t("山邊"),
+  street: t("街上"),
+  park: t("公園"),
+  campus: t("校園"),
+  sky: t("夜空"),
+};
+export type EggId =
+  | "cousin"
+  | "liondance"
+  | "chess"
+  | "banquet"
+  | "puppet"
+  | "wings"
+  | "poke"
+  | "tofu"
+  | "balloon"
+  | "goldfish"
+  | "bubble"
+  | "windlion"
+  | "buffalo"
+  | "egret"
+  | "scarecrow"
+  | "earthgod"
+  | "rock"
+  | "slipper"
+  | "turtle"
+  | "tetra"
+  | "squid"
+  | "lantern"
+  | "train"
+  | "gondola"
+  | "teaegg"
+  | "claw"
+  | "greenman"
+  | "mailbox"
+  | "garbage"
+  | "dummy"
+  | "chair"
+  | "busstop"
+  | "dog"
+  | "snack"
+  | "fireworks"
+  | "parkdance"
+  | "bear"
+  | "magpie"
+  | "leopardcat"
+  | "moon";
+export const eggs: {
+  id: EggId;
+  area: string;
+  title: string;
+  text: string;
+  ask?: string;
+}[] = [
+  {
+    id: "cousin",
+    area: at.temple,
+    title: t("石獅表哥"),
+    text: t("他說他站了一百年，腿不會痠，只是有點想下班。"),
+  },
+  {
+    id: "liondance",
+    area: at.temple,
+    title: t("舞獅"),
+    text: t("咚咚鏘！論輩分，我要叫牠一聲學長。"),
+    ask: t("一起舞獅"),
+  },
+  {
+    id: "chess",
+    area: at.temple,
+    title: t("榕樹下的棋局"),
+    text: t("牌子上寫著「起手無回大丈夫」。沒有人遵守。"),
+  },
+  {
+    id: "banquet",
+    area: at.temple,
+    title: t("辦桌"),
+    text: t("阿嬤已經準備好塑膠袋了。這叫打包，也叫愛。"),
+  },
+  {
+    id: "puppet",
+    area: at.temple,
+    title: t("布袋戲"),
+    text: t("一口道盡千古事，十指弄成百萬兵。"),
+  },
+  {
+    id: "wings",
+    area: at.old,
+    title: t("彩繪牆的翅膀"),
+    text: t("每條老街都有一對翅膀。站好，幫你拍一張！"),
+    ask: t("站過去拍照"),
+  },
+  {
+    id: "poke",
+    area: at.old,
+    title: t("戳戳樂"),
+    text: t("戳破紙洞，抽到一張紙條：「今天的你，也很棒。」"),
+    ask: t("戳一個洞"),
+  },
+  {
+    id: "tofu",
+    area: at.market,
+    title: t("臭豆腐"),
+    text: t("聞起來像襪子，吃起來像回家。"),
+  },
+  {
+    id: "balloon",
+    area: at.market,
+    title: t("射氣球"),
+    text: t("砰、砰、砰！老闆說，今天的獎品是快樂。"),
+    ask: t("射三發"),
+  },
+  {
+    id: "goldfish",
+    area: at.market,
+    title: t("撈金魚"),
+    text: t("紙網三秒就破，魚都比我冷靜。"),
+  },
+  {
+    id: "bubble",
+    area: at.market,
+    title: t("珍珠奶茶"),
+    text: t("半糖少冰。喝完腳步特別輕，接下來 15 秒跑得更快！"),
+    ask: t("來一杯"),
+  },
+  {
+    id: "windlion",
+    area: at.farm,
+    title: t("風獅爺"),
+    text: t("金門來的大前輩，專門管風。別拉他的披風！"),
+  },
+  {
+    id: "buffalo",
+    area: at.farm,
+    title: t("水牛"),
+    text: t("牛背上的小朋友說，這是他家最慢的敞篷車。"),
+  },
+  {
+    id: "egret",
+    area: at.farm,
+    title: t("白鷺鷥"),
+    text: t("牠們不是怕你，是剛好下班。"),
+  },
+  {
+    id: "scarecrow",
+    area: at.farm,
+    title: t("稻草獅"),
+    text: t("麻雀一點也不怕他，還幫他整理鬃毛。"),
+  },
+  {
+    id: "earthgod",
+    area: at.farm,
+    title: t("土地公廟"),
+    text: t("先說謝謝，再說想要什麼。"),
+  },
+  {
+    id: "rock",
+    area: at.sea,
+    title: t("獅頭岩"),
+    text: t("海風雕了很久很久，鼻子還在趕工。"),
+  },
+  {
+    id: "slipper",
+    area: at.sea,
+    title: t("巨大的藍白拖"),
+    text: t("台灣最強的鞋子。踩上去，會飛！"),
+  },
+  {
+    id: "turtle",
+    area: at.sea,
+    title: t("龜山島"),
+    text: t("等等，牠剛剛是不是抬頭了？"),
+    ask: t("看望遠鏡"),
+  },
+  {
+    id: "tetra",
+    area: at.sea,
+    title: t("消波塊"),
+    text: t("看起來很好坐，其實很危險。站在岸上欣賞就好！"),
+  },
+  {
+    id: "squid",
+    area: at.sea,
+    title: t("集魚燈"),
+    text: t("天黑以後，漁船的燈一亮，整片海都醒了。"),
+  },
+  {
+    id: "lantern",
+    area: at.sea,
+    title: t("放天燈"),
+    text: t("寫上「上線不出包」，放手，讓它慢慢飛。"),
+    ask: t("放一盞天燈"),
+  },
+  {
+    id: "train",
+    area: at.hills,
+    title: t("咻一聲的列車"),
+    text: t("便當還沒打開，就到下一站了。"),
+  },
+  {
+    id: "gondola",
+    area: at.hills,
+    title: t("茶山纜車"),
+    text: t("每一台車廂都有耳朵。對，連纜車都是獅子。"),
+  },
+  {
+    id: "teaegg",
+    area: at.street,
+    title: t("茶葉蛋"),
+    text: t("叮咚！殼裂得最多的那顆，最入味。"),
+  },
+  {
+    id: "claw",
+    area: at.street,
+    title: t("夾娃娃機"),
+    text: t("只差一點點。這句話我已經說了三十次。"),
+    ask: t("再夾一次"),
+  },
+  {
+    id: "greenman",
+    area: at.street,
+    title: t("小綠獅"),
+    text: t("別的城市是小綠人，這裡是小獅子。剩幾秒的時候，牠也會用跑的。"),
+  },
+  {
+    id: "mailbox",
+    area: at.street,
+    title: t("歪腰郵筒"),
+    text: t("被颱風吹歪了，照樣收信。"),
+  },
+  {
+    id: "garbage",
+    area: at.street,
+    title: t("垃圾車來了"),
+    text: t("聽到〈給愛麗絲〉，整條街的人都會立刻穿上拖鞋。"),
+  },
+  {
+    id: "dummy",
+    area: at.street,
+    title: t("電動旗手"),
+    text: t("他每天搖旗子，從來沒有請過假。"),
+  },
+  {
+    id: "chair",
+    area: at.street,
+    title: t("佔車位的椅子"),
+    text: t("這張椅子沒有駕照，卻有一個停車位。"),
+  },
+  {
+    id: "busstop",
+    area: at.street,
+    title: t("公車站"),
+    text: t("站牌說還有 3 分鐘。10 分鐘前它也這麼說。"),
+  },
+  {
+    id: "dog",
+    area: at.street,
+    title: t("小黑"),
+    text: t("巷子裡的狗，十隻有八隻叫小黑。牠決定陪你走一段路。"),
+    ask: t("摸摸牠"),
+  },
+  {
+    id: "snack",
+    area: at.street,
+    title: t("機房守護神"),
+    text: t("工程師放在伺服器上的綠色餅乾。千萬別吃，尤其是上線那天。"),
+  },
+  {
+    id: "fireworks",
+    area: at.street,
+    title: t("竹節塔煙火"),
+    text: t("新年快樂！今年的第一個願望：準時下班。"),
+    ask: t("開始倒數"),
+  },
+  {
+    id: "parkdance",
+    area: at.park,
+    title: t("公園土風舞"),
+    text: t("音響一放，整座公園都是她們的舞台。"),
+    ask: t("一起跳舞"),
+  },
+  {
+    id: "bear",
+    area: at.park,
+    title: t("台灣黑熊"),
+    text: t("胸口有一個 V。在山上遇見牠，請慢慢後退，不要跑。"),
+  },
+  {
+    id: "magpie",
+    area: at.park,
+    title: t("台灣藍鵲"),
+    text: t("尾巴比我的待辦清單還長。"),
+  },
+  {
+    id: "leopardcat",
+    area: at.campus,
+    title: t("石虎"),
+    text: t("不是小老虎，是石虎。開車經過請慢一點，牠正在回家。"),
+  },
+  {
+    id: "moon",
+    area: at.sky,
+    title: t("月亮的鬃毛"),
+    text: t("有人說月亮上住著兔子。這座城市的月亮，是一隻獅子。"),
+  },
+];

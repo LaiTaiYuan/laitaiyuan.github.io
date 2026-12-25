@@ -769,6 +769,20 @@ function shadeOf(p: Spot, a: number, o: number) {
       move,
     );
 }
+// What is written beside every game, and what nobody keeps to
+function rules(p: Spot, a: number, o: number) {
+  p.put(rod(0.03, 1.9, 5), WOOD, a, KERB, o);
+  p.board("起手無回", a, 1.35, o + 0.04, 0.34, 1.24, {
+    turn: 0.25,
+    back: "#8a5a34",
+    ink: "#fdf3d4",
+    font: FONT,
+    both: true,
+    deep: 0.03,
+  });
+  p.egg("chess", a - 2.3, o - 1.8, 3.4);
+}
+
 export function makeTemple(site: Place, i: number, j: number) {
   const [x, z] = [blockAt(i), blockAt(j)];
   const p = spot(site, x, z - 1, 0, 77);
@@ -796,6 +810,10 @@ export function makeTemple(site: Place, i: number, j: number) {
       16.5 + Math.sin(t) * r,
     );
   }
+  for (const e of [-1, 1]) p.egg("cousin", e * 6, 6, 2.6);
+  p.egg("banquet", -23, 12.4, 9.5);
+  site.eggs.push({ id: "puppet", x: x + 26.6, z: z + 24, reach: 3.8 });
+  rules(p, 27.4, 11.4);
   p.someone(-1.6, 11.6, Math.PI + 0.5, "pray");
   p.someone(1.4, 11.9, Math.PI - 0.4, "pray");
   p.someone(0.2, 12.4, Math.PI, "pray", { size: 0.7 });

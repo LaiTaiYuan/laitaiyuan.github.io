@@ -220,6 +220,21 @@ export function makeSky(
           c += vec3(0.8, 0.88, 1.0) * smoothstep(0.93, 1.0, star) * uStars * smoothstep(0.02, 0.3, h) * 1.6;
         }
         float disc = smoothstep(0.99925, 0.9996, dot(d, uSunWay));
+        if (uStars > 0.6 && s > 0.98) {
+          // Others see a rabbit in the moon
+          vec3 aside = normalize(vec3(-uSunWay.z, 0.0, uSunWay.x));
+          vec2 m = vec2(dot(d, aside), dot(d, cross(aside, uSunWay))) * 25.0, e = vec2(abs(m.x), m.y);
+          float r = length(m), a = atan(m.x, m.y);
+          float mane = smoothstep(1.62 + 0.24 * cos(a * 13.0), 1.02, r) * (0.55 + 0.45 * cos(a * 26.0));
+          mane = max(mane, 0.8 * smoothstep(0.4, 0.3, length(e - vec2(0.86, 0.98))));
+          float face = smoothstep(0.17, 0.11, length((e - vec2(0.36, 0.2)) * vec2(1.0, 0.8)));
+          face = max(face, smoothstep(0.2, 0.13, length((m - vec2(0.0, -0.2)) * vec2(0.8, 1.35))));
+          face = max(face, 0.8 * smoothstep(0.05, 0.02, abs(length(e - vec2(0.2, -0.33)) - 0.2)) * step(m.y, -0.36));
+          face = max(face, 0.5 * smoothstep(0.045, 0.015, abs(length(e - vec2(0.36, 0.2)) - 0.31)));
+          float moon = smoothstep(1.03, 0.98, r);
+          disc = moon * (1.0 - 0.55 * face) * (0.9 + 0.25 * texture2D(uNoise, m * 0.21).g);
+          c += uAirSun * vec3(1.15, 0.86, 0.5) * mane * (1.0 - moon) * 0.42 * uDisc * smoothstep(0.6, 1.0, uStars);
+        }
         c += uAirSun * disc * uDisc * mix(22.0, 3.0, uStars);
         if (d.y > 0.0) {
           // The rows of the picture are closer together near the horizon

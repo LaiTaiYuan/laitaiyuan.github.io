@@ -11,36 +11,53 @@ import {
 import type { BufferGeometry, Group } from "three";
 import { at, dice, sweep, TAU, v3 } from "../worldKit";
 import type { Coat as Clothes, Clay } from "../worldKit";
+import type { EggId } from "../data/city";
 import type { Coat } from "./facades";
 import type { Plant } from "./greens";
 import { builder, side } from "./homes";
 import type { Side, Site } from "./homes";
 import type { Painter } from "./signs";
+import type { Sound } from "./sound";
 import type { Steam } from "./steam";
+import type { World } from "./world";
 
 // What the special places of LAI CITY are built with: roofs of tiles whose ends
 // sweep up, lanterns, stone lions, painted boards.
 
 // Something to find, by its name in src/data/city.ts
 export type Egg = {
-  id: string;
+  id: EggId;
   x: number;
   z: number;
   reach: number; // how close he has to come
-  // It wants to be asked: the big button, or E
-  press?: boolean;
   // What happens there then
   play?: () => void;
   // Only now is it there
   when?: () => boolean;
 };
 
+// What a place may do once the game runs; world.ts fills it in
+export type Stage = {
+  time: number;
+  hour: number; // as in sky.ts
+  me: World["me"];
+  sound: Sound;
+  shake(power: number): void;
+  // He is quicker on his feet for so many seconds
+  boost(seconds: number): void;
+  // What the camera shows meanwhile
+  show(from: Vector3, to: Vector3, seconds: number): void;
+  // Whether the camera looks that way (or at the moon)
+  sees(way?: Vector3): boolean;
+};
+
 export type Place = Site & {
-  eggs: Egg[];
   plants: Plant[];
   lamps: { x: number; y: number; z: number }[];
   steam: Steam;
   group: Group;
+  // Where nobody parks
+  clear: { x: number; z: number; r: number }[];
   // What moves there: called at every step while the lion is around
   ticks: ((time: number, dt: number, me: { x: number; z: number }) => void)[];
 };
@@ -191,7 +208,7 @@ export function spot(site: Place, x: number, z: number, turn = 0, seed = 7) {
       site.plants.push({ x: px, y: 0.16, z: pz, size, kind });
     },
     egg: (
-      id: string,
+      id: EggId,
       a: number,
       o: number,
       reach = 2.6,

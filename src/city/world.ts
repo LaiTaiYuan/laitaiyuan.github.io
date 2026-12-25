@@ -24,6 +24,7 @@ import fleetFile from "./fleet.bin?url";
 import { fetchRooms } from "./facades";
 import { makeFolk } from "./folk";
 import type { Lion } from "./folk";
+import type { Egg, Stage } from "./kit";
 import { likeScreen, makeGlow } from "./glow";
 import { bakeGrain } from "./grain";
 import { mirror } from "./land";
@@ -272,12 +273,15 @@ export async function makeWorld(
     uLit: town.maps.uLit,
   };
   claim(own);
-  const { all: traffic, ...driving } = makeTraffic(
-    motorcade,
-    crowd,
-    coarse,
-    (x, z) => sound.play("horn", 0.6, { x, z }),
+  const {
+    all: traffic,
+    truck,
+    ...driving
+  } = makeTraffic(motorcade, crowd, coarse, (x, z) =>
+    sound.play("horn", 0.6, { x, z }),
   );
+  const music: Egg = { id: "garbage", x: 0, z: 0, reach: 15 };
+  town.eggs.push(music);
   const folk = makeFolk(crowd, solids, town.posts, coarse ? 60 : 130, (x, z) =>
     sound.play("yelp", 1, { x, z }),
   );
@@ -376,6 +380,7 @@ export async function makeWorld(
   const at = () => me.ride ?? me;
   // Whether he finds the way himself just now
   const led = () => auto && !input.x && !input.y;
+  let quick = 0; // seconds for which he is faster than usual
   let stuck = 0;
   // How little of the way was left at best, and for how long it has been that
   let left = Infinity;
@@ -384,7 +389,9 @@ export async function makeWorld(
     const { x, z, push } = me.held ? { x: 0, z: 0, push: 0 } : steerTo(dt);
     const run = input.run || led();
     const water = ground(me.x, me.z) < -1.2;
-    const wanted = push * (run ? 6.6 : 3.4) * (water ? 0.5 : 1);
+    const wanted =
+      push * (run ? 6.6 : 3.4) * (water ? 0.5 : 1) * (quick > 0 ? 1.45 : 1);
+    quick -= dt;
     me.speed +=
       (wanted - me.speed) * Math.min(1, dt * (wanted > me.speed ? 7 : 11));
     if (push) {
@@ -716,8 +723,22 @@ export async function makeWorld(
   const eye = new Vector3();
   const aim = new Vector3();
   const want = new Vector3();
+  const glance = new Vector3();
   let settle = true;
+  // Something else to look at for a while, or until he moves on
+  let show = null as null | {
+    shot: NonNullable<typeof view.shot>;
+    left: number;
+  };
   const film = (dt: number) => {
+    if (show) {
+      show.left -= dt;
+      const mine = view.shot === show.shot;
+      if (!mine || show.left < 0 || input.x || input.y) {
+        if (mine) [view.shot, settle] = [null, true];
+        show = null;
+      }
+    }
     const spot = at();
     const speed = me.ride ? Math.abs(me.ride.ahead) : me.speed;
     view.idle += dt;
@@ -974,6 +995,10 @@ export async function makeWorld(
     };
     folk.step(dt, time, lionAt);
     driving.step(dt, time, who, folk.crossing());
+    [music.x, music.z] = [truck.x, truck.z];
+    sound.truck(
+      clamp(1 - Math.hypot(truck.x - who.x, truck.z - who.z) / 62) ** 1.6,
+    );
     for (const person of people) {
       person.tick?.(dt);
       const { body } = person;
@@ -1050,6 +1075,8 @@ export async function makeWorld(
         sound.steps(me.speed, dt);
     }
     wing.visible = me.mode === "glide";
+    town.stage.time = time;
+    town.stage.hour = sky.hour;
     town.tick(time, dt, at());
     // The two lamps he is closest to, and the headlights of what he drives
     const spot = at();
@@ -1107,6 +1134,26 @@ export async function makeWorld(
     draw();
     pace.after();
   };
+  // What there is to find in the town may do some things to him and the camera
+  Object.assign(town.stage, {
+    me,
+    sound,
+    shake(power) {
+      view.shake = Math.max(view.shake, power);
+    },
+    boost(seconds) {
+      quick = seconds;
+    },
+    show(from, to, seconds) {
+      if (view.shot) return;
+      view.shot = { from, to };
+      show = { shot: view.shot, left: seconds };
+      settle = true;
+    },
+    sees(way = shared.uSunWay.value) {
+      return camera.getWorldDirection(glance).dot(way) > 0.95;
+    },
+  } satisfies Partial<Stage>);
   progress(0.85);
   await breathe();
   step(0.016);

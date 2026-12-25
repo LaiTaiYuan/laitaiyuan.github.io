@@ -13,6 +13,7 @@ import type { Coat, Room, Walls } from "./facades";
 import type { Floor } from "./floor";
 import type { Post } from "./folk";
 import type { Irons, Pattern } from "./irons";
+import type { Egg, Stage } from "./kit";
 import { blockAt, BLOCK, KERB } from "./plan";
 import type { Solids } from "./plan";
 import type { Signs, SignLook } from "./signs";
@@ -32,6 +33,8 @@ export type Site = {
   floor: Floor;
   solids: Solids;
   posts: Post[];
+  eggs: Egg[];
+  stage: Stage;
   park(x: number, z: number, turn: number, many: number): void;
 };
 
@@ -49,11 +52,12 @@ export type Side = {
   on(along: number, out: number): [x: number, z: number];
 };
 export const side = (x: number, z: number, turn: number): Side => {
-  const s = Math.round(Math.sin(turn));
-  const c = Math.round(Math.cos(turn));
+  const [s, c] = [Math.sin(turn), Math.cos(turn)].map((v) =>
+    Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) : v,
+  );
   return {
     turn,
-    turned: s !== 0,
+    turned: Math.abs(s) > 0.71,
     on: (along, out) => [x + c * along + s * out, z - s * along + c * out],
   };
 };
@@ -818,6 +822,20 @@ export function builder(site: Site, seed: number) {
         solid(s, a, back, 0.42, 0.42, 2);
         if (roll() < 0.7) person(s, a, back + 0.82, Math.PI, "play");
       }
+      const [x, z] = s.on(0, back + 0.9);
+      const { stage } = site;
+      site.eggs.push({
+        ...{ id: "claw", x, z, reach: 2 },
+        // Down, up, and gone; once in a while it is not
+        play: () =>
+          ["tick", "tick", Math.random() < 0.25 ? "win" : "bad"].forEach(
+            (noise, k) =>
+              window.setTimeout(
+                () => stage.sound.play(noise as "tick"),
+                k * 420,
+              ),
+          ),
+      });
     } else if (kind === "tea") {
       // They wait for their number
       for (const a of [-0.9, 0.1, 1])
@@ -849,6 +867,15 @@ export function builder(site: Site, seed: number) {
         bits,
       );
       solid(s, w * 0.36, back, 0.55, 0.3, 1.1);
+      // Eggs in tea, day and night
+      const [a, high] = [w * 0.36 - 0.24, y + 0.9];
+      put(s, a, high, back, new CylinderGeometry(0.2, 0.22, 0.24, 14).translate(0, 0.12, 0), { tint: "#c9ced1", gloss: 0.8 }, bits); // prettier-ignore
+      put(s, a, high + 0.225, back, new CylinderGeometry(0.18, 0.18, 0.02, 14), "#3a1c0c", bits); // prettier-ignore
+      for (let k = 0; k < 6; k++)
+        put(s, a + Math.cos(k * 1.05) * 0.1, high + 0.235, back + Math.sin(k * 1.05) * 0.1, new SphereGeometry(0.045, 7, 5), { tint: "#8a5632", gloss: 0.5 }, bits); // prettier-ignore
+      const [x, z] = s.on(a, back + 0.33);
+      signs.add("茶葉蛋", x, high + 0.02, z, 0.6, 0.17, s.turn, { back: "#fff3c4", ink: "#a3201c" }, false, 0.01); // prettier-ignore
+      site.eggs.push({ id: "teaegg", x, z, reach: 1.6 });
     } else if (kind === "books" || kind === "records") {
       put(s, -w * 0.32, y + 0.4, back, slab(1.2, 0.8, 0.5), "#7a5334", bits);
       for (let k = 0; k < 9; k++)
