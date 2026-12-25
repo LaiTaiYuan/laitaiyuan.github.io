@@ -443,7 +443,10 @@ export default function CityGame({
       still:
         isHeld() ||
         window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-      progress: (part) => !gone && setLoaded(part),
+      progress: (part) => {
+        performance.mark(`city ${part}`); // for scripts/city/measure.mjs
+        if (!gone) setLoaded(part);
+      },
     })
       .then((world) => {
         if (gone) return world.dispose();
@@ -487,7 +490,9 @@ export default function CityGame({
         };
         world.step(0.016);
         world.rehearse();
+        performance.mark("city rehearsed");
         world.pace.weigh(world.draw);
+        performance.mark("city weighed");
         if (world.light() < 3) return lighter();
         setHud(game.hud);
         setPlay({ world, game });

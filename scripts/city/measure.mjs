@@ -2,7 +2,7 @@
 // what would only go wrong on one.
 //
 //   npm run dev
-//   NODE_PATH=… node scripts/city/measure.mjs [frames | late | sums | ghosts | pixels | again] [high | low]
+//   NODE_PATH=… node scripts/city/measure.mjs [frames | late | sums | ghosts | pixels | again | entry] [high | low]
 //
 //   frames  what one frame asks for in five places: milliseconds of the main
 //           thread, draws, triangles, kilobytes thrown away
@@ -19,6 +19,8 @@
 //           version with another on the same machine
 //   again   in and out of the city six times: what stays behind in memory. Fails
 //           if every visit leaves something
+//   entry   where the time goes from the button to the city: twice, because the
+//           browser keeps the shaders of the first time
 //
 // Two more are for a computer with a card, in a window that can be seen:
 //
@@ -538,6 +540,48 @@ const reports = {
     await browser.close();
   },
 
+  async entry(kind) {
+    const { browser, page, until } = await enter({
+      quality: chosen.length ? kind : "",
+    });
+    const steps = [
+      ["0.3", "files"],
+      ["0.4", "sky"],
+      ["0.7", "town"],
+      ["0.85", "people"],
+      ["0.95", "shaders"],
+      ["rehearsed", "rehearsal"],
+      ["weighed", "choosing"],
+    ];
+    for (const time of ["first ", "second"]) {
+      await page.waitForSelector(".city-play:not(:disabled)");
+      const began = await page.evaluate(() => {
+        document.querySelector(".city-play").click();
+        return performance.now();
+      });
+      await until(() => performance.getEntriesByName("city weighed").length);
+      const { marks, pixels } = await page.evaluate(() => ({
+        marks: performance
+          .getEntriesByType("mark")
+          .map(({ name, startTime }) => [name, startTime]),
+        pixels: [window.tally.gl.canvas.width, window.tally.gl.canvas.height],
+      }));
+      let last = began;
+      const parts = steps.map(([mark, name]) => {
+        // In the dev server two are built at once, and the later one stays
+        const at = marks.findLast(([it]) => it === `city ${mark}`)[1];
+        const took = at - last;
+        last = at;
+        return `${name} ${took.toFixed(0)}`;
+      });
+      console.log(
+        `${chosen.length ? kind : "auto"} ${time} ${(last - began).toFixed(0)} ms: ${parts.join(", ")}; ${pixels.join("x")}`,
+      );
+      await page.reload({ waitUntil: "domcontentloaded" });
+    }
+    await browser.close();
+  },
+
   async again(kind) {
     const { browser, page, until } = await enter({ quality: kind });
     const left = [];
@@ -938,6 +982,6 @@ if (live) await watchLive();
 else
   for (const job of jobs) {
     console.log(`\n${job}`);
-    for (const kind of chosen.length ? chosen : ["high", "low"])
-      await reports[job](kind);
+    const kinds = job === "entry" ? ["high"] : ["high", "low"];
+    for (const kind of chosen.length ? chosen : kinds) await reports[job](kind);
   }

@@ -16,6 +16,7 @@ import {
   ZeroFactor,
 } from "three";
 import type { WebGLRenderer } from "three";
+import { later } from "./skins";
 
 // Two maps of the ground, painted once from above. One says how much of the sky
 // each spot sees: less at the foot of a wall, under a tree, in an arcade (red
@@ -159,8 +160,7 @@ export class Floor {
       renderer.setRenderTarget(null);
       renderer.setClearColor(before, clear);
       scene.remove(mesh);
-      sheet.dispose();
-      material.dispose();
+      later(sheet, material);
       return target;
     };
     const open = paint(this.shades, false);

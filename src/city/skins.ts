@@ -431,6 +431,15 @@ shade.folk.onBeforeCompile = (shader) => {
 };
 shade.folk.customProgramCacheKey = () => "folk";
 
+// What was only needed to build the city. A browser goes on asking after a shader
+// for a while, and complains if it is gone: so it is kept until the city stands
+const spent: { dispose(): void }[] = [];
+export const later = (...things: { dispose(): void }[]) =>
+  spent.push(...things);
+export const clearAway = () => {
+  for (const thing of spent.splice(0)) thing.dispose();
+};
+
 // The pictures one city is painted with. Two may be on their way at once (closed
 // and opened again while it loads), so each puts its own in place before it
 // paints, and takes them away when it is closed: what outlives a city would keep

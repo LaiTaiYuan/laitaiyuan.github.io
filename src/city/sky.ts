@@ -21,7 +21,7 @@ import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { clamp, mix, RAW } from "../worldKit";
 import cloudFile from "./clouds.webp?url";
 import type { Weather } from "./rain";
-import { AIR, bright, shared } from "./skins";
+import { AIR, bright, later, shared } from "./skins";
 
 // One long evening and the morning after it: 0 a golden afternoon, 1 sunset,
 // 2 night, 3 sunrise. The story moves this clock; sun, sky, fog, lamps and
@@ -198,8 +198,7 @@ const layClouds = (renderer: WebGLRenderer, sheet: Texture) => {
   renderer.setRenderTarget(laid);
   quad.render(renderer);
   renderer.setRenderTarget(null);
-  quad.material.dispose();
-  quad.dispose();
+  later(quad.material, quad);
   sheet.dispose();
   (sheet.image as ImageBitmap).close();
   return laid;
@@ -390,7 +389,7 @@ export function makeSky(
       weather = now;
       shared.uRain.value = now.rain;
       uniforms.uDisc.value = 1;
-      maker.dispose();
+      later(maker);
       const { width, height } = skies[0];
       around = new WebGLRenderTarget(width, height, {
         type: HalfFloatType,

@@ -8,6 +8,7 @@ import {
 } from "three";
 import type { WebGLRenderer } from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
+import { later } from "./skins";
 
 // What the city is made of, seen from close by: asphalt, tiles, corrugated
 // iron, bark. Nothing of it is downloaded. The graphics chip works out each of
@@ -381,7 +382,6 @@ export function bakeGrain(renderer: WebGLRenderer, size: number) {
     book.texture.generateMipmaps = k === grains.length - 2;
   });
   renderer.setRenderTarget(null);
-  sheet.material.dispose();
-  sheet.dispose();
+  later(sheet.material, sheet);
   return book;
 }

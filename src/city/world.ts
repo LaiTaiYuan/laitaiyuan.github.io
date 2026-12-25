@@ -40,7 +40,7 @@ import { Footing } from "./patches";
 import { makeRain } from "./rain";
 import { makeShadows } from "./shadows";
 import { fetchClouds, makeSky } from "./sky";
-import { built, claim, forget, makeNoise, shared } from "./skins";
+import { built, claim, clearAway, forget, makeNoise, shared } from "./skins";
 import type { Sound } from "./sound";
 import { makeTown } from "./town";
 import { makeTraffic } from "./traffic";
@@ -1418,6 +1418,7 @@ export async function makeWorld(
     },
     start() {
       if (running) return;
+      clearAway();
       running = true;
       pace.begin();
       frame = requestAnimationFrame(loop);
@@ -1452,6 +1453,7 @@ export async function makeWorld(
       rooms.dispose();
       grain.dispose();
       forget(own);
+      clearAway();
       renderer.dispose();
       renderer.forceContextLoss();
       for (const thing of scene.children)
