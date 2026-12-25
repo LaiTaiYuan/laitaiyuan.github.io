@@ -218,14 +218,17 @@ export async function differ([one, two]) {
   return { count, box };
 }
 
+// Lines, letters and words as far apart as a reader may set them (WCAG 1.4.12)
+export const spread = (tab) =>
+  tab.addStyleTag({
+    content: `* { line-height: 1.5 !important; letter-spacing: 0.12em !important;
+      word-spacing: 0.16em !important }
+      p { margin-bottom: 2em !important }`,
+  });
+
 // What does not fit: the page scrolling sideways, or text that its box cuts
 export async function cutOff(tab, spaced) {
-  if (spaced)
-    await tab.addStyleTag({
-      content: `* { line-height: 1.5 !important; letter-spacing: 0.12em !important;
-        word-spacing: 0.16em !important }
-        p { margin-bottom: 2em !important }`,
-    });
+  if (spaced) await spread(tab);
   await tab.waitForTimeout(250);
   return tab.evaluate(async () => {
     const faults = [];

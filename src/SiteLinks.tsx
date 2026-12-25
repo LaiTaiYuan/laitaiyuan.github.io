@@ -1,4 +1,5 @@
 import { pageBase, t } from "./i18n";
+import { Link } from "./Link";
 
 const pages = [
   { path: "", name: t("首頁") },
@@ -14,13 +15,13 @@ export function SiteLinks({ here }: { here: string }) {
   return (
     <nav className="site-links" aria-label={t("頁尾導覽")}>
       {pages.map(({ path, name }) => (
-        <a
+        <Link
           key={path}
           href={`${pageBase}${path}`}
           aria-current={path === here ? "page" : undefined}
         >
           {name}
-        </a>
+        </Link>
       ))}
     </nav>
   );

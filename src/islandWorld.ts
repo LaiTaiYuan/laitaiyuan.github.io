@@ -3224,6 +3224,7 @@ export function createIslandWorld(
     y: 0,
     aside: 0, // how far down (or up) it has moved out of the way
   }));
+  const PIN = 26; // across, and its foot is 8 high (islands.css)
   const pins = Array.from(
     stage.querySelectorAll<HTMLElement>("[data-isl-pin]"),
   ).map((element) => {
@@ -3232,6 +3233,7 @@ export function createIslandWorld(
     const item = landmarks.filter((entry) => entry.island === island)[index];
     return {
       element,
+      island,
       anchor: item
         ? item.at.clone().setY(TOP + item.model.height + 0.3)
         : new Vector3(),
@@ -3280,32 +3282,64 @@ export function createIslandWorld(
       tag.high = tag.element.offsetHeight;
     }
   };
-  const placeLabel = (element: HTMLElement, anchor: Vector3) => {
+  // `beyond`: how far past the sides of the stage it still counts
+  const placeLabel = (
+    element: HTMLElement,
+    anchor: Vector3,
+    beyond = width / 20,
+  ) => {
     probe.copy(anchor).project(camera);
-    element.style.visibility =
-      probe.z < 1 && Math.abs(probe.x) < 1.1 && Math.abs(probe.y) < 1.1
-        ? ""
-        : "hidden";
-    return {
-      x: (probe.x * 0.5 + 0.5) * width,
-      y: (-probe.y * 0.5 + 0.5) * height,
-    };
+    const x = (probe.x * 0.5 + 0.5) * width;
+    const y = (-probe.y * 0.5 + 0.5) * height;
+    const seen = x > -beyond && x < width + beyond && Math.abs(probe.y) < 1.1;
+    element.style.visibility = probe.z < 1 && seen ? "" : "hidden";
+    return { x, y };
   };
+  // A name near a side of the stage stays whole there, until its island is out
+  const keepIn = (x: number, half: number) =>
+    Math.min(
+      Math.max(x, half + Math.min(x, 0)),
+      width - half + Math.max(x - width, 0),
+    );
   const moveLabel = (element: HTMLElement, x: number, y: number) => {
     element.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
   };
   // `share`: how much of the way a name moves aside in this frame
   const placeLabels = (share: number) => {
-    for (const { element, anchor } of pins) {
-      const { x, y } = placeLabel(element, anchor);
+    // The pins from the front to the back, each clear of those before it
+    const stood: { island: IslandId; x: number; y: number }[] = [];
+    const places = pins.map(({ element, island, anchor }) => ({
+      element,
+      island,
+      ...placeLabel(element, anchor),
+    }));
+    for (const pin of places.sort((a, b) => b.y - a.y)) {
+      const { element, island, x } = pin;
+      let { y } = pin;
+      for (const other of stood)
+        if (other.island === island && Math.abs(other.x - x) < PIN)
+          y = Math.min(y, other.y - PIN);
+      stood.push({ island, x, y });
       moveLabel(element, x, y);
+      // Not half behind a button or the edge: the list has every landmark too
+      const meets = ({ left, right }: { left: number; right: number }) =>
+        x + PIN / 2 > left && x - PIN / 2 < right;
+      element.toggleAttribute(
+        "data-under",
+        y < PIN + 8 ||
+          !meets({ left: PIN, right: width - PIN }) ||
+          taken.some((part) => meets(part) && y - PIN - 8 < part.bottom) ||
+          said.some((part) => meets(part) && y > part.top),
+      );
     }
     // On a narrow phone long names would run into each other, so each one
     // takes the nearest free height; the last goes first, as it has the lion's
     // words right under it
     const set: { x: number; y: number; wide: number; high: number }[] = [];
     for (const tag of width < 420 ? [...tags].reverse() : tags) {
-      const { x, y } = placeLabel(tag.element, tag.anchor);
+      const at = placeLabel(tag.element, tag.anchor, tag.wide);
+      const x = keepIn(at.x, tag.wide / 2 + 6);
+      const { y } = at;
       const meets = ({ left, right }: { left: number; right: number }) =>
         x + tag.wide / 2 > left && x - tag.wide / 2 < right;
       let lowest = Infinity;
@@ -3319,25 +3353,30 @@ export function createIslandWorld(
         const near = set.filter(
           (other) => (other.wide + tag.wide) / 2 > Math.abs(other.x - x),
         );
-        const free = [
-          to,
-          ...near.flatMap((other) => [
-            other.y - other.high - 4,
-            other.y + tag.high + 4,
-          ]),
-        ].filter(
-          (at) =>
-            at <= lowest &&
-            at >= highest &&
-            near.every(
-              (other) =>
-                at <= other.y - other.high - 3 || at >= other.y + tag.high + 3,
-            ),
-        );
-        if (free.length)
+        // Next to each other they may touch, on top of each other they may not
+        for (const gap of [3, 0]) {
+          const free = [
+            to,
+            ...near.flatMap((other) => [
+              other.y - other.high - gap,
+              other.y + tag.high + gap,
+            ]),
+          ].filter(
+            (at) =>
+              at <= lowest &&
+              at >= highest &&
+              near.every(
+                (other) =>
+                  at <= other.y - other.high - gap ||
+                  at >= other.y + tag.high + gap,
+              ),
+          );
+          if (!free.length) continue;
           to = free.reduce((best, at) =>
             Math.abs(at - y) < Math.abs(best - y) ? at : best,
           );
+          break;
+        }
         if (tag.element.style.visibility !== "hidden")
           set.push({ x, y: to, wide: tag.wide, high: tag.high });
       }

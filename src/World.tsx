@@ -3,6 +3,7 @@ import { place, placeOf, readStamps, timeAt } from "./data/places";
 import { english } from "./foreign";
 import { gap, language, t } from "./i18n";
 import { NextStop } from "./LanguageMenu";
+import { Link } from "./Link";
 import { Rows } from "./Rows";
 import { languages } from "./languages";
 import { trip, worldImage } from "./travel";
@@ -73,8 +74,9 @@ export function PostcardsSection() {
             const here = item.id === language.id;
             return (
               <li key={item.id} data-reveal="">
-                <a
+                <Link
                   {...trip(item, "", true)}
+                  title={placeOf(item).city}
                   aria-current={here ? "true" : undefined}
                   lang={item.id}
                   dir={item.dir ?? "ltr"}
@@ -102,7 +104,7 @@ export function PostcardsSection() {
                       </span>
                     )
                   )}
-                </a>
+                </Link>
               </li>
             );
           })}

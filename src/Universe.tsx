@@ -9,6 +9,7 @@ import type {
   RefObject,
 } from "react";
 import { works } from "./data/works";
+import { Link } from "./Link";
 import { createLionMind } from "./lionMind";
 import { WorldContext } from "./universeState";
 import type { WorldStatus } from "./universeState";
@@ -262,11 +263,10 @@ function WorkStop({ index }: { index: number }) {
       <div className="lp-container uv-work-grid">
         {/* The 3D screen lands on this box; it is the same link as the button
             in the copy, so it stays out of the tab order. */}
-        <a
+        <Link
           className="uv-screen"
           href={work.url}
-          target="_blank"
-          rel="noopener noreferrer"
+          out
           tabIndex={-1}
           aria-hidden="true"
           draggable={false}
@@ -279,14 +279,14 @@ function WorkStop({ index }: { index: number }) {
             src={shot(work.id, 768)}
             srcSet={`${shot(work.id, 768)} 768w, ${shot(work.id, 1280)} 1280w`}
             sizes="(max-width: 760px) 92vw, 640px"
-            alt=""
+            alt={work.name}
             width="1280"
             height="800"
             loading="lazy"
             decoding="async"
             draggable={false}
           />
-        </a>
+        </Link>
         <div className="uv-copy">
           <p className="uv-num" aria-hidden="true">
             0{index + 1}
@@ -302,18 +302,16 @@ function WorkStop({ index }: { index: number }) {
               <li key={tag}>{tag}</li>
             ))}
           </ul>
-          <a
+          <Link
             className="lp-button lp-button-small uv-visit"
             href={work.url}
-            target="_blank"
-            rel="noopener noreferrer"
+            out
             data-track={`works/${work.id}/visit`}
             data-track-title={`前往作品：${source(work.name)}`}
           >
             {t("前往 {0} ", work.host)}
             <Go />
-            <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
-          </a>
+          </Link>
         </div>
       </div>
     </article>
@@ -360,17 +358,15 @@ export function Gallery() {
               key={work.id}
               style={{ "--accent": work.accent } as CSSProperties}
             >
-              <a
+              <Link
                 href={work.url}
-                target="_blank"
-                rel="noopener noreferrer"
+                out
                 data-track={`works/${work.id}/index`}
                 data-track-title={`作品名單：${source(work.name)}`}
               >
                 {work.name}
                 <Go />
-                <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
-              </a>
+              </Link>
             </li>
           ))}
         </ul>

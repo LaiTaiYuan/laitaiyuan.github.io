@@ -46,9 +46,35 @@ function devLanguages(): Plugin {
   };
 }
 
+// The styles are written in px and reach the browser in rem, their breakpoints
+// in em: larger letters set in the browser make the whole page larger, exactly
+// as zooming does (WCAG 1.4.4; CS2140401C of Taiwan's 網站無障礙規範).
+const inEms = (text: string, unit: string) =>
+  text.replace(
+    /(url\([^)]*\)|"[^"]*"|'[^']*')|(\d*\.?\d+)px\b/g,
+    (_, kept, size) => kept ?? `${Number(size) / 16}${unit}`,
+  );
+
 export default defineConfig({
   base: process.env.PAGES_BASE_PATH || "/",
   plugins: [react(), devLanguages()],
+  css: {
+    postcss: {
+      plugins: [
+        {
+          postcssPlugin: "lengths-in-ems",
+          Declaration(rule) {
+            rule.value = inEms(rule.value, "rem");
+          },
+          AtRule: {
+            media(rule) {
+              rule.params = inEms(rule.params, "em");
+            },
+          },
+        },
+      ],
+    },
+  },
   build: {
     // three.js (about 590 kB) is a chunk of its own: the homepage's 3D world
     // asks for it after the first paint, the LAI islands near their section.
