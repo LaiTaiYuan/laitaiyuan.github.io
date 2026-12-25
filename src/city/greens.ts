@@ -45,6 +45,7 @@ const foliage = (kind: Leaf) => {
     },
     {
       name: `foliage-${kind}`,
+      defines: { LEAVES: 1 },
       // `deep`: how much light still gets there between the other leaves
       vertexHead:
         "uniform float uTime; attribute float deep; varying float vDeep;",

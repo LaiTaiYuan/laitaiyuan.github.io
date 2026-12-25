@@ -210,6 +210,7 @@ export type Heaven = {
   dome: Mesh;
   hour: number;
   glare: Color; // what the brightest things of the hour are tinted with
+  shafts: number; // how much of the sunlight one sees in the air (glow.ts)
   set(hour: number, weather?: Weather): void;
   dispose(): void;
 };
@@ -541,6 +542,13 @@ export function makeSky(
       shared.uNight.value = Math.max(night, 0.62 * rain);
     }
     shared.uWet.value = mix(shared.uWet.value, 1, damp);
+    // Heaps of cloud only stand before a sun that is high enough. The lower it
+    // is, the more air it shines through
+    const day = clamp(power / 4) * (1 - uniforms.uStars.value) * (1 - rain);
+    shared.uSail.value =
+      night > 0.9 ? 0 : 0.62 * day * smooth(0.16, 0.32, high);
+    heaven.shafts =
+      night > 0.9 ? 0 : day * mix(0.75, 0.35, smooth(0.15, 0.4, high));
     // Without the sun there is none
     uniforms.uBow.value = bow * clamp(power / 4) * (night > 0.7 ? 0 : 1);
     uniforms.uFlash.value = flash;
@@ -551,6 +559,7 @@ export function makeSky(
     sun,
     dome,
     glare,
+    shafts: 0,
     hour: 0,
     set(hour, now) {
       if (now) weather = now;

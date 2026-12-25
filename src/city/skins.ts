@@ -53,6 +53,7 @@ export const shared = {
   uAirSun: { value: new Color() },
   uSunWay: { value: new Vector3(0, 1, 0) },
   uAir: { value: 0.001 },
+  uSail: { value: 0 }, // how dark it is in the shadow of a cloud
   // Maps of the ground (floor.ts): how much of the sky it sees, and what light
   // falls on it by night
   uOpen: { value: null as Texture | null },
@@ -142,15 +143,16 @@ export function makeNoise() {
 }
 
 // What has holes in it, bars or leaves: a dot of the screen they cover half is
-// half theirs. How bright it is (the fourth number, see below) stays that of
-// whatever is behind them
+// half theirs. They are never brighter than white themselves, and what they
+// cover, a lamp or the sun in a window, is not seen any more (the fourth number,
+// see below, is 1 for them)
 export const COVER = {
   side: DoubleSide,
   alphaToCoverage: true,
   blending: CustomBlending,
   blendSrc: OneFactor,
   blendDst: ZeroFactor,
-  blendSrcAlpha: ZeroFactor,
+  blendSrcAlpha: OneFactor,
   blendDstAlpha: OneFactor,
 } as const;
 
@@ -245,6 +247,12 @@ const LIGHT_HEAD = /* glsl */ `
     textureLod(map, at + vec3(vec2(0.3, -0.9) * dots, 0.0), 0.0) + \
     textureLod(map, at + vec3(vec2(0.9, 0.3) * dots, 0.0), 0.0) + \
     textureLod(map, at + vec3(vec2(-0.3, 0.9) * dots, 0.0), 0.0))
+  // Clouds sail past the sun, and their shadows over the town
+  uniform float uSail;
+  float cloudless() {
+    vec2 at = vWorld.xz - uSunWay.xz * (vWorld.y / max(uSunWay.y, 0.2));
+    return 1.0 - uSail * smoothstep(0.52, 0.66, texture2D(uNoise, at / 900.0 + uTime * vec2(0.0055, 0.002)).r);
+  }
   // 1 in the sun, 0 where something stands before it: near him on the fine map,
   // and from its edges on on the wide one (shadows.ts)
   float sunlight() {
@@ -317,11 +325,15 @@ const LIGHTS = /* glsl */ `{
     vec3 sun = directionalLights[0].direction;
     float nl = dot(normal, sun);
     if (nl > 0.0) {
-      vec3 light = directionalLights[0].color * (nl * sunlight());
+      vec3 light = directionalLights[0].color * (nl * sunlight() * cloudless());
       vec3 between = normalize(sun + eye);
       float nh = clamp(dot(normal, between), 0.0, 1.0);
       float away = 1.0 - clamp(dot(eye, between), 0.0, 1.0);
       vec3 back = gloss + (1.0 - gloss) * (away * pow4(away));
+      #ifdef LEAVES
+      // A crown is no ball of wax: its leaves lie every way
+      back *= 0.12;
+      #endif
       float spread = nh * nh * (soft2 - 1.0) + 1.0;
       float seen = 0.5 / max(nl * sqrt(soft2 + (1.0 - soft2) * nv * nv) + nv * sqrt(soft2 + (1.0 - soft2) * nl * nl), 1e-5);
       reflectedLight.directDiffuse += light * dye * RECIPROCAL_PI * (1.0 - back);

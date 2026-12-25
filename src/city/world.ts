@@ -10,6 +10,7 @@ import {
   PerspectiveCamera,
   Scene,
   Vector3,
+  Vector4,
   WebGLRenderer,
 } from "three";
 import type { Object3D } from "three";
@@ -919,6 +920,30 @@ export async function makeWorld(
     renderer.shadowMap.autoUpdate = true;
     lion.finer(detail);
   };
+  // Where the sun is in the picture, from 0 to 1, and how high the horizon below
+  // it; and how much of its light one sees in the air: none once it is well
+  // outside
+  const sunAt = new Vector4();
+  const looked = new Vector3();
+  const sunSpot = () => {
+    const [wide, , , , , high] = camera.projectionMatrix.elements;
+    const seenAt = (y: number) => {
+      const { x, z } = shared.uSunWay.value;
+      looked.set(x, y, z).transformDirection(camera.matrixWorldInverse);
+      const far = Math.max(-looked.z, 0.05);
+      return [(looked.x / far) * wide, (looked.y / far) * high];
+    };
+    const [, sea] = seenAt(0);
+    const [x, y] = seenAt(shared.uSunWay.value.y);
+    if (looked.z > -0.05) return undefined;
+    const off = Math.max(Math.abs(x), Math.abs(y));
+    return sunAt.set(
+      x / 2 + 0.5,
+      y / 2 + 0.5,
+      sea / 2 + 0.5,
+      clamp((1.5 - off) * 2) * sky.shafts,
+    );
+  };
   let drawn: (() => void) | null = null; // somebody waits for the next picture
   let drewAt = 0;
   const photos: string[] = [];
@@ -973,7 +998,7 @@ export async function makeWorld(
     const next = paper();
     renderer.setRenderTarget(next);
     renderer.render(scene, camera);
-    if (next) glow.develop(pace.look.glow ? 0.18 : 0, sky.glare);
+    if (next) glow.develop(pace.look.glow ? 0.18 : 0, sky.glare, sunSpot());
     drawn?.();
     drawn = null;
   };
