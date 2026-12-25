@@ -1371,7 +1371,7 @@ export function makeGame(
       save(hud);
       const { length } = hud.eggs;
       sound.play(length === eggs.length ? "win" : "ring");
-      toast(t("彩蛋 {0} / {1}：{2}", length, eggs.length, egg.title), 4);
+      toast(t("找到彩蛋 {0}/{1}：{2}", length, eggs.length, egg.title), 4);
     }
     if (hud.mission || !(news || egg.ask)) return;
     say(egg.text);

@@ -50,7 +50,7 @@ const hours: Hour[] = [
     east: -1,
     high: 0.4,
     night: 0,
-    ambient: 1.45,
+    ambient: 1.75,
     lit: "#fff1dc",
     dark: "#8fa3be",
     thick: 0.075,
@@ -72,17 +72,17 @@ const hours: Hour[] = [
     wet: 0.2,
   },
   {
-    zenith: "#060b1f",
-    middle: "#141d3f",
-    low: "#3a3d5e",
-    sun: "#9fb6ea",
+    zenith: "#050a1a",
+    middle: "#141d34",
+    low: "#474341",
+    sun: "#a9bfe4",
     power: 1.3,
     east: 0.6,
-    high: 0.8,
+    high: 0.56,
     night: 1,
     ambient: 1.7,
-    lit: "#39456a",
-    dark: "#232b48",
+    lit: "#4a4c58",
+    dark: "#262b3a",
     thick: 0.09,
     wet: 0.36,
   },
@@ -352,7 +352,11 @@ export function makeSky(
       const halo = (0.3 * s ** 7 + 0.9 * s ** 160) * (1 - stars * 0.7);
       over(1, (k) => c[k] + sun[k] * halo);
       over(CLOUDY, (k) => cloud[k] + sun[k] * 0.3 * (1 - stars));
-      over(clamp(-y * 3), (k) => low[k] * 0.5);
+      // From below comes what the sunny side of the street throws back
+      over(
+        clamp(-y * 3),
+        (k) => low[k] * 0.5 + sun[k] * 0.45 * way.y * (1 - stars),
+      );
       const shape = [
         1,
         2 * x,
@@ -372,7 +376,7 @@ export function makeSky(
     shared.uSky.value.forEach((color, i) => {
       color.fromArray(sums, i * 3).multiplyScalar(power / ways.length);
       const grey = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
-      color.lerp(plain.setScalar(grey), 0.3);
+      color.lerp(plain.setScalar(grey), 0.4);
     });
   };
   const plain = new Color();

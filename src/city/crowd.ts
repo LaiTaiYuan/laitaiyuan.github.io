@@ -341,7 +341,7 @@ class Many {
     act.setXYZW(k, line, things, hue, 0);
     const coat = kinds.indexOf(kind) * 4 + fur;
     this.shirt.setXYZW(k, shirt.r, shirt.g, shirt.b, coat);
-    this.slacks.setXYZW(k, slacks.r, slacks.g, slacks.b, 1);
+    this.slacks.setXYZW(k, slacks.r, slacks.g, slacks.b, (hue * 5 + fur) % 6);
     mesh.count++;
   }
   send() {

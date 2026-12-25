@@ -98,7 +98,6 @@ export function makeTower(site: Place, i: number, j: number) {
   site.solids.add(x, z, 9.5, 9.5, TOP);
 
   // His head: he looks south, over everything he has built
-  const BIG = 1.24;
   const at = TOP + 7.8;
   const put = (
     shape: BufferGeometry,

@@ -22,7 +22,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clamp, mix, TAU } from "../worldKit";
 import { weld } from "./pack";
 import type { Fineness, Pack } from "./pack";
-import { fur, LIMIT, sculpted, shade } from "./skins";
+import { dressed, fur, LIMIT, sculpted, shade } from "./skins";
 
 // The lion and the others, on their bones: how they stand, walk, run, sit,
 // glide and wave. All of it is worked out from a few numbers, so that one way
@@ -51,7 +51,7 @@ type Joint =
   | "tail2"
   | "tail3";
 type Turn = [x: number, y?: number, z?: number];
-type Pose = Partial<Record<Joint, Turn>> & { drop?: number };
+type Pose = Partial<Record<Joint, Turn>> & { drop?: number; shift?: number };
 
 export type Body = {
   root: Group; // stands on the ground
@@ -156,34 +156,60 @@ function stride(phase: number, go: number, t: number): Pose {
   const walk = clamp(go);
   const run = clamp(go - 1);
   const swing = walk * mix(0.52, 0.92, run);
-  const leg = (p: number): [Turn, Turn, Turn] => {
+  type Bend = [number, number, number];
+  const leg = (p: number): [Bend, Bend, Bend] => {
     const s = Math.sin(p);
     const lift = Math.max(0, Math.sin(p - 1.05));
     return [
-      [-s * swing - run * 0.12],
-      [walk * (0.12 + lift * mix(0.95, 1.75, run)) + run * 0.12],
-      [walk * (0.28 * Math.sin(p + 2.2) - 0.05)],
+      [-s * swing - run * 0.12, 0, 0],
+      [walk * (0.12 + lift * mix(0.95, 1.75, run)) + run * 0.12, 0, 0],
+      [walk * (0.28 * Math.sin(p + 2.2) - 0.05), 0, 0],
     ];
   };
   const [thighL, shinL, footL] = leg(phase);
   const [thighR, shinR, footR] = leg(phase + Math.PI);
   const s = Math.sin(phase);
-  const breath = Math.sin(t * 1.6) * 0.018 * (1 - walk);
+  const still = 1 - walk;
+  const breath = Math.sin(t * 1.6) * 0.018 * still;
+  // Nobody stands on both legs alike: the weight goes over from one (1: the
+  // left) to the other, and the knee of the free one gives way
+  const lean = Math.tanh(3 * Math.sin(t * 0.37)) * still;
+  const free = (side: number) => Math.max(0, side * lean);
+  thighL[0] -= free(-1) * 0.17;
+  shinL[0] += free(-1) * 0.27;
+  thighR[0] -= free(1) * 0.17;
+  shinR[0] += free(1) * 0.27;
+  footL[0] -= free(-1) * 0.1;
+  footR[0] -= free(1) * 0.1;
+  thighL[2] = thighR[2] = -0.085 * lean;
+  footL[2] = footR[2] = 0.04 * lean;
   return {
     drop:
       walk * mix(0.018, 0.05, run) -
       Math.abs(Math.cos(phase)) * walk * mix(0.025, 0.075, run),
-    hips: [0, -s * 0.1 * walk, Math.cos(phase) * 0.03 * walk],
-    spine: [0.02 + run * 0.12 + breath, s * 0.08 * walk],
-    chest: [0.02 + run * 0.1 - breath, s * 0.14 * walk],
+    shift: 0.034 * lean,
+    hips: [
+      0,
+      -s * 0.1 * walk + 0.05 * lean,
+      Math.cos(phase) * 0.03 * walk + 0.045 * lean,
+    ],
+    spine: [0.02 + run * 0.12 + breath, s * 0.08 * walk, -0.035 * lean],
+    chest: [
+      0.02 + run * 0.1 - breath,
+      s * 0.14 * walk - 0.04 * lean,
+      -0.03 * lean,
+    ],
     head: [
       -0.03 - run * 0.18,
-      -s * 0.08 * walk + Math.sin(t * 0.5) * 0.12 * (1 - walk),
+      -s * 0.08 * walk + Math.sin(t * 0.5) * 0.12 * still,
+      0.03 * lean,
     ],
-    armL: [s * swing * 0.85, 0, -0.2 + run * 0.08],
-    armR: [-s * swing * 0.85, 0, 0.2 - run * 0.08],
+    armL: [s * swing * 0.85 + 0.07 * still, 0, -0.26 + run * 0.12],
+    armR: [-s * swing * 0.85 + 0.07 * still, 0, 0.26 - run * 0.12],
     foreL: [-0.18 - walk * 0.15 - run * 1.05 + Math.min(0, s) * 0.3 * walk],
     foreR: [-0.18 - walk * 0.15 - run * 1.05 - Math.max(0, s) * 0.3 * walk],
+    handL: [0, 0, 0.1],
+    handR: [0, 0, -0.1],
     thighL,
     shinL,
     footL,
@@ -192,6 +218,48 @@ function stride(phase: number, go: number, t: number): Pose {
     footR,
   };
 }
+// What he does while he waits: a hand to the headphones, and he nods along; a
+// hand on his hip; a good stretch; both hands into his pockets
+const whims: ((t: number) => Pose)[] = [
+  (t) => ({
+    armR: [-1.78, 0.53, -1.24],
+    foreR: [-1.8, 0.29, 0.24],
+    handR: [-0.04, 0.09, 0.36],
+    head: [0.05 + Math.abs(Math.sin(t * 5.6)) * 0.12, 0, 0.06],
+    chest: [0.02 + Math.abs(Math.sin(t * 5.6)) * 0.03],
+  }),
+  () => ({
+    armR: [0.21, -0.25, -0.56],
+    foreR: [-0.79, -0.1, 1.49],
+    handR: [0.27, 0, 0.39],
+  }),
+  (t) => ({
+    armL: [-2.75, 0, 0.12],
+    armR: [-2.75, 0, -0.12],
+    foreL: [-0.5 + Math.sin(t * 2) * 0.08, 0, 0.35],
+    foreR: [-0.5 + Math.sin(t * 2) * 0.08, 0, -0.35],
+    spine: [-0.07],
+    chest: [-0.13],
+    head: [-0.2],
+  }),
+  () => ({
+    armR: [0.27, -0.17, -0.07],
+    foreR: [-0.81, 0.28, 0.81],
+    handR: [0.25, -0.1, -0.02],
+    armL: [0.27, 0.17, 0.07],
+    foreL: [-0.81, -0.28, -0.81],
+    handL: [0.25, 0.1, 0.02],
+  }),
+];
+// `much` of one, the rest of the other
+const between = (from: Pose, to: Pose, much: number): Pose => {
+  const out = { ...from };
+  for (const name of Object.keys(to) as Joint[]) {
+    const [a, b] = [from[name] ?? [0], to[name]!];
+    out[name] = [0, 1, 2].map((k) => mix(a[k] ?? 0, b[k] ?? 0, much)) as Turn;
+  }
+  return out;
+};
 const dance = (t: number): Pose => {
   const s = Math.sin(t * 6.3);
   return {
@@ -530,10 +598,14 @@ const twist = (out: Quaternion, [x, y = 0, z = 0]: Turn, more = 0) =>
 function animate(
   { root, joints, skeleton, skin, stir }: ReturnType<typeof assemble>,
   shapes: Fineness,
+  fidgets = false,
 ): Body {
   let phase = Math.random() * TAU;
   let time = Math.random() * 20;
   let go = 0;
+  let waits = 0; // for how long he has been standing there
+  let whim = 0; // how much of what a hand does then one sees
+  let which = 0;
   const names = Object.keys(joints) as Joint[];
   return {
     root,
@@ -557,9 +629,15 @@ function animate(
         act === "walk" || act === "wave" || act === "talk" ? go : 0,
         time,
       );
+      waits = fidgets && act === "walk" && speed < 0.15 ? waits + dt : 0;
+      const does = waits > 5 && (waits - 5) % 10 < 5.5;
+      if (does && !whim) which = Math.floor((waits - 5) / 10) % whims.length;
+      whim = clamp(whim + (does ? dt : -dt) * (act === "walk" ? 2.2 : 9));
       const pose: Pose =
         act === "walk"
-          ? base
+          ? whim
+            ? between(base, whims[which](time), whim * whim * (3 - 2 * whim))
+            : base
           : act === "dance"
             ? dance(time)
             : { ...base, ...poses[act](time) };
@@ -575,6 +653,7 @@ function animate(
       joints.tail3.rotation.set(-0.1, 0, sway * 1.6);
       const { position } = joints.hips;
       position.y += (HIPS - (pose.drop ?? 0) - position.y) * soon;
+      position.x += ((pose.shift ?? 0) - position.x) * soon;
     },
     dispose() {
       skeleton.dispose();
@@ -591,14 +670,17 @@ function shells(geometry: BufferGeometry) {
 }
 
 export function makeLion(pack: Pack) {
-  const lion = shape(
-    pack,
-    "lion",
-    ["head", "mane", "gear", "tee", "denim", "arms", "tail", "shoes"].map(
-      (name) => [name, 0],
-    ),
-  );
-  const body = assemble(pack, lion[0], sculpted());
+  const lion = shape(pack, "lion", [
+    ["head", 0],
+    ["mane", 0],
+    ["gear", 0],
+    ["tee", 1],
+    ["denim", 2],
+    ["arms", 0],
+    ["tail", 0],
+    ["shoes", 3],
+  ]);
+  const body = assemble(pack, lion[0], dressed());
   const { root, joints, wear } = body;
   // His hair: long on the mane, short everywhere else. Two hairs apart is as
   // good as it gets, so it grows on plainer shapes than the skin under it
@@ -647,7 +729,7 @@ export function makeLion(pack: Pack) {
   );
   joints.head.add(new Mesh(mergeGeometries(balls), eye));
   return {
-    ...animate(body, lion),
+    ...animate(body, lion, true),
     root,
     hair: (count: number) => coats.forEach((set) => set(count)),
   };

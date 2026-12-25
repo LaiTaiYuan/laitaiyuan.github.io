@@ -135,7 +135,7 @@ export function fireworks(site: Place, x: number, y: number, z: number) {
         float size = (0.12 + 0.0028 * -v.z) * on;
         v.xy += (go * position.y * (1.0 + 0.34 * fast) + vec2(go.y, -go.x) * position.x) * size;
         vAt = position.xy;
-        vHue = mix(vec3(1.0, 0.95, 0.85), hue.rgb, smoothstep(0.0, 0.35, t)) * fade * fade * mix(0.5, 3.2, smoothstep(0.05, 0.4, t));
+        vHue = mix(vec3(1.0, 0.95, 0.85), hue.rgb, smoothstep(0.0, 0.35, t)) * fade * fade * mix(0.03, 3.4, smoothstep(0.04, 0.45, t));
         gl_Position = projectionMatrix * v;
       }`,
     fragmentShader: /* glsl */ `

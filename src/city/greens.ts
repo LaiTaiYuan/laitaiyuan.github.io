@@ -9,7 +9,6 @@ import {
   InstancedMesh,
   Object3D,
   Quaternion,
-  Sphere,
   Vector3,
 } from "three";
 import type { Material } from "three";

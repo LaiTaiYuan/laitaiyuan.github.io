@@ -381,6 +381,7 @@ export async function makeWorld(
   // Whether he finds the way himself just now
   const led = () => auto && !input.x && !input.y;
   let quick = 0; // seconds for which he is faster than usual
+  let bank = 0; // how far he leans to one side
   let stuck = 0;
   // How little of the way was left at best, and for how long it has been that
   let left = Infinity;
@@ -1057,11 +1058,14 @@ export async function makeWorld(
     } else {
       root.visible = !view.photo;
       root.position.set(me.x, me.y, me.z);
-      root.rotation.set(
-        0,
-        me.heading,
-        me.mode === "glide" ? clamp(input.x * 0.4, -0.4, 0.4) : 0,
-      );
+      // Whoever runs round a corner leans into it
+      const turning = dt > 0 ? near(root.rotation.y, me.heading) / dt : 0;
+      const wants =
+        me.mode === "glide"
+          ? clamp(input.x * 0.4, -0.4, 0.4)
+          : -clamp(turning * me.speed * 0.011, -0.17, 0.17);
+      bank += (wants - bank) * Math.min(1, dt * 7);
+      root.rotation.set(0, me.heading, bank);
       const air =
         me.mode === "glide" ? "glide" : Math.abs(me.fall) > 2.5 ? "air" : null;
       lion.move(

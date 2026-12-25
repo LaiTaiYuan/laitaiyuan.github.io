@@ -7,7 +7,7 @@ import {
   OctahedronGeometry,
   SphereGeometry,
 } from "three";
-import { at, Clay, dice, lathe, TAU } from "../worldKit";
+import { at, Clay, dice, lathe } from "../worldKit";
 import type { Coat as Clothes } from "../worldKit";
 import type { Coat, Room, Walls } from "./facades";
 import type { Floor } from "./floor";

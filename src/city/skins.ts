@@ -526,7 +526,69 @@ const TINT = {
   metalnessFactor = smoothstep(0.93, 0.97, vTint.a);`,
 };
 
-// The lion and everybody he meets. Each `part` of a body has its own dye
+// What everybody wears, worked out from the spot on them as they were sculpted
+// (scripts/city/lion.py), so that it goes along with every move
+const CLOTH = {
+  vertexHead: "varying vec4 vOn;",
+  world: "vOn = vec4(position, part);",
+  head: /* glsl */ `
+  varying vec4 vOn;
+  // Cloth gives way in folds that wander: 1 on top of one, 0 between them
+  float folds(vec3 p, bool legs) {
+    // Up and down on the chest, across where it piles up over the shoes
+    float low = legs ? smoothstep(0.75, 0.2, p.y) : 0.0;
+    vec2 way = mix(vec2(1.5, 0.95), vec2(0.8, 3.2), low);
+    vec2 one = vec2(p.x + 0.55 * p.z + 0.35 * p.y, p.y - 0.3 * abs(p.x));
+    vec2 two = vec2(p.z - 0.55 * p.x - 0.3 * p.y, p.y);
+    float a = (texture2D(uNoise, one * way).r - 0.5) * 11.0;
+    float b = (texture2D(uNoise, two * way.yx + 0.37).r - 0.5) * 11.0;
+    float c = texture2D(uNoise, (one + two) * way * 0.9 + 0.71).g - 0.5;
+    return exp(-a * a) * 0.65 + exp(-b * b) * 0.5 + c * 0.8;
+  }
+  // It leans the way they rise: \`up\` is how much from this dot to the next one
+  // across and to the next one up (after M. Mikkelsen)
+  vec3 leant(vec3 way, vec2 up) {
+    vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
+    vec3 r1 = cross(dy, way), r2 = cross(way, dx);
+    float det = dot(dx, r1);
+    up = clamp(up * 0.0065, -0.02, 0.02);
+    return normalize(abs(det) * way - sign(det) * (up.x * r1 + up.y * r2));
+  }
+  // Trainers: a rubber sole and cap, sewn pieces, another colour at the heel.
+  // Streets are not clean
+  vec3 trainers(vec3 on, vec3 upper, vec3 second, bool laces, float dirt) {
+    vec2 foot = vec2(abs(on.x) - 0.123, on.z + 0.012);
+    foot = vec2(foot.x * 0.993 + foot.y * 0.12, foot.y * 0.993 - foot.x * 0.12);
+    float sole = on.y - 0.046;
+    float cap = foot.y - 0.172 + 2.2 * foot.x * foot.x;
+    float eyes = max(abs(foot.x) - 0.043, max(foot.y - 0.128, 0.072 - on.y));
+    float heel = max(foot.y + 0.022, 0.05 - on.y);
+    vec3 c = mix(upper, second, smoothstep(0.002, -0.002, heel));
+    c = mix(c, second * 0.6, smoothstep(0.128, 0.136, on.y));
+    if (cap > 0.0 || sole < 0.0) c = vec3(0.62, 0.6, 0.54);
+    c *= 1.0 - 0.55 * exp(-pow2(sole / 0.0022)) - 0.45 * exp(-pow2(cap / 0.002)) * step(0.0, sole)
+      - 0.4 * exp(-pow2(eyes / 0.002)) - 0.3 * exp(-pow2(heel / 0.002));
+    c = mix(c, second, 0.8 * (1.0 - smoothstep(0.002, 0.004, abs(on.y - 0.03))));
+    if (laces && on.y > 0.085 && foot.y > -0.01 && foot.y < 0.13) c = vec3(0.75);
+    return c * mix(vec3(1.0), vec3(0.7, 0.62, 0.52), smoothstep(0.075, 0.0, on.y) * smoothstep(0.35, 0.65, dirt));
+  }
+  float rise; int cloth;`,
+  // Shirts and trousers of people one is near to; \`near\` is how near
+  color: (near: string) => /* glsl */ `
+  cloth = int(vOn.w + 0.5);
+  if (${near} > 18.0) cloth = -1;
+  if (cloth == 1 || cloth == 2) {
+    rise = folds(vOn.xyz, cloth == 2);
+    diffuseColor.rgb *= mix(0.66, 1.16, clamp(rise, 0.0, 1.0));
+    // Seams down the sides
+    if (cloth == 2 && vOn.y < 0.95)
+      diffuseColor.rgb *= 1.0 - 0.45 * exp(-pow2((vOn.z - (abs(vOn.x) > 0.118 ? 0.004 : -0.012)) / 0.004));
+  }`,
+  normal:
+    "if (cloth == 1 || cloth == 2) normal = leant(normal, vec2(folds(vOn.xyz + dFdx(vOn.xyz), cloth == 2), folds(vOn.xyz + dFdy(vOn.xyz), cloth == 2)) - rise);",
+};
+
+// Everybody the lion talks to. Each `part` of a body has its own dye
 export const sculpted = (...dyes: string[]) =>
   surface(
     {},
@@ -541,45 +603,137 @@ export const sculpted = (...dyes: string[]) =>
           ),
         },
       },
-      vertexHead: `${TINT.vertexHead} attribute float part; uniform vec3 uDyes[4]; varying vec3 vDye;`,
-      world: `${TINT.world} vDye = uDyes[int(part + 0.5)];`,
-      head: `${TINT.head} varying vec3 vDye;`,
-      color: "diffuseColor.rgb = unroot(vTint.rgb) * vDye;",
+      vertexHead: `${TINT.vertexHead} ${CLOTH.vertexHead} attribute float part; uniform vec3 uDyes[4]; varying vec3 vDye;`,
+      world: `${TINT.world} ${CLOTH.world} vDye = uDyes[int(part + 0.5)];`,
+      head: `${TINT.head} ${CLOTH.head} varying vec3 vDye;`,
+      color: `diffuseColor.rgb = unroot(vTint.rgb) * vDye;
+      ${CLOTH.color("length(vViewPosition)")}
+      if (cloth == 0 && vOn.y < 0.3)
+        diffuseColor.rgb = trainers(vOn.xyz, vec3(0.68, 0.67, 0.64), vec3(0.03, 0.03, 0.035), min(vTint.r, vTint.g) > 0.94, 0.5);`,
+      normal: CLOTH.normal,
+    },
+  );
+
+// The lion himself, who is before one's eyes all the time: `part` is 1 for his
+// shirt, 2 for his dungarees, 3 for his shoes, 0 for all the rest of him
+export const dressed = () =>
+  surface(
+    {},
+    {
+      ...TINT,
+      name: "dressed",
+      vertexHead: `${TINT.vertexHead} ${CLOTH.vertexHead} attribute float part; varying vec3 vOut;`,
+      world: `${TINT.world} ${CLOTH.world} vOut = normal;`,
+      head: /* glsl */ `${TINT.head} ${CLOTH.head} varying vec3 vOut;
+      // Where the dungarees cover the shirt: below 0
+      float bib(vec3 p) {
+        float x = abs(p.x), d = p.y - 1.05;
+        if (p.z > 0.0) {
+          d = min(d, max(x - 0.128 + 0.1 * d, p.y - 1.3));
+          return min(d, max(abs(x - 0.098) - 0.021, 1.2 - p.y));
+        }
+        d = min(d, max(x - 0.15 + 0.55 * d, p.y - 1.24));
+        return min(d, max(abs(x - 0.03 - 0.36 * (p.y - 1.2)) - 0.021, 1.16 - p.y));
+      }
+      // A row of stitches as far as d from here
+      float row(float d, float along) {
+        float soft = fwidth(d), dash = along * 260.0, fine = fwidth(dash);
+        float gap = mix(smoothstep(0.0, 0.18, abs(fract(dash) - 0.5) - 0.12), 0.68, clamp(fine * 1.6, 0.0, 1.0));
+        return (1.0 - smoothstep(0.0009, 0.0009 + soft, abs(d))) * min(1.0, 0.0022 / max(soft, 0.0001)) * gap;
+      }`,
+      color: /* glsl */ `
+      diffuseColor.rgb = unroot(vTint.rgb);
+      vec3 on = vOn.xyz;
+      cloth = vTint.a < 0.9 ? int(vOn.w + 0.5) : 0;
+      if (cloth > 0) {
+        float thread = grainAt(${page("denim")}, sideOf(normalize(vOut), on)).r;
+        float big = texture2D(uNoise, vec2(on.x + on.z * 0.7, on.y) * 0.9).r;
+        float small = texture2D(uNoise, vec2(on.x - on.z, on.y * 0.8) * 1.7 + 0.3).g;
+        if (cloth == 2) {
+          rise = folds(on, true);
+          float x = abs(on.x), edge = bib(on);
+          // Washed out over the knees, the seat and on top of every fold
+          float worn = 0.2 + 0.42 * smoothstep(0.35, 0.7, big * 0.6 + small * 0.4)
+            + 0.4 * smoothstep(0.17, 0.0, abs(on.y - 0.56)) * smoothstep(-0.02, 0.07, on.z)
+            + 0.28 * smoothstep(0.12, 0.0, abs(on.y - 0.86)) * smoothstep(0.02, -0.09, on.z)
+            + 0.34 * (rise - 0.45);
+          // The seams: sides, insides, waist, middle, hem
+          float side = on.y > 0.96 ? 9.0 : on.z - (x > 0.118 ? 0.004 : -0.012);
+          float middle = on.y > 0.84 && on.y < 1.04 ? on.x : 9.0;
+          float waist = on.y - 1.045;
+          float hem = on.y - 0.186;
+          float seam = min(min(abs(side), abs(middle)), min(abs(waist), abs(hem)));
+          worn += 0.3 * exp(-pow2((seam - 0.009) / 0.006)) * (0.4 + small);
+          // Pockets: one on his chest, two behind
+          float bag = on.z > 0.0
+            ? max(x - 0.066, abs(on.y - 1.16) - 0.052)
+            : max(abs(x - 0.082) - 0.045, abs(on.y - 0.9) - 0.055);
+          worn += 0.35 * smoothstep(0.004, 0.0, abs(bag));
+          vec3 blue = mix(vec3(0.011, 0.05, 0.25), vec3(0.17, 0.33, 0.68), clamp(worn, 0.0, 1.0) * 0.72);
+          blue *= 0.45 + 1.1 * thread;
+          blue *= 1.0 - 0.5 * exp(-pow2(seam / 0.003)) - 0.35 * exp(-pow2(max(bag, 0.0) / 0.005)) * step(-0.002, bag);
+          float about = on.x * 0.8 + on.z, along = on.x + on.y;
+          float sewn = max(row(abs(side) - 0.0075, on.y), max(row(abs(waist) - 0.007, about), row(hem + 0.012, about)));
+          sewn = max(sewn, max(row(edge + 0.007, along), row(edge + 0.013, along)));
+          sewn = max(sewn, max(row(bag + 0.005, along), row(bag + 0.0105, along)));
+          if (middle < 1.0) sewn = max(sewn, row(abs(middle) - 0.006, on.y));
+          diffuseColor.rgb = mix(blue, vec3(0.72, 0.36, 0.05), sewn * 0.85);
+        } else if (cloth == 1) {
+          // Cotton, washed often
+          rise = folds(on, false);
+          diffuseColor.rgb = vec3(0.66, 0.64, 0.6) * (0.88 + 0.24 * thread) * (0.92 + 0.16 * big);
+          // The hem of the sleeve
+          float cuff = dot(vec3(abs(on.x), on.y, on.z) - vec3(0.309, 1.201, -0.025), vec3(0.448, -0.878, -0.062));
+          if (abs(on.x) > 0.24) diffuseColor.rgb *= 1.0 - 0.3 * row(cuff + 0.021, on.z) - 0.18 * exp(-pow2((cuff + 0.028) / 0.003));
+          // It goes into the dungarees
+          diffuseColor.rgb *= 1.0 - 0.4 * smoothstep(0.022, 0.0, bib(on));
+        } else
+          diffuseColor.rgb = trainers(on, vec3(0.68, 0.67, 0.64) * (0.86 + 0.28 * thread), vec3(0.025, 0.075, 0.3), min(vTint.r, vTint.g) > 0.94, small);
+        // Less light gets down between the folds
+        if (cloth < 3) diffuseColor.rgb *= mix(0.72, 1.12, clamp(rise, 0.0, 1.0));
+      }`,
+      normal: CLOTH.normal,
     },
   );
 
 // The people of the city, however many they are (crowd.ts): `shirt` and `slacks`
 // are what each of them wears, `act` what each does, `act.z` the colour of what
-// he has with him, `shirt.a` the colour of his fur. Whoever stands right before
-// the camera thins out, as he would only be in the way
+// he has with him, `shirt.a` the colour of his fur, `slacks.a` that of his shoes.
+// Whoever stands right before the camera thins out, as he would only be in the way
 export const folk = () =>
   surface(
     {},
     {
       ...TINT,
       name: "folk",
-      vertexHead: `${TINT.vertexHead} ${BEND_HEAD} attribute vec4 shirt, slacks; varying vec3 vDye; varying float vNear;
+      vertexHead: `${TINT.vertexHead} ${CLOTH.vertexHead} ${BEND_HEAD} attribute vec4 shirt, slacks; varying vec3 vDye; varying float vNear;
       const vec3 FURS[12] = vec3[12](
         vec3(1.0), vec3(0.32, 0.36, 0.42), vec3(1.9, 1.75, 1.5), vec3(2.6, 3.1, 3.4),
         vec3(1.0), vec3(0.62, 1.05, 1.9), vec3(0.16, 0.2, 0.3), vec3(1.5, 1.75, 2.3),
         vec3(1.0), vec3(0.42, 0.42, 0.44), vec3(0.72, 0.5, 0.33), vec3(0.36, 0.22, 0.13));
-      const vec3 HUES[8] = vec3[8](vec3(0.75, 0.04, 0.03), vec3(0.03, 0.14, 0.5), vec3(0.85, 0.42, 0.02), vec3(0.02, 0.02, 0.025), vec3(0.8, 0.78, 0.72), vec3(0.03, 0.3, 0.16), vec3(0.8, 0.22, 0.34), vec3(0.18, 0.32, 0.5));`,
+      const vec3 HUES[8] = vec3[8](vec3(0.75, 0.04, 0.03), vec3(0.03, 0.14, 0.5), vec3(0.85, 0.42, 0.02), vec3(0.02, 0.02, 0.025), vec3(0.8, 0.78, 0.72), vec3(0.03, 0.3, 0.16), vec3(0.8, 0.22, 0.34), vec3(0.18, 0.32, 0.5));
+      const vec3 SHOES[6] = vec3[6](vec3(0.66, 0.65, 0.62), vec3(0.025, 0.025, 0.03), vec3(0.3, 0.31, 0.33), vec3(0.19, 0.1, 0.05), vec3(0.03, 0.06, 0.2), vec3(0.42, 0.05, 0.04));`,
       start: `${BEND}
       objectNormal = vec3(dot(bend0.xyz, normal), dot(bend1.xyz, normal), dot(bend2.xyz, normal));`,
       vertex: BENT,
-      world: `${TINT.world}
+      world: `${TINT.world} ${CLOTH.world}
       {
         int p = int(part + 0.5);
         vDye = p == 1 ? shirt.rgb : p == 2 ? slacks.rgb : vec3(1.0);
         // Fur: his face and his hands, but not his eyes and his shoes
         if (p == 3 || (p == 0 && position.y > 1.2)) vDye = FURS[int(shirt.a + 0.5)];
+        else if (p == 0) vDye = SHOES[int(slacks.a + 0.5)];
         // White things of his own are of his colour
         if (p > 3 && min(tint.r, min(tint.g, tint.b)) > 0.97) vDye = HUES[int(act.z + 0.5) & 7];
         vNear = distance(cameraPosition.xz, (modelMatrix * instanceMatrix[3]).xz);
       }`,
-      head: `${TINT.head} varying vec3 vDye; varying float vNear;`,
+      head: `${TINT.head} ${CLOTH.head} varying vec3 vDye; varying float vNear;`,
       color: `if (vNear < 1.6 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > (vNear - 0.8) / 0.8) discard;
-      diffuseColor.rgb = unroot(vTint.rgb) * vDye;`,
+      diffuseColor.rgb = unroot(vTint.rgb) * vDye;
+      ${CLOTH.color("vNear")}
+      if (vOn.w < 0.5 && vOn.y < 0.3)
+        diffuseColor.rgb = cloth < 0 ? vDye : trainers(vOn.xyz, vDye, vDye.r > 0.5 ? vec3(0.03, 0.03, 0.035) : vDye * 0.6, min(vTint.r, vTint.g) > 0.94, 0.55);`,
+      normal: CLOTH.normal,
     },
   );
 
@@ -594,8 +748,8 @@ export const built = () =>
       world: `${TINT.world} vGlow = glow;`,
       head: `${TINT.head} varying float vGlow;`,
       color: `diffuseColor.rgb = unroot(vTint.rgb);
-      #ifdef USE_INSTANCING_COLOR
-      diffuseColor.rgb *= vColor;
+      #ifdef USE_COLOR
+      diffuseColor.rgb *= vColor.rgb;
       #endif
       diffuseColor.rgb *= 0.8 + 0.35 * texture2D(uNoise, (abs(vFace.y) > 0.5 ? vWorld.xz : vec2(vWorld.x + vWorld.z, vWorld.y)) * 0.13).g;`,
       emissive:

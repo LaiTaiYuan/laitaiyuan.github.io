@@ -181,10 +181,10 @@ const recipes = {
   sand: {
     size: 3,
     ribs: 21,
-    warp: 0.09,
+    warp: 0.13,
     deep: 0.035,
-    high: { rib: 0.42, soft: 0.3, middle: 0.3, fine: 0.06 },
-    light: { rib: 0.1, soft: 0.14, middle: 0.14, fine: 0.14, speck: 0.3 },
+    high: { rib: 0.2, soft: 0.42, middle: 0.38, fine: 0.06 },
+    light: { rib: 0.05, soft: 0.16, middle: 0.16, fine: 0.14, speck: 0.3 },
     rough: 0.92,
   },
   // Woods on a hillside: crowns next to crowns
