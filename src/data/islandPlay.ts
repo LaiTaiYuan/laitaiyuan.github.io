@@ -26,6 +26,7 @@ export type PlayId =
   | "i3"
   | "i4"
   | "you0"
+  | "guide"
   | "cat"
   | "bunny"
   | "bear"
@@ -43,8 +44,8 @@ export type PlayId =
 
 // poke: clicked or tapped; lift: picked up; land: put down on an island;
 // wet: dropped in the sea; mad: poked once too often. Without lines of its
-// own, an act uses the poke lines.
-export type PlayAct = "poke" | "lift" | "land" | "wet" | "mad";
+// own, an act uses the poke lines. walk: the lion sent somewhere, once.
+export type PlayAct = "poke" | "lift" | "land" | "wet" | "mad" | "walk";
 
 type Lines = readonly string[];
 
@@ -170,6 +171,20 @@ export const playLines: Record<
       t("寫下第一行，這座島就不空白了"),
       t("最下面有聯絡方式，等你來聊 👇"),
     ],
+  },
+  // Leonard's lion out exploring: it goes where the visitor points.
+  guide: {
+    name: t("小獅子導遊"),
+    poke: [
+      t("嗨！想去哪裡，點一下地面，我走過去 🦁"),
+      t("耳機裡在放歌，走路都有節拍 🎧"),
+      t("背包裡有筆電、水壺，還有三包餅乾 🎒"),
+      t("逛累了嗎？長椅跟帳篷都可以休息 ⛺"),
+    ],
+    walk: [t("收到，出發！點哪裡我就走到哪裡 🐾")],
+    lift: [t("哇，視野真好！上面的空氣不錯 🦁")],
+    land: [t("到站！謝謝你的直達車 🐾")],
+    wet: [t("噗嚕嚕……獅子是貓科，但我會游泳 💦")],
   },
   cat: {
     name: t("橘白貓"),
