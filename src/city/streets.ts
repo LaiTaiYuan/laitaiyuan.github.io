@@ -579,6 +579,22 @@ export function furnish(site: Site, lived: Set<string>): Object3D[] {
         if (from.every((v) => v >= 0 && v < 6)) {
           put(rod(0.11, 6.1, 8, 0.085), POST, px, KERB, pz);
           put(rod(0.17, 0.35, 8), POST, px, KERB, pz);
+          // Two of the four carry a street lamp too, over their shoulder: the
+          // others are too far away to light a crossing
+          if (k % 2 === 0) {
+            const [ix, iz] = [Math.sign(x - px), Math.sign(z - pz)];
+            const way = Math.atan2(ix, iz);
+            put(rod(0.085, 2.5, 8, 0.06), POST, px, KERB + 6, pz);
+            clay.add(
+              rod(0.06, 2.2, 6, 0.045),
+              POST,
+              at(px, KERB + 8.35, pz, 0, way).multiply(at(0, 0, 0, 1.45)),
+            );
+            const [lx, lz] = [px + ix * 1.6, pz + iz * 1.6];
+            const lit = { tint: "#ffdca8", glow: 1 };
+            put(slab(0.34, 0.1, 0.95), lit, lx, 8.72, lz, way);
+            site.lamps.push({ x: lx, y: 8.7, z: lz, reach: 19 });
+          }
           const reach = 4.9;
           put(
             slab(right[0] ? reach : 0.12, 0.12, right[1] ? reach : 0.12),

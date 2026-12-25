@@ -43,7 +43,7 @@ import { builder } from "./homes";
 import { Irons, ironwork } from "./irons";
 import type { Plant, Species } from "./greens";
 import { turned } from "./kit";
-import type { Egg, Place, Stage } from "./kit";
+import type { Egg, Lamp, Place, Stage } from "./kit";
 import { makeLand } from "./land";
 import {
   bays,
@@ -78,7 +78,7 @@ export type Town = {
   group: Group;
   solids: Solids;
   roads: Mesh;
-  lamps: { x: number; y: number; z: number }[];
+  lamps: Lamp[];
   roof: number; // of the cloud tower
   posts: Post[]; // who stands or sits where
   eggs: Egg[]; // what there is to find
@@ -167,7 +167,7 @@ export function makeTown(
   const floor = new Floor();
   const plants: Plant[] = [];
   const posts: Post[] = [];
-  const lamps: Town["lamps"] = [];
+  const lamps: Lamp[] = [];
   const material = built();
   const { group: land, roads, grass } = makeLand(coarse);
   group.add(land);
@@ -1284,7 +1284,8 @@ export function makeTown(
     if (kind === "flame" || kind === "gold")
       floor.shed(x, z, (kind === "gold" ? 4 : 5.4) * size, kind === "gold");
   }
-  for (const { x, z } of lamps) floor.lamp(x, z, 13.5, "#ffc588", 1);
+  for (const { x, z, reach = 16 } of lamps)
+    floor.lamp(x, z, reach, "#ffc588", reach > 16 ? 2.1 : 1.35);
   const maps = floor.bake(renderer, coarse ? 512 : 1024);
   // And the air around every lamp
   const halos = new InstancedMesh(

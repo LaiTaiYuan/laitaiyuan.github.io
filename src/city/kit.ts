@@ -55,9 +55,11 @@ export type Stage = {
   riders: readonly { x: number; z: number }[];
 };
 
+// Where a street lamp is, and how far its light goes on the ground
+export type Lamp = { x: number; y: number; z: number; reach?: number };
+
 export type Place = Site & {
   plants: Plant[];
-  lamps: { x: number; y: number; z: number }[];
   steam: Steam;
   group: Group;
   // Where nobody parks

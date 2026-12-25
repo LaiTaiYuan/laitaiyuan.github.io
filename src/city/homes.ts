@@ -13,7 +13,7 @@ import type { Coat, Room, Walls } from "./facades";
 import type { Floor } from "./floor";
 import type { Post } from "./folk";
 import type { Irons, Pattern } from "./irons";
-import type { Egg, Stage } from "./kit";
+import type { Egg, Lamp, Stage } from "./kit";
 import { blockAt, BLOCK, KERB } from "./plan";
 import type { Solids } from "./plan";
 import type { Signs, SignLook } from "./signs";
@@ -33,6 +33,7 @@ export type Site = {
   floor: Floor;
   solids: Solids;
   posts: Post[];
+  lamps: Lamp[];
   eggs: Egg[];
   stage: Stage;
   park(x: number, z: number, turn: number, many: number): void;
