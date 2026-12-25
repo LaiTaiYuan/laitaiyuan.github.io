@@ -1,6 +1,6 @@
 import { Children, Fragment } from "react";
 import type { ReactNode } from "react";
-import { gap } from "./i18n";
+import { gap, language } from "./i18n";
 
 // A heading in rows, one per child. Each is a block of its own: browsers even
 // out the words of a row that needs more than one line, which they don't in a
@@ -17,24 +17,49 @@ export function Rows({ children }: { children: ReactNode }) {
   );
 }
 
+// Words too long for a narrow column, cut where a line may end inside them. Some
+// browsers can't hyphenate (hyphens: auto in i18n.css) and would tear a word
+// apart anywhere.
+const longWords: Record<string, string> = {
+  de: "ausge|zeichnet Bewertungs|erfahrung mütterlicher|seits väterlicher|seits Schul|freunde Studien|freunde Wirtschafts|informatik",
+  es: "herra|mientas",
+  fr: "univer|sité",
+  pt: "ferra|mentas",
+  ru: "Продол|жение универси|тету",
+};
+const cuts = (longWords[language.id] ?? "").split(" ");
+
 // A text without a pause, with a zero-width space where a line may end all the
-// same. The styles put it there (.soft in i18n.css): neither a copy of the text
-// has it nor what a screen reader and voice control go by. For those, a <wbr>
-// would be a space: "Family Fin Health".
+// same, or a long word with a soft hyphen there. The styles put them there (.soft
+// in i18n.css): neither a copy of the text has them nor what a screen reader and
+// voice control go by. For those, a <wbr> would be a space: "Family Fin Health".
 export function Soft({ children }: { children: string }) {
-  const parts = children.split("\u200b");
-  const last = parts.pop();
-  return (
-    <>
-      {parts.map((part, index) => (
-        <span className="soft" key={index}>
-          {part}
-        </span>
-      ))}
-      {last}
-    </>
+  let text = children;
+  for (const word of cuts)
+    text = text.replace(word.replace(/\|/g, ""), word.replace(/\|/g, "\u00ad"));
+  // A long word, and what a no-break space ties to it, moves to the next line in
+  // one piece where that has room for it
+  return text.split(/([^ ]*\u00ad[^ ]*)/).map((part, index) =>
+    index % 2 ? (
+      <span className="kept" key={part}>
+        {ended(part)}
+      </span>
+    ) : (
+      <Fragment key={index}>{ended(part)}</Fragment>
+    ),
   );
 }
+const ended = (text: string) =>
+  text.split(/([\u200b\u00ad])/).map((part, index, parts) => {
+    if (index % 2) return null;
+    if (index === parts.length - 1) return part;
+    const hyphen = parts[index + 1] === "\u00ad";
+    return (
+      <span className={hyphen ? "soft is-hyphen" : "soft"} key={index}>
+        {part}
+      </span>
+    );
+  });
 
 // Words that share a line as long as it has room for both: the translation has
 // a no-break space between them. That alone would tear the second one apart.

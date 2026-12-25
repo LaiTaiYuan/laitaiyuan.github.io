@@ -120,6 +120,12 @@
     padding-inline: 15px 2px;
   }
 }
+/* „und ausgezeichnet.“ on one line on the smallest phones too */
+@media (max-width: 354px) {
+  :root .lp-work h2 {
+    font-size: 9.4vw;
+  }
+}
 .cd-qr {
   --slab:
     radial-gradient(circle at 100% 0, #cf2a27 0 26px, transparent 26.6px), #fff;
@@ -187,6 +193,14 @@ html:has(.toolbox-page) {
 .toolbox-page :is(.toolbox-card, .toolbox-update-list, .toolbox-about-note),
 .toolbox-page :is(.toolbox-button, .toolbox-filters button) {
   border-radius: 0;
+}
+
+/* „mütterlicherseits“ has to fit into a card in one piece, also into one of the
+   four beside each other on a laptop */
+@media (min-width: 1200px) {
+  :root .mile-film:not(.is-live) .mile-stop h2 {
+    font-size: clamp(26px, 2.15vw, 30px);
+  }
 }
 
 /* The last mile, by night and into this country's morning */

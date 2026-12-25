@@ -88,6 +88,7 @@
   font-synthesis-weight: none;
   line-height: 1.15;
   text-align: center;
+  overflow-wrap: break-word;
   rotate: -12deg;
 }
 .lang-landed.is-on .lang-seal {
@@ -142,7 +143,10 @@
 @media (max-width: 760px) {
   .lang-landed {
     inset-inline: 12px auto;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    /* The button goes below where the longest word has no room beside it: a
+       small phone, or more space between the letters (WCAG 1.4.12) */
+    display: flex;
+    flex-wrap: wrap;
     gap: 12px;
     /* Beside the button that holds things still (access.css) */
     width: min(420px, calc(100vw - 44px));
@@ -150,27 +154,24 @@
     font-size: 14px;
     line-height: 1.4;
   }
+  .lang-landed p {
+    flex: 1 1 min-content;
+    overflow-wrap: break-word;
+  }
   .lang-landed p span,
   .lang-landed-go a {
     display: none;
   }
   .lang-landed-go {
-    grid-column: auto;
+    margin-inline-start: auto;
   }
   .lang-landed-go button {
     padding: 8px 14px;
   }
   .lang-seal {
     --seal: 60px;
+    flex: none;
     font-size: clamp(8px, calc(var(--seal) * 0.95 / var(--letters)), 16px);
-  }
-}
-@media (max-width: 345px) {
-  .lang-landed {
-    gap: 8px;
-  }
-  .lang-seal {
-    --seal: 46px;
   }
 }
 

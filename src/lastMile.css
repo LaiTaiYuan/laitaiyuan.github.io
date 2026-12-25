@@ -964,7 +964,7 @@ html:has(.mile-page) {
   font-weight: 700;
   letter-spacing: 0.3em;
 }
-.mile-tbc span {
+.mile-tbc-sign {
   display: block;
   margin-top: 10px;
   font: 700 12px var(--tb-mono);
@@ -976,7 +976,7 @@ html:has(.mile-page) {
     gap: 10px;
     letter-spacing: 0.2em;
   }
-  .mile-tbc span {
+  .mile-tbc-sign {
     letter-spacing: 0.32em;
   }
 }
@@ -1141,6 +1141,23 @@ html:has(.mile-page) {
   }
   .mile-credits-list > div {
     gap: 16px;
+  }
+}
+/* A narrow window with letters twice as large (WCAG 1.4.4): the songs below
+   the names, and the menu on as many lines as it needs */
+@media (max-width: 290px) {
+  .mile-header nav {
+    flex-wrap: wrap;
+  }
+  .mile-credits-list > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .mile-credits-list :is(dt, dd) {
+    text-align: center;
+  }
+  .mile-credits-songs {
+    justify-content: center;
   }
 }
 

@@ -31,9 +31,17 @@
 }
 @media (min-width: 761px) {
   :is(.lp-header, .mile-header, .toolbox-header) nav a,
-  :is(.lp-brand, .mile-brand, .toolbox-brand, .toolbox-open-sign) {
+  .toolbox-open-sign {
     flex: none;
     white-space: nowrap;
+  }
+  /* The brand on one line, or on more for those who set more space between
+     their letters (WCAG 1.4.12). Its mark keeps its shape. */
+  :root :is(.lp-brand, .mile-brand, .toolbox-brand) {
+    flex: 0 1 auto;
+  }
+  :is(.lp-monogram, .toolbox-brand-icon) {
+    flex: none;
   }
 }
 .lang summary {
@@ -329,9 +337,6 @@
   :is(.lp-header-inner, .mile-header-inner) {
     gap: 16px;
   }
-  .lp-header nav {
-    gap: 12px;
-  }
   .mile-header nav {
     gap: 18px;
   }
@@ -350,12 +355,22 @@
   }
 }
 /* A tablet held upright: the row takes the brand without its second line, or the
-   language button is pushed over the edge of the window */
+   language button is pushed over the edge of the window. The menu closes up a
+   little, so that wider letters leave the brand's words whole (WCAG 1.4.12). */
 @media (min-width: 761px) and (max-width: 815px) {
   :root:not(:lang(zh), :lang(ja), :lang(ko))
     .lp-header:not(.cd-header)
     :is(.lp-brand small, .lp-nav-tools .lp-arrow) {
     display: none;
+  }
+  :root:not(:lang(zh), :lang(ja), :lang(ko)) .lp-header:not(.cd-header) nav {
+    gap: 20px;
+  }
+}
+/* Only just wide enough for the second line of these two */
+@media (min-width: 816px) and (max-width: 830px) {
+  :root:is(:lang(en), :lang(ru)) .lp-header-inner {
+    gap: 18px;
   }
 }
 @media (min-width: 761px) and (max-width: 860px) {
@@ -376,7 +391,8 @@
   }
   .lp-header nav,
   .toolbox-header nav {
-    gap: 10px;
+    flex-wrap: wrap; /* for more space between the letters */
+    gap: 0 10px;
   }
   .mile-header-inner {
     gap: 14px;
@@ -694,9 +710,13 @@
 .kept {
   display: inline-block;
 }
-/* A line may end after it (Soft in Rows.tsx); nobody is told */
+/* A line may end after it (Soft in Rows.tsx), inside a long word with a hyphen;
+   nobody is told */
 .soft::after {
   content: "\200b" / "";
+}
+.soft.is-hyphen::after {
+  content: "\ad" / "";
 }
 :root:is(:lang(de), :lang(ru), :lang(fr), :lang(es), :lang(pt))
   :is(h1, h2, h3, p, dd, li, .city-goal, .city-says),
@@ -838,9 +858,17 @@
     display: none;
   }
 }
-/* A Chinese name in a line of another language, in one piece */
+/* A Chinese name in a line of another language, in one piece. With letters twice
+   as large, a narrow window may be too short for it (WCAG 1.4.4). */
 bdi:lang(zh) {
   white-space: nowrap;
+}
+@media (max-width: 290px) {
+  bdi:lang(zh) {
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
 }
 /* The words on the slide of the toolbox: two lines, clear of the star, also with
    more space between the letters (WCAG 1.4.12) */

@@ -49,19 +49,19 @@ const links = profile.links;
 const press = [
   {
     href: links.university,
-    from: t("輔仁大學資管系"),
+    from: <Soft>{t("輔仁大學資管系")}</Soft>,
     title: t("系友投入好理家在開發，團隊獲 AI 社會影響力獎"),
     date: "2025-12-10",
   },
   {
     href: links.award,
-    from: t("好理家在・馴錢師"),
+    from: withNames(t("好理家在・馴錢師")),
     title: t("2025 IT Matters Awards 獲獎消息"),
     date: "2025-12-09",
   },
   {
     href: links.hospital,
-    from: t("台大癌醫中心分院"),
+    from: withNames(t("台大癌醫中心分院")),
     title: t("乳房外科團隊獲「AI 賦能健康進行式」銅獎"),
     date: "2026-04-23",
   },
@@ -571,7 +571,7 @@ function StorySection() {
             <h2 id="story-title">
               <Rows>
                 <>
-                  {t("故事，是")}
+                  <Soft>{t("故事，是")}</Soft>
                   {gap}
                   <span>{t("一點一點")}</span>
                 </>
@@ -1221,7 +1221,9 @@ export default function Home() {
                   <h2 id="impact-title">
                     {t("做出來，")}
                     {gap}
-                    <span className="lp-underline">{t("也被看見。")}</span>
+                    <span className="lp-underline">
+                      <Soft>{t("也被看見。")}</Soft>
+                    </span>
                   </h2>
                 </div>
                 <p data-reveal="">
@@ -1868,7 +1870,7 @@ export default function Home() {
                   LEONARD'S TOOLBOX
                 </p>
                 <h2 id="tools-title">
-                  {t("好工具，")}
+                  <Soft>{t("好工具，")}</Soft>
                   {gap}
                   <span className="lp-underline">{t("一起玩！")}</span>
                 </h2>
@@ -1917,7 +1919,7 @@ export default function Home() {
                     data-reveal=""
                     data-cursor="READ ↗"
                   >
-                    <span>{withNames(from)}</span>
+                    <span>{from}</span>
                     {gap}
                     <strong>{title}</strong>
                     <time dateTime={date}>

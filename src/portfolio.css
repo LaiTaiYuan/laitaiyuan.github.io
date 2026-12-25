@@ -702,11 +702,11 @@ html:not(.tb-js) .lp-lion-poke {
   font-weight: 700;
   letter-spacing: var(--title-space, 0.01em);
 }
-.lp-story h2 .lp-row > span {
+.lp-story h2 .lp-row > span:not(.kept) {
   color: var(--tb-sky);
 }
 /* "dot by dot.", where it ends the sentence, has a row of its own. */
-.lp-story h2 .lp-row:only-child > span {
+.lp-story h2 .lp-row:only-child > span:not(.kept) {
   display: block;
 }
 .lp-story-chapters {
@@ -933,6 +933,9 @@ html:not(.tb-js) .lp-lion-poke {
     0 6px 0 #a35c04,
     0 20px 26px -12px rgb(0 0 10 / 0.8);
   transform: translate(-50%, 0);
+  /* A third line goes below the first two, not over what the window shows
+     (WCAG 1.4.12) */
+  translate: 0 max(0px, 100% - 2lh - 22px);
   pointer-events: none;
 }
 .lp-award-ribbon span {
@@ -2512,7 +2515,7 @@ html:not(.tb-js) .lp-lion-poke {
     gap: 20px;
   }
   .lp-press-row {
-    grid-template-columns: 155px 1fr 65px 20px;
+    grid-template-columns: 155px 1fr minmax(65px, max-content) 20px;
     gap: 16px;
   }
 }

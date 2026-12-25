@@ -352,9 +352,9 @@ export default function LastMile() {
               decoding="async"
             />
             <p className="mile-tbc">
-              {t("未完待續")}
+              <Soft>{t("未完待續")}</Soft>
               {gap}
-              <span>
+              <span className="mile-tbc-sign">
                 {withEnglish(
                   t("TO BE CONTINUED · 持續詠唱"),
                   "TO BE CONTINUED",

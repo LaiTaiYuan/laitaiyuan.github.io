@@ -46,8 +46,9 @@
 //             its states: from above, at an island, at a landmark, on the full
 //             screen, and with the residents' phone in Chinese (islands.mjs).
 //             axe, contrast and covered again, for what is there
-//   reflow    320 px wide, which is 400% on a 1280 px screen, and with the
-//             text spacing of 1.4.12: nothing scrolls sideways or is cut off
+//   reflow    320 px wide, which is 400% on a 1280 px screen, without and with
+//             the text spacing of 1.4.12, and a phone with that spacing: nothing
+//             scrolls sideways or is cut off
 //   pause     with the button in the corner pressed nothing moves by itself
 //             any more, from the top of the page to its end
 //
@@ -69,6 +70,8 @@
 // letters twice as large in their browser: 32 px instead of 16 (WCAG 1.4.4).
 // With the word spacing, through the pages of those who have set more space
 // between lines, letters and words (WCAG 1.4.12).
+// With the word hyphenless, through the pages in a browser that cannot
+// hyphenate, for want of a dictionary: covered finds the words it tears apart.
 //
 // Needs Playwright and axe-core, which the site itself does not (NODE_PATH).
 // DIST=<folder> checks a copy, so that the next build can go on meanwhile.
@@ -140,6 +143,7 @@ const live = asked.includes("3d");
 const lively = asked.includes("lively");
 const large = asked.includes("large");
 const spacing = asked.includes("spacing");
+const hyphenless = asked.includes("hyphenless");
 const pick = (all) => {
   const named = all.filter((name) => asked.includes(name));
   return named.length ? named : all;
@@ -307,6 +311,8 @@ async function open(
     waitUntil: "load",
   });
   if (spacing) await spread(tab);
+  if (hyphenless)
+    await tab.addStyleTag({ content: "* { hyphens: manual !important }" });
   // Fonts come from elsewhere, and may never arrive
   await tab.evaluate(() =>
     Promise.race([
@@ -792,15 +798,16 @@ async function keys(language, page, screen) {
 }
 
 async function reflow(language, page) {
-  for (const spaced of [false, true]) {
-    const { tab, close } = await open(language, page, {
-      width: spaced ? 390 : 320,
-      height: 700,
-    });
+  for (const [width, spaced] of [
+    [320, false],
+    [320, true],
+    [390, true],
+  ]) {
+    const { tab, close } = await open(language, page, { width, height: 700 });
     for (const fault of await cutOff(tab, spaced))
       report(
         "reflow",
-        `${language.id} ${page} ${spaced ? "390 spaced" : "320"}`,
+        `${language.id} ${page} ${width}${spaced ? " spaced" : ""}`,
         fault,
       );
     await close();

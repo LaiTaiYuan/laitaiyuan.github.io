@@ -179,7 +179,7 @@ for (const { page: name, file } of pages) {
     // src/Rows.tsx): the names of buttons and links go by the words alone
     assert.doesNotMatch(
       html.slice(html.indexOf("<body")),
-      /<wbr|\u200b/,
+      /<wbr|&shy;|\u200b|\u00ad/,
       `${route} has whole words`,
     );
     JSON.parse(

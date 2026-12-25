@@ -6,6 +6,7 @@ import { useHeroParallax, useReveal } from "./motion";
 import { place } from "./data/places";
 import { Link } from "./Link";
 import { MotionToggle } from "./MotionToggle";
+import { Soft } from "./Rows";
 import { SiteLinks } from "./SiteLinks";
 import { worldImage } from "./travel";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
@@ -728,7 +729,10 @@ function ReleaseNote({ tool }: { tool: Tool }) {
         {gap}
         <span className="toolbox-published">
           {t("發布於 ")}
-          {dateLabel(release?.publishedAt ?? null)}
+          {/* A line could end at one of its hyphens */}
+          <span className="kept">
+            {dateLabel(release?.publishedAt ?? null)}
+          </span>
         </span>
       </div>
       <div className="toolbox-update-content">
@@ -852,7 +856,9 @@ export default function Toolbox() {
                 {t("給喜歡動手做的你")}
               </span>
               <h1 id="toolbox-title">
-                <span className="toolbox-title-gold">{t("好工具")}</span>
+                <span className="toolbox-title-gold">
+                  <Soft>{t("好工具")}</Soft>
+                </span>
                 <span className="toolbox-title-rule"> — </span>
                 {gap}
                 <span className="toolbox-title-white">{t("一起玩！")}</span>

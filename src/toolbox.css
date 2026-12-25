@@ -2351,12 +2351,12 @@ html:has(.toolbox-page) {
     gap: 14px;
   }
   .toolbox-filters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
     gap: 11px;
   }
+  /* Two to a row; a name too long for its half has the row to itself */
   .toolbox-filters button {
+    flex: 1 1 calc(50% - 6px);
     justify-content: flex-start;
     padding: 9px 12px;
     font-size: 12px;
@@ -2367,7 +2367,7 @@ html:has(.toolbox-page) {
     margin-inline-start: auto;
   }
   .toolbox-filters button:first-child {
-    grid-column: 1 / -1;
+    flex-basis: 100%;
   }
   .toolbox-filter-hint {
     font-size: 11px;
@@ -2464,7 +2464,7 @@ html:has(.toolbox-page) {
     font-size: 11px;
   }
   .toolbox-about {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 43px;
     padding-block: 57px 42px;
   }
@@ -2542,6 +2542,27 @@ html:has(.toolbox-page) {
   .toolbox-button--small {
     gap: 12px;
     padding-inline: 11px;
+  }
+}
+/* A narrow window with letters twice as large (WCAG 1.4.4) */
+@media (max-width: 290px) {
+  .toolbox-filters button {
+    padding-inline: 6px;
+  }
+  .toolbox-filters button .toolbox-icon {
+    display: none;
+  }
+  .toolbox-about-note {
+    margin-inline: 0;
+    padding-inline: 8px;
+    transform: none; /* it is too long to tilt */
+  }
+  .toolbox-about h2,
+  .toolbox-signature {
+    font-size: 10vw;
+  }
+  .toolbox-back-link {
+    margin-inline-start: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
