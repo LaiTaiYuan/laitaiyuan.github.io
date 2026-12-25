@@ -9,7 +9,7 @@ import {
 } from "three";
 import type { BufferGeometry, Frustum, Material, Vector3 } from "three";
 import { placed, twin, weld } from "./pack";
-import type { Fineness, Pack } from "./pack";
+import type { Fineness, Pack, Step } from "./pack";
 import { bodywork, darkGlass, shade } from "./skins";
 import { addWagons } from "./wagons";
 
@@ -140,10 +140,7 @@ export type Car = {
 };
 
 // How far away a plainer shape will do, for a car and for a scooter
-const PLAIN: Record<"car" | "scooter", [near: number, middle: number]> = {
-  car: [9, 30],
-  scooter: [6, 20],
-};
+const PLAIN = { car: [8, 26, 60], scooter: [5, 15, 34] };
 const SIGHT = 260;
 const SHINE = 70; // how far away the wet street still mirrors them
 
@@ -208,13 +205,13 @@ const spots = ({ track, front, back }: Make) =>
       ];
 
 // All that drives in the city or stands by the kerb. However many there are,
-// they are a dozen draws: every kind is there in three finenesses, and each
+// they are a dozen draws: every kind is there in four finenesses, and each
 // frame fills in who is seen
 export class Motorcade {
   group = new Group();
   private cars: (Car & { dye: Color; turned: number; rolled: number })[] = [];
   private rows: Row[] = [];
-  // In three finenesses, and once more as the wet street mirrors them: there
+  // In four finenesses, and once more as the wet street mirrors them: there
   // the plainest will do
   private bodies = new Map<CarKind | "parked", Lot[]>();
   private windows = new Map<CarKind, Lot>();
@@ -237,7 +234,7 @@ export class Motorcade {
       ...shapes.map((shape, step) =>
         lot(shape, paint, most, { dyed: true, cast: step < 2 }),
       ),
-      lot(twin(shapes[2]), paint, most, { dyed: true, mirrored: true }),
+      lot(twin(shapes[3]), paint, most, { dyed: true, mirrored: true }),
     ];
     for (const [kind, most] of [
       ["roadster", 6],
@@ -267,7 +264,12 @@ export class Motorcade {
         const there = (wide: number) =>
           new Matrix4().makeScale(wide, r, r).setPosition(x, r, z);
         if (kind === "parked")
-          parts.push([placed([plain, plain, plain], there(0.17)), 0, 0, 0]);
+          parts.push([
+            placed([plain, plain, plain, plain], there(0.17)),
+            0,
+            0,
+            0,
+          ]);
         parts.push([
           placed(disc, there(track ? 0.24 : 0.12)),
           0,
@@ -279,7 +281,7 @@ export class Motorcade {
         this.windows.set(kind, lot(pane[0].clone(), glass, most));
     }
     const [round, , plainest] = get("wheel");
-    this.wheels = lots(weld([[[round, plainest, plainest], 0]]), 240);
+    this.wheels = lots(weld([[[round, plainest, plainest, plainest], 0]]), 240);
   }
 
   add(kind: CarKind, dye: string): Car {
@@ -320,10 +322,10 @@ export class Motorcade {
   }
 
   // One of each, wherever it is, in one of its finenesses
-  rehearse(step: 0 | 1 | 2) {
+  rehearse(step: Step) {
     for (const lot of this.all) lot.clear();
     for (const lots of this.bodies.values())
-      for (const k of [step, 3]) lots[k].put(whole, white);
+      for (const k of [step, 4]) lots[k].put(whole, white);
     for (const lot of this.windows.values()) lot.put(whole);
     this.wheels[step].put(whole, white);
     for (const lot of this.all) lot.send();
@@ -346,7 +348,7 @@ export class Motorcade {
       whole.multiplyMatrices(root.matrix, frame.matrix);
       const lots = this.bodies.get(kind)!;
       lots[step].put(whole, dye, car.brake.value);
-      if (far < SHINE) lots[3].put(whole, dye, car.brake.value);
+      if (far < SHINE) lots[4].put(whole, dye, car.brake.value);
       if (step > 1) continue;
       this.windows.get(kind)?.put(whole);
       const wide = make.track ? 0.38 : 0.17;
@@ -367,16 +369,15 @@ export class Motorcade {
       const lot = lots[fineness(far * zoom, true)];
       for (const { place, dye } of scooters) {
         lot.put(place, dye);
-        if (far < SHINE * 0.6) lots[3].put(place, dye);
+        if (far < SHINE * 0.6) lots[4].put(place, dye);
       }
     }
     for (const lot of this.all) lot.send();
   }
 }
-const fineness = (far: number, small: boolean) => {
-  const [near, middle] = PLAIN[small ? "scooter" : "car"];
-  return far < near ? 0 : far < middle ? 1 : 2;
-};
+const fineness = (far: number, small: boolean) =>
+  PLAIN[small ? "scooter" : "car"].filter((until) => far > until)
+    .length as Step;
 const white = new Color("#fff");
 const ball = new Sphere();
 const whole = new Matrix4();

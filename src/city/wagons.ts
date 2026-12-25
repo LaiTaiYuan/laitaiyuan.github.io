@@ -275,7 +275,7 @@ export function addWagons(pack: Pack) {
   // numbers in other widths
   const plain = disc();
   const same = (shape: BufferGeometry) =>
-    [shape, shape, shape] as unknown as Fineness;
+    [shape, shape, shape, shape] as unknown as Fineness;
   pack.meshes.set("disc", same(like(plain, pack.meshes.get("wheel")![0])));
   pack.meshes.set("disc.built", same(plain));
   for (const [name, make] of [

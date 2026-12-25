@@ -19,7 +19,7 @@ import { at, Clay, TAU } from "../worldKit";
 import { animalShape, bakeMoves, skins } from "./cast";
 import type { Animal, Move } from "./cast";
 import { twin } from "./pack";
-import type { Fineness, Pack } from "./pack";
+import type { Fineness, Pack, Step } from "./pack";
 import { folk, shade } from "./skins";
 
 // The people of LAI CITY, all of them painted at once: nine draws however many
@@ -75,13 +75,13 @@ function things(): [Extra, string, BufferGeometry][] {
       "head",
       make(
         [
-          new SphereGeometry(0.2, 14, 7, 0, TAU, 0, 1.85).scale(1, 1.02, 1.08),
+          new SphereGeometry(0.2, 12, 6, 0, TAU, 0, 1.85).scale(1, 1.02, 1.08),
           OWN,
           at(0, 1.6, -0.015),
           0.75,
         ],
         [
-          new SphereGeometry(0.21, 10, 3, 0.35, Math.PI - 0.7, 1.35, 0.5),
+          new SphereGeometry(0.21, 8, 2, 0.35, Math.PI - 0.7, 1.35, 0.5),
           "#2a3038",
           at(0, 1.6, 0.02),
           0.92,
@@ -103,12 +103,12 @@ function things(): [Extra, string, BufferGeometry][] {
       "head",
       make(
         [
-          new SphereGeometry(0.175, 12, 5, 0, TAU, 0, 1.45),
+          new SphereGeometry(0.175, 10, 4, 0, TAU, 0, 1.45),
           OWN,
           at(0, 1.625, -0.01),
         ],
         [
-          new CylinderGeometry(0.13, 0.13, 0.014, 10, 1, false, -1.5, 3),
+          new CylinderGeometry(0.13, 0.13, 0.014, 7, 1, false, -1.5, 3),
           OWN,
           at(0, 1.64, 0.12, 0.14),
         ],
@@ -119,12 +119,12 @@ function things(): [Extra, string, BufferGeometry][] {
       "chest",
       make(
         [
-          new SphereGeometry(0.2, 10, 8).scale(0.82, 1.06, 0.55),
+          new SphereGeometry(0.2, 9, 6).scale(0.82, 1.06, 0.55),
           OWN,
           at(0, 1.2, -0.2),
         ],
         [
-          new SphereGeometry(0.12, 8, 6).scale(1, 0.8, 0.5),
+          new SphereGeometry(0.12, 7, 4).scale(1, 0.8, 0.5),
           "#2b2f36",
           at(0, 1.1, -0.28),
         ],
@@ -222,7 +222,7 @@ function things(): [Extra, string, BufferGeometry][] {
   ];
 }
 
-// One body with everything he might have, in three finenesses
+// One body with everything he might have, in four finenesses
 function dressed(pack: Pack, kind: Animal): Fineness {
   const body = animalShape(pack, kind);
   const [whole] = body;
@@ -251,7 +251,7 @@ function dressed(pack: Pack, kind: Animal): Fineness {
       );
   let count = part.count;
   const more: BufferGeometry[] = [];
-  const faces: [plain: boolean, index: number[]][] = [];
+  const faces: [until: number, index: number[]][] = [];
   for (const [name, bone, shape] of things()) {
     const many = shape.getAttribute("position").count;
     const thing = new BufferGeometry();
@@ -281,9 +281,14 @@ function dressed(pack: Pack, kind: Animal): Fineness {
         1,
       ),
     );
-    // From across a square only what is on their heads and backs is seen
+    // From across a square only what is on their heads and backs is seen, and
+    // from the end of the street what is bigger than their heads
     faces.push([
-      !["phone", "cup"].includes(name),
+      ["helmet", "straw", "shade"].includes(name)
+        ? 3
+        : ["phone", "cup"].includes(name)
+          ? 1
+          : 2,
       [...shape.getIndex()!.array].map((v) => v + count),
     ]);
     count += many;
@@ -296,7 +301,7 @@ function dressed(pack: Pack, kind: Animal): Fineness {
       geometry.setAttribute(name, attribute);
     return geometry.setIndex([
       ...shape.getIndex()!.array,
-      ...faces.flatMap(([plain, index]) => (step < 2 || plain ? index : [])),
+      ...faces.flatMap(([until, index]) => (step > until ? [] : index)),
     ]);
   }) as unknown as Fineness;
 }
@@ -361,9 +366,9 @@ class Many {
   }
 }
 
-const NEAR = 5.5;
-const MIDDLE = 24;
-const SHINE = 32; // how far away the wet street still mirrors them
+// Up to where they are as fine as they can be, and up to where in between
+const FINE = [5, 16, 34];
+const SHINE = 26; // how far away the wet street still mirrors them
 
 export class Crowd {
   group = new Group();
@@ -381,7 +386,7 @@ export class Crowd {
         this.shapes(pack, kind).map((shape, step) => {
           const made = new Many(shape, material, most, {
             cast: step < 2,
-            mirrored: step > 2,
+            mirrored: step > 3,
           });
           this.group.add(made.mesh);
           this.all.push(made);
@@ -391,11 +396,11 @@ export class Crowd {
     ) as Record<Animal, Many[]>;
   }
 
-  // In three finenesses, and once more as the wet street mirrors them: there the
+  // In four finenesses, and once more as the wet street mirrors them: there the
   // plainest will do
   private shapes(pack: Pack, kind: Animal) {
     const shapes = dressed(pack, kind);
-    return [...shapes, twin(shapes[2])];
+    return [...shapes, twin(shapes[3])];
   }
 
   clear() {
@@ -414,17 +419,17 @@ export class Crowd {
     const size = far * zoom;
     const lots = this.lots[who.kind];
     const line = moves.line(who.move, who.round);
-    lots[size < NEAR ? 0 : size < MIDDLE ? 1 : 2].put(who, line);
-    if (far < SHINE) lots[3].put(who, line);
+    lots[FINE.filter((until) => size > until).length].put(who, line);
+    if (far < SHINE) lots[4].put(who, line);
   }
   send() {
     for (const lot of this.all) lot.send();
   }
   // One of each in one of its finenesses, with everything there is
-  rehearse(step: 0 | 1 | 2) {
+  rehearse(step: Step) {
     this.clear();
     for (const kind of kinds)
-      for (const lot of [step, 3])
+      for (const lot of [step, 4])
         this.lots[kind][lot].put(
           {
             kind,

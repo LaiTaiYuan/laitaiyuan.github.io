@@ -12,6 +12,7 @@ import {
   TorusGeometry,
 } from "three";
 import type {
+  OrthographicCamera,
   BufferGeometry,
   Matrix4,
   Texture,
@@ -32,7 +33,7 @@ import {
 } from "../worldKit";
 import type { Coat } from "../worldKit";
 import type { Motorcade } from "./cars";
-import { quarters } from "./pack";
+import { Heap, quarters } from "./pack";
 import { facade, Walls } from "./facades";
 import type { House } from "./facades";
 import { Floor } from "./floor";
@@ -123,8 +124,8 @@ export function makeTown(
   const roll = dice(2024);
   const signs = new Signs();
   const walls = new Walls();
-  const clay = new Clay();
-  const bits = new Clay(); // what nobody sees from afar
+  const clay = new Heap();
+  const bits = new Heap(); // what nobody sees from afar
   const irons = new Irons();
   const floor = new Floor();
   const plants: Plant[] = [];
@@ -1137,18 +1138,38 @@ export function makeTown(
   };
   const front = facade(rooms);
   for (const part of quarters(walls.build(), 84)) add(new Mesh(part, front), 2);
-  for (const part of quarters(clay.build(), 84))
-    add(new Mesh(part, material), 1);
-  const small = quarters(bits.build(), 84).map((part) => {
-    const mesh = add(new Mesh(part, material), 1, false, false);
-    mesh.castShadow = !coarse;
-    return mesh;
-  });
-  const bars = ironwork();
-  small.push(
-    ...quarters(irons.build(), 84).map((part) =>
-      add(new Mesh(part, bars), 3, false, false),
+  // The further away something is, the bigger is what one still sees of it; and
+  // what is as small as a hand throws no shadow
+  const heaps = [
+    ...quarters(clay.build(), 84).map((part) =>
+      add(new Mesh(part, material), 1),
     ),
+    ...quarters(bits.build(), 42).map((part) => {
+      const mesh = add(new Mesh(part, material), 1, false, false);
+      mesh.castShadow = !coarse;
+      mesh.userData.small = true;
+      return mesh;
+    }),
+  ];
+  for (const mesh of heaps) {
+    const { until } = mesh.geometry.userData as { until: number[] };
+    let shown = 0;
+    mesh.userData.show = (size: number) => {
+      shown = size;
+      mesh.geometry.setDrawRange(0, until[size]);
+    };
+    mesh.onBeforeShadow = (_, __, ___, camera) =>
+      mesh.geometry.setDrawRange(
+        0,
+        until[
+          Math.min(shown, (camera as OrthographicCamera).top > 100 ? 0 : 2)
+        ],
+      );
+    mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, until[shown]);
+  }
+  const bars = ironwork();
+  const grilles = quarters(irons.build(), 84).map((part) =>
+    add(new Mesh(part, bars), 3, false, false),
   );
   add(signs.build(), 2, false);
   for (const [work, x, y, z, turn] of screens) {
@@ -1264,11 +1285,22 @@ export function makeTown(
     stage,
     around(x, z, reach) {
       greens.around(x, z);
-      for (const mesh of small) {
-        const { center, radius } = mesh.geometry.boundingSphere!;
-        mesh.visible =
-          Math.hypot(center.x - x, center.z - z) - radius * 0.8 < reach;
+      // Metres to the edge of a square of the map
+      const far = ({ geometry }: Mesh) => {
+        const { center, radius } = geometry.boundingSphere!;
+        return Math.hypot(center.x - x, center.z - z) - radius;
+      };
+      for (const mesh of heaps) {
+        const share = far(mesh) / reach;
+        const { small, show } = mesh.userData;
+        mesh.visible = share < 1 || !small;
+        if (mesh.visible)
+          show(share < 0.3 ? 3 : share < 0.55 ? 2 : share < 1 ? 1 : 0);
+        // Nor does the wet street mirror more than the houses from there
+        if (!small && share < 1) mesh.layers.enable(1);
+        else mesh.layers.disable(1);
       }
+      for (const mesh of grilles) mesh.visible = far(mesh) < reach;
     },
     tick(time, dt, me) {
       for (const move of ticks) move(time, dt, me);

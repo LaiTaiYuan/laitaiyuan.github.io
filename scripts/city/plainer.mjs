@@ -1,6 +1,6 @@
 // After build.py: puts the triangles of every sculpted shape in the order that
 // graphics chips like (each point is worked on once instead of three times) and
-// adds two plainer versions of it, for further away. Those are only more lists
+// adds three plainer versions of it, for further away. Those are only more lists
 // of triangles: they share the points of the whole shape. The files stay about
 // as small as they were, because sorted lists pack better.
 //
@@ -13,9 +13,10 @@ import { MeshoptSimplifier } from "meshoptimizer/simplifier";
 await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const folder = new URL("../../src/city/", import.meta.url);
 
-// How many of the triangles are left: from across a street, from across a square
-const shares = { wheel: [0.42, 0.11] };
-const usual = [0.32, 0.08];
+// How many of the triangles are left: from across a street, from across a square,
+// from the end of the street
+const shares = { wheel: [0.42, 0.11, 0.06] };
+const usual = [0.32, 0.08, 0.03];
 
 // Numbers are kept as steps from the one before, one column after another; of
 // two bytes, all the low ones come first (src/city/pack.ts)

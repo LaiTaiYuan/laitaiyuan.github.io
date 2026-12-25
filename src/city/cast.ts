@@ -21,7 +21,7 @@ import type { BufferGeometry, Material, Object3D } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clamp, mix, TAU } from "../worldKit";
 import { weld } from "./pack";
-import type { Fineness, Pack } from "./pack";
+import type { Fineness, Pack, Step } from "./pack";
 import { growLocks } from "./mane";
 import { dressed, fur, LIMIT, locks, sculpted, shade } from "./skins";
 
@@ -60,7 +60,7 @@ export type Body = {
   // Called every frame: metres a second along the ground, what it is doing,
   // and where it looks (a turn of the head)
   move(dt: number, speed: number, act: Act, look?: number): void;
-  finer(step: 0 | 1 | 2): void; // how fine a shape: 0 is everything there is
+  finer(step: Step): void; // how fine a shape: 0 is everything there is
   dispose(): void;
 };
 export type Act =

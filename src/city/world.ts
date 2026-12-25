@@ -31,7 +31,7 @@ import { mirror } from "./land";
 import { makePace } from "./pace";
 import type { Quality } from "./pace";
 import { unpack } from "./pack";
-import type { Pack } from "./pack";
+import type { Pack, Step } from "./pack";
 import { centre, fence, ground, route } from "./plan";
 import type { Spot } from "./plan";
 import { makeShadows } from "./shadows";
@@ -872,7 +872,7 @@ export async function makeWorld(
     camera.updateProjectionMatrix();
     stood.x = 1e4;
   };
-  let detail: 0 | 1 | 2 = 0; // how fine the lion is just now
+  let detail: Step = 0; // how fine the lion is just now
   const reflectStreet = () => {
     below.matrix.copy(flip).multiply(camera.matrixWorld).multiply(swap);
     below.matrixWorld.copy(below.matrix);
@@ -1020,7 +1020,7 @@ export async function makeWorld(
       body.root.rotation.y +=
         near(body.root.rotation.y, person.heading) * Math.min(1, dt * 9);
       const size = far * zoom();
-      body.finer(size < 5 ? 0 : size < 24 ? 1 : 2);
+      body.finer(size < 5 ? 0 : size < 18 ? 1 : size < 40 ? 2 : 3);
       // From afar nobody sees that they move their legs less often
       person.owed = (person.owed ?? 0) + dt;
       person.turn = (person.turn ?? 0) + 1;
@@ -1190,7 +1190,7 @@ export async function makeWorld(
     // The picture may be tiny for that
     renderer.setSize(8, 8, false);
     glow.fit(8, 8);
-    for (const fineness of [2, 1, 0] as const) {
+    for (const fineness of [3, 2, 1, 0] as const) {
       for (const body of bodies) body.finer(fineness);
       motorcade.rehearse(fineness);
       crowd.rehearse(fineness);

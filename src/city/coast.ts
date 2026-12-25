@@ -56,6 +56,11 @@ const place = (
   one.updateMatrix();
   mesh.setMatrixAt(k, one.matrix);
 };
+// They are all where they stay, so they need not be drawn when out of sight
+const settle = (mesh: InstancedMesh) => {
+  mesh.computeBoundingSphere();
+  mesh.frustumCulled = true;
+};
 
 // --- On the horizon -----------------------------------------------------------------
 function island(site: Place) {
@@ -179,6 +184,7 @@ function turbines(site: Place) {
   const spin = many(site, blades.build(), spots.length, { moves: true });
   const face = Math.PI / 2 - 0.3;
   spots.forEach(([x, z], k) => place(still, k, x, SEA, z, [0, face, 0]));
+  settle(still);
   site.ticks.push((time) => {
     spots.forEach(
       ([x, z], k) =>
@@ -193,7 +199,7 @@ function boats(site: Place) {
   // A hull that rises to its bow, blue over white over red
   const clay = new Clay();
   const LONG = 9.5;
-  const [rows, ring] = [14, 7];
+  const [rows, ring] = [11, 5];
   const line = (t: number) => {
     // half width, keel, gunwale
     const w = 1.45 * Math.min(1, ((1 - t) * 2.6) ** 0.62) * (0.86 + 0.14 * Math.min(1, t * 5)); // prettier-ignore
@@ -237,7 +243,7 @@ function boats(site: Place) {
     clay.add(orb(0.085, 8, 6).scale(0.5, 1, 1.2).translate(e * 1.07, 1.15, 3.23), "#14161a"); // prettier-ignore
     // Tyres along her sides
     for (let k = 0; k < 4; k++)
-      clay.add(new TorusGeometry(0.26, 0.09, 6, 12).rotateY(Math.PI / 2).translate(e * 1.5, 0.42, -3 + k * 1.6), "#1c1d20"); // prettier-ignore
+      clay.add(new TorusGeometry(0.26, 0.09, 5, 9).rotateY(Math.PI / 2).translate(e * 1.5, 0.42, -3 + k * 1.6), "#1c1d20"); // prettier-ignore
   }
   // The lamps that call the squid, in two rows
   for (const [x, y, z, h] of [
@@ -251,7 +257,7 @@ function boats(site: Place) {
     for (let k = 0; k < 9; k++) {
       const t = (k + 0.5) / 9;
       const y = 3.55 + 0.2 * t * t - 1.2 * t * (1 - t) * 0.6;
-      clay.add(orb(0.13, 9, 7).scale(1, 1.25, 1).translate(e * (0.75 + 0.6 * t * (1 - t)), y - 0.2, 2.2 - t * 5.8), { tint: "#fff6da", gloss: 0.9, glow: 1 }); // prettier-ignore
+      clay.add(orb(0.13, 7, 5).scale(1, 1.25, 1).translate(e * (0.75 + 0.6 * t * (1 - t)), y - 0.2, 2.2 - t * 5.8), { tint: "#fff6da", gloss: 0.9, glow: 1 }); // prettier-ignore
     }
   }
   clay.add(slab(0.02, 0.5, 0.75).translate(0, 4.1, -3.95), "#c0261c");
@@ -262,23 +268,29 @@ function boats(site: Place) {
     [46, 231.5, Math.PI / 2],
     [122, 231.4, -Math.PI / 2],
   ];
-  const mesh = many(site, clay.build(), spots.length + 3, { cast: true, moves: true }); // prettier-ignore
+  const shape = clay.build();
   // And three that are out at sea
   const out: [number, number, number][] = [
     [-420, 130, 0.5],
     [-520, -60, 2.4],
     [-380, 420, 1.2],
   ];
-  site.ticks.push((time) => {
-    [...spots, ...out].forEach(([x, z, turn], k) =>
-      place(mesh, k, x, SEA + 0.1 + 0.1 * Math.sin(time * 0.9 + k * 2), z, [
-        0.02 * Math.sin(time * 0.7 + k),
-        turn,
-        0.035 * Math.sin(time * 1.1 + k * 1.7),
-      ]),
-    );
-    mesh.instanceMatrix.needsUpdate = true;
-  });
+  for (const all of [spots, out]) {
+    const mesh = many(site, shape, all.length, { cast: all === spots, moves: true }); // prettier-ignore
+    const rock = (time: number) => {
+      all.forEach(([x, z, turn], k) =>
+        place(mesh, k, x, SEA + 0.1 + 0.1 * Math.sin(time * 0.9 + k * 2), z, [
+          0.02 * Math.sin(time * 0.7 + k),
+          turn,
+          0.035 * Math.sin(time * 1.1 + k * 1.7),
+        ]),
+      );
+      mesh.instanceMatrix.needsUpdate = true;
+    };
+    rock(0);
+    settle(mesh);
+    site.ticks.push(rock);
+  }
 }
 
 function tetrapods(site: Place) {
@@ -291,7 +303,7 @@ function tetrapods(site: Place) {
     }),
   ];
   for (const way of ways) {
-    const leg = new CylinderGeometry(0.34, 0.56, 1.35, 9).translate(0, 0.62, 0);
+    const leg = new CylinderGeometry(0.34, 0.56, 1.35, 7).translate(0, 0.62, 0);
     one.position.set(0, 0, 0);
     one.scale.setScalar(1);
     one.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), way);
@@ -310,11 +322,21 @@ function tetrapods(site: Place) {
   }
   for (let k = 0; k < 60; k++)
     spots.push([-240 - roll() * 34, -1.3 + roll() * 1.4 - k * 0.012, 232 + roll() * 7]); // prettier-ignore
-  const mesh = many(site, clay.build(), spots.length, { cast: true });
-  spots.forEach(
-    ([x, y, z], k) =>
-    place(mesh, k, x, y, z, [roll() * 6, roll() * 6, roll() * 6], 0.95 + roll() * 0.25), // prettier-ignore
-  );
+  // In stretches of the quay, so that only those in view are drawn
+  const shape = clay.build();
+  const stretches = new Map<number, typeof spots>();
+  for (const spot of spots) {
+    const key = Math.round(spot[0] / 60);
+    stretches.set(key, [...(stretches.get(key) ?? []), spot]);
+  }
+  for (const stretch of stretches.values()) {
+    const mesh = many(site, shape, stretch.length, { cast: true });
+    stretch.forEach(
+      ([x, y, z], k) =>
+      place(mesh, k, x, y, z, [roll() * 6, roll() * 6, roll() * 6], 0.95 + roll() * 0.25), // prettier-ignore
+    );
+    settle(mesh);
+  }
 }
 
 // --- On the beach --------------------------------------------------------------------

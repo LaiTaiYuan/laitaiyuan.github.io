@@ -1,6 +1,7 @@
 import { Box3, BufferAttribute, BufferGeometry, Sphere, Vector3 } from "three";
 import type { Matrix4 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { Clay } from "../worldKit";
 
 // Reads what scripts/city/build.py and plainer.mjs write: sculpted meshes,
 // deflated, each number stored as the step from the one before it.
@@ -14,13 +15,15 @@ type Facts = {
   low: number[];
   size: number[];
 };
-// One shape as it is, from across a street and from across a square. They share
-// their points; only the lists of triangles differ
+// One shape as it is, from across a street, from across a square and from the end
+// of the street. They share their points; only the lists of triangles differ
 export type Fineness = readonly [
   BufferGeometry,
   BufferGeometry,
   BufferGeometry,
+  BufferGeometry,
 ];
+export type Step = 0 | 1 | 2 | 3;
 export type Pack = {
   meshes: Map<string, Fineness>;
   bones: Bone[];
@@ -147,10 +150,10 @@ export function weld(
       );
     }),
   );
-  return ([0, 1, 2] as const).map((step) => {
+  return ([0, 1, 2, 3] as const).map((step) => {
     const faces: number[] = [];
     let from = 0;
-    for (const [shape, , since = 0, until = 2] of shapes) {
+    for (const [shape, , since = 0, until = 3] of shapes) {
       if (step >= since && step <= until)
         for (const v of shape[step].getIndex()!.array) faces.push(v + from);
       from += shape[0].getAttribute("position").count;
@@ -189,12 +192,36 @@ export const placed = (shapes: Fineness, place: Matrix4) => {
   ) as unknown as Fineness;
 };
 
+// Many things as one, which remembers how big each was: from a table's length to
+// a spoon's, in metres to its edge from its middle
+const SIZES = [0.6, 0.3, 0.15];
+export class Heap extends Clay {
+  private sizes: number[] = [];
+  add(...given: Parameters<Clay["add"]>) {
+    const [shape] = given;
+    const { count } = shape.getIndex() ?? shape.getAttribute("position");
+    super.add(...given);
+    shape.computeBoundingSphere();
+    const { radius } = shape.boundingSphere!;
+    const size = SIZES.filter((least) => radius < least).length;
+    for (let i = 0; i < count; i += 3) this.sizes.push(size);
+    return this;
+  }
+  build() {
+    const geometry = super.build();
+    geometry.userData.sizes = this.sizes;
+    return geometry;
+  }
+}
+
 // One big thing cut into squares of the map, so that only those in view (and
-// those whose shadow falls there) are drawn
+// those whose shadow falls there) are drawn. Those of a heap begin with what is
+// big: `until` says how many corners there are up to each size
 export function quarters(whole: BufferGeometry, wide: number) {
   const place = whole.getAttribute("position");
   const index = whole.getIndex()!;
-  const parts = new Map<number, { faces: number[]; box: Box3 }>();
+  const sizes = whole.userData.sizes as number[] | undefined;
+  const parts = new Map<number, { faces: number[][]; box: Box3 }>();
   const point = new Vector3();
   for (let i = 0; i < index.count; i += 3) {
     const a = index.getX(i);
@@ -202,18 +229,21 @@ export function quarters(whole: BufferGeometry, wide: number) {
     const key =
       Math.round(place.getX(a) / wide) * 4096 +
       Math.round(place.getZ(a) / wide);
-    if (!parts.has(key)) parts.set(key, { faces: [], box: new Box3() });
+    if (!parts.has(key))
+      parts.set(key, { faces: [[], [], [], []], box: new Box3() });
     const part = parts.get(key)!;
     for (let k = 0; k < 3; k++) {
       const v = index.getX(i + k);
-      part.faces.push(v);
+      part.faces[sizes?.[i / 3] ?? 0].push(v);
       part.box.expandByPoint(point.fromBufferAttribute(place, v));
     }
   }
   return [...parts.values()].map(({ faces, box }) => {
-    const geometry = only(whole, faces);
+    const geometry = only(whole, faces.flat());
     geometry.boundingBox = box;
     geometry.boundingSphere = box.getBoundingSphere(new Sphere());
+    let count = 0;
+    geometry.userData.until = faces.map(({ length }) => (count += length));
     return geometry;
   });
 }
