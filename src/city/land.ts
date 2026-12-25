@@ -82,7 +82,9 @@ const street = () =>
         uniform sampler2D uMirror; uniform mat4 uThrough; uniform float uShine;
         float wet = 0.0, paint = 0.0, stone = 0.0; vec2 lean = vec2(0.0), ripple = vec2(0.0); vec4 grit;
         ${RINGS}
-        float band(float v, float from, float to) { float w = fwidth(v) + 0.004; return smoothstep(from - w, from + w, v) * (1.0 - smoothstep(to - w, to + w, v)); }`,
+        float band(float v, float from, float to) { float w = fwidth(v) + 0.004; return smoothstep(from - w, from + w, v) * (1.0 - smoothstep(to - w, to + w, v)); }
+        // Many of them, every so often: soft at both sides wherever one ends
+        float rungs(float v, float every, float wide) { float w = fwidth(v) + 0.004; return 1.0 - smoothstep(0.5 * wide - w, 0.5 * wide + w, abs(mod(v + 0.5 * every, every) - 0.5 * every)); }`,
       color: /* glsl */ `
         {
           vec2 p = vWorld.xz;
@@ -136,7 +138,7 @@ const street = () =>
             }
           }
           if (!mile) {
-            paint = max(paint, band(on, 8.4, 11.2) * step(w, 6.2) * band(mod(w, 1.15), 0.0, 0.58));
+            paint = max(paint, band(on, 8.4, 11.2) * step(w, 6.2) * rungs(across, 0.95, 0.45));
             float mine = ns ? q.x * sign(q.y) : -q.y * sign(q.x); // they keep to the right
             if (mine > 0.3) {
               paint = max(paint, band(on, 12.2, 12.65) * step(w, 6.05));

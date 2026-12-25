@@ -56,7 +56,13 @@ const missions = {
     with: true,
     angle: 52,
   },
-  exam: { after: 1.6 },
+  exam: {
+    after: 1.6,
+    from: [163.9, 1.5, -78.2],
+    to: [168.2, 3.7, -95],
+    angle: 60,
+    lion: [165.2, -81.6, -0.4, "talk"],
+  },
   plaza: {
     after: 5.6,
     from: [-81.8, 1.6, 24.4],
@@ -102,11 +108,11 @@ const missions = {
   },
 };
 const poster = {
-  from: [-121.8, 1.15, 43.4],
-  to: [-130, 2.3, 46.2],
-  angle: 46,
-  lion: [-125.2, 43, 1.6, "talk"],
-  fill: [-117.4, 4.4, 39.4],
+  from: [-129.6, 1, 39.2],
+  to: [-139.6, 3.1, 44.3],
+  angle: 50,
+  lion: [-132.6, 39.2, 1.3, "talk"],
+  fill: [-125.6, 4.4, 34.8],
 };
 
 const browser = await chromium.launch({
@@ -247,7 +253,17 @@ const wanted = process.argv.slice(2);
 const todo = Object.keys(missions).filter(
   (id) => !wanted.length || wanted.includes(id),
 );
-const jobs = [0, 1].map(async () => {
+const jobs = [];
+if (wanted.includes("starts") && process.env.OUT)
+  jobs.push(async () => {
+    const page = await open(1280, 720, 1);
+    for (const id of Object.keys(missions)) {
+      await page.evaluate((id) => window.play(id, 3, false), id);
+      await save(page, `start-${id}.jpg`, 1280, 720, "image/jpeg");
+    }
+    await page.close();
+  });
+const stills = async () => {
   if (!todo.length) return;
   const page = await open(960, 600, 1);
   while (todo.length) {
@@ -260,35 +276,28 @@ const jobs = [0, 1].map(async () => {
     await save(page, `${id}-640.webp`, 640, 400);
   }
   await page.close();
-});
+};
+jobs.push(stills, stills);
 if (!wanted.length || wanted.includes("poster"))
-  jobs.push(
-    (async () => {
-      const page = await open(1600, 900, 1.5);
-      await page.evaluate(() => {
-        const { world, game } = window;
-        game.roam();
-        world.setTarget(null);
-        world.setHour(0.92, true);
-        Object.assign(world.roadster, { x: -130.5, z: 46.4, heading: 1.15 });
-      });
-      await page.evaluate((shot) => window.frame(shot), poster);
-      for (const width of [2400, 1600, 800])
-        await save(page, `poster-${width}.webp`, width, (width * 9) / 16);
-      await save(page, "share.jpg", 1200, 630, "image/jpeg", 0.86);
-      await page.close();
-    })(),
-  );
-if (wanted.includes("starts") && process.env.OUT)
-  jobs.push(
-    (async () => {
-      const page = await open(1280, 720, 1);
-      for (const id of Object.keys(missions)) {
-        await page.evaluate((id) => window.play(id, 3, false), id);
-        await save(page, `start-${id}.jpg`, 1280, 720, "image/jpeg");
-      }
-      await page.close();
-    })(),
-  );
-await Promise.all(jobs);
+  jobs.push(async () => {
+    const page = await open(1600, 900, 1.5);
+    await page.evaluate(() => {
+      const { world, game } = window;
+      game.roam();
+      world.setTarget(null);
+      world.setHour(0.92, true);
+      Object.assign(world.roadster, { x: -138.2, z: 44.8, heading: 0.95 });
+    });
+    await page.evaluate((shot) => window.frame(shot), poster);
+    for (const width of [2400, 1600, 800])
+      await save(page, `poster-${width}.webp`, width, (width * 9) / 16);
+    await save(page, "share.jpg", 1200, 630, "image/jpeg", 0.86);
+    await page.close();
+  });
+// Two at a time: a third city would starve the others of the machine
+await Promise.all(
+  [0, 1].map(async () => {
+    while (jobs.length) await jobs.shift()();
+  }),
+);
 await browser.close();
