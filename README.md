@@ -104,6 +104,7 @@ NODE_PATH=<node_modules> node scripts/a11y/check.mjs            # 全部，很�
 NODE_PATH=<node_modules> node scripts/a11y/check.mjs contrast ja home phone
 NODE_PATH=<node_modules> node scripts/a11y/check.mjs pause 3d ko tablet   # 3D 版，平板
 NODE_PATH=<node_modules> node scripts/a11y/check.mjs covered large desktop # 瀏覽器字級調成兩倍
+NODE_PATH=<node_modules> node scripts/a11y/check.mjs covered hyphenless de # 不會自動加連字號的瀏覽器
 NODE_PATH=<node_modules> node scripts/a11y/check.mjs islands phone         # LAI 島舞台的每個畫面
 ```
 

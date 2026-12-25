@@ -694,9 +694,13 @@
 .kept {
   display: inline-block;
 }
-/* A line may end after it (Soft in Rows.tsx); nobody is told */
+/* A line may end after it (Soft in Rows.tsx), inside a long word with a hyphen;
+   nobody is told */
 .soft::after {
   content: "\200b" / "";
+}
+.soft.is-hyphen::after {
+  content: "\ad" / "";
 }
 :root:is(:lang(de), :lang(ru), :lang(fr), :lang(es), :lang(pt))
   :is(h1, h2, h3, p, dd, li, .city-goal, .city-says),

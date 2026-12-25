@@ -69,6 +69,8 @@
 // letters twice as large in their browser: 32 px instead of 16 (WCAG 1.4.4).
 // With the word spacing, through the pages of those who have set more space
 // between lines, letters and words (WCAG 1.4.12).
+// With the word hyphenless, through the pages in a browser that cannot
+// hyphenate, for want of a dictionary: covered finds the words it tears apart.
 //
 // Needs Playwright and axe-core, which the site itself does not (NODE_PATH).
 // DIST=<folder> checks a copy, so that the next build can go on meanwhile.
@@ -140,6 +142,7 @@ const live = asked.includes("3d");
 const lively = asked.includes("lively");
 const large = asked.includes("large");
 const spacing = asked.includes("spacing");
+const hyphenless = asked.includes("hyphenless");
 const pick = (all) => {
   const named = all.filter((name) => asked.includes(name));
   return named.length ? named : all;
@@ -307,6 +310,8 @@ async function open(
     waitUntil: "load",
   });
   if (spacing) await spread(tab);
+  if (hyphenless)
+    await tab.addStyleTag({ content: "* { hyphens: manual !important }" });
   // Fonts come from elsewhere, and may never arrive
   await tab.evaluate(() =>
     Promise.race([

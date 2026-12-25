@@ -76,6 +76,13 @@
 .uv-intro h2 {
   font-size: clamp(34px, 5.2vw, 78px);
 }
+/* «складываются» and «инструменты» in one piece on the smallest phones too, with
+   more space between the letters as well (WCAG 1.4.12) */
+@media (max-width: 357px) {
+  :root :is(.lp-story, .lp-toolbox) h2 {
+    font-size: 8.4vw;
+  }
+}
 
 @media (max-width: 760px) {
   .lp-hero-art {
@@ -184,12 +191,10 @@
   padding-top: 0.08em;
 }
 
-/* «Университетские» has to fit into a card in one piece, «Двоюродные» also with
-   more space between the letters (WCAG 1.4.12); as a page, beside the song,
-   there is not always room for it */
+/* «Двоюродные» and «университету» have to fit into a card in one piece, also with
+   more space between the letters (WCAG 1.4.12) */
 :root .mile-film:not(.is-live) .mile-stop h2 {
   font-size: clamp(24px, 2vw, 28px);
-  hyphens: auto;
 }
 :root .mile-film.is-live .mile-stop h2 {
   font-size: clamp(24px, 2.5vw, 37px);

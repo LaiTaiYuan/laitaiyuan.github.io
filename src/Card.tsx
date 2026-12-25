@@ -9,7 +9,7 @@ import { Card3D, CardQr } from "./Card3D";
 import { businessCard, profile } from "./data/profile";
 import { Link } from "./Link";
 import { MotionToggle } from "./MotionToggle";
-import { Soft } from "./Rows";
+import { Name, Soft } from "./Rows";
 import { SiteLinks } from "./SiteLinks";
 import { worldImage } from "./travel";
 import { useReveal } from "./motion";
@@ -440,7 +440,9 @@ export default function Card() {
                     <Link href={`${pageBase}#${id}`} title={name}>
                       <strong>{name}</strong>
                       {gap}
-                      <span>{inside}</span>
+                      <span>
+                        {id === "work" ? <Name>{inside}</Name> : inside}
+                      </span>
                     </Link>
                   </li>
                 ))}
