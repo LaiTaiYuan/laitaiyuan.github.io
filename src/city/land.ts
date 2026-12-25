@@ -231,7 +231,7 @@ const sand = () =>
           damp = smoothstep(-0.75 + tide, -1.25 + tide, vWorld.y);
           diffuseColor.rgb = vec3(0.6, 0.47, 0.32) * (0.74 + 0.3 * n.r) * (0.3 + 1.4 * grains.r) * mix(1.0, 0.42, damp);
         }`,
-      rough: "roughnessFactor = mix(0.95, 0.12, damp);",
+      rough: "roughnessFactor = mix(0.95, 0.34, damp);",
       normal:
         "normal = normalize(normal + mat3(viewMatrix) * leaning(vFace, grains.gb * 2.0 - 1.0) * (1.0 - 0.95 * damp));",
     },
@@ -286,7 +286,7 @@ const woods = () =>
       color: /* glsl */ `
         {
           // Laid over the slope, not over the map: crowns stay round on a hillside
-          vec2 p = vec2(vWorld.x, vWorld.z - vWorld.y * 1.15);
+          vec2 p = vec2(vWorld.x, vWorld.z - vWorld.y * 0.3);
           vec4 n = texture2D(uNoise, vWorld.xz * 0.0033), f = texture2D(uNoise, vWorld.xz * 0.031);
           // Two sizes of trees, so that no eye finds where the picture repeats
           crowns = mix(grainAt(${PAGE("canopy")}, p), grainAt(${PAGE("canopy")}, p.yx * 0.67 + 17.0), smoothstep(0.42, 0.58, n.g));
@@ -311,7 +311,7 @@ const woods = () =>
   );
 
 // The mountains behind the hills: only their outline, and the air before them
-const ranges = () =>
+export const ranges = () =>
   surface(
     { roughness: 1 },
     {

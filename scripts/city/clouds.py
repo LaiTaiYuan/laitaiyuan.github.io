@@ -16,6 +16,7 @@ import sys
 import numpy as np
 from numba import njit, prange
 from PIL import Image
+from scipy.ndimage import gaussian_filter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "src", "city", "clouds.webp")
@@ -108,13 +109,14 @@ def dense(big, small, x, y, z, fine):
     cover += 0.55 * look(big, (0.6 * bx + 0.8 * bz) * 0.094 + 0.35, 0.77, (0.6 * bz - 0.8 * bx) * 0.094 + 0.2)
     # Blue above the town itself
     away = np.sqrt(x * x + z * z)
-    cover = min(max((cover - 0.45 - 0.22 * max(0.0, 1.0 - away / 7.5)) * 3.2, 0.0), 1.0)
+    cover = min(max((cover - 0.42 - 0.24 * max(0.0, 1.0 - away / 7.5)) * 2.3, 0.0), 1.0)
     if cover <= 0:
         return 0.0
-    # Flat below, heaped up above; only the thick ones reach high, and higher
-    # out over the sea than above one's head
+    # Flat below, heaped up above, dome beside dome; only the thick ones reach
+    # high, and higher out over the sea than above one's head
     out = min(max((away - 6.0) / 16.0, 0.0), 1.0)
-    tall = 0.13 + (0.3 + 0.57 * out) * cover * cover
+    dome = np.sqrt(look(small, (0.9 * x + 0.44 * z) * 0.062, 0.37, (0.9 * z - 0.44 * x) * 0.062))
+    tall = 0.1 + (0.36 + 0.78 * out) * cover ** 1.15 * (0.24 + 0.76 * dome * dome * (3 - 2 * dome))
     shape = min(h / 0.07, 1.0) * max(0.0, 1.0 - (h / tall) ** 2.2)
     if shape <= 0:
         return 0.0
@@ -163,7 +165,7 @@ def march(big, small, wide, high, west, east):
             far = min(far, near + 9.0, 70.0)
             if near > 62:
                 continue
-            steps = 110
+            steps = 190
             step = (far - near) / steps
             clear = 1.0
             sums0 = sums1 = sums2 = 0.0
@@ -230,7 +232,10 @@ def main():
     big = stretch(0.62 * big + 0.38 * lumps)
     norm = lambda v: v / np.linalg.norm(v)
     out = march(big, lumps, WIDE, HIGH, norm(WEST), norm(EAST))
-    alpha = out[0]
+    # What a ray meets first is a matter of luck: its neighbours have a say too
+    alpha = gaussian_filter(out[0], 0.6, mode=("nearest", "wrap"))
+    for part in range(1, 4):
+        out[part] = gaussian_filter(out[part] * out[0], 0.6, mode=("nearest", "wrap")) / np.maximum(alpha, 1e-4)
     seen = alpha > 0.03
     print("covered", float((alpha > 0.5).mean()), [float(np.quantile(part[seen], q)) for part in out[1:] for q in (0.05, 0.5, 0.95)])
     rows = [alpha]

@@ -203,7 +203,7 @@ function wing(
   const h = long / 2;
   const D = 2.5;
   p.wall(-h, D, h, D, KERB, 1.0, { tint: "#a59c8a", grain: "washed" });
-  p.wall(-h, D, h, D, 1.0, 3.1, { ...BRICK, cell: "small", wide: 2.9, high: 2.1, seed }); // prettier-ignore
+  p.wall(-h, D, h, D, 1.0, 3.1, { ...BRICK, cell: "window", wide: 2.9, high: 2.1, seed }); // prettier-ignore
   p.wall(h, D, h, -D, KERB, 3.1, BRICK);
   p.wall(h, -D, -h, -D, KERB, 3.1, BRICK);
   p.wall(-h, -D, -h, D, KERB, 3.1, BRICK);

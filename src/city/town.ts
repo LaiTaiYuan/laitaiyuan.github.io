@@ -54,6 +54,7 @@ import {
 } from "./plan";
 import { stays } from "./shadows";
 import { Steam } from "./steam";
+import { makeCoast } from "./coast";
 import { makeFarm } from "./farm";
 import { makeMarket } from "./market";
 import { makeTemple } from "./temple";
@@ -251,6 +252,7 @@ export function makeTown(
   lived.add("1,4");
   makeFarm(site, 0, 0);
   lived.add("0,0");
+  makeCoast(site);
 
   // --- Streets: lamps, trees, scooters ----------------------------------------------
   const rows: [number, number, number][] = [];

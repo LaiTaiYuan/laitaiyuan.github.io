@@ -15,7 +15,7 @@ import {
   turned,
   WOOD,
 } from "./kit";
-import type { Place, Spot } from "./kit";
+import type { Place } from "./kit";
 import type { Coat, Room } from "./facades";
 import { blockAt, KERB } from "./plan";
 import type { Painter } from "./signs";
