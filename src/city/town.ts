@@ -39,7 +39,7 @@ import type { Post } from "./folk";
 import { makeGreens } from "./greens";
 import { builder } from "./homes";
 import { Irons, ironwork } from "./irons";
-import type { Plant } from "./greens";
+import type { Plant, Species } from "./greens";
 import { makeLand } from "./land";
 import {
   bays,
@@ -55,7 +55,7 @@ import { stays } from "./shadows";
 import { screen, Signs } from "./signs";
 import { furnish } from "./streets";
 import type { SignLook } from "./signs";
-import { built, LIGHT, shade, shared } from "./skins";
+import { bark, built, LIGHT, shade, shared } from "./skins";
 
 // LAI CITY, built: houses with their tanks and air conditioners, signs, lamps,
 // trees, scooters along the kerb, and the landmarks of the story.
@@ -70,7 +70,7 @@ export type Town = {
   tick(time: number): void;
   // Small things are only there around this spot
   around(x: number, z: number, reach: number): void;
-  dispose(): void;
+  maps: ReturnType<Floor["bake"]>; // of its ground (floor.ts)
 };
 
 const STEEL = "#a9b0b4";
@@ -241,6 +241,11 @@ export function makeTown(
       landmarks[name as "studio"].join(),
     ),
   );
+  // What grows along each street, from the west and from the north
+  const avenues: Record<"down" | "across", Species[]> = {
+    down: ["palm", "flame", "tree", "gold", "tree", "tree"],
+    across: ["tree", "gold", "tree", "flame", "tree", "palm"],
+  };
   for (let i = 0; i < 5; i++)
     for (let j = 0; j < 5; j++) {
       const [x, z] = [blockAt(i), blockAt(j)];
@@ -292,7 +297,11 @@ export function makeTown(
             y: KERB,
             z: pz,
             size: (shady ? 0.95 : 0.72) + roll() * 0.35,
-            kind: i === 0 ? "palm" : "tree",
+            // Both sides of a street have the same
+            kind:
+              k % 2
+                ? avenues.down[k === 1 ? i + 1 : i]
+                : avenues.across[k === 0 ? j : j + 1],
           });
           post(px, pz, 0.22, 3);
         }
@@ -484,6 +493,22 @@ export function makeTown(
     for (const side of [-1, 1])
       block(x + side * 7.5, KERB, z + 28, 1.8, 6, 1.8, "#9c4a36");
     block(x, KERB + 5.4, z + 28, 17.4, 1.7, 1.4, "#9c4a36", false);
+    // Royal palms on both sides of the way in
+    for (const side of [-1, 1])
+      for (let k = 0; k < 6; k++) {
+        const [px, pz] = [x + side * 9.5, z + 22 - k * 6.4];
+        plants.push({ x: px, y: KERB, z: pz, size: 1.12, kind: "royal" });
+        post(px, pz, 0.32, 6);
+      }
+    for (const [dx, dz, kind] of [
+      [-26, 2, "flame"],
+      [26, 2, "flame"],
+      [-27, 23, "banyan"],
+      [25, 25, "tree"],
+    ] as const) {
+      plants.push({ x: x + dx, y: KERB, z: z + dz, size: 1.05, kind });
+      post(x + dx, z + dz, kind === "banyan" ? 0.9 : 0.4, 3);
+    }
     signs.add("輔仁大學 資訊管理學系", x, 6.4, z + 28.75, 13, 1.25, 0, {
       back: "#2b2422",
       ink: "#f7e7b8",
@@ -982,18 +1007,23 @@ export function makeTown(
       { tint: "#ffb020", gloss: 0.9 },
       at(x, 8.2, z),
     );
-    for (const [dx, dz] of [
-      [-18, -18],
-      [18, -18],
-      [18, 18],
-      [-18, 18],
-      [-24, 0],
-      [24, 2],
-      [0, 25],
-      [1, -25],
-    ]) {
-      plants.push({ x: x + dx, y: KERB, z: z + dz, size: 1.55, kind: "tree" });
-      post(x + dx, z + dz, 0.35, 4);
+    for (const [dx, dz, kind, size] of [
+      [-18, -18, "banyan", 1.3],
+      [19, 19, "banyan", 1.15],
+      [18, -18, "flame", 1.4],
+      [-19, 17, "flame", 1.25],
+      [-25, 0, "gold", 1.35],
+      [25, 2, "tree", 1.5],
+      [0, 26, "tree", 1.45],
+      [3, -26, "gold", 1.3],
+      [-27, -28, "bamboo", 1],
+      [-23, -29, "bamboo", 1.15],
+      [-18, -29.5, "bamboo", 0.95],
+      [27, -28, "bamboo", 1.1],
+      [28, -23, "bamboo", 0.9],
+    ] as const) {
+      plants.push({ x: x + dx, y: KERB, z: z + dz, size, kind });
+      post(x + dx, z + dz, kind === "banyan" ? 1 : 0.4, 4);
     }
   }
   // The last mile: lamps, cables and a lighthouse where it ends
@@ -1122,7 +1152,7 @@ export function makeTown(
       y + 3,
     );
   }
-  group.add(makeGreens(plants, built()));
+  group.add(makeGreens(plants, bark()));
 
   // What stands on the ground takes light from it, and the lamps give some
   for (const { x, z, w, d, top, low } of solids.all) {
@@ -1133,9 +1163,17 @@ export function makeTown(
       floor.shade(x, z, w, d, 0.3 + high * 0.004, 5 + high * 0.28, true);
   }
   for (const { x, z, size, kind } of plants)
-    if (kind === "tree") floor.shade(x, z, 0, 0, 0.45, 3.4 * size);
+    if (!/palm|betel|royal/.test(kind))
+      floor.shade(
+        x,
+        z,
+        0,
+        0,
+        0.45,
+        (kind === "banyan" ? 5.4 : kind === "bamboo" ? 2.2 : 3.4) * size,
+      );
   for (const { x, z } of lamps) floor.lamp(x, z, 13, "#ffb56a", 0.95);
-  const forgetFloor = floor.bake(renderer, coarse ? 512 : 1024);
+  const maps = floor.bake(renderer, coarse ? 512 : 1024);
   // And the air around every lamp
   const halos = new InstancedMesh(
     new PlaneGeometry(2, 2),
@@ -1207,6 +1245,6 @@ export function makeTown(
       cabins.instanceMatrix.needsUpdate = true;
       halos.visible = shared.uNight.value > 0.32 && shared.uGlare.value > 0;
     },
-    dispose: forgetFloor,
+    maps,
   };
 }

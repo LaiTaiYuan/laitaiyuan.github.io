@@ -16,7 +16,6 @@ import {
   ZeroFactor,
 } from "three";
 import type { WebGLRenderer } from "three";
-import { shared } from "./skins";
 
 // Two maps of the ground, painted once from above. One says how much of the sky
 // each spot sees: less at the foot of a wall, under a tree, in an arcade. The
@@ -152,13 +151,13 @@ export class Floor {
     };
     const open = paint(this.shades, false);
     const light = paint(this.lamps, true);
-    shared.uOpen.value = open.texture;
-    shared.uLit.value = light.texture;
-    return () => {
-      open.dispose();
-      light.dispose();
-      if (shared.uOpen.value === open.texture) shared.uOpen.value = null;
-      if (shared.uLit.value === light.texture) shared.uLit.value = null;
+    return {
+      uOpen: open.texture,
+      uLit: light.texture,
+      dispose() {
+        open.dispose();
+        light.dispose();
+      },
     };
   }
 }

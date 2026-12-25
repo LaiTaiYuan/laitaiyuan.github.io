@@ -35,7 +35,7 @@ import { centre, fence, ground, route } from "./plan";
 import type { Spot } from "./plan";
 import { makeShadows } from "./shadows";
 import { fetchClouds, makeSky } from "./sky";
-import { built, forget, makeNoise, shared } from "./skins";
+import { built, claim, forget, makeNoise, shared } from "./skins";
 import type { Sound } from "./sound";
 import { makeTown } from "./town";
 import { makeTraffic } from "./traffic";
@@ -136,7 +136,7 @@ export async function makeWorld(
   renderer.info.autoReset = false;
   const noise = makeNoise();
   const grain = bakeGrain(renderer, coarse ? 256 : 512);
-  shared.uGrain.value = grain.texture;
+  claim({ uNoise: noise, uGrain: grain.texture });
   // The signs are painted with the font of the page, if it comes in time
   await Promise.race([
     document.fonts?.load?.('900 40px "Noto Sans TC"', "獅子城").catch(() => []),
@@ -263,6 +263,15 @@ export async function makeWorld(
   // --- Traffic, and everybody who has nothing to do with the story ------------------------
   const crowd = new Crowd(cast, coarse ? 80 : 160);
   scene.add(crowd.group);
+  // What this city is painted with (claim in skins.ts)
+  const own = {
+    uNoise: noise,
+    uGrain: grain.texture,
+    uMoves: crowd.moves.texture,
+    uOpen: town.maps.uOpen,
+    uLit: town.maps.uLit,
+  };
+  claim(own);
   const { all: traffic, ...driving } = makeTraffic(
     motorcade,
     crowd,
@@ -879,6 +888,8 @@ export async function makeWorld(
   // A narrow lens brings things nearer, and they have to be finer
   const zoom = () => Math.tan((camera.fov * Math.PI) / 360) / 0.6;
   const draw = () => {
+    claim(own);
+    mirror.uMirror.value = pond.texture;
     renderer.info.reset();
     // Three sends the bones and places of whatever moves once for each of its
     // frames, and counts a picture without new shadows as the one before: every
@@ -1110,6 +1121,11 @@ export async function makeWorld(
     const culled: Object3D[] = [];
     const bodies = [lion, ...people.map(({ body }) => body)];
     for (const { root } of bodies) scene.add(root);
+    // The shadows of the town first: a card paints nothing where a map of them
+    // is still missing
+    scene.updateMatrixWorld();
+    const { x, y, z } = at();
+    shadows.follow(x, y, z, view.yaw, shared.uSunWay.value);
     scene.traverse((thing) => {
       if (!thing.visible) hidden.push(thing);
       if (thing.frustumCulled) culled.push(thing);
@@ -1260,14 +1276,14 @@ export async function makeWorld(
       observer.disconnect();
       pace.dispose();
       sky.dispose();
-      town.dispose();
-      crowd.dispose();
+      town.maps.dispose();
       shadows.dispose();
       pond.dispose();
       glow.dispose();
       if (mirror.uMirror.value === pond.texture) mirror.uMirror.value = null;
       rooms.dispose();
-      forget(noise, grain);
+      grain.dispose();
+      forget(own);
       renderer.dispose();
       renderer.forceContextLoss();
       for (const thing of scene.children)

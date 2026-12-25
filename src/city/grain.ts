@@ -189,12 +189,11 @@ const recipes = {
   },
   // Woods on a hillside: crowns next to crowns
   canopy: {
-    size: 74,
-    lumps: 13,
-    warp: 0.04,
-    deep: 9,
-    high: { lump: 0.8, own: 0.24, middle: 0.4, fine: 0.06 },
-    light: { lump: 0.62, own: 0.34, middle: 0.4, fine: 0.2, soft: 0.2 },
+    size: 80,
+    lumps: 15,
+    deep: 6.5,
+    high: { lump: 0.85, own: 0.3, middle: 0.3, fine: 0.14 },
+    light: { lump: 0.6, own: 0.42, middle: 0.3, fine: 0.26, soft: 0.16 },
     rough: 0.95,
   },
   bark: {

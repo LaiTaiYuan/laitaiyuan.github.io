@@ -19,7 +19,7 @@ import { at, Clay, TAU } from "../worldKit";
 import { animalShape, bakeMoves, skins } from "./cast";
 import type { Animal, Move } from "./cast";
 import type { Fineness, Pack } from "./pack";
-import { folk, shade, shared } from "./skins";
+import { folk, shade } from "./skins";
 
 // The people of LAI CITY, all of them painted at once: nine draws however many
 // there are. How they move is a picture the graphics chip looks up (bakeMoves in
@@ -365,12 +365,11 @@ export class Crowd {
   group = new Group();
   private lots: Record<Animal, Many[]>;
   private all: Many[] = [];
-  private moves: ReturnType<typeof bakeMoves>;
+  readonly moves: ReturnType<typeof bakeMoves>;
   private ball = new Sphere();
 
   constructor(pack: Pack, most: number) {
     this.moves = bakeMoves(pack);
-    shared.uMoves.value = this.moves.texture;
     const material = folk();
     this.lots = Object.fromEntries(
       kinds.map((kind) => [
@@ -426,10 +425,6 @@ export class Crowd {
         this.moves.line("stand", 0),
       );
     this.send();
-  }
-  dispose() {
-    this.moves.texture.dispose();
-    if (shared.uMoves.value === this.moves.texture) shared.uMoves.value = null;
   }
 }
 

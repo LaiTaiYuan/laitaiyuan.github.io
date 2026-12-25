@@ -643,7 +643,9 @@ const reports = {
             clay: hide(of("built")),
             crowd: hide(of("folk")),
             "small things": hide(of("ironwork", "signals", "painted", "cable")),
-            trees: hide(of("foliage-palm", "foliage-tree")),
+            trees: hide(({ material }) =>
+              material.customProgramCacheKey?.().startsWith("foliage"),
+            ),
             streets: hide(of("street")),
             paving: hide(of("paving")),
             nature: hide(of("lawn", "sand", "water", "woods")),

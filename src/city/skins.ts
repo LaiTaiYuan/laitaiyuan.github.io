@@ -23,7 +23,7 @@ import type {
   WebGLProgramParametersWithUniforms,
 } from "three";
 import { dice } from "../worldKit";
-import { GRAIN } from "./grain";
+import { GRAIN, page } from "./grain";
 
 // Surfaces of LAI CITY. All of them are three's own physically based material,
 // lit by the same sun and sky, with the detail (asphalt, windows with rooms
@@ -33,7 +33,7 @@ export const shared = {
   uTime: { value: 0 },
   uNight: { value: 0 }, // 0 by day, 1 when every lamp is on
   uWet: { value: 0.35 },
-  uNoise: { value: null as DataTexture | null },
+  uNoise: { value: null as Texture | null },
   // By night: the two lamps closest to him and his headlights, each with where
   // it is and how strong (below 0 it only glitters); and the way the headlights
   // look
@@ -136,7 +136,6 @@ export function makeNoise() {
   texture.generateMipmaps = true;
   texture.anisotropy = 4;
   texture.needsUpdate = true;
-  shared.uNoise.value = texture;
   return texture;
 }
 
@@ -400,17 +399,22 @@ shade.folk.onBeforeCompile = (shader) => {
 };
 shade.folk.customProgramCacheKey = () => "folk";
 
-// A city that is closed: what outlives it would keep all of it in memory. The
-// next one may be on its way already, with a noise of its own
-export const forget = (
-  noise: DataTexture,
-  grain: { texture: Texture; dispose(): void },
-) => {
+// The pictures one city is painted with. Two may be on their way at once (closed
+// and opened again while it loads), so each puts its own in place before it
+// paints, and takes them away when it is closed: what outlives a city would keep
+// all of it in memory
+type Own = Record<"uNoise" | "uGrain" | "uMoves" | "uOpen" | "uLit", Texture>;
+export const claim = (own: Partial<Own>) => {
+  for (const [name, texture] of Object.entries(own))
+    (shared[name as keyof Own] as { value: Texture | null }).value = texture;
+};
+export const forget = (own: Own) => {
   for (const material of Object.values(shade)) material.dispose();
-  if (shared.uNoise.value === noise) shared.uNoise.value = null;
-  if (shared.uGrain.value === grain.texture) shared.uGrain.value = null;
-  noise.dispose();
-  grain.dispose();
+  for (const [name, texture] of Object.entries(own)) {
+    const place = shared[name as keyof Own] as { value: Texture | null };
+    if (place.value === texture) place.value = null;
+    texture.dispose();
+  }
 };
 
 type Patch = {
@@ -588,6 +592,27 @@ export const built = () =>
       diffuseColor.rgb *= 0.8 + 0.35 * texture2D(uNoise, (abs(vFace.y) > 0.5 ? vWorld.xz : vec2(vWorld.x + vWorld.z, vWorld.y)) * 0.13).g;`,
       emissive:
         "totalEmissiveRadiance += diffuseColor.rgb * vGlow * mix(0.45, 3.2, uNight);",
+    },
+  );
+
+// Trunks and branches, up which the bark runs
+export const bark = () =>
+  surface(
+    {},
+    {
+      ...TINT,
+      name: "bark",
+      head: `${TINT.head} vec4 rind;`,
+      color: /* glsl */ `{
+        // Round the trunk as far as from one side to the next
+        vec2 round = abs(vFace.x) > abs(vFace.z) ? vec2(vWorld.z, vWorld.y) : vec2(vWorld.x, vWorld.y);
+        rind = grainAt(PAGE_BARK, round);
+        diffuseColor.rgb = unroot(vTint.rgb) * (0.22 + 1.55 * rind.r) * (0.75 + 0.5 * texture2D(uNoise, round * 0.23).g);
+        // Moss on the side that never sees the sun
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.09, 0.03), 0.45 * smoothstep(0.2, 0.9, -vFace.z) * smoothstep(3.5, 0.3, vWorld.y) * smoothstep(0.4, 0.6, texture2D(uNoise, vWorld.xy * 0.4).g));
+      }`.replace("PAGE_BARK", String(page("bark"))),
+      normal:
+        "normal = normalize(normal + mat3(viewMatrix) * leaning(vFace, rind.gb * 2.0 - 1.0) * 0.8);",
     },
   );
 

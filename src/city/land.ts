@@ -209,7 +209,7 @@ const lawn = () =>
           blades = grainAt(${PAGE("grass")}, vWorld.xz);
           vec3 c = mix(vec3(0.045, 0.105, 0.018), vec3(0.17, 0.21, 0.045), clamp(n.r * 0.9 + f.g * 0.5 - 0.2, 0.0, 1.0));
           // Bare where everybody takes the shorter way
-          c = mix(c, vec3(0.2, 0.15, 0.09), smoothstep(0.66, 0.78, n.g + 0.2 * f.r));
+          c = mix(c, vec3(0.17, 0.135, 0.08), 0.8 * smoothstep(0.74, 0.84, n.g + 0.2 * f.r));
           diffuseColor.rgb = c * (0.05 + 1.9 * blades.r);
         }`,
       normal:
@@ -285,14 +285,41 @@ const woods = () =>
       head: "vec4 crowns;",
       color: /* glsl */ `
         {
+          // Laid over the slope, not over the map: crowns stay round on a hillside
+          vec2 p = vec2(vWorld.x, vWorld.z - vWorld.y * 1.15);
+          vec4 n = texture2D(uNoise, vWorld.xz * 0.0033), f = texture2D(uNoise, vWorld.xz * 0.031);
           // Two sizes of trees, so that no eye finds where the picture repeats
-          vec4 n = texture2D(uNoise, vWorld.xz * 0.0045), f = texture2D(uNoise, vWorld.xz * 0.033);
-          crowns = mix(grainAt(${PAGE("canopy")}, vWorld.xz), grainAt(${PAGE("canopy")}, vWorld.zx * 0.61 + 17.0), smoothstep(0.42, 0.58, n.g));
-          vec3 c = mix(vec3(0.018, 0.055, 0.016), vec3(0.085, 0.13, 0.03), clamp(n.r * 0.7 + f.g * 0.8 - 0.25, 0.0, 1.0));
+          crowns = mix(grainAt(${PAGE("canopy")}, p), grainAt(${PAGE("canopy")}, p.yx * 0.67 + 17.0), smoothstep(0.42, 0.58, n.g));
+          vec3 c = mix(vec3(0.014, 0.043, 0.012), vec3(0.062, 0.105, 0.024), clamp(n.r * 0.7 + f.g * 0.8 - 0.25, 0.0, 1.0));
+          // Bamboo here and there, and betel palms where somebody planted them
+          c = mix(c, vec3(0.115, 0.145, 0.035), smoothstep(0.6, 0.72, f.r + 0.25 * (n.g - 0.5)));
           diffuseColor.rgb = c * (0.05 + 1.9 * crowns.r);
+          // Tea, in rows that follow the slope
+          float tea = smoothstep(0.0, 14.0, 72.0 - length((vWorld.xz - vec2(-96.0, -352.0)) * vec2(0.72, 1.0)))
+            * smoothstep(0.35, 0.45, n.g + 0.2);
+          if (tea > 0.0) {
+            float row = abs(fract(vWorld.y * 0.62 + 0.4 * f.r) - 0.5) * 2.0;
+            float soft = clamp(fwidth(vWorld.y) * 1.3, 0.0, 1.0);
+            row = mix(smoothstep(0.18, 0.5, row), 0.62, soft);
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.11, 0.072, 0.036), vec3(0.075, 0.15, 0.028), row) * (0.7 + 0.6 * f.g), tea);
+            crowns.gb = mix(crowns.gb, vec2(0.5), tea);
+          }
         }`,
       normal:
-        "normal = normalize(normal + mat3(viewMatrix) * leaning(vec3(0.0, 1.0, 0.0), crowns.gb * 2.0 - 1.0) * 1.1);",
+        "normal = normalize(normal + mat3(viewMatrix) * leaning(vec3(0.0, 1.0, 0.0), crowns.gb * 2.0 - 1.0) * 1.25);",
+    },
+  );
+
+// The mountains behind the hills: only their outline, and the air before them
+const ranges = () =>
+  surface(
+    { roughness: 1 },
+    {
+      name: "ranges",
+      color: /* glsl */ `{
+        vec4 n = texture2D(uNoise, vWorld.xy * vec2(0.0011, 0.0024));
+        diffuseColor.rgb = mix(vec3(0.02, 0.042, 0.022), vec3(0.06, 0.08, 0.04), n.r) * (0.5 + n.g);
+      }`,
     },
   );
 
@@ -308,6 +335,29 @@ const flat = (
   new PlaneGeometry(x1 - x0, z1 - z0, nx, nz)
     .rotateX(-Math.PI / 2)
     .translate((x0 + x1) / 2, y, (z0 + z1) / 2);
+
+// Sharp ridges with soft valleys between them, 0 to 1
+const hash = (x: number, y: number) => {
+  const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+const cloud = (x: number, y: number) => {
+  const [i, j] = [Math.floor(x), Math.floor(y)];
+  const [u, v] = [x - i, y - j].map((t) => t * t * (3 - 2 * t));
+  const row = (n: number) => hash(i, j + n) * (1 - u) + hash(i + 1, j + n) * u;
+  return row(0) * (1 - v) + row(1) * v;
+};
+const folds = (x: number, y: number) => {
+  let [sum, size, step] = [0, 0.55, 1];
+  for (let k = 0; k < 4; k++) {
+    const ridge =
+      1 - Math.abs(cloud(x * step + k * 17, y * step - k * 9) * 2 - 1);
+    sum += size * ridge * ridge;
+    size *= 0.48;
+    step *= 2.1;
+  }
+  return Math.min(1, sum);
+};
 
 type Stone = readonly [color: string, grain: Grain];
 const painted = (geometry: BufferGeometry, [color, grain]: Stone) => {
@@ -426,27 +476,54 @@ export function makeLand() {
   beach.computeVertexNormals();
   add(beach, sand());
   add(flat(-2600, -2200, 2600, 2200, SEA, 8, 8), water()).name = "water";
-  // Hills behind the town
-  const hills = new PlaneGeometry(1900, 620, 90, 30)
+  // Hills behind the town, folded the way rain folds them
+  const hills = new PlaneGeometry(2100, 700, 210, 70)
     .rotateX(-Math.PI / 2)
-    .translate(180, 0, -545);
+    .translate(180, 0, -585);
   const h = hills.getAttribute("position");
   const roll = dice(91);
   const bumps = Array.from({ length: 34 }, () => [
-    -760 + roll() * 1880,
-    -330 - roll() * 480,
+    -860 + roll() * 2080,
+    -360 - roll() * 500,
     70 + roll() * 150,
-    14 + roll() * 46,
+    16 + roll() * 52,
   ]);
   for (let k = 0; k < h.count; k++) {
     const [x, z] = [h.getX(k), h.getZ(k)];
     let high = 0;
     for (const [bx, bz, wide, tall] of bumps)
       high += tall * Math.exp(-((x - bx) ** 2 + (z - bz) ** 2) / (wide * wide));
-    const near = Math.min(1, Math.max(0, (-250 - z) / 220));
-    h.setY(k, -4 + high * near * near * (3 - 2 * near));
+    const near = Math.min(1, Math.max(0, (-248 - z) / 230));
+    const rise = near * near * (3 - 2 * near);
+    // Ridges and gullies, deeper the higher it is
+    high *= 0.62 + 0.62 * folds(x * 0.0085, z * 0.0085);
+    h.setY(k, -4 + high * rise);
   }
   hills.computeVertexNormals();
-  add(hills, woods());
+  add(hills, woods()).name = "hills";
+  // And three ranges further back, one paler than the other
+  const far: BufferGeometry[] = [];
+  [
+    [-1050, 150, 120, 5],
+    [-1500, 300, 190, 23],
+    [-2050, 470, 250, 47],
+  ].forEach(([z, high, more, seed]) => {
+    const wide = 5200;
+    const strip = new PlaneGeometry(wide, 1, 190, 1);
+    const p = strip.getAttribute("position");
+    for (let k = 0; k < p.count; k++) {
+      const x = p.getX(k);
+      const top =
+        high * 0.42 +
+        more * folds(x * 0.0016 + seed, seed) +
+        high * 0.5 * folds(x * 0.00052 + seed * 1.7, seed + 3);
+      // They come round towards the sea on the east side
+      const bow = Math.max(0, x - 500) ** 2 / 4200;
+      p.setXYZ(k, x, p.getY(k) > 0 ? top : -30, z + bow);
+    }
+    strip.computeVertexNormals();
+    far.push(strip);
+  });
+  add(mergeGeometries(far), ranges()).name = "ranges";
   return { group, roads };
 }
