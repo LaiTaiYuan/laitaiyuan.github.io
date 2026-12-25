@@ -475,7 +475,7 @@ const lawns: readonly Lawn[] = [
   [17, -30, 30, -17], // cloud
 ];
 
-export function makeLand(coarse: boolean) {
+export function makeLand(plain: boolean) {
   const group = new Group();
   const add = (geometry: BufferGeometry, material: Material, name = "") => {
     const mesh = new Mesh(geometry, material);
@@ -536,8 +536,8 @@ export function makeLand(coarse: boolean) {
     ([a, b, c, d]) => flat(a, b, c, d, y),
   );
   add(mergeGeometries(green), lawn());
-  const grass = makeGrass(lawns, y, coarse);
-  group.add(grass.mesh);
+  const grass = makeGrass(lawns, y, plain);
+  group.add(grass.group);
   // Beach and sea
   const beach = flat(-300, -420, -236, 420, 0, 32, 1);
   const p = beach.getAttribute("position");
@@ -546,7 +546,8 @@ export function makeLand(coarse: boolean) {
   add(beach, sand());
   add(flat(-2600, -2200, 2600, 2200, SEA, 8, 8), water()).name = "water";
   // Hills behind the town, folded the way rain folds them
-  const hills = new PlaneGeometry(2100, 700, 210, 70)
+  const [across, up] = plain ? [140, 46] : [210, 70];
+  const hills = new PlaneGeometry(2100, 700, across, up)
     .rotateX(-Math.PI / 2)
     .translate(180, 0, -585);
   const h = hills.getAttribute("position");

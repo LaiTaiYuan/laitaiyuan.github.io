@@ -13,7 +13,9 @@ import { Clay, dice, TAU } from "../worldKit";
 import { bow, orb, rod, slab, spot, turned, WOOD } from "./kit";
 import type { Place } from "./kit";
 import { ranges } from "./land";
+import { Heap, quarters, twin } from "./pack";
 import { ground, KERB, SEA } from "./plan";
+import { stays } from "./shadows";
 import { built, shade } from "./skins";
 
 // Around LAI CITY: an island that looks like a turtle, wind turbines, boats that
@@ -197,7 +199,7 @@ function turbines(site: Place) {
 // --- At the quay ---------------------------------------------------------------------
 function boats(site: Place) {
   // A hull that rises to its bow, blue over white over red
-  const clay = new Clay();
+  const clay = new Heap();
   const LONG = 9.5;
   const [rows, ring] = [11, 5];
   const line = (t: number) => {
@@ -268,7 +270,7 @@ function boats(site: Place) {
     [46, 231.5, Math.PI / 2],
     [122, 231.4, -Math.PI / 2],
   ];
-  const shape = clay.build();
+  const [shape] = quarters(clay.build(), 1e3);
   // And three that are out at sea
   const out: [number, number, number][] = [
     [-420, 130, 0.5],
@@ -276,7 +278,8 @@ function boats(site: Place) {
     [-380, 420, 1.2],
   ];
   for (const all of [spots, out]) {
-    const mesh = many(site, shape, all.length, { cast: all === spots, moves: true }); // prettier-ignore
+    const mesh = many(site, twin(shape), all.length, { cast: all === spots, moves: true }); // prettier-ignore
+    mesh.userData.sight = Infinity;
     const rock = (time: number) => {
       all.forEach(([x, z, turn], k) =>
         place(mesh, k, x, SEA + 0.1 + 0.1 * Math.sin(time * 0.9 + k * 2), z, [
@@ -330,7 +333,8 @@ function tetrapods(site: Place) {
     stretches.set(key, [...(stretches.get(key) ?? []), spot]);
   }
   for (const stretch of stretches.values()) {
-    const mesh = many(site, shape, stretch.length, { cast: true });
+    const mesh = stays(many(site, shape, stretch.length), true);
+    mesh.userData.sight = 1.2; // nobody sees them from the town
     stretch.forEach(
       ([x, y, z], k) =>
       place(mesh, k, x, y, z, [roll() * 6, roll() * 6, roll() * 6], 0.95 + roll() * 0.25), // prettier-ignore

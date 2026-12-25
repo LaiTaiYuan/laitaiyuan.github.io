@@ -84,7 +84,7 @@ export function makeTower(site: Place, i: number, j: number) {
       [0.95, 0.17, { tint: "#ffcf6b", gloss: 0.8, glow: 0.85 }],
       [1, 0.24, { tint: "#c9b06a", gloss: 0.8 }],
     ] as const)
-      p.put(new TorusGeometry(head * 1.035, size, 5, SIDES * 4).rotateX(Math.PI / 2), coat, 0, y + JOINT * at, 0); // prettier-ignore
+      p.put(new TorusGeometry(head * 1.035, size, 4, SIDES * 2).rotateX(Math.PI / 2), coat, 0, y + JOINT * at, 0); // prettier-ignore
     // One leaf at every joint, each on another side
     const a = k * 2.399;
     p.put(

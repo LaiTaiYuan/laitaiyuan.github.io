@@ -107,7 +107,7 @@ const near = (from: number, to: number) => {
 export function makeTraffic(
   motorcade: Motorcade,
   crowd: Crowd,
-  coarse: boolean,
+  share: number, // of all that there could be
   horn: (x: number, z: number) => void,
 ) {
   const roll = dice(815);
@@ -166,12 +166,14 @@ export function makeTraffic(
     lapOf(driver);
     all.push(driver);
   };
-  for (let k = 0; k < (coarse ? 12 : 24); k++) add("taxi", of(paints));
-  for (let k = 0; k < (coarse ? 2 : 4); k++) add("van", "#dfe3e6");
-  for (let k = 0; k < (coarse ? 1 : 3); k++)
-    add("bus", of(["#f2f4f2", "#cfe8d8"]));
-  for (let k = 0; k < (coarse ? 1 : 3); k++) add("truck", "#1f5fae");
-  for (let k = 0; k < (coarse ? 14 : 34); k++) add("scooter", of(saddles));
+  const several = (many: number, kind: CarKind, dye: () => string) => {
+    for (let k = 0; k < Math.round(many * share); k++) add(kind, dye());
+  };
+  several(24, "taxi", () => of(paints));
+  several(4, "van", () => "#dfe3e6");
+  several(3, "bus", () => of(["#f2f4f2", "#cfe8d8"]));
+  several(3, "truck", () => "#1f5fae");
+  several(34, "scooter", () => of(saddles));
   // The one that everybody runs after
   add("garbage", "#f0b41c");
   const truck = all[all.length - 1];

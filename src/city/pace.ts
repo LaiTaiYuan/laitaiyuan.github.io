@@ -35,7 +35,7 @@ const ladder = (quality: Quality, dots: number): Look[] => {
     ratio,
     mirror: false,
     glow: false,
-    hair: ratio < 0.8 ? 6 : 8,
+    hair: ratio < 0.8 ? 5 : 6,
     reach: 80,
   });
   if (!fine) return ratios.map(plain);

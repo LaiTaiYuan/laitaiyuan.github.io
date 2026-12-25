@@ -5,16 +5,18 @@ import {
   CylinderGeometry,
   Float32BufferAttribute,
   Group,
+  InstancedBufferAttribute,
   InstancedMesh,
   Object3D,
   Quaternion,
   Vector3,
 } from "three";
-import type { Material } from "three";
+import type { Frustum, Material, Plane } from "three";
 import { Clay, dice, dist, sweep, TAU, v3 } from "../worldKit";
 import { bunchesOf, DOTS, leaves } from "./leaves";
 import type { Leaf } from "./leaves";
-import { stays } from "./shadows";
+import { again } from "./pack";
+import { STILL, TOWN } from "./shadows";
 import { COVER, LEAFY, shade, surface } from "./skins";
 
 // What grows in LAI CITY: camphor trees along the streets, coconut palms by the
@@ -74,14 +76,16 @@ class Sheets {
   private normal: number[] = [];
   private uv: number[] = [];
   private deep: number[] = [];
-  private index: number[] = [];
-  // A strip: middle, sideways, up, how far along it is, how light; and where on
-  // the picture that is
+  private strips: { base: number; rows: number; rank: number }[] = [];
+  // A strip: middle, sideways, up, how far along it is, how light; where on the
+  // picture that is; and its number, by which it stays or goes from afar
   strip(
     rows: [Vector3, Vector3, Vector3, number, number?][],
     spot = (u: number, v: number) => [u, v],
+    number = this.strips.length,
   ) {
     const base = this.position.length / 3;
+    this.strips.push({ base, rows: rows.length, rank: (number * 0.5698) % 1 });
     rows.forEach(([at, side, up, t, light = 1]) => {
       for (const s of [-1, 1]) {
         this.position.push(
@@ -94,12 +98,10 @@ class Sheets {
         this.deep.push(light);
       }
     });
-    for (let i = 0; i < rows.length - 1; i++) {
-      const a = base + i * 2;
-      this.index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-    }
   }
-  build() {
+  // As they are from close by, from a street away, and from afar: this share of
+  // the strips is left, some everywhere, and they have fewer bends
+  build(shares = [1, 0.62, 0.38]) {
     const geometry = new BufferGeometry();
     for (const [name, data, width] of [
       ["position", this.position, 3],
@@ -108,8 +110,19 @@ class Sheets {
       ["deep", this.deep, 1],
     ] as const)
       geometry.setAttribute(name, new Float32BufferAttribute(data, width));
-    geometry.setIndex(this.index);
-    return geometry;
+    return shares.map((share, step) => {
+      const faces: number[] = [];
+      for (const { base, rows, rank } of this.strips) {
+        if (rank >= share) continue;
+        for (let row = 0; row < rows - 1; ) {
+          const a = base + row * 2;
+          row = Math.min(row + step + 1, rows - 1);
+          const b = base + row * 2;
+          faces.push(a, b, a + 1, a + 1, b, b + 1);
+        }
+      }
+      return again(geometry, faces);
+    });
   }
 }
 
@@ -414,9 +427,10 @@ function fronds(
           ] as [Vector3, Vector3, Vector3, number, number];
         }),
         (u, v) => [u, (old ? 0.25 : 0.75) + half * 0.25 * v],
+        k,
       );
   }
-  return sheets.build();
+  return sheets.build([1, 1, 0.75]);
 }
 function palm(fine: boolean) {
   const top = v3(0.72, 7.8, 0.12);
@@ -522,13 +536,14 @@ function bamboo(fine: boolean) {
         .multiplyScalar(foot + lean * t * t * t)
         .add(v3(0, high * t * (1 - 0.13 * t * t), 0));
     const green = ["#6f8a34", "#7f9440", "#5f7a34", "#94a04a"][k % 4];
-    for (let n = 0; n < 5; n++)
+    const parts = fine ? 5 : 2;
+    for (let n = 0; n < parts; n++)
       clay.add(
         stick(
-          at(n / 5),
-          at((n + 1) / 5),
-          0.052 - n * 0.008,
-          0.046 - n * 0.008,
+          at(n / parts),
+          at((n + 1) / parts),
+          0.052 - (n / parts) * 0.04,
+          0.054 - ((n + 1) / parts) * 0.04,
           fine ? 5 : 3,
         ),
         { tint: green, gloss: 0.4 },
@@ -579,7 +594,7 @@ const species: Record<
       blooms: boolean,
     ) => {
       trunk: BufferGeometry | null;
-      crown: BufferGeometry;
+      crown: BufferGeometry[];
     },
   ]
 > = {
@@ -602,17 +617,91 @@ export type Plant = {
   size: number;
   kind: Species;
 };
-const WIDE = 84; // how big a patch is
-const FAR = 62; // from here on their trunks are plainer
-const SHINE = 90; // and from here on the wet street does without them
-const LOW = 96; // so far one sees what is no higher than a knee
+// In metres: up to where all of their leaves are there, up to where most of them
+// are, and up to where the trunks are round; how far one sees what is no higher
+// than a knee; and from where on the wet street does without them
+const [NEAR, MIDDLE, WOOD, LOW, SHINE] = [45, 137, 50, 97, 90];
+
+// All of one kind: where each of them is, and a ball around it; and in what
+// order they are away from here
+type Grove = {
+  places: Float32Array;
+  dyes: Float32Array;
+  balls: Float32Array;
+  order: Uint16Array;
+  crowns: Lot[];
+  woods: Lot[];
+  first: 0 | 1; // which of the crowns is fine enough for a plain look
+};
+
+// Those of one kind that look the same from here, the nearest first: they hide
+// the others
+class Lot {
+  mesh: InstancedMesh;
+  private many = 0;
+  private shines = 0;
+  constructor(
+    shape: BufferGeometry,
+    coat: Material,
+    most: number,
+    green: boolean,
+  ) {
+    const mesh = new InstancedMesh(shape, coat, most);
+    if (green)
+      mesh.instanceColor = new InstancedBufferAttribute(
+        new Float32Array(most * 3),
+        3,
+      );
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = green ? 3 : 1;
+    mesh.layers.enable(1);
+    mesh.onBeforeRender = (_, __, { layers }) =>
+      (mesh.count = layers.isEnabled(0) ? this.many : this.shines);
+    this.mesh = mesh;
+  }
+  clear() {
+    this.many = this.shines = 0;
+  }
+  put({ places, dyes }: Grove, k: number, far: number) {
+    const { instanceMatrix, instanceColor } = this.mesh;
+    const { many } = this;
+    for (let i = 0; i < 16; i++)
+      instanceMatrix.array[many * 16 + i] = places[k * 16 + i];
+    if (instanceColor)
+      for (let i = 0; i < 3; i++)
+        instanceColor.array[many * 3 + i] = dyes[k * 3 + i];
+    this.many++;
+    if (far < SHINE) this.shines = this.many;
+  }
+  send() {
+    const { mesh, many } = this;
+    mesh.visible = many > 0;
+    if (!many) return;
+    for (const list of [mesh.instanceMatrix, mesh.instanceColor]) {
+      if (!list) continue;
+      list.clearUpdateRanges();
+      list.addUpdateRange(0, many * list.itemSize);
+      list.needsUpdate = true;
+    }
+  }
+}
+
+// Whether any of a ball is on this side of a plane
+const beside = (
+  { normal: n, constant }: Plane,
+  balls: Float32Array,
+  k: number,
+) =>
+  n.x * balls[k] + n.y * balls[k + 1] + n.z * balls[k + 2] + constant >
+  -balls[k + 3];
 
 export function makeGreens(plants: Plant[], bark: Material) {
   const group = new Group();
   const roll = dice(77);
   const coats = new Map<Leaf, Material>();
-  const near: Record<"fine" | "plain" | "green", Object3D>[] = [];
-  const low: InstancedMesh[] = [];
+  const groves: Grove[] = [];
+  const spot = new Object3D();
   for (const kind of Object.keys(species) as Species[]) {
     const all = plants.filter((plant) => plant.kind === kind);
     if (!all.length) continue;
@@ -620,60 +709,100 @@ export function makeGreens(plants: Plant[], bark: Material) {
     const blooms = bunchesOf(leaf) > 1;
     const { trunk, crown } = grow(true, blooms);
     const { trunk: stump, crown: spare } = grow(false, blooms);
-    spare.dispose();
+    for (const shape of spare) shape.dispose();
     if (!coats.has(leaf)) coats.set(leaf, foliage(leaf));
     const coat = coats.get(leaf)!;
-    // In patches, so that those behind one's back are not drawn
-    const patches = new Map<string, Plant[]>();
-    for (const plant of all) {
-      const key = `${Math.round(plant.x / WIDE)},${Math.round(plant.z / WIDE)}`;
-      patches.set(key, [...(patches.get(key) ?? []), plant]);
-    }
-    for (const patch of patches.values()) {
-      const green = new InstancedMesh(crown, coat, patch.length);
-      const woods = [trunk, stump].flatMap((shape) =>
-        shape ? [new InstancedMesh(shape, bark, patch.length)] : [],
+    const { length: many } = all;
+    const grove: Grove = {
+      places: new Float32Array(many * 16),
+      dyes: new Float32Array(many * 3),
+      balls: new Float32Array(many * 4),
+      order: new Uint16Array(many).map((_, k) => k),
+      crowns: crown.map((shape) => new Lot(shape, coat, many, true)),
+      woods: [trunk, stump].flatMap((shape) =>
+        shape ? [new Lot(shape, bark, many, false)] : [],
+      ),
+      first: trunk && leaf !== "frond" ? 1 : 0,
+    };
+    groves.push(grove);
+    for (const { mesh } of [...grove.crowns, ...grove.woods]) group.add(mesh);
+    crown[0].computeBoundingBox();
+    const { min, max } = crown[0].boundingBox!;
+    const wide = Math.max(max.x, max.z, -min.x, -min.z);
+    all.forEach(({ x, y, z, size }, k) => {
+      spot.position.set(x, y, z);
+      spot.rotation.set(0, roll() * TAU, 0);
+      const grown = size * (0.86 + roll() * 0.3);
+      spot.scale.set(grown, grown * (0.92 + roll() * 0.2), grown);
+      spot.updateMatrix();
+      spot.matrix.toArray(grove.places, k * 16);
+      const light = 0.8 + roll() * 0.4;
+      new Color(light, light * (0.95 + roll() * 0.1), light * 0.9).toArray(
+        grove.dyes,
+        k * 3,
       );
-      const spot = new Object3D();
-      patch.forEach(({ x, y, z, size }, k) => {
-        spot.position.set(x, y, z);
-        spot.rotation.set(0, roll() * TAU, 0);
-        const grown = size * (0.86 + roll() * 0.3);
-        spot.scale.set(grown, grown * (0.92 + roll() * 0.2), grown);
-        spot.updateMatrix();
-        for (const item of [...woods, green]) item.setMatrixAt(k, spot.matrix);
-        const light = 0.8 + roll() * 0.4;
-        green.setColorAt(
-          k,
-          new Color(light, light * (0.95 + roll() * 0.1), light * 0.9),
-        );
-      });
-      for (const wood of woods) wood.customDepthMaterial = shade.crowd;
-      for (const item of [...woods, green]) {
-        stays(item).receiveShadow = true;
-        item.renderOrder = item === green ? 3 : 1;
-        item.computeBoundingSphere();
-        group.add(item);
-      }
-      if (woods.length) near.push({ fine: woods[0], plain: woods[1], green });
-      else low.push(green);
+      const half = (max.y * spot.scale.y) / 2;
+      grove.balls.set([x, y + half, z, Math.hypot(half, wide * grown)], k * 4);
+    });
+    // Their shadows are painted seldom, and then for all of them (shadows.ts)
+    for (const shape of [crown[1], stump]) {
+      if (!shape) continue;
+      const green = shape !== stump;
+      const still = new InstancedMesh(shape, green ? coat : bark, many);
+      still.instanceMatrix.array.set(grove.places);
+      if (green)
+        still.instanceColor = new InstancedBufferAttribute(grove.dyes, 3);
+      else still.customDepthMaterial = shade.crowd;
+      still.castShadow = true;
+      still.layers.set(TOWN);
+      still.layers.enable(STILL);
+      group.add(still);
     }
   }
-  // What shows from here: the plain trunks far away, and always in the wet street
-  const around = (x: number, z: number) => {
-    for (const { fine, plain, green } of near) {
-      const { center, radius } = (green as InstancedMesh).boundingSphere!;
-      const far = dist(center.x - x, center.z - z) - radius;
-      const shines = far < SHINE ? 2 : 0;
-      fine.visible = far < FAR;
-      green.layers.mask = fine.layers.mask | shines;
-      plain.layers.mask = far < FAR ? shines : green.layers.mask;
-    }
-    for (const green of low) {
-      const { center, radius } = green.boundingSphere!;
-      green.visible = dist(center.x - x, center.z - z) - radius < LOW;
-    }
+  return {
+    group,
+    // From another place others are the nearest
+    around(x: number, z: number) {
+      for (const { balls, order } of groves) {
+        const far = (k: number) => dist(balls[k * 4] - x, balls[k * 4 + 2] - z);
+        order.sort((a, b) => far(a) - far(b));
+      }
+    },
+    // Before every picture: who is in it, and how fine
+    draw(
+      eye: Vector3,
+      { planes: [right, left] }: Frustum,
+      fine: boolean, // or it is a plain look
+      zoom: number,
+    ) {
+      for (const grove of groves) {
+        const { balls, order, crowns, woods, first } = grove;
+        for (const lot of crowns) lot.clear();
+        for (const lot of woods) lot.clear();
+        for (const k of order) {
+          // Only what is to the side of the picture stays away: what is above it
+          // may be in the mirror of the street
+          const at = k * 4;
+          if (!beside(right, balls, at) || !beside(left, balls, at)) continue;
+          const far = dist(balls[at] - eye.x, balls[at + 2] - eye.z);
+          const size = far * zoom;
+          if (!woods.length && size > LOW) continue;
+          const step = size > MIDDLE ? 2 : size > NEAR ? 1 : 0;
+          crowns[fine ? step : Math.max(step, first)].put(grove, k, far);
+          woods[size > WOOD ? 1 : 0]?.put(grove, k, far);
+        }
+        for (const lot of crowns) lot.send();
+        for (const lot of woods) lot.send();
+      }
+    },
+    // One of each, in all their finenesses
+    rehearse() {
+      for (const grove of groves)
+        for (const lot of [...grove.crowns, ...grove.woods]) {
+          lot.clear();
+          lot.put(grove, 0, 0);
+          lot.send();
+        }
+    },
   };
-  around(0, 0);
-  return { group, around };
 }

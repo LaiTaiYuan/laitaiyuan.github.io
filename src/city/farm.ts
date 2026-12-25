@@ -11,7 +11,7 @@ import {
   SphereGeometry,
   Vector3,
 } from "three";
-import { Clay, dice, dist, TAU } from "../worldKit";
+import { clamp, Clay, dice, dist, TAU } from "../worldKit";
 import { having } from "./crowd";
 import type { Coat } from "./facades";
 import { bow, lantern, orb, rod, slab, spot, tiled, turned, WOOD } from "./kit";
@@ -138,7 +138,7 @@ function fields(site: Place, p: Spot, all: Field[]) {
     ])
       p.block(ba, bo, w, d, KERB, 0.44, bank);
   }
-  // Mixed up: the first half of them is the whole field, only thinner
+  // Mixed up: the first of them are the whole field, only thinner
   const many = ripe.length;
   const order = Array.from({ length: many }, (_, k) => k);
   for (let k = many - 1; k > 0; k--) {
@@ -182,9 +182,8 @@ function fields(site: Place, p: Spot, all: Field[]) {
   }
   site.ticks.push((_time, _dt, me) => {
     const far = dist(me.x - mx, me.z - mz);
-    geometry.instanceCount = Math.ceil(
-      many * (far < 62 ? 1 : far < 105 ? 0.5 : far < 200 ? 0.2 : 0),
-    );
+    const share = Math.max(0.06, clamp((130 - far) / 80) ** 1.5);
+    geometry.instanceCount = Math.ceil(far < 200 ? many * share : 0);
     mesh.visible = geometry.instanceCount > 0;
   });
 }

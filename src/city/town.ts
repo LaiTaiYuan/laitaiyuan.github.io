@@ -89,8 +89,12 @@ export type Town = {
   around(x: number, z: number, reach: number): void;
   maps: ReturnType<Floor["bake"]>; // of its ground (floor.ts)
   grass: Grass;
+  greens: ReturnType<typeof makeGreens>;
 };
 
+// How far away one sees what is of the next smaller size (Heap in pack.ts), in
+// parts of what a look reaches (pace.ts)
+const SIZES = [1.7, 1, 0.55, 0.3];
 const STEEL = "#a9b0b4";
 const CONCRETE = "#8b8a85";
 const DARK = "#23262b";
@@ -153,7 +157,7 @@ const NAME: SignLook = { back: "#0a3a9e", ink: "#ffffff", edge: "#ffb020" };
 
 export function makeTown(
   fleet: Motorcade,
-  coarse: boolean,
+  { coarse, plain }: { coarse: boolean; plain: boolean },
   renderer: WebGLRenderer,
   rooms: Texture,
 ): Town {
@@ -170,7 +174,7 @@ export function makeTown(
   const posts: Post[] = [];
   const lamps: Lamp[] = [];
   const material = built();
-  const { group: land, roads, grass } = makeLand(coarse);
+  const { group: land, roads, grass } = makeLand(plain);
   group.add(land);
   const put = (
     geometry: BufferGeometry,
@@ -453,7 +457,7 @@ export function makeTown(
         ? Math.PI
         : 0
       : (side * Math.PI) / 2;
-    if (roll() < (coarse ? 0.6 : 0.4)) {
+    if (roll() < (plain ? 0.6 : 0.4)) {
       // or found chairs in it
       if (++kept % 26 === 5) placeKept(site, x, z, heading - Math.PI / 2);
       continue;
@@ -1206,25 +1210,29 @@ export function makeTown(
     ),
     ...quarters(bits.build(), 42).map((part) => {
       const mesh = add(new Mesh(part, material), 1, false, false);
-      mesh.castShadow = !coarse;
+      if (!coarse) stays(mesh, true);
       mesh.userData.small = true;
       return mesh;
     }),
   ];
-  for (const mesh of heaps) {
-    const { until } = mesh.geometry.userData as { until: number[] };
+  // What others have put here that is only seen from so far away (`sight`, in
+  // parts of what a look reaches), or gets plainer too
+  const others: Mesh[] = [];
+  group.traverse((thing) => {
+    if (thing instanceof Mesh && thing.userData.sight) others.push(thing);
+  });
+  for (const mesh of [...heaps, ...others]) {
+    const { until } = mesh.geometry.userData as { until?: number[] };
+    if (!until) continue;
     let shown = 0;
     mesh.userData.show = (size: number) => {
       shown = size;
       mesh.geometry.setDrawRange(0, until[size]);
     };
-    mesh.onBeforeShadow = (_, __, ___, camera) =>
-      mesh.geometry.setDrawRange(
-        0,
-        until[
-          Math.min(shown, (camera as OrthographicCamera).top > 100 ? 0 : 2)
-        ],
-      );
+    mesh.onBeforeShadow = (_, __, ___, camera) => {
+      const wide = (camera as OrthographicCamera).top > 100;
+      mesh.geometry.setDrawRange(0, until[wide ? 1 : plain ? 2 : 3]);
+    };
     mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, until[shown]);
   }
   const bars = ironwork();
@@ -1354,17 +1362,26 @@ export function makeTown(
         const { center, radius } = geometry.boundingSphere!;
         return dist(center.x - x, center.z - z) - radius;
       };
+      const size = (share: number) =>
+        SIZES.filter((most) => share < most).length;
       for (const mesh of heaps) {
         const share = far(mesh) / reach;
         const { small, show } = mesh.userData;
         mesh.visible = share < 1 || !small;
-        if (mesh.visible)
-          show(share < 0.3 ? 3 : share < 0.55 ? 2 : share < 1 ? 1 : 0);
+        if (mesh.visible) show(size(share));
         // Nor does the wet street mirror more than the houses from there
         if (!small && share < 1) mesh.layers.enable(1);
         else mesh.layers.disable(1);
       }
       for (const mesh of grilles) mesh.visible = far(mesh) < reach;
+      for (const mesh of others) {
+        let nearest = 1e9;
+        const { array } = (mesh as InstancedMesh).instanceMatrix;
+        for (let i = 12; i < array.length; i += 16)
+          nearest = Math.min(nearest, dist(array[i] - x, array[i + 2] - z));
+        mesh.visible = nearest / reach < mesh.userData.sight;
+        mesh.userData.show?.(size(nearest / reach));
+      }
     },
     tick(time, dt, me) {
       for (const move of ticks) move(time, dt, me);
@@ -1382,5 +1399,6 @@ export function makeTown(
     },
     maps,
     grass,
+    greens,
   };
 }

@@ -2,6 +2,7 @@ import {
   BufferGeometry,
   Float32BufferAttribute,
   Frustum,
+  Group,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Mesh,
@@ -18,6 +19,7 @@ import { surface } from "./skins";
 
 export type Lawn = readonly [x0: number, z0: number, x1: number, z1: number];
 const TILE = 4; // metres
+const SHARES = [1, 0.7, 0.4]; // of the blades of a tile
 
 const blades = (uWho: { value: Vector3 }, uFar: { value: number }) =>
   surface(
@@ -71,7 +73,8 @@ const blades = (uWho: { value: Vector3 }, uFar: { value: number }) =>
     },
   );
 
-// The blades of one tile, 1 by 1, and flowers among them
+// The blades of one tile, 1 by 1, and flowers among them: these come first, and
+// then the blades, last those that are the first to be left out
 function patch(many: number, flowers: number) {
   const roll = dice(41);
   const [position, blade, petal]: number[][] = [[], [], []];
@@ -84,13 +87,6 @@ function patch(many: number, flowers: number) {
     blade.push(side, up, rank, seed);
     petal.push(...leaf);
   };
-  for (let k = 0; k < many; k++) {
-    const at = [roll(), roll()];
-    const [rank, seed] = [k / many, roll()];
-    corner(at, [-1, 0, rank, seed]);
-    corner(at, [1, 0, rank, seed]);
-    corner(at, [0, 1, rank, seed]);
-  }
   for (let k = 0; k < flowers; k++) {
     const at = [roll(), roll()];
     const [turn, seed, tip] = [roll() * TAU, roll(), 0.35 * (roll() - 0.5)];
@@ -114,17 +110,25 @@ function patch(many: number, flowers: number) {
       corner(at, [0, 1, 0.1, seed], leaf(a, 0.008, 0.005, 2));
     }
   }
+  const first = position.length / 3;
+  for (let k = 0; k < many; k++) {
+    const at = [roll(), roll()];
+    const [rank, seed] = [k / many, roll()];
+    corner(at, [-1, 0, rank, seed]);
+    corner(at, [1, 0, rank, seed]);
+    corner(at, [0, 1, rank, seed]);
+  }
   const shape = new BufferGeometry();
   shape.setAttribute("position", new Float32BufferAttribute(position, 3));
   shape.setAttribute("normal", new Float32BufferAttribute(position, 3));
   shape.setAttribute("blade", new Float32BufferAttribute(blade, 4));
   shape.setAttribute("petal", new Float32BufferAttribute(petal, 4));
-  return shape;
+  return { shape, first };
 }
 
-export function makeGrass(lawns: readonly Lawn[], y: number, coarse: boolean) {
+export function makeGrass(lawns: readonly Lawn[], y: number, plain: boolean) {
   const uWho = { value: new Vector3() };
-  const uFar = { value: coarse ? 13 : 20 };
+  const uFar = { value: plain ? 14 : 20 };
   const tiles: number[] = []; // four numbers each: a corner, and its size
   for (const [x0, z0, x1, z1] of lawns) {
     const [nx, nz] = [x1 - x0, z1 - z0].map((v) => Math.round(v / TILE));
@@ -132,42 +136,57 @@ export function makeGrass(lawns: readonly Lawn[], y: number, coarse: boolean) {
     for (let i = 0; i < nx; i++)
       for (let j = 0; j < nz; j++) tiles.push(x0 + i * w, z0 + j * d, w, d);
   }
-  const most = coarse ? 60 : 110;
-  const one = patch(coarse ? 1200 : 3000, coarse ? 16 : 30);
-  const shape = new InstancedBufferGeometry();
-  for (const [name, part] of Object.entries(one.attributes))
-    shape.setAttribute(name, part);
-  const here = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
-  shape.setAttribute("tile", here);
-  shape.instanceCount = 1;
-  const mesh = new Mesh(shape, blades(uWho, uFar));
-  mesh.position.y = y;
-  mesh.frustumCulled = false;
-  mesh.receiveShadow = true;
-  mesh.renderOrder = 3;
+  const many = plain ? 1600 : 3000;
+  const { shape: one, first } = patch(many, plain ? 18 : 30);
+  const coat = blades(uWho, uFar);
+  const group = new Group();
+  // The further away a tile is, the fewer of its blades are sent at all
+  const rings = SHARES.map((share, k) => {
+    const shape = new InstancedBufferGeometry();
+    for (const [name, part] of Object.entries(one.attributes))
+      shape.setAttribute(name, part);
+    const most = (plain ? [20, 30, 40] : [30, 50, 70])[k];
+    const here = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
+    shape.setAttribute("tile", here);
+    shape.setDrawRange(0, first + Math.ceil(many * share) * 3);
+    shape.instanceCount = 1;
+    const mesh = new Mesh(shape, coat);
+    mesh.position.y = y;
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 3;
+    group.add(mesh);
+    return { mesh, shape, here, most, count: 0 };
+  });
   const ball = new Sphere(new Vector3(0, y, 0), TILE * 0.8);
   return {
-    mesh,
+    group,
     // Which tiles are seen from here; whoever walks there treads it down
     draw(eye: Vector3, view: Frustum, who: Vector3) {
       uWho.value.copy(who).setY(who.y - y);
-      let count = 0;
+      for (const ring of rings) ring.count = 0;
       if (eye.y < 12)
-        for (let k = 0; k < tiles.length && count < most; k += 4) {
+        for (let k = 0; k < tiles.length; k += 4) {
           ball.center.x = tiles[k] + tiles[k + 2] / 2;
           ball.center.z = tiles[k + 1] + tiles[k + 3] / 2;
           const far = dist(ball.center.x - eye.x, ball.center.z - eye.z);
           if (far > uFar.value + TILE * 0.7 || !view.intersectsSphere(ball))
             continue;
+          const share = 1.12 - (far - TILE * 0.71) / uFar.value;
+          const ring = rings[share > SHARES[1] ? 0 : share > SHARES[2] ? 1 : 2];
+          const { here, most, count } = ring;
+          if (count === most) continue;
           for (let i = 0; i < 4; i++) here.array[count * 4 + i] = tiles[k + i];
-          count++;
+          ring.count++;
         }
-      mesh.visible = count > 0;
-      if (!count) return;
-      shape.instanceCount = count;
-      here.clearUpdateRanges();
-      here.addUpdateRange(0, count * 4);
-      here.needsUpdate = true;
+      for (const { mesh, shape, here, count } of rings) {
+        mesh.visible = count > 0;
+        if (!count) continue;
+        shape.instanceCount = count;
+        here.clearUpdateRanges();
+        here.addUpdateRange(0, count * 4);
+        here.needsUpdate = true;
+      }
     },
   };
 }

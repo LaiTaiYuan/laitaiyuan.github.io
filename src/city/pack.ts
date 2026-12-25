@@ -37,11 +37,14 @@ const pointsOf = (shape: BufferGeometry) => {
   return geometry;
 };
 // The same points with other triangles between them
-const again = (shape: BufferGeometry, faces: BufferAttribute | number[]) =>
-  pointsOf(shape).setIndex(faces);
+export const again = (
+  shape: BufferGeometry,
+  faces: BufferAttribute | number[],
+) => pointsOf(shape).setIndex(faces);
 
 // The same shape once more, for other places
-export const twin = (shape: BufferGeometry) => again(shape, shape.getIndex()!);
+export const twin = (shape: BufferGeometry) =>
+  Object.assign(again(shape, shape.getIndex()!), { userData: shape.userData });
 
 export async function unpack(url: string): Promise<Pack> {
   const response = await fetch(url);
@@ -198,18 +201,22 @@ export const placed = (shapes: Fineness, place: Matrix4) => {
   ) as unknown as Fineness;
 };
 
-// Many things as one, which remembers how big each was: from a table's length to
-// a spoon's, in metres to its edge from its middle
-const SIZES = [0.6, 0.3, 0.15];
+// Many things as one, which remembers how big each was: from a car to a spoon,
+// in metres to its edge from its middle. A pole is as long as a car, but nobody
+// sees it from as far away: how wide something is counts as much
+const SIZES = [1.2, 0.6, 0.3, 0.15];
 export class Heap extends Clay {
   private sizes: number[] = [];
   add(...given: Parameters<Clay["add"]>) {
     const [shape] = given;
     const { count } = shape.getIndex() ?? shape.getAttribute("position");
     super.add(...given);
-    shape.computeBoundingSphere();
-    const { radius } = shape.boundingSphere!;
-    const size = SIZES.filter((least) => radius < least).length;
+    shape.computeBoundingBox();
+    const { min, max } = shape.boundingBox!;
+    const [w, h, d] = [max.x - min.x, max.y - min.y, max.z - min.z];
+    const wide = w + h + d - Math.max(w, h, d) - Math.min(w, h, d);
+    const big = 0.65 * Math.sqrt(Math.hypot(w, h, d) * wide);
+    const size = SIZES.filter((least) => big < least).length;
     for (let i = 0; i < count; i += 3) this.sizes.push(size);
     return this;
   }
@@ -221,8 +228,10 @@ export class Heap extends Clay {
 }
 
 // One big thing cut into squares of the map, so that only those in view (and
-// those whose shadow falls there) are drawn. Those of a heap begin with what is
-// big: `until` says how many corners there are up to each size
+// those whose shadow falls there) are drawn; out of town, where there is little,
+// into bigger ones. Those of a heap begin with what is big: `until` says how
+// many corners there are up to each size
+const TOWN = 294; // metres from the middle of the map
 export function quarters(whole: BufferGeometry, wide: number) {
   const { array: spots, count } = whole.getAttribute("position");
   const { array: index } = whole.getIndex()!;
@@ -230,12 +239,15 @@ export function quarters(whole: BufferGeometry, wide: number) {
   const parts = new Map<number, { faces: number[][]; box: Box3 }>();
   for (let i = 0; i < index.length; i += 3) {
     const a = index[i] * 3;
+    const [x, z] = [spots[a], spots[a + 2]];
+    const out = Math.abs(x) > TOWN || Math.abs(z) > TOWN;
+    const square = out ? wide * 6 : wide;
     // With the middle of the map in the middle of a square
     const key =
-      Math.round(spots[a] / wide) * 4096 + Math.round(spots[a + 2] / wide);
+      Math.round(x / square) * 4096 + Math.round(z / square) + (out ? 0.5 : 0);
     let part = parts.get(key);
     if (!part)
-      parts.set(key, (part = { faces: [[], [], [], []], box: new Box3() }));
+      parts.set(key, (part = { faces: [[], [], [], [], []], box: new Box3() }));
     const faces = part.faces[sizes?.[i / 3] ?? 0];
     const { min, max } = part.box;
     for (let k = 0; k < 3; k++) {

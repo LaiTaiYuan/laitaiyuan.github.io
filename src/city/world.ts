@@ -118,8 +118,10 @@ export async function makeWorld(
   },
 ) {
   const { sound, progress } = options;
-  // Phones get a smaller crowd and smaller pictures
+  // Phones get a smaller crowd and smaller pictures; and whoever wants it smooth
+  // rather than fine, such as a tablet, gets some of that too
   const coarse = Math.max(window.innerWidth, window.innerHeight) < 1000;
+  const plain = coarse || options.quality === "low";
   const breathe = () => new Promise((resolve) => setTimeout(resolve));
   // Where light glows, the picture is painted next to the screen and developed
   // onto it (glow.ts); the screen itself needs no smooth edges then
@@ -164,13 +166,13 @@ export async function makeWorld(
   const sky = makeSky(scene, renderer, clouds);
   progress(0.4);
   await breathe();
-  const town = makeTown(motorcade, coarse, renderer, rooms);
+  const town = makeTown(motorcade, { coarse, plain }, renderer, rooms);
   scene.add(town.group, motorcade.group, footing.mesh);
   const { solids } = town;
   progress(0.7);
   await breathe();
   const { sun } = sky;
-  const shadows = makeShadows(scene, renderer, sun, coarse);
+  const shadows = makeShadows(scene, renderer, sun, plain);
 
   // --- The lion ---------------------------------------------------------------------
   const lion = makeLion(cast);
@@ -294,7 +296,7 @@ export async function makeWorld(
     all: traffic,
     truck,
     ...driving
-  } = makeTraffic(motorcade, crowd, coarse, (x, z) =>
+  } = makeTraffic(motorcade, crowd, coarse ? 0.45 : plain ? 0.75 : 1, (x, z) =>
     sound.play("horn", 0.6, { x, z }),
   );
   const chauffeur = makeChauffeur(traffic);
@@ -306,8 +308,12 @@ export async function makeWorld(
   const inTheWay = [himself, ...rides, works];
   const music: Egg = { id: "garbage", x: 0, z: 0, reach: 15 };
   town.eggs.push(music);
-  const folk = makeFolk(crowd, solids, town.posts, coarse ? 60 : 130, (x, z) =>
-    sound.play("yelp", 1, { x, z }),
+  const folk = makeFolk(
+    crowd,
+    solids,
+    town.posts,
+    coarse ? 60 : plain ? 100 : 130,
+    (x, z) => sound.play("yelp", 1, { x, z }),
   );
   const roll = dice(815);
 
@@ -958,8 +964,10 @@ export async function makeWorld(
   const seen = new Frustum();
   const lens = new Matrix4();
   const foot = new Matrix4();
-  // A narrow lens brings things nearer, and they have to be finer
-  const zoom = () => Math.tan((camera.fov * Math.PI) / 360) / 0.6;
+  // A narrow lens brings things nearer, and they have to be finer; a plain look
+  // makes do with less
+  const zoom = () =>
+    (Math.tan((camera.fov * Math.PI) / 360) / 0.6) * (125 / pace.look.reach);
   const draw = () => {
     claim(own);
     mirror.uMirror.value = pond.texture;
@@ -997,6 +1005,8 @@ export async function makeWorld(
     footing.send();
     town.grass.draw(camera.position, seen, lion.root.position);
     shadows.follow(spot.x, spot.y, spot.z, view.yaw, shared.uSunWay.value);
+    const { mirror: fine } = pace.look;
+    town.greens.draw(camera.position, seen, fine, zoom());
     // Not before there are shadows to look up
     const shine =
       pace.look.mirror && camera.position.y < 40 && !!sun.shadow.map;
@@ -1293,6 +1303,7 @@ export async function makeWorld(
       thing.visible = true;
       thing.frustumCulled = false;
     });
+    town.greens.rehearse();
     // The picture may be tiny for that
     renderer.setSize(8, 8, false);
     glow.fit(8, 8);
