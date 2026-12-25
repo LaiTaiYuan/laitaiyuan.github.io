@@ -1,5 +1,101 @@
 // Using a page without a mouse, and on a very narrow screen (check.mjs)
 
+// One press of Tab, until everything has come to rest; where the focus is then
+async function press(tab, key) {
+  await tab.evaluate(() => {
+    window.__came = null;
+  });
+  await tab.keyboard.press(key);
+  // The page scrolls there, smoothly unless motion is on hold; the 3D world
+  // follows it for two frames, then stands still
+  await tab.evaluate(async () => {
+    window.__go();
+    const { scrollBehavior } = getComputedStyle(document.documentElement);
+    const there = () => {
+      const { top, bottom } = document.activeElement.getBoundingClientRect();
+      return bottom > 0 && top < innerHeight;
+    };
+    for (let from = -1, same = 0, i = 0; i < 100; i++) {
+      if (scrollBehavior !== "smooth" || (same > 3 && there())) break;
+      same = scrollY === from ? same + 1 : 0;
+      from = scrollY;
+      await new Promise((done) => setTimeout(done, 40));
+    }
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
+    await Promise.race([
+      frame().then(frame),
+      new Promise((done) => setTimeout(done, 2000)),
+    ]);
+    window.__still = true;
+  });
+  // What slides in or fades in with the focus has arrived
+  await tab.evaluate(() =>
+    Promise.race([
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((one) => one instanceof window.CSSTransition)
+          .map((one) => one.finished.catch(() => {})),
+      ),
+      new Promise((done) => setTimeout(done, 700)),
+    ]),
+  );
+  return tab.evaluate(() => {
+    const at = document.activeElement;
+    // Pinned while its section scrolls past (src/pinned.ts)
+    const stage = [
+      ...document.querySelectorAll(".mile-stage, .lp-story-stage"),
+    ].find((one) => getComputedStyle(one).position === "sticky");
+    if (!at || at === document.body)
+      return (
+        window.__came && {
+          lost: `${window.__came.localName}.${window.__came.className} “${window.__came.textContent.trim().slice(0, 40)}”`,
+        }
+      );
+    if (!window.__stops.has(at)) window.__stops.set(at, window.__stops.size);
+    const r = at.getBoundingClientRect();
+    const label = (at.getAttribute("aria-label") ?? at.textContent ?? "")
+      .trim()
+      .replace(/\s+/g, " ")
+      .slice(0, 40);
+    const points = [];
+    for (const fx of [0.06, 0.5, 0.94])
+      for (const fy of [0.12, 0.5, 0.88])
+        points.push([r.left + r.width * fx, r.top + r.height * fy]);
+    // Anything of the control itself, or of its label
+    const shows = points.filter(([x, y]) => {
+      const top = document.elementFromPoint(x, y);
+      return (
+        top &&
+        (at.contains(top) ||
+          top.contains(at) ||
+          top.closest("label")?.control === at)
+      );
+    }).length;
+    const fixed = (() => {
+      for (let up = at; up; up = up.parentElement)
+        if (/fixed|sticky/.test(getComputedStyle(up).position)) return true;
+      return false;
+    })();
+    return {
+      id: window.__stops.get(at),
+      name: `${at.localName}${at.className && typeof at.className === "string" ? `.${at.className.trim().split(/\s+/)[0]}` : ""} “${label}”`,
+      silent:
+        !label &&
+        !at.getAttribute("title") &&
+        !at.labels?.length &&
+        !at.querySelector("img[alt]:not([alt=''])"),
+      box: { x: r.x, y: r.y, width: r.width, height: r.height },
+      letters: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      page: r.y + scrollY,
+      shows,
+      fixed,
+      staged: !!stage?.contains(at),
+      scene: stage?.querySelector(".is-active")?.textContent,
+    };
+  });
+}
+
 // Walks through everything Tab reaches. Focus has to be seen: pixels in or
 // around the control must change by 3:1 or more when it gets there.
 export async function tabThrough(tab, desk) {
@@ -15,100 +111,7 @@ export async function tabThrough(tab, desk) {
     });
   });
   for (let i = 0; i < 400; i++) {
-    await tab.evaluate(() => {
-      window.__came = null;
-    });
-    await tab.keyboard.press("Tab");
-    // The page scrolls there, smoothly unless motion is on hold; the 3D world
-    // follows it for two frames, then stands still
-    await tab.evaluate(async () => {
-      window.__go();
-      const { scrollBehavior } = getComputedStyle(document.documentElement);
-      const there = () => {
-        const { top, bottom } = document.activeElement.getBoundingClientRect();
-        return bottom > 0 && top < innerHeight;
-      };
-      for (let from = -1, same = 0, i = 0; i < 100; i++) {
-        if (scrollBehavior !== "smooth" || (same > 3 && there())) break;
-        same = scrollY === from ? same + 1 : 0;
-        from = scrollY;
-        await new Promise((done) => setTimeout(done, 40));
-      }
-      const frame = () => new Promise((done) => requestAnimationFrame(done));
-      await Promise.race([
-        frame().then(frame),
-        new Promise((done) => setTimeout(done, 2000)),
-      ]);
-      window.__still = true;
-    });
-    // What slides in or fades in with the focus has arrived
-    await tab.evaluate(() =>
-      Promise.race([
-        Promise.all(
-          document
-            .getAnimations()
-            .filter((one) => one instanceof window.CSSTransition)
-            .map((one) => one.finished.catch(() => {})),
-        ),
-        new Promise((done) => setTimeout(done, 700)),
-      ]),
-    );
-    const stop = await tab.evaluate(() => {
-      const at = document.activeElement;
-      // Pinned while its section scrolls past (src/pinned.ts)
-      const stage = [
-        ...document.querySelectorAll(".mile-stage, .lp-story-stage"),
-      ].find((one) => getComputedStyle(one).position === "sticky");
-      if (!at || at === document.body)
-        return (
-          window.__came && {
-            lost: `${window.__came.localName}.${window.__came.className} “${window.__came.textContent.trim().slice(0, 40)}”`,
-          }
-        );
-      if (!window.__stops.has(at)) window.__stops.set(at, window.__stops.size);
-      const r = at.getBoundingClientRect();
-      const label = (at.getAttribute("aria-label") ?? at.textContent ?? "")
-        .trim()
-        .replace(/\s+/g, " ")
-        .slice(0, 40);
-      const points = [];
-      for (const fx of [0.06, 0.5, 0.94])
-        for (const fy of [0.12, 0.5, 0.88])
-          points.push([r.left + r.width * fx, r.top + r.height * fy]);
-      // Anything of the control itself, or of its label
-      const shows = points.filter(([x, y]) => {
-        const top = document.elementFromPoint(x, y);
-        return (
-          top &&
-          (at.contains(top) ||
-            top.contains(at) ||
-            top.closest("label")?.control === at)
-        );
-      }).length;
-      const fixed = (() => {
-        for (let up = at; up; up = up.parentElement)
-          if (/fixed|sticky/.test(getComputedStyle(up).position)) return true;
-        return false;
-      })();
-      return {
-        id: window.__stops.get(at),
-        name: `${at.localName}${at.className && typeof at.className === "string" ? `.${at.className.trim().split(/\s+/)[0]}` : ""} “${label}”`,
-        silent:
-          !label &&
-          !at.getAttribute("title") &&
-          !at.labels?.length &&
-          !at.querySelector("img[alt]:not([alt=''])"),
-        box: { x: r.x, y: r.y, width: r.width, height: r.height },
-        letters: parseFloat(
-          getComputedStyle(document.documentElement).fontSize,
-        ),
-        page: r.y + scrollY,
-        shows,
-        fixed,
-        staged: !!stage?.contains(at),
-        scene: stage?.querySelector(".is-active")?.textContent,
-      };
-    });
+    const stop = await press(tab, "Tab");
     if (!stop) break; // out of the page, back to the browser
     if (stop.lost) {
       faults.push(`gone as soon as it has the focus: ${stop.lost}`);
@@ -159,6 +162,20 @@ export async function tabThrough(tab, desk) {
         `focus hard to see (${changed} px change by 3:1, ${Math.round(least)} wanted): ${stop.name}`,
       );
   }
+  // And all the way back: coming from below, a control stops right under the
+  // header, or behind it
+  const again = new Set();
+  for (let i = 0; i < 400; i++) {
+    const stop = await press(tab, "Shift+Tab");
+    if (!stop || again.has(stop.id)) break;
+    if (stop.lost) continue;
+    again.add(stop.id);
+    if (!stop.shows) faults.push(`hidden on the way back: ${stop.name}`);
+  }
+  if (again.size < stops)
+    faults.push(
+      `${stops} stops on the way there, ${again.size} on the way back`,
+    );
   return { stops, faults };
 }
 

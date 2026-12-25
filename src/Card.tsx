@@ -190,6 +190,17 @@ export default function Card() {
       <main id="main">
         <section className="cd-hero" aria-labelledby="card-title">
           <div className="lp-container cd-hero-grid">
+            <div className="cd-card">
+              <img
+                className="cd-lion"
+                src={worldImage(language.id)}
+                alt=""
+                width="560"
+                height="560"
+                decoding="async"
+              />
+              <Card3D />
+            </div>
             <div className="cd-intro">
               <p className="lp-eyebrow">
                 <span>
@@ -337,30 +348,17 @@ export default function Card() {
               </p>
             </div>
 
-            <div className="cd-visual">
-              <div className="cd-card">
-                <img
-                  className="cd-lion"
-                  src={worldImage(language.id)}
-                  alt=""
-                  width="560"
-                  height="560"
-                  decoding="async"
-                />
-                <Card3D />
-              </div>
-              <figure className="cd-qr">
-                <CardQr />
-                <figcaption>
-                  <strong>{t("用手機掃描，把名片帶走")}</strong>
-                  <span>
-                    {t(
-                      "打開相機對準 QR code，就能在手機上開啟電子名片，存進通訊錄。",
-                    )}
-                  </span>
-                </figcaption>
-              </figure>
-            </div>
+            <figure className="cd-qr">
+              <CardQr />
+              <figcaption>
+                <strong>{t("用手機掃描，把名片帶走")}</strong>
+                <span>
+                  {t(
+                    "打開相機對準 QR code，就能在手機上開啟電子名片，存進通訊錄。",
+                  )}
+                </span>
+              </figcaption>
+            </figure>
           </div>
         </section>
 
