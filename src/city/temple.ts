@@ -509,6 +509,7 @@ function feast(p: Spot, a: number, o: number) {
   const [w, d] = [8.2, 10.5];
   // Canvas in the three colours of every bag, tent and awning
   const stripes = ["#c62f2a", "#f1efe8", "#2458a8", "#f1efe8"];
+  p.roof(a, o, w, d, 3.4);
   for (let k = 0; k < 16; k++) {
     const x = a - w + ((k + 0.5) / 16) * w * 2;
     for (const way of [-1, 1])

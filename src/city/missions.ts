@@ -1309,11 +1309,30 @@ export function makeGame(
   const open = missions.map((mission) => ({ mission, ...starts[mission.id] }));
   let offered: Mission | null = null;
 
+  // Every few minutes of looking around there is a thunderstorm, and one soon
+  // after two of the missions
+  let fair = 0; // for how long the sun has been out
+  let due = 200;
+  const stormy = new Set([4, 10]);
+  const weather = (dt: number) => {
+    const { rain, bow } = world.weather;
+    if (rain > 0 || hud.mission || hud.card || hud.failed) return;
+    // He says where to look for it
+    if (bow > 0.3 && !told) say(t("雨停了！彩虹在太陽的另一邊。"), 6);
+    told = bow > 0.3;
+    if ((fair += dt) < due) return;
+    [fair, due] = [0, 220 + Math.random() * 90];
+    world.pour(55);
+    say(t("下雨了！先找個騎樓躲一下。"), 5);
+  };
+  let told = false;
+
   // Out in the city, with nothing to do but look around
   const roam = () => {
     clean();
     tell({ mission: null, card: null });
     offered = null;
+    if (stormy.delete(hud.done.length)) due = fair + 6;
     const next = nextOne();
     if (next) {
       const { x, z } = starts[next.id];
@@ -1350,7 +1369,11 @@ export function makeGame(
     world.setHour(mission.hour, how !== "here");
     const { signal } = leave;
     try {
-      const go = () => world.moveTo(spot.x, spot.z, spot.heading);
+      const go = () => {
+        world.moveTo(spot.x, spot.z, spot.heading);
+        world.pour(0, true);
+      };
+      world.pour(0);
       if (how === "cut") await dark(go);
       else if (how === "first") go();
       say(mission.hello);
@@ -1438,6 +1461,7 @@ export function makeGame(
       if (toastFor > 0 && (toastFor -= dt) <= 0) tell({ toast: "" });
       if (lineFor > 0 && (lineFor -= dt) <= 0) tell({ line: "" });
     }
+    weather(dt);
     const who = world.at();
     // It has shown the way once he is there
     const { x, z } = glow.position;

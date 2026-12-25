@@ -2,7 +2,7 @@ import type { Frustum, Vector3 } from "three";
 import { Matrix4 } from "three";
 import { clamp, dice, TAU } from "../worldKit";
 import type { Car, CarKind, Make, Motorcade } from "./cars";
-import { having, someone } from "./crowd";
+import { HUES, having, someone } from "./crowd";
 import type { Crowd, Someone } from "./crowd";
 import { lightAhead, LINES } from "./plan";
 
@@ -71,6 +71,8 @@ export type Driver = {
   waits: number; // where he likes to wait before a light, if he may choose
   stuck: number; // for how long he has stood without a reason
   at: Someone; // at the wheel, or in the saddle
+  dry: Pick<Someone, "things" | "shirt">; // and what he wears without rain
+  soon: number; // how hard it has to rain before he stops to put on a coat
 };
 
 const paints = [
@@ -134,6 +136,8 @@ export function makeTraffic(
     });
     if (at.size < 0.85) at.size = 0.95;
     if (scooter && roll() < 0.3) at.things |= having("pack");
+    // No black or grey ones: he wants to be seen when it rains
+    if (scooter && at.hue % 4 === 3) at.hue -= 1;
     const driver: Driver = {
       car: motorcade.add(kind, dye),
       box: [0, 0, 1, 1],
@@ -154,6 +158,8 @@ export function makeTraffic(
       waits: scooter ? 1.1 + roll() * 4 : 0,
       stuck: 0,
       at,
+      dry: { things: at.things, shirt: at.shirt },
+      soon: 0.2 + roll() * 0.5,
     };
     lapOf(driver);
     all.push(driver);
@@ -183,8 +189,18 @@ export function makeTraffic(
     me: Thing, // the lion, wherever he is
     blocks: readonly Block[], // he himself, and all that he could drive
     crossing: readonly Thing[],
+    rain: number,
   ) => {
     for (const driver of all) {
+      if (driver.car.kind === "scooter") {
+        const { at, dry, soon } = driver;
+        const wet = rain > soon;
+        const coat = having("cape");
+        if (wet !== !!(at.things & coat)) {
+          at.things = wet ? (dry.things & ~having("pack")) | coat : dry.things;
+          at.shirt = wet ? HUES[at.hue] : dry.shirt;
+        }
+      }
       const { box, car } = driver;
       const { make, kind } = car;
       const r = bend(driver);

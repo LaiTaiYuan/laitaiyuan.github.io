@@ -4,6 +4,7 @@
 //
 //   npm run dev            (the game is only within reach on the dev server)
 //   NODE_PATH=… node scripts/city/hud.mjs [language …]
+//   SIZES='[[683,384]]' … measures only these; [w, h, true] is a touch screen
 import { createRequire } from "node:module";
 import process from "node:process";
 
@@ -11,18 +12,21 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const base = process.env.BASE ?? "http://localhost:5173";
 const all = "zh-Hant en ja ko fr de es pt ru ar vi th id".split(" ");
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : all;
-const sizes = [
-  [393, 671, true],
-  [320, 640, true],
-  [734, 343, true],
-  [640, 320, true],
-  [820, 1180, true],
-  [1180, 820, true],
-  [1366, 768],
-  [1000, 600],
-  [1920, 1080],
-  [700, 800],
-];
+const sizes = process.env.SIZES
+  ? JSON.parse(process.env.SIZES)
+  : [
+      [393, 671, true],
+      [320, 640, true],
+      [734, 343, true],
+      [640, 320, true],
+      [820, 1180, true],
+      [1180, 820, true],
+      [1366, 768],
+      [1000, 600],
+      [1920, 1080],
+      [700, 800],
+      [683, 384], // a laptop at twice the size
+    ];
 let failed = 0;
 
 async function look(langs) {

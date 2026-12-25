@@ -221,6 +221,7 @@ export function stall(p: Spot, what: Stall, guests: number) {
   for (const a of [-1, 1])
     for (const o of [-1.25, 0.72])
       p.detail(rod(0.025, o < 0 ? 2.75 : 2.42, 4), STEEL, a * (h - 0.06), KERB, o); // prettier-ignore
+  p.roof(0, -0.2, h + 0.1, 1.15);
   const six = 6;
   const { walls } = p.site;
   for (let k = 0; k < six; k++) {

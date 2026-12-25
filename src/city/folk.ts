@@ -1,7 +1,7 @@
-import type { Frustum, Vector3 } from "three";
+import type { Color, Frustum, Vector3 } from "three";
 import { TAU } from "../worldKit";
 import type { Crowd, Someone } from "./crowd";
-import { having, settle, someone } from "./crowd";
+import { HUES, having, settle, someone } from "./crowd";
 import type { Animal, Move } from "./cast";
 import { blockAt, ground, KERB, lamp, onRoad } from "./plan";
 import type { Solids } from "./plan";
@@ -48,7 +48,13 @@ type Walker = {
   met: number; // how long ago he last greeted
   speed: number;
   beside: Walker | null; // whom he goes with
+  // What he does about the rain, and what he looks like without it
+  rainy: Rainy;
+  fair: { things: number; gait: Move; rest: Move; shirt: Color };
+  wet: boolean;
+  soon: number; // how hard it has to rain for him to do it
 };
+type Rainy = "shade" | "cape" | "run";
 export type Lion = {
   x: number;
   z: number;
@@ -128,8 +134,12 @@ export function makeFolk(
     // Against the sun, and against the rain
     if (gait === "walk" && roll() < 0.12)
       who.things = (who.things & ~having("bag")) | having("shade");
+    const dry = roll();
     const walker: Walker = {
       who,
+      rainy: dry < 0.72 ? "shade" : dry < 0.88 ? "cape" : "run",
+      wet: false,
+      soon: 0.12 + roll() * 0.6,
       x: 0,
       y: KERB,
       z: 0,
@@ -144,27 +154,51 @@ export function makeFolk(
       kerb: 33.4 + roll() * 0.9,
       pace: 1 + roll() * 0.55,
       crosses: false,
-      gait: who.things & having("shade") ? "sip" : gait,
-      rest:
-        gait === "stare"
-          ? "scroll"
-          : gait === "sip" || who.things & having("shade")
-            ? "hold"
-            : "stand",
+      gait: "walk",
+      rest: "stand",
       scared: 0,
       greets: 0,
       met: 99,
       speed: 0,
       beside,
+      fair: {
+        things: who.things,
+        gait: who.things & having("shade") ? "sip" : gait,
+        rest:
+          gait === "stare"
+            ? "scroll"
+            : gait === "sip" || who.things & having("shade")
+              ? "hold"
+              : "stand",
+        shirt: who.shirt,
+      },
     };
+    dress(walker, false);
     walkers.push(walker);
     return walker;
+  };
+  // An umbrella goes up, a raincoat goes on, or he had better run
+  const dress = (w: Walker, wet: boolean) => {
+    const { who, fair, rainy } = w;
+    w.wet = wet;
+    Object.assign(who, { things: fair.things, shirt: fair.shirt });
+    [w.gait, w.rest] = [fair.gait, fair.rest];
+    if (!wet) return;
+    if (rainy === "shade") {
+      const free = ~having("bag", "cup", "phone");
+      who.things = (fair.things & free) | having("shade");
+      [w.gait, w.rest] = ["sip", "hold"];
+    } else if (rainy === "cape") {
+      who.things = (fair.things & ~having("pack")) | having("cape");
+      who.shirt = HUES[who.hue];
+    }
   };
   for (let k = 0; k < many; k++) {
     const last = walkers[walkers.length - 1];
     add(last && !last.beside && roll() < 0.24 ? last : null);
   }
   let settled = false;
+  let pours = 0;
 
   // At a corner: round it, straight on, or over the other street
   const choose = (w: Walker) => {
@@ -184,7 +218,7 @@ export function makeFolk(
     }
   };
   const go = (w: Walker, dt: number, time: number) => {
-    const fast = w.scared > 0 ? 2.8 : 1;
+    const fast = w.scared > 0 ? 2.8 : w.wet && w.rainy === "run" ? 2.3 : 1;
     let speed = w.pace * fast;
     const across = w.axis;
     const beyond = Math.abs(w.p) > 35 || onRoad(w.x, w.z);
@@ -226,13 +260,15 @@ export function makeFolk(
     if (d < -Math.PI) d += TAU;
     return from + d * Math.min(1, share);
   };
-  const step = (dt: number, time: number, me: Lion) => {
+  const step = (dt: number, time: number, me: Lion, rain: number) => {
     if (!settled) {
       for (const w of walkers) arrive(w, me, true);
       settled = true;
     }
+    pours = rain;
     for (const w of walkers) {
       const { who, beside } = w;
+      if (w.wet !== rain > (w.wet ? w.soon * 0.6 : w.soon)) dress(w, !w.wet);
       w.met += dt;
       w.scared = Math.max(0, w.scared - dt);
       if (beside) {
@@ -298,7 +334,7 @@ export function makeFolk(
         ? "greet"
         : w.speed < 0.1
           ? w.rest
-          : w.scared
+          : w.scared || (w.wet && w.rainy === "run")
             ? "run"
             : w.gait;
       who.round +=
@@ -320,12 +356,27 @@ export function makeFolk(
     const y = post.y ?? KERB;
     settle(who, post.x, y, post.z, post.heading);
     const { to = [post.x, post.z] } = post;
+    // Whoever only stands there puts up an umbrella when it rains; whoever does
+    // something out in the open goes on in a raincoat. Children too
+    const open = !solids.roofed(post.x, y, post.z);
+    const idle = ["stand", "hold", "scroll", "chat", "walk"];
+    const rainy: Rainy | null = !open
+      ? null
+      : post.to || idle.includes(post.move)
+        ? "shade"
+        : ["dance", "greet", "sweep", "lift", "play"].includes(post.move)
+          ? "cape"
+          : null;
     const long = Math.hypot(to[0] - post.x, to[1] - post.z);
     return {
       ...{ ...post, y, who, long, greets: 0, met: 99, round: roll() },
       from: [post.x, post.z],
       gone: roll() * long, // of the way there
       sense: roll() < 0.5 ? 1 : -1,
+      rainy,
+      soon: 0.12 + roll() * 0.6,
+      wet: false,
+      fair: { things: who.things, move: post.move, shirt: who.shirt },
       rests: 0,
       pace: 0.75 + roll() * 0.4,
     };
@@ -336,7 +387,7 @@ export function makeFolk(
     const { who, from, to, long } = post;
     if (post.rests > 0) {
       post.rests -= dt;
-      who.move = who.things & having("cup") ? "hold" : "stand";
+      who.move = who.things & having("cup", "shade") ? "hold" : "stand";
       return;
     }
     post.gone += post.sense * post.pace * dt;
@@ -359,7 +410,7 @@ export function makeFolk(
         Math.atan2(dx * post.sense, dz * post.sense),
         dt * 4,
       );
-    who.move = who.things & having("cup") ? "sip" : "walk";
+    who.move = who.things & having("cup", "shade") ? "sip" : "walk";
     settle(who, post.x, post.y, post.z, post.heading);
   };
   const draw = (
@@ -375,7 +426,19 @@ export function makeFolk(
     for (const post of stay) {
       if (Math.abs(post.x - eye.x) > close || Math.abs(post.z - eye.z) > close)
         continue;
-      const { who } = post;
+      const { who, fair, rainy } = post;
+      if (
+        rainy &&
+        post.wet !== pours > (post.wet ? post.soon * 0.6 : post.soon)
+      ) {
+        post.wet = !post.wet;
+        const { things, shirt } = fair;
+        const free = things & ~having("bag", "cup", "phone", "pack");
+        who.things = !post.wet ? things : free | having(rainy);
+        who.shirt = post.wet && rainy === "cape" ? HUES[who.hue] : shirt;
+        post.move = post.wet && rainy === "shade" ? "hold" : fair.move;
+        if (!post.to && !post.greets) who.move = post.move;
+      }
       if (post.to && !post.greets) stroll(post, dt);
       post.round +=
         dt *

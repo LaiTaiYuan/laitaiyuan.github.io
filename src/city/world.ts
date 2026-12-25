@@ -36,6 +36,7 @@ import type { Pack, Step } from "./pack";
 import { centre, fence, ground, route, works } from "./plan";
 import type { Spot } from "./plan";
 import { Footing } from "./patches";
+import { makeRain } from "./rain";
 import { makeShadows } from "./shadows";
 import { fetchClouds, makeSky } from "./sky";
 import { built, claim, forget, makeNoise, shared } from "./skins";
@@ -984,12 +985,22 @@ export async function makeWorld(
   const lionAt: Lion = { x: 0, z: 0, ride: null };
   let time = 0;
   let hourTo = options.hour;
-  sky.set(options.hour);
+  let rained = false;
+  const rain = makeRain(coarse, options.still, sound.thunder);
+  scene.add(rain.group, rain.spray);
+  let dripped = 0; // since he came out of the rain, and stands
+  sky.set(options.hour, rain.now);
   const step = (dt: number) => {
     time += dt;
     shared.uTime.value = time;
-    if (Math.abs(hourTo - sky.hour) > 0.001)
-      sky.set(sky.hour + clamp(hourTo - sky.hour, -dt * 0.22, dt * 0.22));
+    const turns = Math.abs(hourTo - sky.hour) > 0.001;
+    const sunny = sky.hour < 1.15 || sky.hour > 2.75;
+    if (rain.step(dt, sunny) || turns)
+      sky.set(
+        turns
+          ? sky.hour + clamp(hourTo - sky.hour, -dt * 0.22, dt * 0.22)
+          : sky.hour,
+      );
     // The way to where he is wanted
     wayAge += dt;
     if (target && wayAge > (!auto ? 1.2 : me.ride ? 60 : 4)) {
@@ -1031,11 +1042,11 @@ export async function makeWorld(
       speed: Math.abs(me.ride.ahead),
       heading: me.ride.heading + (me.ride.ahead < 0 ? Math.PI : 0),
     };
-    folk.step(dt, time, lionAt);
+    folk.step(dt, time, lionAt, rain.now.rain);
     himself.x = me.ride ? 1e6 : me.x;
     himself.z = me.z;
     himself.stood = me.speed < 0.3 ? himself.stood + dt : 0;
-    driving.step(dt, time, who, inTheWay, folk.crossing());
+    driving.step(dt, time, who, inTheWay, folk.crossing(), rain.now.rain);
     [music.x, music.z] = [truck.x, truck.z];
     sound.truck(
       clamp(1 - Math.hypot(truck.x - who.x, truck.z - who.z) / 62) ** 1.6,
@@ -1157,6 +1168,27 @@ export async function makeWorld(
     listeners.tick.forEach((tell) => tell(dt, time));
     film(dt);
     sound.ear(spot.x, spot.z, view.yaw);
+    // The rain: how it sounds from where he is, and what it does to his hair
+    const { uSoak } = shared;
+    if (rained || uSoak.value > 0) {
+      const inside = !!me.ride && !["roadster", "scooter"].includes(me.ride.car.kind); // prettier-ignore
+      const under = inside || solids.roofed(spot.x, spot.y, spot.z);
+      sound.rain(rain.now.rain, under);
+      const pours = under ? 0 : rain.now.rain;
+      uSoak.value = clamp(
+        uSoak.value + (pours > 0.1 ? (dt / 9) * pours : -dt / 70),
+      );
+      const stands =
+        !me.ride && me.mode === "foot" && me.speed < 0.2 && !me.act;
+      dripped = pours > 0.1 || !stands ? 0 : dripped + dt;
+      if (dripped > 0.9 && uSoak.value > 0.4) {
+        lion.shake();
+        rain.fling(spot.x, spot.y + 1.62, spot.z);
+        sound.play("shake");
+        uSoak.value = 0.34;
+      }
+    }
+    rained = rain.now.rain > 0;
   };
 
   // --- The clock ------------------------------------------------------------------------------------------------
@@ -1182,6 +1214,7 @@ export async function makeWorld(
   Object.assign(town.stage, {
     me,
     sound,
+    weather: rain.now,
     shake(power) {
       view.shake = Math.max(view.shake, power);
     },
@@ -1194,9 +1227,10 @@ export async function makeWorld(
       show = { shot: view.shot, left: seconds };
       settle = true;
     },
-    sees(way = shared.uSunWay.value) {
-      return camera.getWorldDirection(glance).dot(way) > 0.95;
+    sees(way = shared.uSunWay.value, exact = 0.95) {
+      return camera.getWorldDirection(glance).dot(way) > exact;
     },
+    riders: traffic.filter(({ car }) => car.kind === "scooter"),
   } satisfies Partial<Stage>);
   progress(0.85);
   await breathe();
@@ -1311,6 +1345,11 @@ export async function makeWorld(
     },
     get hour() {
       return sky.hour;
+    },
+    // A thunderstorm for so many seconds
+    pour: rain.pour,
+    get weather() {
+      return rain.now;
     },
     get time() {
       return time;

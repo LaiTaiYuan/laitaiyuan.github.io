@@ -284,6 +284,7 @@ const at = {
   park: t("公園"),
   campus: t("校園"),
   sky: t("夜空"),
+  day: t("天空"),
 };
 export type EggId =
   | "cousin"
@@ -325,7 +326,10 @@ export type EggId =
   | "bear"
   | "magpie"
   | "leopardcat"
-  | "moon";
+  | "moon"
+  | "shelter"
+  | "raincoats"
+  | "rainbow";
 export const eggs: {
   id: EggId;
   area: string;
@@ -583,5 +587,24 @@ export const eggs: {
     area: at.sky,
     title: t("月亮的鬃毛"),
     text: t("有人說月亮上住著兔子。這座城市的月亮，是一隻獅子。"),
+  },
+  // Only when it rains, or right after
+  {
+    id: "shelter",
+    area: at.street,
+    title: t("騎樓躲雨"),
+    text: t("雨說來就來。還好台灣的街有騎樓，走完一整條街都不會淋濕。"),
+  },
+  {
+    id: "raincoats",
+    area: at.street,
+    title: t("雨衣大軍"),
+    text: t("下雨天的紅燈前面最熱鬧，每一台機車都換上顏色。"),
+  },
+  {
+    id: "rainbow",
+    area: at.day,
+    title: t("雨後的彩虹"),
+    text: t("外面還有一道淡淡的，顏色的順序是反過來的。"),
   },
 ];

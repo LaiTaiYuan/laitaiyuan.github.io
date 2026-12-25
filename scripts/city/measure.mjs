@@ -55,10 +55,11 @@ const [wide, high] = (process.env.SIZE ?? (real ? "1600x900" : "640x360"))
   .map(Number);
 
 // A mission, and how many seconds of it are played before anything is counted;
-// or some other place: x, z, which way he looks, and the hour
+// or some other place: x, z, which way he looks, the hour, and whether it rains
 const places = (process.env.PLACES ? JSON.parse(process.env.PLACES) : null) ?? [
   ["shops", 3, [80, -121, 2.4, 0.35]],
   ["night", 3, [120, -116, -2.4, 2]],
+  ["rain", 12, [-108, 47, 1.9, 0.3, true]],
   ["studio", 1],
   ["office", 2],
   ["plaza", 2],
@@ -328,11 +329,12 @@ const enterDev = async (settings) => {
     world.start = () => {};
     window.playTo = async ([id, seconds, spot]) => {
       if (spot) {
-        const [x, z, heading, hour] = spot;
+        const [x, z, heading, hour, rains] = spot;
         game.roam();
         world.setTarget(null);
         world.setHour(hour, true);
         world.moveTo(x, z, heading);
+        world.pour?.(rains ? 999 : 0, !rains);
       } else void game.start(id);
       for (let i = 0; i < seconds * 30; i++) {
         world.step(1 / 30);
@@ -463,7 +465,7 @@ const reports = {
 
   async ghosts(kind) {
     const { browser, page } = await enterDev({ quality: kind });
-    for (const how of ["run", "drive"]) {
+    for (const how of ["run", "drive", "rain"]) {
       const all = await page.evaluate(
         async ([how, kind]) => {
           const { world, game } = window;
@@ -476,6 +478,8 @@ const reports = {
             world.enter(roadster);
             roadster.ahead = 18;
           } else world.moveTo(-108, 40, Math.PI / 2);
+          if (how === "rain") world.pour(999);
+          for (let i = 0; how === "rain" && i < 300; i++) world.step(1 / 30);
           view.yaw = world.at().heading + 0.6;
           const paper = document.createElement("canvas");
           const canvas = renderer.domElement;

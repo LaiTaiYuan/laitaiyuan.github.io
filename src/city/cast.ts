@@ -61,6 +61,7 @@ export type Body = {
   // and where it looks (a turn of the head)
   move(dt: number, speed: number, act: Act, look?: number): void;
   finer(step: Step): void; // how fine a shape: 0 is everything there is
+  shake(): void; // the water out of his hair
   dispose(): void;
 };
 export type Act =
@@ -607,12 +608,16 @@ function animate(
   let waits = 0; // for how long he has been standing there
   let whim = 0; // how much of what a hand does then one sees
   let which = 0;
+  let shakes = 0;
   const names = Object.keys(joints) as Joint[];
   return {
     root,
     joints,
     finer(step) {
       skin.geometry = shapes[step];
+    },
+    shake() {
+      shakes = 1.3;
     },
     move(dt, speed, act, look = 0) {
       stir();
@@ -646,6 +651,12 @@ function animate(
       for (const name of names) {
         twist(q, pose[name] ?? [0], name === "head" ? look : 0);
         joints[name].quaternion.slerp(q, soon);
+      }
+      if (shakes > 0) {
+        shakes = Math.max(0, shakes - dt);
+        const a = Math.sin(time * 44) * Math.sin((shakes / 1.3) * Math.PI);
+        joints.head.quaternion.multiply(step.setFromAxisAngle(Y, a * 0.5));
+        joints.chest.quaternion.multiply(step.setFromAxisAngle(Y, -a * 0.15));
       }
       // The tail hangs behind the walk by a moment
       const sway = Math.sin(time * 2.1) * 0.16 + Math.sin(phase) * 0.14 * go;

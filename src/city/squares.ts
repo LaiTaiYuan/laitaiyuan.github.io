@@ -226,6 +226,7 @@ function tent(p: Spot, tint: string, name = "") {
     for (const o of [-1.45, 1.45])
       p.detail(rod(0.03, 2.3, 4), "#d9dcdd", a, KERB, o);
   p.put(cone(2.13, 0.95, 4).rotateY(Math.PI / 4), { tint, gloss: 0.12 }, 0, 2.42, 0); // prettier-ignore
+  p.roof(0, 0, 1.5, 1.5);
   for (const [a, o, w, d] of [
     [0, 1.5, 3, 0.02],
     [0, -1.5, 3, 0.02],
@@ -925,6 +926,7 @@ function wheel(p: Spot) {
     s.put(new CylinderGeometry(0.05, 1.95, 0.95, 2, 1, true, (k / 8) * TAU, TAU / 8), { tint: k % 2 ? "#f2efe8" : "#d8352a", gloss: 0.2 }, 0, 2.78, 0), // prettier-ignore
   );
   s.put(new CylinderGeometry(1.9, 1.9, 0.03, 16), "#e4dfd2", 0, 2.31, 0);
+  s.roof(0, 0, 1.7, 1.7);
   s.board("售票處", 0, 2.16, 1.16, 1.7, 0.36, { back: "#d8352a", ink: "#fff3d8", deep: 0.04 }); // prettier-ignore
   s.someone(0, 1.9, Math.PI, "stand");
   s.someone(0.5, 2.9, Math.PI, "scroll");

@@ -20,6 +20,7 @@ import type { WebGLRenderer } from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { clamp, mix, RAW } from "../worldKit";
 import cloudFile from "./clouds.webp?url";
+import type { Weather } from "./rain";
 import { AIR, bright, shared } from "./skins";
 
 // One long evening and the morning after it: 0 a golden afternoon, 1 sunset,
@@ -209,7 +210,7 @@ export type Heaven = {
   dome: Mesh;
   hour: number;
   glare: Color; // what the brightest things of the hour are tinted with
-  set(hour: number): void;
+  set(hour: number, weather?: Weather): void;
   dispose(): void;
 };
 
@@ -240,6 +241,8 @@ export function makeSky(
     uEast: { value: 0 }, // which side the clouds are lit from
     uStars: { value: 0 },
     uDisc: { value: 1 },
+    uBow: { value: 0 }, // a rainbow, once the rain is over
+    uFlash: { value: 0 },
   };
   const material = new ShaderMaterial({
     side: BackSide,
@@ -257,7 +260,7 @@ export function makeSky(
       varying vec3 vWay;
       uniform sampler2D uNoise, uClouds;
       uniform vec3 uZenith, uLit, uDark;
-      uniform float uStars, uTime, uDisc, uEast;
+      uniform float uStars, uTime, uDisc, uEast, uRain, uBow, uFlash;
       ${AIR}
       void main() {
         vec3 d = normalize(vWay);
@@ -300,6 +303,23 @@ export function makeSky(
           vec3 cloud = uLit * (light * light) * (1.0 + 1.6 * pow(s, 6.0) * (1.0 - uStars)) * 1.9 + uDark * open * 1.35;
           cloud = mix(cloud, low, 0.75 * exp(-h * 11.0));
           c = mix(c, cloud, much);
+          if (uRain > 0.0) {
+            // A lid of cloud, and it hangs low
+            vec2 q = d.xz / (h + 0.22);
+            float deck = 0.62 * textureLod(uNoise, q * 0.11 + uTime * 0.0021, 0.0).r + 0.38 * textureLod(uNoise, q * 0.37 - uTime * 0.0014, 0.0).g;
+            vec3 lid = mix(uDark, uLit, smoothstep(0.32, 0.66, deck));
+            lid *= 1.0 + 2.2 * uFlash * smoothstep(0.35, 0.6, deck);
+            c = mix(c, mix(lid, low, exp(-h * 7.0)), smoothstep(0.0, 0.7, uRain));
+          }
+          if (uBow > 0.0) {
+            // Opposite the sun, 42 degrees around where one's own shadow falls;
+            // and once more outside, fainter and the other way round
+            float away = acos(clamp(-dot(d, uSunWay), -1.0, 1.0));
+            vec2 t = vec2((away - 0.706) / 0.04, (0.93 - away) / 0.06);
+            vec3 hues = vec3(0.84, 0.5, 0.2);
+            vec3 one = max(1.0 - 2.3 * abs(t.x - hues), 0.0), two = max(1.0 - 2.3 * abs(t.y - hues), 0.0);
+            c += (one + 0.22 * two) * uBow * 0.34 * dot(uAirLow, vec3(0.3333)) * smoothstep(0.0, 0.05, h) * (1.0 - 0.5 * much);
+          }
         } else c = mix(c, uAirLow * 0.5, min(-d.y * 3.0, 1.0));
         gl_FragColor.rgb = c;
         ${bright("c")}
@@ -324,6 +344,8 @@ export function makeSky(
   // It is worked out once for each of the hours, before the game begins: on the
   // way from one to the next, they are laid over each other
   let skies: WebGLRenderTarget[] = [];
+  const dry: Weather = { rain: 0, damp: 0, bow: 0, flash: 0 };
+  let weather = dry;
   let around: WebGLRenderTarget | null = null;
   const blend = new FullScreenQuad(
     new ShaderMaterial({
@@ -333,14 +355,17 @@ export function makeSky(
         uFrom: { value: null as Texture | null },
         uTo: { value: null as Texture | null },
         uShare: { value: 0 },
+        uStorm: { value: null as Texture | null },
+        uPours: { value: 0 },
       },
       vertexShader:
         "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }",
       fragmentShader: /* glsl */ `
-        uniform sampler2D uFrom, uTo; uniform float uShare;
+        uniform sampler2D uFrom, uTo, uStorm; uniform float uShare, uPours;
         void main() {
           ivec2 at = ivec2(gl_FragCoord.xy);
           gl_FragColor = mix(texelFetch(uFrom, at, 0), texelFetch(uTo, at, 0), uShare);
+          gl_FragColor = mix(gl_FragColor, texelFetch(uStorm, at, 0), uPours);
         }`,
     }),
   );
@@ -348,10 +373,21 @@ export function makeSky(
     if (!skies.length) {
       const maker = new PMREMGenerator(renderer);
       uniforms.uDisc.value = 0;
+      const take = () => maker.fromScene(studio, 0, 0.1, 100, { size: 128 });
+      const now = weather;
+      weather = dry;
+      shared.uRain.value = 0;
       skies = hours.map(({ at }) => {
         paint(at);
-        return maker.fromScene(studio, 0, 0.1, 100, { size: 128 });
+        return take();
       });
+      // And one in the rain
+      weather = { ...dry, rain: 1 };
+      shared.uRain.value = 1;
+      paint(0.4);
+      skies.push(take());
+      weather = now;
+      shared.uRain.value = now.rain;
       uniforms.uDisc.value = 1;
       maker.dispose();
       const { width, height } = skies[0];
@@ -363,10 +399,16 @@ export function makeSky(
       scene.environment = around.texture;
     }
     const { i, t } = between(hour);
-    const { uFrom, uTo, uShare } = (blend.material as ShaderMaterial).uniforms;
+    const { uFrom, uTo, uShare, uStorm, uPours } = (
+      blend.material as ShaderMaterial
+    ).uniforms;
     uFrom.value = skies[i].texture;
     uTo.value = skies[i + 1].texture;
     uShare.value = t;
+    // By night it is dark with or without clouds
+    uStorm.value = skies[hours.length].texture;
+    uPours.value =
+      weather.rain * (1 - mix(hours[i].night, hours[i + 1].night, t) ** 2);
     const before = renderer.getRenderTarget();
     renderer.setRenderTarget(around);
     blend.render(renderer);
@@ -451,7 +493,8 @@ export function makeSky(
     shared.uWet.value = mix(a.wet, b.wet, t);
     const night = mix(a.night, b.night, t);
     shared.uNight.value = night;
-    uniforms.uStars.value = clamp(night * 2.5 - 1.5);
+    const { rain, damp, bow, flash } = weather;
+    uniforms.uStars.value = clamp(night * 2.5 - 1.5) * (1 - rain);
     scene.environmentIntensity = mix(a.ambient, b.ambient, t);
     // The sun goes under before the moon comes up
     const swap = a.high > 0.5 || b.high > 0.5;
@@ -476,16 +519,44 @@ export function makeSky(
         now ? now.glow * Math.abs(1 - 2 * t) : mix(a.glow, b.glow, t),
       );
     sun.userData.way = shared.uSunWay.value;
-    skylight(scene.environmentIntensity);
+    if (rain > 0) {
+      // One grey from the hills to the sea, and so dark that the lamps come on
+      one.copy(shared.uAirMiddle.value).lerp(shared.uAirLow.value, 0.4);
+      const light = 0.2126 * one.r + 0.7152 * one.g + 0.0722 * one.b;
+      for (const [color, share] of [
+        [uniforms.uZenith.value, 0.4],
+        [shared.uAirMiddle.value, 0.56],
+        [shared.uAirLow.value, 0.62],
+        [uniforms.uLit.value, 0.72],
+        [uniforms.uDark.value, 0.34],
+      ] as const)
+        color.lerp(
+          two.setRGB(0.88, 0.98, 1.08).multiplyScalar(light * share),
+          rain,
+        );
+      sun.intensity *= 1 - 0.96 * rain;
+      shared.uAirSun.value.multiplyScalar(1 - 0.96 * rain);
+      shared.uAir.value *= 1 + 1.5 * rain;
+      scene.environmentIntensity *= 1 + 0.35 * rain;
+      shared.uNight.value = Math.max(night, 0.62 * rain);
+    }
+    shared.uWet.value = mix(shared.uWet.value, 1, damp);
+    // Without the sun there is none
+    uniforms.uBow.value = bow * clamp(power / 4) * (night > 0.7 ? 0 : 1);
+    uniforms.uFlash.value = flash;
+    skylight(scene.environmentIntensity * (1 + 0.5 * flash * rain));
   };
+  let mirrored = [-1, 0]; // when it was, and how hard it rained
   const heaven: Heaven = {
     sun,
     dome,
     glare,
     hour: 0,
-    set(hour) {
+    set(hour, now) {
+      if (now) weather = now;
       heaven.hour = hour = clamp(hour, 0, 3);
-      reflect(hour);
+      if (mirrored[0] !== hour || mirrored[1] !== weather.rain) reflect(hour);
+      mirrored = [hour, weather.rain];
       paint(hour);
     },
     dispose() {

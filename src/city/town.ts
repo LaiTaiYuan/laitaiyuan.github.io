@@ -976,6 +976,7 @@ export function makeTown(
       for (const dz of [10, 26])
         block(x + dx, KERB, z + dz, 0.8, 14, 0.8, STEEL);
     block(x, 13.6, z + 18, 37, 1, 17, "#24262e", false);
+    solids.shelter(x, z + 18, 18.5, 8.5, 13.6);
     put(
       slab(30, 9.4, 0.4),
       { tint: "#0c0f1a", gloss: 0.9 },
@@ -1029,6 +1030,7 @@ export function makeTown(
         tint,
         at(sx - side * 9, 3.6, sz, 0, 0, side * 0.2),
       );
+      solids.shelter(sx - side * 9, sz, 1.1, 8.5, 3.5);
       signs.add(name, sx - side * 8.1, 5, sz, 11, 1.5, (-side * Math.PI) / 2, {
         back: tint,
         ink: "#fff8e6",
@@ -1052,6 +1054,7 @@ export function makeTown(
     const { x, z } = centre("park");
     put(drum(6, 0.5, 6, 0.05), "#a7a199", at(x, KERB, z));
     solids.add(x, z, 5, 5, KERB + 0.5);
+    solids.shelter(x, z, 5.2, 5.2, 4.4);
     for (let k = 0; k < 6; k++) {
       const a = (k / 6) * TAU;
       put(
@@ -1239,8 +1242,10 @@ export function makeTown(
   const greens = makeGreens(plants, bark());
   group.add(greens.group);
 
+  for (const { x, z, w, d } of solids.roofs) floor.roof(x, z, w, d);
   // What stands on the ground takes light from it, and the lamps give some
   for (const { x, z, w, d, top, low } of solids.all) {
+    if (low > 1.9 && low < 9 && Math.min(w, d) > 0.7) floor.roof(x, z, w, d);
     if (low > 0.5 || top < 0.4) continue;
     const high = Math.min(top, 60);
     floor.shade(x, z, w, d, high < 2 ? 0.34 : 0.5, high < 2 ? 0.8 : 2.4);

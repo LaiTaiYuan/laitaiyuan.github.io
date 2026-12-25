@@ -5,6 +5,7 @@ import {
   Color,
   ConeGeometry,
   CylinderGeometry,
+  Float32BufferAttribute,
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -38,6 +39,7 @@ const extras = [
   "phone",
   "bag",
   "shade",
+  "cape",
 ] as const;
 export type Extra = (typeof extras)[number];
 export const having = (...names: Extra[]) =>
@@ -211,16 +213,64 @@ function things(): [Extra, string, BufferGeometry][] {
           at(-0.36, 0.84, 0.52),
         ],
         [
-          new SphereGeometry(0.61, 8, 3, 0, TAU, 0, 0.95)
-            .scale(1, 0.6, 1)
-            .rotateX(Math.PI / 2)
-            .scale(1, 1, 1),
+          inside(
+            new SphereGeometry(0.61, 8, 3, 0, TAU, 0, 0.95)
+              .scale(1, 0.6, 1)
+              .rotateX(Math.PI / 2),
+          ),
           "#3a3d42",
           at(-0.36, 0.84, 0.515),
         ],
       ),
     ],
+    // The thin raincoat that is sold at every corner and worn on every scooter
+    ["cape", "chest", make([cape(), OWN, undefined, 0.62])],
   ];
+}
+// What one sees from below
+function inside(shape: BufferGeometry) {
+  shape.getIndex()!.array.reverse();
+  const normal = shape.getAttribute("normal");
+  for (let i = 0; i < normal.count; i++)
+    normal.setXYZ(i, -normal.getX(i), -normal.getY(i), -normal.getZ(i));
+  return shape;
+}
+function cape() {
+  // Down from his neck over his shoulders, wide enough for what he holds
+  const [ROUND, rows] = [
+    18,
+    [
+      [1.475, 0.085, 0.085, -0.01],
+      [1.42, 0.17, 0.13, -0.01],
+      [1.35, 0.27, 0.185, 0],
+      [1.18, 0.345, 0.25, 0.03],
+      [0.95, 0.39, 0.3, 0.05],
+      [0.7, 0.42, 0.335, 0.06],
+    ],
+  ];
+  const points: number[] = [];
+  const index: number[] = [];
+  rows.forEach(([y, rx, rz, z], row) => {
+    for (let k = 0; k <= ROUND; k++) {
+      const a = (k / ROUND) * TAU;
+      const fold = 1 + 0.018 * row * Math.cos(a * 6 + 0.6);
+      points.push(
+        Math.sin(a) * rx * fold,
+        y + 0.008 * row * Math.cos(a * 6),
+        z + Math.cos(a) * rz * fold,
+      );
+      if (row && k) {
+        const here = row * (ROUND + 1) + k;
+        const over = here - ROUND - 1;
+        index.push(over - 1, here - 1, here, over - 1, here, over);
+      }
+    }
+  });
+  const shape = new BufferGeometry();
+  shape.setAttribute("position", new Float32BufferAttribute(points, 3));
+  shape.setIndex(index);
+  shape.computeVertexNormals();
+  return shape;
 }
 
 // One body with everything he might have, in four finenesses
@@ -285,7 +335,7 @@ function dressed(pack: Pack, kind: Animal): Fineness {
     // From across a square only what is on their heads and backs is seen, and
     // from the end of the street what is bigger than their heads
     faces.push([
-      ["helmet", "straw", "shade"].includes(name)
+      ["helmet", "straw", "shade", "cape"].includes(name)
         ? 3
         : ["phone", "cup"].includes(name)
           ? 1
@@ -444,7 +494,7 @@ export class Crowd {
             shirt: new Color("#fff"),
             slacks: new Color("#fff"),
             fur: 0,
-            things: 255,
+            things: having(...extras),
             hue: 0,
             move: "stand",
             round: 0,
@@ -471,6 +521,18 @@ const shirts = [
   "#3a3d42",
   "#b9543a",
 ].map((tint) => new Color(tint));
+// What the thin raincoats come in: a little of everything one can see from afar.
+// By the same numbers as HUES in skins.ts, so that its sleeves are of its colour
+export const HUES = [
+  [0.75, 0.04, 0.03],
+  [0.03, 0.14, 0.5],
+  [0.85, 0.42, 0.02],
+  [0.02, 0.02, 0.025],
+  [0.8, 0.78, 0.72],
+  [0.03, 0.3, 0.16],
+  [0.8, 0.22, 0.34],
+  [0.18, 0.32, 0.5],
+].map(([r, g, b]) => new Color(r, g, b));
 const trousers = [
   "#27324a",
   "#4a4238",

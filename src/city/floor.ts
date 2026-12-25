@@ -19,7 +19,9 @@ import type { WebGLRenderer } from "three";
 
 // Two maps of the ground, painted once from above. One says how much of the sky
 // each spot sees: less at the foot of a wall, under a tree, in an arcade (red
-// and green), and where petals lie (blue and alpha). The other says what light falls there by night, from lamps and shops and signs.
+// and green), and where petals lie (blue and alpha). The other says what light
+// falls there by night, from lamps and shops and signs, and where there is a roof
+// that keeps the rain off (alpha).
 // Every surface of the city looks itself up in them (skins.ts), so a thousand
 // lamps cost as much as one, and nothing stands on the ground as if pasted on.
 
@@ -60,6 +62,10 @@ export class Floor {
   lamp(x: number, z: number, reach: number, color: string, power: number) {
     const { r, g, b } = this.hue.set(color).multiplyScalar(power);
     this.lamps.push([x, z, 0, 0, 0, reach, 0, 0, r, g, b, 0]);
+  }
+  // Something overhead that keeps off the rain
+  roof(x: number, z: number, w: number, d: number) {
+    this.lamps.push([x, z, w, d, 0, 0.4, 0, 0, 0, 0, 0, 1]);
   }
   // Light out of a window or off a sign: it begins at a wall, `wide` metres of
   // it (half), and falls into the street that way
@@ -132,7 +138,7 @@ export class Floor {
                 ? `float light = near * near * (3.0 - 2.0 * near) * near;
             // Out of a window it falls to one side only
             if (vWay.z > 0.5) light = clamp(1.0 - vAt.y / vWay.y, 0.0, 1.0) * near * smoothstep(-0.8, 0.8, vAt.y);
-            gl_FragColor = vec4(vHue.rgb * light, 1.0);`
+            gl_FragColor = vHue * light;`
                 : `gl_FragColor = 1.0 - vHue * near * near;`
             }
           }`,
@@ -146,7 +152,7 @@ export class Floor {
       });
       const before = renderer.getClearColor(new Color());
       const clear = renderer.getClearAlpha();
-      renderer.setClearColor(light ? "#000" : "#fff", 1);
+      renderer.setClearColor(light ? "#000" : "#fff", light ? 0 : 1);
       renderer.setRenderTarget(target);
       renderer.clear();
       renderer.render(scene, eye);

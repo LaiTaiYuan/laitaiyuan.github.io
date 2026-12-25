@@ -81,10 +81,58 @@ const results = await page.evaluate(async (wanted) => {
     }
     return done();
   };
+  // Three of them come with the rain: one under a roof, one where scooters wait
+  // at a red light, and one when it is over, with the sun behind him
+  const rained = async (id, found) => {
+    game.roam();
+    world.setHour(0.3, true);
+    let how = "";
+    if (id === "shelter") {
+      world.pour(60);
+      for (let key = 0; key < seen.length && !found(); key++) {
+        if (seen[key] !== 1) continue;
+        const { x, z } = at(key);
+        if (!world.solids.roofed(x, ground(x, z), z)) continue;
+        world.moveTo(x, z, 0);
+        await run(12, found);
+        how = `at ${x}, ${z}`;
+        break;
+      }
+    } else if (id === "raincoats") {
+      world.pour(400);
+      for (const [x, z] of [
+        [-34, -34],
+        [50, 50],
+        [-118, 50],
+        [50, -118],
+      ]) {
+        world.moveTo(x, z, 0);
+        for (let k = 0; k < 70 && !found(); k++) await run(1, found);
+        how = `at ${x}, ${z}`;
+        if (found()) break;
+      }
+    } else {
+      world.pour(10);
+      world.moveTo(-108, 47, 0);
+      await run(32);
+      for (let k = 0; k < 16 && !found(); k++) {
+        world.view.yaw = k * (Math.PI / 8);
+        await run(1.5, found);
+        how = `after ${k + 1} looks`;
+      }
+    }
+    world.pour(0, true);
+    return how;
+  };
   const out = [];
   for (const { id, ask } of eggs) {
     if (wanted.length && !wanted.includes(id)) continue;
     const found = () => game.hud.eggs.includes(id);
+    if (["shelter", "raincoats", "rainbow"].includes(id)) {
+      const how = found() ? "earlier" : await rained(id, found);
+      out.push({ id, ok: found(), places: 1, reached: 1, how });
+      continue;
+    }
     const places = world.town.eggs.filter((egg) => egg.id === id);
     let reached = 0;
     let how = "";

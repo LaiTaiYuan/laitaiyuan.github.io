@@ -16,6 +16,7 @@ import type { Coat } from "./facades";
 import type { Plant } from "./greens";
 import { builder, side } from "./homes";
 import type { Side, Site } from "./homes";
+import type { Weather } from "./rain";
 import type { Painter } from "./signs";
 import type { Sound } from "./sound";
 import type { Steam } from "./steam";
@@ -40,6 +41,7 @@ export type Egg = {
 export type Stage = {
   time: number;
   hour: number; // as in sky.ts
+  weather: Weather; // as in rain.ts
   me: World["me"];
   sound: Sound;
   shake(power: number): void;
@@ -47,8 +49,10 @@ export type Stage = {
   boost(seconds: number): void;
   // What the camera shows meanwhile
   show(from: Vector3, to: Vector3, seconds: number): void;
-  // Whether the camera looks that way (or at the moon)
-  sees(way?: Vector3): boolean;
+  // Whether the camera looks that way (or at the moon), and how exactly
+  sees(way?: Vector3, exact?: number): boolean;
+  // Those who ride a scooter
+  riders: readonly { x: number; z: number }[];
 };
 
 export type Place = Site & {
@@ -150,6 +154,12 @@ export function spot(site: Place, x: number, z: number, turn = 0, seed = 7) {
       top: number,
       low?: number,
     ) => kit.solid(from, a, o, w, d, top, low),
+    // Something over their heads that keeps the rain off, and how high
+    roof: (a: number, o: number, w: number, d: number, low = 2.3) => {
+      const [x, z] = from.on(a, o);
+      const [wide, deep] = from.turned ? [d, w] : [w, d];
+      site.solids.shelter(x, z, wide, deep, low);
+    },
     wall: (
       a0: number,
       o0: number,
@@ -261,6 +271,8 @@ export function tiled(site: Place, s: Side, roof: Roof) {
     ridge = "#c9b487",
     tail = 0.12,
   } = roof;
+  const [mx, mz] = s.on(a, o);
+  site.solids.shelter(mx, mz, s.turned ? deep : wide, s.turned ? wide : deep, y); // prettier-ignore
   const ALONG = lift > 0.1 ? 8 : 1;
   const DOWN = 4;
   const up = (t: number, k: number) =>

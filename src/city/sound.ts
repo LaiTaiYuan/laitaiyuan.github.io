@@ -22,7 +22,8 @@ export type Noise =
   | "boom"
   | "taiko"
   | "gong"
-  | "pop";
+  | "pop"
+  | "shake";
 export type Station = { id: string; name: string; bpm: number };
 export const stations: readonly Station[] = [
   { id: "sunset", name: "LAI FM 98.1 · SUNSET DRIVE", bpm: 100 },
@@ -87,6 +88,7 @@ export function makeSound() {
     gain: GainNode;
   } | null = null;
   let sea: GainNode;
+  let pour: { gain: GainNode; filter: BiquadFilterNode };
   let on = true;
   let station = -1;
   let next = 0;
@@ -127,6 +129,17 @@ export function makeSound() {
     sea = audio.createGain();
     sea.gain.value = 0.02;
     wash.connect(low).connect(sea).connect(effects);
+    // Rain on the street, or on a roof
+    const gain = audio.createGain();
+    gain.gain.value = 0;
+    const thin = audio.createBiquadFilter();
+    thin.type = "highpass";
+    thin.frequency.value = 380;
+    const filter = audio.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 7000;
+    wash.connect(thin).connect(filter).connect(gain).connect(effects);
+    pour = { gain, filter };
     wash.start();
     timer = window.setInterval(compose, 90);
   };
@@ -390,6 +403,11 @@ export function makeSound() {
           burst(to, t, 0.05, 0.8 * loud, 1700),
           tone(to, 74, t, 0.07, 0.3 * loud, "triangle", 5000, 0.002, -16)
         );
+      case "shake":
+        return [0, 1, 2, 3, 4, 5, 6].forEach(
+          (k) =>
+          burst(to, t + k * 0.14, 0.12, 0.16 * loud * Math.sin(((k + 1) / 8) * Math.PI), k % 2 ? 2600 : 3400), // prettier-ignore
+        );
       case "win": {
         // A phrase of its own for a mission done
         const line = [60, 64, 67, 72, 71, 74, 79];
@@ -509,6 +527,25 @@ export function makeSound() {
           audio.currentTime,
           0.5,
         );
+    },
+    // How hard it rains, and whether there is a roof over his ears
+    rain(hard: number, under: boolean) {
+      if (!audio) return;
+      const now = audio.currentTime;
+      pour.gain.gain.setTargetAtTime(0.11 * hard * (under ? 0.8 : 1), now, 0.3);
+      pour.filter.frequency.setTargetAtTime(under ? 1500 : 7000, now, 0.2);
+    },
+    // The further away, the later and the softer
+    thunder(far: number) {
+      if (!audio || !on || audio.state !== "running") return;
+      const at = audio.currentTime + 0.7 + far * 2.4;
+      const loud = 0.75 - 0.5 * far;
+      for (const [late, long, power] of [
+        [0, 1.1, 0.8],
+        [0.35, 2.2, 1],
+        [1.3, 2.8, 0.6],
+      ])
+        burst(effects, at + late, long, loud * power, 150 - 60 * far, "lowpass", 0.6); // prettier-ignore
     },
     tune(to: number) {
       station = to;

@@ -64,10 +64,12 @@ const enters = (s: Solid, a: Spot, b: Spot, room: number) => {
   }
   return from < to ? from : 1;
 };
-const covers = (s: Solid, p: Spot, room: number) =>
+const covers = (s: Omit<Solid, "top" | "low">, p: Spot, room: number) =>
   Math.abs(p.x - s.x) < s.w + room && Math.abs(p.z - s.z) < s.d + room;
 export class Solids {
   all: Solid[] = [];
+  // Canvas, tiles and tin over one's head, which nobody bumps into
+  roofs: Omit<Solid, "top">[] = [];
   private cells = new Map<number, Solid[]>();
   private key(i: number, j: number) {
     return (i + 512) * 4096 + j + 512;
@@ -151,6 +153,18 @@ export class Solids {
       )
         high = s.top;
     return high;
+  }
+  shelter(x: number, z: number, w: number, d: number, low: number) {
+    this.roofs.push({ x, z, w, d, low });
+  }
+  // Whether something overhead keeps the rain off a place
+  roofed(x: number, y: number, z: number) {
+    const spot = { x, z };
+    return (
+      this.near(x, z).some(
+        (s) => s.low > y + 1.5 && s.low < y + 9 && covers(s, spot, 0),
+      ) || this.roofs.some((s) => s.low > y + 1.5 && covers(s, spot, 0))
+    );
   }
   // The first thing that whoever walks from a to b would run into
   private between(a: Spot, b: Spot) {

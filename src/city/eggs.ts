@@ -27,7 +27,7 @@ import { bow, orb, rod, slab, spot, turned, WOOD } from "./kit";
 import type { Egg, Place, Spot } from "./kit";
 import { blockAt, centre, KERB, lamp, LINES, works } from "./plan";
 import type { Painter } from "./signs";
-import { built, shade } from "./skins";
+import { built, shade, shared } from "./skins";
 
 // What there is to find in LAI CITY besides its story (names and lines in
 // src/data/city.ts). What belongs to one place is built there; what belongs to
@@ -623,6 +623,7 @@ function streets(site: Place) {
       p.solid(a, 0, 0.1, 0.65, 2.6);
     }
     p.put(slab(4.1, 0.12, 1.9), { tint: "#eef0ee", gloss: 0.4 }, 0, 2.78, 0.15);
+    p.roof(0, 0.15, 2.05, 0.95, 2.7);
     p.put(slab(4, 1.5, 0.05), { tint: "#a8c8d0", gloss: 0.95 }, 0, 1.6, -0.62);
     p.board("busad", 0.75, 1.55, -0.52, 2, 1.25, { back: "#fff", paint: poster, deep: 0.02 }); // prettier-ignore
     p.board("獅城客運　公園站", 0, 3.02, 0.75, 3, 0.4, { back: "#0f5f9e", ink: "#ffffff", deep: 0.05 }); // prettier-ignore
@@ -983,5 +984,31 @@ export function makeEggs(site: Place, coast: Coast) {
   site.eggs.push({
     ...{ id: "moon", x: 0, z: 0, reach: Infinity },
     when: () => Math.abs(site.stage.hour - 2) < 0.25 && site.stage.sees(),
+  });
+  // What only the rain brings (rain.ts)
+  const { stage, solids } = site;
+  site.eggs.push({
+    ...{ id: "shelter", x: 0, z: 0, reach: Infinity },
+    when() {
+      const { x, y, z, ride } = stage.me;
+      return stage.weather.rain > 0.5 && !ride && solids.roofed(x, y, z);
+    },
+  });
+  site.eggs.push({
+    ...{ id: "raincoats", x: 0, z: 0, reach: Infinity },
+    when() {
+      if (stage.weather.rain < 0.75) return false;
+      const { x, z } = stage.me.ride ?? stage.me;
+      const close = (one: { x: number; z: number }) =>
+        Math.hypot(one.x - x, one.z - z) < 20;
+      return stage.riders.filter(close).length > 1;
+    },
+  });
+  const away = new Vector3(); // from the sun, where the middle of the bow is
+  site.eggs.push({
+    ...{ id: "rainbow", x: 0, z: 0, reach: Infinity },
+    when: () =>
+      stage.weather.bow > 0.5 &&
+      stage.sees(away.copy(shared.uSunWay.value).negate(), 0.62),
   });
 }

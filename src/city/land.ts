@@ -54,6 +54,24 @@ const STREWN = /* glsl */ `{
     }
   }`;
 
+// Drops that fall into water, each a ring that opens and is gone; and how wet
+// everything is where no roof keeps the rain off
+const RINGS = /* glsl */ `
+  vec2 rings(vec2 p) {
+    vec2 sum = vec2(0.0);
+    for (int k = 0; k < 2; k++) {
+      vec2 q = p * 2.7 + float(k) * vec2(0.37, 0.61), id = floor(q);
+      float t = uTime * 1.6 + hash1(id + float(k) * 7.0) * 9.0, turn = floor(t), age = t - turn;
+      vec2 at = fract(q) - 0.5 - 0.4 * (vec2(hash1(id + mod(turn, 64.0) * 0.31), hash1(id.yx - mod(turn, 64.0) * 0.17)) - 0.5);
+      float r = length(at), wave = r - 0.03 - age * 0.3;
+      sum += at / (r + 0.01) * sin(wave * 70.0) * smoothstep(0.075, 0.0, abs(wave)) * (1.0 - age) * (1.0 - age);
+    }
+    // From further away one sees only that it is not smooth
+    return sum * smoothstep(0.35, 0.08, fwidth(p.x) + fwidth(p.y));
+  }`;
+const FILM =
+  "smoothstep(0.5, 0.95, uWet) * (1.0 - texture2D(uLit, onFloor()).a)";
+
 const street = () =>
   surface(
     { roughness: 0.9 },
@@ -63,6 +81,7 @@ const street = () =>
       head: /* glsl */ `
         uniform sampler2D uMirror; uniform mat4 uThrough; uniform float uShine;
         float wet = 0.0, paint = 0.0, stone = 0.0; vec2 lean = vec2(0.0), ripple = vec2(0.0); vec4 grit;
+        ${RINGS}
         float band(float v, float from, float to) { float w = fwidth(v) + 0.004; return smoothstep(from - w, from + w, v) * (1.0 - smoothstep(to - w, to + w, v)); }`,
       color: /* glsl */ `
         {
@@ -143,6 +162,8 @@ const street = () =>
           }
           wet = smoothstep(0.6, 0.4, wide.r + 0.14 * (fine.g - 0.5) - smoothstep(5.0, 6.9, w) * 0.16 + 0.12 * (0.5 - uWet)) * uWet * 1.7;
           wet = clamp(wet - 0.35 * stone, 0.0, 1.0);
+          float film = ${FILM};
+          wet = mix(wet, max(wet, 0.5 + 0.4 * wide.g + 0.1 * rolled), film);
           diffuseColor.rgb *= 1.0 - 0.5 * wet;
         }`,
       rough:
@@ -150,7 +171,13 @@ const street = () =>
       normal: /* glsl */ `
         {
           ripple = texture2D(uNoise, vWorld.xz * 0.9).rg - 0.5;
-          normal = normalize((viewMatrix * vec4(lean.x * (1.0 - wet * 0.95), 1.0, lean.y * (1.0 - wet * 0.95), 0.0)).xyz);
+          vec2 slope = lean * (1.0 - wet * 0.95);
+          if (uRain > 0.01) {
+            vec2 drops = rings(vWorld.xz) * uRain * smoothstep(0.45, 0.85, wet);
+            slope += drops * 0.3;
+            ripple += drops * 1.6;
+          }
+          normal = normalize((viewMatrix * vec4(slope.x, 1.0, slope.y, 0.0)).xyz);
         }`,
       emissive: /* glsl */ `
         if (uShine > 0.0) {
@@ -177,7 +204,7 @@ const paving = () =>
       name: "paving",
       vertexHead: "attribute float page; varying float vPage;",
       world: "vPage = page;",
-      head: "varying float vPage; vec4 stone; float smooth1 = 0.0;",
+      head: `varying float vPage; vec4 stone; float smooth1 = 0.0, film = 0.0; ${RINGS}`,
       color: /* glsl */ `
         {
           bool top = vFace.y > 0.5;
@@ -215,11 +242,19 @@ const paving = () =>
           }
           diffuseColor.rgb = c;
           smooth1 = uWet * smoothstep(0.55, 0.4, texture2D(uNoise, vWorld.xz * 0.02).r);
+          film = ${FILM};
+          smooth1 = max(smooth1, film * (0.62 + 0.5 * n.g));
+          diffuseColor.rgb *= 1.0 - 0.42 * film;
         }
         ${STREWN}`,
-      rough: "roughnessFactor = mix(stone.a, 0.34, smooth1);",
-      normal:
-        "normal = normalize(normal + mat3(viewMatrix) * leaning(vFace, stone.gb * 2.0 - 1.0) * (1.0 - 0.6 * smooth1));",
+      rough:
+        "roughnessFactor = mix(stone.a, mix(0.34, 0.16 + 0.3 * smoothstep(8.0, 60.0, length(vViewPosition)), film), min(smooth1, 1.0));",
+      normal: `
+        normal = normalize(normal + mat3(viewMatrix) * leaning(vFace, stone.gb * 2.0 - 1.0) * (1.0 - 0.6 * smooth1));
+        if (uRain * film > 0.01 && vFace.y > 0.5) {
+          vec2 drops = rings(vWorld.xz) * uRain * film * 0.26;
+          normal = normalize(normal + mat3(viewMatrix) * vec3(drops.x, 0.0, drops.y));
+        }`,
     },
   );
 

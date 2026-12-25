@@ -1237,23 +1237,23 @@ html.city-open #root {
 }
 /* Little room for many words */
 @media (max-width: 340px), (max-height: 480px) {
-  .is-touch .city-goal-name {
+  .city-game .city-goal-name {
     display: none;
   }
-  .is-touch :is(.city-goal, .city-line, .city-toast) {
+  .city-game :is(.city-goal, .city-line, .city-toast) {
     padding: 7px 14px;
     font-size: 15px;
     line-height: 1.4;
   }
-  .is-touch .city-count b {
+  .city-game .city-count b {
     font-size: 20px;
   }
-  .is-touch .city-key {
+  .city-game .city-key {
     padding: 7px 16px;
     font-size: 15px;
   }
 }
-/* A phone on its side */
+/* A phone on its side, or a laptop on which everything is twice as large */
 @media (max-height: 480px) {
   .city-tools {
     flex: none;
@@ -1263,12 +1263,25 @@ html.city-open #root {
     min-width: 0;
   }
   /* Between the buttons above and below: the stick has the other side */
-  .is-touch .city-map {
+  .city-game .city-map {
     position: fixed;
     inset-block: calc(var(--pad) + 52px + env(safe-area-inset-top)) auto;
     inset-inline: auto calc(var(--pad) + env(safe-area-inset-right));
     width: 84px;
     height: 84px;
+  }
+  .city-game .city-hud:has(.city-quiz, .city-beats) .city-map {
+    display: none;
+  }
+  .is-keys .city-low {
+    grid-template:
+      "says roll" auto
+      "acts roll" auto
+      / minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+  .is-keys .city-keys {
+    display: none;
   }
   .is-touch .city-low {
     grid-template:
@@ -1278,28 +1291,29 @@ html.city-open #root {
     gap: 6px 12px;
     padding-bottom: 10px;
   }
-  .is-touch .city-says {
+  .city-game .city-says {
     gap: 6px;
   }
-  .is-touch .city-meter {
+  .city-game .city-meter {
     display: flex;
     align-items: center;
     gap: 10px;
   }
-  .is-touch .city-meter span:first-child {
+  .city-game .city-meter span:first-child {
     flex: none;
   }
-  .is-touch .city-acts {
+  .city-game .city-acts {
     justify-content: center;
     min-height: 46px;
   }
-  .is-touch .city-key {
+  .city-game .city-key {
     min-height: 46px;
   }
-  .is-touch .city-roll {
+  .city-game .city-roll {
+    grid-area: roll;
     grid-auto-flow: row;
   }
-  .is-touch .city-roll img {
+  .city-game .city-roll img {
     width: 84px;
   }
   /* The answers beside the question */
@@ -1335,9 +1349,11 @@ html.city-open #root {
     inset-block-start: 62px;
     inset-inline: auto calc(24px + env(safe-area-inset-right));
   }
+  .city-game .city-hud:has(.city-beats) .city-low {
+    inset-inline-end: 296px;
+  }
   .is-touch .city-hud:has(.city-beats) .city-low {
     inset-block: auto 0;
-    inset-inline-end: 296px;
   }
   .city-hero-copy {
     padding-top: 24vh;
@@ -1348,7 +1364,7 @@ html.city-open #root {
   .city-goal {
     max-width: 44vw;
   }
-  .is-touch :is(.city-goal, .city-line, .city-toast) {
+  .city-game :is(.city-goal, .city-line, .city-toast) {
     font-size: 14px;
   }
   .city-tools span {

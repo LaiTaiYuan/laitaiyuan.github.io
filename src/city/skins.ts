@@ -34,6 +34,7 @@ export const shared = {
   uNight: { value: 0 }, // 0 by day, 1 when every lamp is on
   uWet: { value: 0.35 },
   uRain: { value: 0 }, // 1 when it pours (rain.ts)
+  uSoak: { value: 0 }, // how wet the lion is from it
   uNoise: { value: null as Texture | null },
   // By night: the two lamps closest to him and his headlights, each with where
   // it is and how strong (below 0 it only glitters); and the way the headlights
@@ -327,6 +328,9 @@ const LIGHTS = /* glsl */ `{
     #ifdef ACROSS
     if (dull < 0.3) there = across(way, there);
     #endif
+    // Under a white sky a wet street would shine like snow, did not the houses
+    // stand between it and the horizon
+    there *= 1.0 - 0.6 * uRain * max(facing.y, 0.0) * exp(-6.0 * max(way.y, 0.0));
     vec2 open = openness();
     float sees = open.x * open.y;
     reflectedLight.indirectDiffuse += dye * (1.0 - back) * skylight(facing) * sees;
@@ -478,7 +482,7 @@ export function surface(
         "#include <common>",
         `#include <common>
         varying vec3 vWorld, vFace;
-        uniform float uTime, uNight, uWet;
+        uniform float uTime, uNight, uWet, uRain, uSoak;
         uniform sampler2D uNoise;
         uniform vec4 uLamps[3]; uniform vec3 uAhead;
         ${AIR}
@@ -693,8 +697,9 @@ export const dressed = () =>
         } else
           diffuseColor.rgb = trainers(on, vec3(0.68, 0.67, 0.64) * (0.86 + 0.28 * thread), vec3(0.025, 0.075, 0.3), min(vTint.r, vTint.g) > 0.94, small);
         // Less light gets down between the folds
-        if (cloth < 3) diffuseColor.rgb *= mix(0.72, 1.12, clamp(rise, 0.0, 1.0));
+        if (cloth < 3) diffuseColor.rgb *= mix(0.72, 1.12, clamp(rise, 0.0, 1.0)) * (1.0 - 0.42 * uSoak);
       }`,
+      rough: `${TINT.rough}\nroughnessFactor *= 1.0 - 0.4 * uSoak;`,
       normal: CLOTH.normal,
     },
   );
@@ -728,6 +733,11 @@ export const folk = () =>
         else if (p == 0) vDye = SHOES[int(slacks.a + 0.5)];
         // White things of his own are of his colour
         if (p > 3 && min(tint.r, min(tint.g, tint.b)) > 0.97) vDye = HUES[int(act.z + 0.5) & 7];
+        // A raincoat has long sleeves (the ninth of what he may have, crowd.ts)
+        if (p == 3 && ((int(act.y + 0.5) >> 8) & 1) == 1 && position.y > 0.84 && position.y < 1.32) {
+          vTint = vec4(1.0, 1.0, 1.0, 0.6);
+          vDye = shirt.rgb;
+        }
         vNear = distance(cameraPosition.xz, (modelMatrix * instanceMatrix[3]).xz);
       }`,
       head: `${TINT.head} ${CLOTH.head} varying vec3 vDye; varying float vNear;`,
@@ -825,11 +835,13 @@ export const locks = () =>
     {
       ...TINT,
       name: "locks",
-      vertexHead: `${TINT.vertexHead} attribute vec3 lock; varying vec3 vLock; uniform float uTime;`,
+      vertexHead: `${TINT.vertexHead} attribute vec3 lock; varying vec3 vLock; uniform float uTime, uSoak;`,
       vertex: `{
         // Their tips are never quite still
         float t = lock.x * lock.x, a = lock.z * 40.0;
         transformed += t * 0.006 * vec3(sin(uTime * 2.1 + a), 0.4 * sin(uTime * 1.7 + a * 1.3), cos(uTime * 1.9 + a * 0.7));
+        // Wet, they hang straight down
+        transformed += t * uSoak * vec3(-0.12 * position.x, -0.045, -0.12 * position.z);
       }`,
       world: `${TINT.world} vLock = lock;`,
       head: `${TINT.head} varying vec3 vLock;`,
@@ -838,12 +850,12 @@ export const locks = () =>
       float hair = texture2D(uNoise, vec2(vLock.y * 0.05 + vLock.z * 7.0, vLock.x * 0.022 + vLock.z * 3.0)).b;
       float shade = fract(vLock.z * 13.7);
       diffuseColor.rgb = unroot(vTint.rgb) * mix(0.24, 1.45, smoothstep(0.0, 0.85, vLock.x)) * (0.6 + 0.8 * hair) * (0.6 + 0.8 * shade);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.52, 0.235, 0.055), 0.5 * vLock.x * vLock.x * shade);`,
-      rough: "roughnessFactor = 0.62; metalnessFactor = 0.0;",
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.52, 0.235, 0.055), 0.5 * vLock.x * vLock.x * shade) * (1.0 - 0.5 * uSoak);`,
+      rough: "roughnessFactor = mix(0.62, 0.52, uSoak); metalnessFactor = 0.0;",
       emissive: `{
         // The low sun shines through the tips
         float rim = clamp(1.0 - abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0);
-        totalEmissiveRadiance += diffuseColor.rgb * rim * rim * rim * vLock.x * 0.5 * (1.0 - uNight * 0.8);
+        totalEmissiveRadiance += diffuseColor.rgb * rim * rim * rim * vLock.x * 0.5 * (1.0 - uNight * 0.8) * (1.0 - 0.8 * uSoak);
       }`,
     },
   );
@@ -874,8 +886,8 @@ export function fur(long: number) {
       float tuft = texture2D(uNoise, spot * vec2(0.9, 0.35)).g;
       float reach = 0.25 + 0.55 * strand.x + 0.5 * (tuft - 0.4);
       if (reach < vOut * 0.95) discard;
-      diffuseColor.rgb = unroot(vTint.rgb) * mix(0.42, 1.45, vOut) * (0.75 + 0.5 * tuft);`,
-      rough: "roughnessFactor = 0.62; metalnessFactor = 0.0;",
+      diffuseColor.rgb = unroot(vTint.rgb) * mix(0.42, 1.45, vOut) * (0.75 + 0.5 * tuft) * (1.0 - 0.4 * uSoak);`,
+      rough: "roughnessFactor = mix(0.62, 0.4, uSoak); metalnessFactor = 0.0;",
       emissive: `{
         // The low sun shines through the tips
         float rim = clamp(1.0 - abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0);
