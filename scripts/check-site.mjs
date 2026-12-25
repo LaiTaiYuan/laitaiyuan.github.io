@@ -175,6 +175,13 @@ for (const { page: name, file } of pages) {
       /(?!\p{Emoji_Presentation}|[\d#*©®™])\p{Emoji}(?![\uFE0E\uFE0F])/u,
       `${route} has no letter that turns into an emoji`,
     );
+    // Where a line may end inside a word, only the styles know it (Soft in
+    // src/Rows.tsx): the names of buttons and links go by the words alone
+    assert.doesNotMatch(
+      html.slice(html.indexOf("<body")),
+      /<wbr|\u200b/,
+      `${route} has whole words`,
+    );
     JSON.parse(
       html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1],
     );
