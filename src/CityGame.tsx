@@ -70,13 +70,16 @@ const keep = (part: Partial<Kept>) => {
     // It lasts until the page is closed.
   }
 };
+// Asked for a finger, not for a mouse: a computer that is worked on from afar
+// has neither
+const fingers = () => window.matchMedia("(pointer: coarse)").matches;
 // Where to begin; what this machine has time for is found out by painting a few
-// pictures (weigh in src/city/pace.ts). Asked for a finger, not for a mouse: a
-// computer that is worked on from afar has neither
+// pictures (weigh in src/city/pace.ts)
 const suits = (): Quality =>
-  window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 1000
-    ? "low"
-    : "high";
+  fingers() || window.innerWidth < 1000 ? "low" : "high";
+// Large enough for the finer pictures to be worth it, if it can (pace.ts)
+const isTablet = () =>
+  fingers() && Math.min(window.innerWidth, window.innerHeight) >= 600;
 
 const cap = "↑ ↓ ← →";
 
@@ -382,9 +385,7 @@ export default function CityGame({
   const [offer, setOffer] = useState(""); // what the big button does, for screen readers
   const [station, setStation] = useState(0);
   const [hour, setHour] = useState(-1); // chosen in the menu
-  const [touch] = useState(
-    () => window.matchMedia("(pointer: coarse)").matches,
-  );
+  const [touch] = useState(fingers);
   const begun = useRef(first);
   const speaker = useRef<ReturnType<typeof makeSound> | null>(null);
   const stick = useRef({ x: 0, y: 0 });
@@ -436,6 +437,7 @@ export default function CityGame({
     makeWorld(canvas, {
       lost: lighter,
       quality: again ? "low" : (kept().quality ?? suits()),
+      grows: !again && !kept().quality && isTablet(),
       sound,
       hour: 0,
       still:
@@ -516,9 +518,12 @@ export default function CityGame({
   // The menu stops the city; so does going to another window
   useEffect(() => {
     if (!world) return;
-    if (menu) setHour(Math.round(world.hour));
-    if (menu) world.stop();
-    else world.start();
+    if (menu) {
+      setHour(Math.round(world.hour));
+      // It may have found out by itself that there is time for the finer ones
+      if (world.pace.look.glow) setQuality("high");
+      world.stop();
+    } else world.start();
     speaker.current?.hold(menu);
   }, [menu, world]);
   useEffect(() => {

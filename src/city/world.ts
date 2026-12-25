@@ -106,6 +106,7 @@ export async function makeWorld(
   canvas: HTMLCanvasElement,
   options: {
     quality: Quality;
+    grows?: boolean; // whether it may turn out to be a finer one (pace.ts)
     sound: Sound;
     progress(done: number): void;
     hour: number;
@@ -125,7 +126,7 @@ export async function makeWorld(
     antialias: !framed,
     powerPreference: "high-performance",
   });
-  const pace = makePace(renderer, options.quality, () => fit());
+  const pace = makePace(renderer, options.quality, () => fit(), options.grows);
   const [cast, fleetPack, clouds, rooms] = await Promise.all([
     unpack(castFile),
     unpack(fleetFile),

@@ -55,6 +55,7 @@ export function makePace(
   renderer: WebGLRenderer,
   quality: Quality,
   wear: (look: Look) => void,
+  grows = false,
 ) {
   const gl = renderer.getContext() as WebGL2RenderingContext;
   const timer = gl.getExtension("EXT_disjoint_timer_query_webgl2") as {
@@ -63,6 +64,14 @@ export function makePace(
   } | null;
   let looks = ladder(quality, window.devicePixelRatio);
   let now = 0; // which of them it wears
+  // A tablet may be as quick as a computer, or not at all. It begins plainly,
+  // and is tried with the mirror and the glow between two missions (rest)
+  if (grows) {
+    const fine = ladder("high", Math.min(window.devicePixelRatio, 1.5));
+    const more = fine.filter(({ glow }) => glow).slice(0, 2);
+    looks = [...more, ...looks];
+    now = more.length;
+  }
   let beat = 1000 / 60; // milliseconds from one refresh of the screen to the next
   let every = 1; // refreshes that a picture stays up
   let last = 0;
@@ -76,7 +85,8 @@ export function makePace(
   let asked: WebGLQuery | null = null;
   let waited = 0;
   let timing = false;
-  const tooMuch = new Set<Look>();
+  const tooMuch = new Map<Look, number>(); // how often each of them was
+  const note = (look: Look) => tooMuch.set(look, (tooMuch.get(look) ?? 0) + 1);
   const trials: [Look, number[]][] = []; // what every try took (measure.mjs)
 
   const put = (next: number) => {
@@ -110,7 +120,7 @@ export function makePace(
       frames = late = heavy = 0;
       card = [];
     } else if (now < looks.length - 1) {
-      tooMuch.add(looks[now]);
+      note(looks[now]);
       put(now + 1);
     } else if (beat * every < 30) {
       // An even thirty rather than an uneven fifty
@@ -205,13 +215,15 @@ export function makePace(
     },
     // Nobody sees the picture just now: the moment for a finer one, if the last
     // seconds went smoothly and there is time for it. Finding out takes up to a
-    // second, so each is only tried once
+    // second, so one that was too much waits for a longer calm (the machine may
+    // only have been busy with something else), and not more than twice
     rest(draw: () => void) {
       const finer = looks[now - 1];
-      if (!finer || calm < 10 || tooMuch.has(finer)) return;
+      const failed = tooMuch.get(finer) ?? 0;
+      if (!finer || failed > 2 || calm < (failed ? 60 : 10)) return;
       put(now - 1);
       if (cost(draw) < room()) return;
-      tooMuch.add(finer);
+      note(finer);
       put(now + 1);
     },
     begin() {
