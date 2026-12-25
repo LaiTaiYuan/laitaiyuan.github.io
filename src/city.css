@@ -498,6 +498,15 @@ html.city-open #root {
 .is-touch .city-hud:has(.city-quiz, .city-beats) .city-map {
   display: none;
 }
+/* Where not everything has room (fit in CityGame.tsx) */
+.city-hud.is-tight .city-map,
+.city-hud.is-tighter
+  :is(
+    .city-goal p:not(.city-count),
+    .city-goal:not(:has(.city-count, .city-meter))
+  ) {
+  display: none;
+}
 /* What he says and the big button in the middle, the map (168 px) on one side,
    what the keys do on the other. All of it shares one grid, so that nothing can
    lie on anything else, however long the words are: scripts/city/hud.mjs */
@@ -945,6 +954,7 @@ html.city-open #root {
 }
 .city-menu-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
@@ -1231,8 +1241,18 @@ html.city-open #root {
     width: 64px;
     height: 64px;
   }
-  .is-touch .city-hud:has(.city-toast) .city-map {
-    display: none;
+  .city-quiz {
+    padding: 12px 14px 14px;
+  }
+  .city-quiz p {
+    font-size: 17px;
+  }
+  .city-quiz div {
+    margin-top: 10px;
+  }
+  .city-game .city-quiz button {
+    min-height: 56px;
+    font-size: 32px;
   }
 }
 /* Little room for many words */

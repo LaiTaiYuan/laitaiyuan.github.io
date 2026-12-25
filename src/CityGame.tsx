@@ -648,6 +648,44 @@ export default function CityGame({
       window.removeEventListener("blur", clear);
     };
   }, [world, game, flip]);
+  // Long words, large letters, a small screen: where the map or the task would
+  // lie under what he says, the map goes first, and then the words of the task
+  const panel = useRef<HTMLDivElement>(null);
+  const crowd = [
+    ...[hud?.toast, hud?.line, hud?.button, hud?.goal, hud?.mission],
+    ...[hud?.quiz?.text, hud?.quiz?.answered, !!hud?.beats, hud?.photo],
+    ...[hud?.photos.length, hud?.count?.[1], play, open, touch],
+  ].join("|");
+  useLayoutEffect(() => {
+    const node = panel.current;
+    if (!node) return;
+    const boxes = (css: string) =>
+      [...node.querySelectorAll(css)]
+        .map((part) => part.getBoundingClientRect())
+        .filter(({ width }) => width > 0);
+    const fit = () => {
+      node.classList.remove("is-tight", "is-tighter");
+      const low = boxes(
+        ".city-says > *, .city-acts > *, .city-pads, .city-stick, .city-roll",
+      );
+      const meets = (css: string) =>
+        boxes(css).some((a) =>
+          low.some(
+            (b) =>
+              a.left < b.right &&
+              b.left < a.right &&
+              a.top < b.bottom &&
+              b.top < a.bottom,
+          ),
+        );
+      if (meets(".city-map")) node.classList.add("is-tight");
+      if (meets(".city-goal")) node.classList.add("is-tighter");
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(node);
+    return () => watch.disconnect();
+  }, [crowd]);
   const hudRef = useRef(hud);
   hudRef.current = hud;
   const openRef = useRef(open);
@@ -841,7 +879,7 @@ export default function CityGame({
       )}
 
       {/* What is seen while playing */}
-      <div className="city-hud" hidden={!play || open}>
+      <div className="city-hud" ref={panel} hidden={!play || open}>
         {hud?.photo && (
           <div className="city-frame" aria-hidden="true">
             <i />

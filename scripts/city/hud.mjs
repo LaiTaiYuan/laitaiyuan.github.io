@@ -5,6 +5,8 @@
 //   npm run dev            (the game is only within reach on the dev server)
 //   NODE_PATH=… node scripts/city/hud.mjs [language …]
 //   SIZES='[[683,384]]' … measures only these; [w, h, true] is a touch screen
+//   SPACED=1 …            with lines, words and letters as far apart as whoever
+//                         needs it may set them (WCAG 1.4.12)
 import { createRequire } from "node:module";
 import process from "node:process";
 
@@ -35,6 +37,7 @@ async function look(langs) {
   });
   for (const lang of langs)
     for (const touch of [true, false]) {
+      if (!sizes.some(([, , fingers = false]) => fingers === touch)) continue;
       const context = await browser.newContext({
         viewport: { width: 480, height: 300 },
         deviceScaleFactor: 0.5,
@@ -58,6 +61,11 @@ async function look(langs) {
       });
       await page.click(".city-play:not(:disabled)");
       await page.waitForSelector(".city-hud:not([hidden])", { timeout: 90000 });
+      if (process.env.SPACED)
+        await page.addStyleTag({
+          content:
+            "* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important } p { margin-bottom: 2em !important }",
+        });
       await page.evaluate(() => {
         window.world.stop();
         window.world.start = () => {};
