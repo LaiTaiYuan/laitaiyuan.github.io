@@ -231,7 +231,7 @@ const sand = () =>
           damp = smoothstep(-0.75 + tide, -1.25 + tide, vWorld.y);
           diffuseColor.rgb = vec3(0.6, 0.47, 0.32) * (0.74 + 0.3 * n.r) * (0.3 + 1.4 * grains.r) * mix(1.0, 0.42, damp);
         }`,
-      rough: "roughnessFactor = mix(0.95, 0.34, damp);",
+      rough: "roughnessFactor = mix(0.95, 0.52, damp);",
       normal:
         "normal = normalize(normal + mat3(viewMatrix) * leaning(vFace, grains.gb * 2.0 - 1.0) * (1.0 - 0.95 * damp));",
     },

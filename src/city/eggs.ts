@@ -1,8 +1,7 @@
 import {
-  AdditiveBlending,
+  Color,
   CustomBlending,
   CylinderGeometry,
-  Group,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   InstancedMesh,
@@ -19,7 +18,7 @@ import {
   Vector3,
   ZeroFactor,
 } from "three";
-import type { BufferGeometry, Texture } from "three";
+import type { BufferGeometry } from "three";
 import { at, Clay, dice, TAU } from "../worldKit";
 import type { Coat } from "../worldKit";
 import type { Coast } from "./coast";
@@ -28,7 +27,7 @@ import { bow, orb, rod, slab, spot, turned, WOOD } from "./kit";
 import type { Egg, Place, Spot } from "./kit";
 import { blockAt, centre, KERB, lamp, LINES } from "./plan";
 import type { Painter } from "./signs";
-import { built, shade, shared } from "./skins";
+import { built, shade } from "./skins";
 
 // What there is to find in LAI CITY besides its story (names and lines in
 // src/data/city.ts). What belongs to one place is built there; what belongs to
@@ -61,7 +60,7 @@ const several = (site: Place, shape: BufferGeometry, many: number) => {
 // itself. `start` lights the first of them
 const BURSTS = 34;
 const SPARKS = 130;
-function fireworks(site: Place, x: number, y: number, z: number) {
+export function fireworks(site: Place, x: number, y: number, z: number) {
   const roll = dice(365);
   const sheet = new PlaneGeometry(2, 2);
   const geometry = new InstancedBufferGeometry();
@@ -612,8 +611,8 @@ function streets(site: Place) {
   }
   // It has been on its way for a while
   for (const [x, z, turn] of [
-    [-118.4, 12, Math.PI / 2],
-    [118.4, -96, -Math.PI / 2],
+    [-117.4, 12, -Math.PI / 2],
+    [117.4, -96, Math.PI / 2],
   ] as const) {
     const p = spot(site, x, z, turn, 350);
     const [cx, cz] = p.s.on(0, 6);
@@ -757,13 +756,17 @@ function creatures(site: Place) {
       const [c, s] = [Math.cos(way), Math.sin(way)];
       const add = (shape: BufferGeometry, coat: Coat | string, y: number, d: number, e = 0) => // prettier-ignore
         p.detail(shape.rotateY(way), coat, a + s * d + c * e, 0.66 + y, o + c * d - s * e); // prettier-ignore
-      add(orb(0.1, 9, 7).scale(0.8, 0.85, 1.5), blue, 0.2, 0);
-      add(orb(0.065, 8, 6), "#15161c", 0.33, 0.13);
-      add(rod(0.02, 0.09, 5, 0.004).rotateX(Math.PI / 2), { tint: "#e8361c", gloss: 0.6 }, 0.33, 0.18); // prettier-ignore
-      add(orb(0.075, 7, 5).scale(0.9, 0.7, 1), "#dfe6ee", 0.14, 0.03);
-      add(slab(0.05, 0.012, 0.52).rotateX(0.32), blue, 0.12, -0.36);
-      add(slab(0.04, 0.014, 0.07).rotateX(0.32), "#f6f6f2", 0.03, -0.62);
-      for (const e of [-0.03, 0.03]) add(rod(0.008, 0.12, 3), "#e8361c", 0, 0, e); // prettier-ignore
+      add(orb(0.12, 11, 8).scale(0.8, 0.9, 1.6), blue, 0.24, 0);
+      add(orb(0.078, 10, 7), "#15161c", 0.4, 0.17);
+      add(orb(0.07, 8, 6).scale(0.9, 0.9, 1.5), "#15161c", 0.33, 0.11);
+      add(rod(0.024, 0.11, 6, 0.005).rotateX(Math.PI / 2), { tint: "#e8361c", gloss: 0.6 }, 0.4, 0.23); // prettier-ignore
+      add(orb(0.095, 8, 6).scale(0.85, 0.7, 1.1), "#dfe6ee", 0.17, 0.05);
+      add(slab(0.075, 0.016, 0.62).rotateX(0.24), blue, 0.17, -0.44);
+      add(slab(0.055, 0.018, 0.09).rotateX(0.24), "#f6f6f2", 0.095, -0.74);
+      for (const e of [-1, 1]) {
+        add(orb(0.014, 6, 4), { tint: "#ffd23c", gloss: 0.9 }, 0.42, 0.21, e * 0.058); // prettier-ignore
+        add(rod(0.009, 0.14, 4), "#e8361c", 0, 0.01, e * 0.035);
+      }
     }
     p.egg("magpie", 3.6, 4.4, 3.2);
     p.egg("magpie", -3.2, 5, 3.2);
@@ -932,11 +935,9 @@ export function balloonWall(site: Place, p: Spot, tints: string[]) {
     one.updateMatrix();
     mesh.setMatrixAt(k, one.matrix);
   };
-  const { r, g, b } = { r: 1, g: 1, b: 1 };
-  void [r, g, b];
   for (let k = 0; k < 55; k++) {
     hang(k);
-    mesh.setColorAt(k, paint.set(tints[(k * 7 + (k % 11)) % tints.length]));
+    mesh.setColorAt(k, new Color(tints[(k * 7 + (k % 11)) % tints.length]));
   }
   site.ticks.push((time) => {
     for (const [k, back] of gone)
@@ -958,10 +959,6 @@ export function balloonWall(site: Place, p: Spot, tints: string[]) {
       }, n * 380);
   };
 }
-const paint = new (built().color.constructor as new () => {
-  set(tint: string): never;
-})();
-
 export function makeEggs(site: Place, coast: Coast) {
   lanterns(site, -226, -34);
   dog(site, -77.6, -134.6);
@@ -987,9 +984,4 @@ export function makeEggs(site: Place, coast: Coast) {
     ...{ id: "moon", x: 0, z: 0, reach: Infinity },
     when: () => Math.abs(site.stage.hour - 2) < 0.25 && site.stage.sees(),
   });
-  void AdditiveBlending;
-  void Group;
-  void shared;
-  void ({} as Texture);
 }
-export { fireworks };

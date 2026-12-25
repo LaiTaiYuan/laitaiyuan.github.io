@@ -331,6 +331,7 @@ export default function CityGame({
   const [again, setAgain] = useState(false); // built once more, plainer
   const [sounds, setSounds] = useState(() => kept().sound ?? true);
   const [station, setStation] = useState(0);
+  const [hour, setHour] = useState(-1); // chosen in the menu
   const [touch] = useState(
     () => window.matchMedia("(pointer: coarse)").matches,
   );
@@ -461,6 +462,7 @@ export default function CityGame({
   // The menu stops the city; so does going to another window
   useEffect(() => {
     if (!world) return;
+    if (menu) setHour(Math.round(world.hour));
     if (menu) world.stop();
     else world.start();
     speaker.current?.hold(menu);
@@ -540,7 +542,7 @@ export default function CityGame({
       // Buttons and links keep their own keys
       const own =
         event.target instanceof Element &&
-        event.target.closest("a, button, input, select");
+        event.target.closest("a, button, input, select, summary");
       if (openRef.current || (own && (code === "Space" || code === "Enter")))
         return;
       if (/^Arrow|Space/.test(code)) event.preventDefault();
@@ -593,7 +595,7 @@ export default function CityGame({
     if (event.key !== "Tab") return;
     const all = [
       ...(shell.current?.querySelectorAll<HTMLElement>(
-        "a[href], button:not(:disabled)",
+        "a[href], button:not(:disabled), summary",
       ) ?? []),
     ].filter(
       (item) =>
@@ -638,6 +640,7 @@ export default function CityGame({
   };
 
   const mission = missions.find(({ id }) => id === hud?.mission);
+  const found = (id: EggId) => Boolean(hud?.eggs.includes(id));
   const go = (id: MissionId) => {
     setMenu(false);
     track(
@@ -1069,6 +1072,26 @@ export default function CityGame({
               </li>
             ))}
           </ol>
+          <h3 id="city-hours">{t("現在幾點")}</h3>
+          <div
+            className="city-options"
+            role="group"
+            aria-labelledby="city-hours"
+          >
+            {[t("午後"), t("黃昏"), t("晚上"), t("清晨")].map((name, k) => (
+              <button
+                type="button"
+                key={name}
+                aria-pressed={hour === k}
+                onClick={() => {
+                  setHour(k);
+                  world?.setHour(k, true);
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
           <h3>{t("電台")}</h3>
           <div className="city-options" role="group" aria-label={t("電台")}>
             {stations.map(({ id, name }, k) => (
@@ -1120,6 +1143,25 @@ export default function CityGame({
               </button>
             ))}
           </div>
+          <details className="city-eggs">
+            <summary>
+              {t("彩蛋收集冊")}
+              <span>
+                {hud?.eggs.length ?? 0} / {eggs.length}
+              </span>
+            </summary>
+            <p>{t("路上藏著很多台灣人才懂的小東西，走近一點就會發現。")}</p>
+            <ul>
+              {[...eggs]
+                .sort((a, b) => Number(found(b.id)) - Number(found(a.id)))
+                .map(({ id, area, title, text }) => (
+                  <li key={id} className={found(id) ? "is-found" : ""}>
+                    <b>{found(id) ? title : "？"}</b>
+                    <span>{found(id) ? text : t("還沒找到，在{0}", area)}</span>
+                  </li>
+                ))}
+            </ul>
+          </details>
           <div className="city-choices">
             <button type="button" className="city-key is-quiet" onClick={close}>
               {t("離開城市，回到網頁")}

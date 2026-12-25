@@ -554,7 +554,7 @@ export const eggs: {
     id: "parkdance",
     area: at.park,
     title: t("公園土風舞"),
-    text: t("音響一放，整座公園都是她們的舞台。"),
+    text: t("音響一放，整座公園都是大家的舞台。"),
     ask: t("一起跳舞"),
   },
   {

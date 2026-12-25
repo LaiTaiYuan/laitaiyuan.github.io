@@ -87,12 +87,45 @@ function island(site: Place) {
   shell.position.set(x, SEA - 2, z);
   const tail = new Mesh(hump(120, 20, 95, 9), material);
   tail.position.set(x + 40, SEA - 2, z + 290);
-  const head = new Mesh(hump(58, 58, 62, 6, 0.7), material);
-  head.position.set(x - 20, SEA - 2, z - 318);
-  const neck = new Mesh(hump(60, 24, 120, 7), material);
-  neck.position.set(x, SEA - 3, z - 250);
+  // His head is round below the water as well, and the eye is shut until he
+  // hears somebody at the telescope
+  const round = (w: number, h: number, d: number, seed: number) => {
+    const shape = new SphereGeometry(1, 36, 22);
+    const p = shape.getAttribute("position");
+    for (let k = 0; k < p.count; k++) {
+      const [x, y, z] = [p.getX(k), p.getY(k), p.getZ(k)];
+      const more =
+        1 +
+        0.05 * Math.sin(x * 5 + seed) * Math.sin(y * 6 + seed) +
+        0.04 * Math.sin(z * 9 + y * 4);
+      p.setXYZ(k, x * w * more, y * h * more, z * d * more);
+    }
+    shape.computeVertexNormals();
+    return shape;
+  };
+  const head = new Mesh(round(52, 46, 68, 6), material);
+  head.position.set(x - 6, SEA + 4, z - 318);
+  const neck = new Mesh(round(34, 32, 116, 7), material);
+  neck.position.set(x, SEA - 9, z - 240);
+  const eye = new Mesh(
+    new Clay()
+      .add(orb(10, 16, 12), { tint: "#f6f1dc", gloss: 0.6 })
+      .add(orb(6, 12, 9).translate(6, 0.5, -1.5), {
+        tint: "#14100c",
+        gloss: 0.9,
+      }) // prettier-ignore
+      .add(orb(1.6, 7, 5).translate(11, 3.4, -2.5), {
+        tint: "#ffffff",
+        glow: 0.6,
+      }) // prettier-ignore
+      .build(),
+    built(),
+  );
+  eye.position.set(44, 15, -26);
+  eye.visible = false;
+  head.add(eye);
   for (const mesh of [shell, tail, head, neck]) site.group.add(mesh);
-  head.userData.moves = true;
+  for (const mesh of [head, neck, eye]) mesh.userData.moves = true;
   let looks = 0;
   site.ticks.push((time) => {
     if (looks <= 0) return;
@@ -100,10 +133,14 @@ function island(site: Place) {
     const t = time - looks;
     const up = Math.min(1, t / 3) * Math.min(1, Math.max(0, (13 - t) / 3));
     const ease = up * up * (3 - 2 * up);
-    head.position.y = SEA - 2 + ease * 52;
-    head.rotation.x = ease * 0.5 + Math.sin(t * 1.6) * 0.09 * ease;
-    neck.position.y = SEA - 3 + ease * 22;
-    neck.rotation.x = -ease * 0.3;
+    head.position.y = SEA + 4 + ease * 58;
+    head.rotation.x = ease * 0.32 + Math.sin(t * 1.6) * 0.08 * ease;
+    neck.position.y = SEA - 9 + ease * 26;
+    neck.rotation.x = ease * 0.42;
+    eye.visible = ease > 0.3;
+    // and blinks
+    const shut = Math.abs(t - 6.2) < 0.14 || Math.abs(t - 8.4) < 0.14;
+    eye.scale.set(1, shut ? 0.08 : ease, 1);
     if (t > 13) looks = 0;
   });
   return (time: number) => {
@@ -355,8 +392,9 @@ function beach(site: Place) {
       shape.computeVertexNormals();
       return shape;
     };
-    p.put(sole(0.2, 0, 1), { tint: "#2f6fc0", gloss: 0.3 }, 0, y, 0);
-    p.put(sole(0.14, 0.2, 0.97), { tint: "#f4f3ee", gloss: 0.3 }, 0, y, 0);
+    const BIG = 1.6;
+    p.put(sole(0.2, 0, BIG), { tint: "#2f6fc0", gloss: 0.3 }, 0, y, 0);
+    p.put(sole(0.14, 0.2, BIG * 0.97), { tint: "#f4f3ee", gloss: 0.3 }, 0, y, 0); // prettier-ignore
     for (const [o, w] of [
       [0.15, 0.34],
       [0.62, 0.3],
@@ -364,21 +402,15 @@ function beach(site: Place) {
     ]) {
       const r = 0.93 - Math.abs(o) * 0.12;
       const strap = new CylinderGeometry(1, 1, w, 18, 1, true, -Math.PI / 2, Math.PI); // prettier-ignore
-      strap
-        .rotateX(Math.PI / 2)
-        .rotateY(Math.PI)
-        .scale(r, 0.62, 1);
-      p.put(strap, { tint: "#2f6fc0", gloss: 0.3 }, 0, y + 0.32, o);
+      strap.rotateX(-Math.PI / 2).scale(r * BIG, 1, BIG);
+      p.put(strap, { tint: "#2f6fc0", gloss: 0.3 }, 0, y + 0.3, o * BIG);
       const inner = new CylinderGeometry(0.96, 0.96, w, 18, 1, true, -Math.PI / 2, Math.PI); // prettier-ignore
-      inner
-        .rotateX(Math.PI / 2)
-        .rotateY(Math.PI)
-        .scale(-r, 0.62, 1);
-      p.put(inner, { tint: "#28609f", gloss: 0.3 }, 0, y + 0.32, o);
+      inner.rotateX(-Math.PI / 2).scale(-r * BIG, 1, BIG);
+      p.put(inner, { tint: "#28609f", gloss: 0.3 }, 0, y + 0.3, o * BIG);
     }
-    solids.add(x, z, 1.4, 1.6, y + 0.36);
+    solids.add(x, z, 1.7, 2.4, y + 0.34);
     // Whoever steps on it flies
-    p.egg("slipper", 0, 0, 1.9, {
+    p.egg("slipper", 0, 0, 2.6, {
       when: () => !stage.me.fall && stage.me.y > y + 0.2,
       play: () => {
         stage.me.y += 0.1;

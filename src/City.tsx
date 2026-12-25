@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { track } from "./analytics";
 import { BrandLogo } from "./BrandLogo";
-import { missions } from "./data/city";
+import { eggs, missions } from "./data/city";
 import type { MissionId } from "./data/city";
 import { english, withNames } from "./foreign";
 import { gap, pageBase, t } from "./i18n";
@@ -112,6 +112,11 @@ export default function City() {
             <h2 id="missions-title">{t("每一關，都是我做過的事")}</h2>
             <p className="city-lead">
               {t("遊戲是虛構的，故事是真的。想直接從哪一關開始都可以。")}
+              {gap}
+              {t(
+                "城裡還藏著 {0} 個很台灣的彩蛋，慢慢逛，慢慢找。",
+                eggs.length,
+              )}
             </p>
             <ol className="city-missions">
               {missions.map(({ id, title, goal, deed }, k) => (

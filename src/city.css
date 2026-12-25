@@ -909,6 +909,74 @@ html.city-open #root {
   color: #1c0f33;
   font-weight: 700;
 }
+.city-eggs {
+  margin-top: 24px;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 14px;
+}
+.city-eggs summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  font-size: 17px;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.city-eggs summary::-webkit-details-marker {
+  display: none;
+}
+.city-eggs summary::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border: solid currentcolor;
+  border-width: 0 2.5px 2.5px 0;
+  rotate: 45deg;
+  translate: 0 -3px;
+}
+.city-eggs[open] summary::before {
+  rotate: 225deg;
+  translate: 0 2px;
+}
+.city-eggs summary:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.city-eggs summary span {
+  margin-inline-start: auto;
+  color: #ffc75a;
+}
+.city-eggs p {
+  padding: 4px 16px 0;
+}
+.city-eggs ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+}
+.city-eggs li {
+  padding: 10px 12px;
+  border: 1px dashed rgb(255 255 255 / 0.36);
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.city-eggs li b {
+  display: block;
+}
+.city-eggs li.is-found {
+  border: 1px solid #ffc75a;
+  background: rgb(255 199 90 / 0.1);
+}
+.city-eggs li.is-found b {
+  color: #ffc75a;
+}
 .city-menu > .city-choices {
   margin-top: 26px;
 }
