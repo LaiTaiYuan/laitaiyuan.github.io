@@ -4,6 +4,7 @@ import { at, Clay, dice, lathe, TAU } from "../worldKit";
 import type { Coat as Clothes } from "../worldKit";
 import type { Coat, Room, Walls } from "./facades";
 import type { Floor } from "./floor";
+import type { Post } from "./folk";
 import type { Irons, Pattern } from "./irons";
 import { blockAt, BLOCK, KERB } from "./plan";
 import type { Solids } from "./plan";
@@ -23,6 +24,7 @@ export type Site = {
   signs: Signs;
   floor: Floor;
   solids: Solids;
+  posts: Post[];
   park(x: number, z: number, turn: number, many: number): void;
 };
 
@@ -132,9 +134,15 @@ type Look = Coat & { cages: number; balconies?: boolean; ledge?: boolean };
 const looks: ((n: number) => Look)[] = [
   // Glazed bricks, brown and rose and cream
   (n) => ({
-    tint: ["#a2705a", "#b99a80", "#c9b89d", "#8d7a6b", "#97594a", "#b3a48c"][
-      n % 6
-    ],
+    tint: [
+      "#a2654a",
+      "#c9ab84",
+      "#e0cfa8",
+      "#8b5a44",
+      "#9a5243",
+      "#d8b9a4",
+      "#6f7f5e",
+    ][n % 7],
     grain: "tile",
     cell: "wide",
     wide: 3.3,
@@ -142,7 +150,7 @@ const looks: ((n: number) => Look)[] = [
     ledge: n % 2 > 0,
   }),
   (n) => ({
-    tint: ["#c6cac6", "#b5c1c4", "#d3cdbe", "#a7b4ae"][n % 4],
+    tint: ["#dfe4de", "#a9c0c4", "#ead9c4", "#93b89f", "#e2b7ae"][n % 5],
     grain: "mosaic",
     cell: "wide",
     wide: 2.7,
@@ -150,7 +158,7 @@ const looks: ((n: number) => Look)[] = [
   }),
   // Pebbles, with a frame around every floor
   (n) => ({
-    tint: ["#a7a298", "#98938a", "#b5aea0"][n % 3],
+    tint: ["#b3aa98", "#a39a8c", "#c4b79c"][n % 3],
     grain: "washed",
     cell: "wide",
     wide: 5,
@@ -158,7 +166,7 @@ const looks: ((n: number) => Look)[] = [
     ledge: true,
   }),
   (n) => ({
-    tint: ["#cfc9bc", "#bcc1be", "#d9cfba", "#c9b79c"][n % 4],
+    tint: ["#e6dcc4", "#a9cfc0", "#f0d79a", "#e5b39a", "#b9d0dc"][n % 5],
     grain: "plaster",
     cell: "door",
     wide: 3.4,
@@ -166,7 +174,7 @@ const looks: ((n: number) => Look)[] = [
     balconies: true,
   }),
   (n) => ({
-    tint: ["#8f9a9e", "#a89f92", "#74808a"][n % 3],
+    tint: ["#93a3a8", "#b8a58c", "#7d93a0", "#c98f6a"][n % 4],
     grain: "tile",
     cell: "window",
     wide: 2.6,
@@ -182,7 +190,7 @@ const slab = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
 
 // Everything below is built onto a side of a block
 export function builder(site: Site, seed: number) {
-  const { walls, clay, bits, irons, signs, floor, solids } = site;
+  const { walls, clay, bits, irons, signs, floor, solids, posts } = site;
   const roll = dice(seed);
   const pick = <T>(all: readonly T[]) => all[Math.floor(roll() * all.length)];
   const number = () => Math.floor(roll() * 997);
@@ -264,6 +272,26 @@ export function builder(site: Site, seed: number) {
       typeof coat === "string" ? { tint: coat, gloss: 0.15 } : coat,
       at(x, y, z, 0, s.turn),
     );
+  };
+
+  // Somebody on the covered walk: `face` 0 looks at the street
+  const person = (
+    s: Side,
+    a: number,
+    o: number,
+    face: number,
+    move: Post["move"],
+    more: Partial<Post> = {},
+  ) => {
+    const [x, z] = s.on(a, o);
+    posts.push({
+      x,
+      z,
+      y: KERB + 0.06,
+      heading: s.turn + face,
+      move,
+      ...more,
+    });
   };
 
   // --- Small things ---------------------------------------------------------------
@@ -629,7 +657,21 @@ export function builder(site: Site, seed: number) {
           [0.25, -0.5],
         ])
           stool(s, a + b, -1.5 + c, pick(["#c8261c", "#c8261c", "#1b5be0"]));
+        for (const [b, c] of [
+          [-0.25, 0.5],
+          [0.25, -0.5],
+          [0.25, 0.5],
+        ])
+          if (roll() < 0.5)
+            person(
+              s,
+              a + b,
+              -1.5 + c * 1.04,
+              c > 0 ? Math.PI : 0,
+              roll() < 0.75 ? "eat" : "sit",
+            );
       }
+      person(s, w * 0.02, back + 0.1, 0, "stand", { hue: 0 });
     } else if (kind === "hardware") {
       for (let k = 0; k < 7; k++) {
         const a = (k / 6 - 0.5) * w * 0.8;
@@ -724,7 +766,19 @@ export function builder(site: Site, seed: number) {
             bits,
           );
         solid(s, a, back, 0.42, 0.42, 2);
+        if (roll() < 0.7) person(s, a, back + 0.82, Math.PI, "play");
       }
+    } else if (kind === "tea") {
+      // They wait for their number
+      for (const a of [-0.9, 0.1, 1])
+        if (roll() < 0.6)
+          person(
+            s,
+            a,
+            -1.2 - roll() * 0.7,
+            Math.PI + (roll() - 0.5),
+            roll() < 0.5 ? "scroll" : "stand",
+          );
     } else if (kind === "store") {
       put(
         s,
@@ -761,6 +815,19 @@ export function builder(site: Site, seed: number) {
     } else if (!shop) {
       if (roll() < 0.6) site.park(...s.on(w * 0.12, -1.3), s.turn, 2);
     }
+    // Neighbours, and somebody who sweeps before the door
+    const r = roll();
+    if (r < 0.16)
+      for (const e of [-1, 1])
+        person(
+          s,
+          w * 0.12 + e * 0.42,
+          -0.95,
+          (-e * Math.PI) / 2 + (roll() - 0.5) * 0.4,
+          "chat",
+        );
+    else if (r < 0.24) person(s, -w * 0.1, -1.1, roll() * 6, "sweep");
+    else if (r < 0.34) person(s, w * 0.2, -0.9, (roll() - 0.5) * 2, "scroll");
     // Pots by the columns, a chair for whoever minds the shop
     for (const e of [-1, 1])
       if (roll() < 0.55)
@@ -873,7 +940,7 @@ export function builder(site: Site, seed: number) {
     const name = pick(shop.names);
     const [x, z] = s.on(a, 0.03);
     signs.add(
-      roll() < 0.45 ? `${name}　${shop.more}` : name,
+      roll() < 0.45 ? `${name}\u3000${shop.more}` : name,
       x,
       3.78,
       z,

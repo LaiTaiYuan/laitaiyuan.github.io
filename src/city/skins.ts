@@ -57,6 +57,8 @@ export const shared = {
   uLit: { value: null as Texture | null },
   // What things are made of, seen from close by (grain.ts)
   uGrain: { value: null as Texture | null },
+  // How the crowd moves (bakeMoves in cast.ts)
+  uMoves: { value: null as Texture | null },
 };
 
 // What is far away goes over into the sky behind it: into the light around the
@@ -357,7 +359,46 @@ const LIGHTS = /* glsl */ `{
 export const shade = {
   crowd: new MeshDepthMaterial(),
   body: new MeshDepthMaterial(),
+  folk: new MeshDepthMaterial(),
 };
+
+// Somebody of the crowd bends where the picture of all moves says so. `act` is
+// the line of it, and what he has with him: a bit for each thing, whose `part`
+// is 4 or more
+const BEND_HEAD = /* glsl */ `
+  uniform highp sampler2D uMoves;
+  attribute vec4 skinIndex, skinWeight, act; attribute float part;`;
+const BEND = /* glsl */ `
+  vec4 bend0 = vec4(0.0), bend1 = vec4(0.0), bend2 = vec4(0.0);
+  {
+    float one = 1.0 / float(textureSize(uMoves, 0).x);
+    for (int k = 0; k < 4; k++) {
+      float w = skinWeight[k];
+      if (w <= 0.0) continue;
+      vec2 at = vec2((skinIndex[k] * 3.0 + 0.5) * one, act.x);
+      bend0 += w * textureLod(uMoves, at, 0.0);
+      bend1 += w * textureLod(uMoves, at + vec2(one, 0.0), 0.0);
+      bend2 += w * textureLod(uMoves, at + vec2(2.0 * one, 0.0), 0.0);
+    }
+    float all = 1.0 / dot(skinWeight, vec4(1.0));
+    bend0 *= all; bend1 *= all; bend2 *= all;
+  }`;
+const BENT = /* glsl */ `{
+    vec4 spot = vec4(position, 1.0);
+    transformed = vec3(dot(bend0, spot), dot(bend1, spot), dot(bend2, spot));
+    int thing = int(part + 0.5) - 4;
+    if (thing >= 0 && ((int(act.y + 0.5) >> thing) & 1) == 0) transformed = vec3(0.0, 1.0, 0.0);
+  }`;
+shade.folk.onBeforeCompile = (shader) => {
+  shader.uniforms.uMoves = shared.uMoves;
+  shader.vertexShader = shader.vertexShader
+    .replace("#include <common>", `#include <common>\n${BEND_HEAD}`)
+    .replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>\n${BEND}${BENT}`,
+    );
+};
+shade.folk.customProgramCacheKey = () => "folk";
 
 // A city that is closed: what outlives it would keep all of it in memory. The
 // next one may be on its way already, with a noise of its own
@@ -377,6 +418,7 @@ type Patch = {
   uniforms?: Record<string, { value: unknown }>;
   defines?: Record<string, number | string>;
   vertexHead?: string;
+  start?: string; // before anything is reckoned with the normal (`objectNormal`)
   vertex?: string; // once the point and its normal are known (`transformed`)
   world?: string; // at the end of the vertex shader
   head?: string;
@@ -403,6 +445,10 @@ export function surface(
         `#include <common>
         varying vec3 vWorld, vFace;
         ${patch.vertexHead ?? ""}`,
+      )
+      .replace(
+        "#include <beginnormal_vertex>",
+        `#include <beginnormal_vertex>\n${patch.start ?? ""}`,
       )
       .replace(
         "#include <project_vertex>",
@@ -495,6 +541,33 @@ export const sculpted = (...dyes: string[]) =>
       world: `${TINT.world} vDye = uDyes[int(part + 0.5)];`,
       head: `${TINT.head} varying vec3 vDye;`,
       color: "diffuseColor.rgb = unroot(vTint.rgb) * vDye;",
+    },
+  );
+
+// The people of the city, however many they are (crowd.ts): `shirt` and `slacks`
+// are what each of them wears, `act` what each does, `act.z` the colour of what
+// he has with him
+export const folk = () =>
+  surface(
+    {},
+    {
+      ...TINT,
+      name: "folk",
+      vertexHead: `${TINT.vertexHead} ${BEND_HEAD} attribute vec4 shirt, slacks; varying vec4 vDye;
+      const vec3 HUES[8] = vec3[8](vec3(0.75, 0.04, 0.03), vec3(0.03, 0.14, 0.5), vec3(0.85, 0.42, 0.02), vec3(0.02, 0.02, 0.025), vec3(0.8, 0.78, 0.72), vec3(0.03, 0.3, 0.16), vec3(0.8, 0.22, 0.34), vec3(0.18, 0.32, 0.5));`,
+      start: `${BEND}
+      objectNormal = vec3(dot(bend0.xyz, normal), dot(bend1.xyz, normal), dot(bend2.xyz, normal));`,
+      vertex: BENT,
+      world: `${TINT.world}
+      {
+        int p = int(part + 0.5);
+        vDye = p == 1 ? shirt : p == 2 ? slacks : vec4(vec3(1.0), shirt.a);
+        // White things of his own are of his colour
+        if (p > 3 && min(tint.r, min(tint.g, tint.b)) > 0.97) vDye.rgb = HUES[int(act.z + 0.5) & 7];
+        vDye.a = p > 3 ? act.w : 0.0;
+      }`,
+      head: `${TINT.head} varying vec4 vDye;`,
+      color: `diffuseColor.rgb = unroot(vTint.rgb) * vDye.rgb;`,
     },
   );
 

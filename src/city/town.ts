@@ -35,12 +35,14 @@ import type { Motorcade } from "./cars";
 import { quarters } from "./pack";
 import { facade, Walls } from "./facades";
 import { Floor } from "./floor";
+import type { Post } from "./folk";
 import { makeGreens } from "./greens";
 import { builder } from "./homes";
 import { Irons, ironwork } from "./irons";
 import type { Plant } from "./greens";
 import { makeLand } from "./land";
 import {
+  bays,
   blockAt,
   centre,
   KERB,
@@ -51,6 +53,7 @@ import {
 } from "./plan";
 import { stays } from "./shadows";
 import { screen, Signs } from "./signs";
+import { furnish } from "./streets";
 import type { SignLook } from "./signs";
 import { built, LIGHT, shade, shared } from "./skins";
 
@@ -63,6 +66,7 @@ export type Town = {
   roads: Mesh;
   lamps: { x: number; y: number; z: number }[];
   roof: number; // of the cloud tower
+  posts: Post[]; // who stands or sits where
   tick(time: number): void;
   // Small things are only there around this spot
   around(x: number, z: number, reach: number): void;
@@ -111,6 +115,7 @@ export function makeTown(
   const irons = new Irons();
   const floor = new Floor();
   const plants: Plant[] = [];
+  const posts: Post[] = [];
   const lamps: Town["lamps"] = [];
   const material = built();
   const { group: land, roads } = makeLand();
@@ -210,7 +215,7 @@ export function makeTown(
       1,
     );
   };
-  const site = { walls, clay, bits, irons, signs, floor, solids, park };
+  const site = { walls, clay, bits, irons, signs, floor, solids, posts, park };
   const lived = new Set<string>();
   for (const [i, j, tall, tower] of [
     [0, 0, 4, 0],
@@ -337,6 +342,30 @@ export function makeTown(
   rail(226.5, -226, 226.5, MILE - 9);
   rail(226.5, MILE + 9, 226.5, 226);
   for (const [x, z, turn] of rows) park(x, z, turn, 9);
+
+  const furniture = furnish(site, lived);
+  // Whoever found a place to park
+  for (const { x, z, northSouth, side } of bays()) {
+    if (roll() < (coarse ? 0.6 : 0.4)) continue;
+    const r = roll();
+    const kind = r < 0.74 ? "taxi" : r < 0.93 ? "van" : "truck";
+    const dye =
+      kind === "truck"
+        ? "#1f5fae"
+        : ["#d9dbdc", "#23272e", "#7c1f22", "#44607c", "#f0efe9", "#8a8f94"][
+            Math.floor(roll() * 6)
+          ];
+    // They stand the way they came: on the right
+    const heading = northSouth
+      ? side > 0
+        ? Math.PI
+        : 0
+      : (side * Math.PI) / 2;
+    const slip = (roll() - 0.5) * 0.5;
+    const [px, pz] = northSouth ? [x, z + slip] : [x + slip, z];
+    fleet.leave(kind, dye, px, pz, heading + (roll() - 0.5) * 0.03);
+    solids.add(px, pz, northSouth ? 0.95 : 2.3, northSouth ? 2.3 : 0.95, 1.5);
+  }
 
   // --- Landmarks ---------------------------------------------------------------------
   const screens: [string, number, number, number, number][] = []; // work, x, y, z, turn
@@ -1142,6 +1171,7 @@ export function makeTown(
   halos.frustumCulled = false;
   halos.renderOrder = 7;
   group.add(halos);
+  group.add(...furniture);
   // None of it moves
   group.updateMatrixWorld(true);
   group.traverse((thing) => {
@@ -1156,6 +1186,7 @@ export function makeTown(
     roads,
     lamps,
     roof,
+    posts,
     around(x, z, reach) {
       for (const mesh of small) {
         const { center, radius } = mesh.geometry.boundingSphere!;

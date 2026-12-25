@@ -1,10 +1,16 @@
 import {
   Bone,
+  DataTexture,
+  DataUtils,
   Group,
+  HalfFloatType,
   InstancedBufferGeometry,
+  LinearFilter,
+  Matrix4,
   Mesh,
   MeshStandardMaterial,
   Quaternion,
+  RGBAFormat,
   Skeleton,
   SkinnedMesh,
   Sphere,
@@ -204,6 +210,240 @@ const dance = (t: number): Pose => {
   };
 };
 
+// --- What the crowd does (crowd.ts) -------------------------------------------------
+// Each is a round: `at` goes from 0 to 1 and everything is where it was again
+const sitting: Pose = {
+  drop: 0.37,
+  spine: [0.05],
+  chest: [0.08],
+  thighL: [-1.48, 0, 0.12],
+  thighR: [-1.48, 0, -0.12],
+  shinL: [1.45],
+  shinR: [1.45],
+  armL: [-0.35, 0, -0.1],
+  armR: [-0.35, 0, 0.1],
+  foreL: [-0.85],
+  foreR: [-0.85],
+};
+const upright = (a: number): Pose => ({
+  ...stride(0, 0, 0),
+  spine: [0.02 + Math.sin(a) * 0.014],
+  chest: [0.02 - Math.sin(a) * 0.014],
+  hips: [0, 0, Math.sin(a) * 0.02],
+  head: [-0.02, Math.sin(a) * 0.32 + Math.sin(a * 2) * 0.12],
+  armL: [Math.sin(a) * 0.03, 0, -0.17],
+  armR: [-Math.sin(a) * 0.03, 0, 0.17],
+});
+const rounds = {
+  stand: [24, upright],
+  walk: [32, (a) => stride(a, 0.86, 0)],
+  run: [24, (a) => stride(a, 1.75, 0)],
+  // With something in his hands: a phone, a cup
+  stare: [
+    32,
+    (a) => ({
+      ...stride(a, 0.7, 0),
+      armL: [-0.55, 0, -0.02],
+      foreL: [-1.55, 0, -0.35],
+      head: [0.38, -0.12],
+    }),
+  ],
+  sip: [
+    32,
+    (a) => ({
+      ...stride(a, 0.82, 0),
+      armR: [-0.28, 0, 0.1],
+      foreR: [-1.32, 0, 0.25],
+    }),
+  ],
+  scroll: [
+    16,
+    (a) => ({
+      ...upright(a),
+      armL: [-0.55, 0, -0.02],
+      foreL: [-1.55 + Math.sin(a) * 0.03, 0, -0.35],
+      head: [0.4 + Math.sin(a) * 0.03, -0.12],
+    }),
+  ],
+  hold: [
+    16,
+    (a) => ({
+      ...upright(a),
+      armR: [-0.28, 0, 0.1],
+      foreR: [-1.32, 0, 0.25],
+    }),
+  ],
+  chat: [
+    40,
+    (a) => ({
+      ...upright(a),
+      armL: [-0.25 + Math.sin(a * 2) * 0.12, 0, -0.2],
+      foreL: [-1.0 + Math.sin(a * 3) * 0.3],
+      armR: [-0.2 + Math.sin(a * 2 + 2) * 0.14, 0, 0.2],
+      foreR: [-0.9 + Math.sin(a * 3 + 1) * 0.35],
+      head: [Math.sin(a * 3) * 0.07, Math.sin(a) * 0.14],
+    }),
+  ],
+  greet: [
+    16,
+    (a) => ({
+      ...upright(0),
+      armR: [-0.5, 0, -1.9],
+      foreR: [-0.3, 0, -0.6 + Math.sin(a) * 0.42],
+      head: [0, 0, 0.08],
+    }),
+  ],
+  sit: [
+    24,
+    (a) => ({
+      ...sitting,
+      chest: [0.08 + Math.sin(a) * 0.015],
+      head: [0.02, Math.sin(a) * 0.35],
+    }),
+  ],
+  eat: [
+    32,
+    (a) => {
+      const up = Math.max(0, Math.sin(a)) ** 0.6;
+      return {
+        ...sitting,
+        spine: [0.16],
+        head: [0.32 - up * 0.2],
+        armR: [-0.5 - up * 0.35, 0, 0.1],
+        foreR: [-1.15 - up * 0.95, 0, 0.3],
+        armL: [-0.5, 0, 0],
+        foreL: [-1.25, 0, -0.3],
+      };
+    },
+  ],
+  ride: [2, () => poses.ride(0)],
+  drive: [2, () => poses.drive(0)],
+  dance: [24, (a) => dance(a / 6.3)],
+  // What the park does at six in the morning
+  drift: [
+    64,
+    (a) => {
+      const [s, c] = [Math.sin(a), Math.cos(a)];
+      return {
+        drop: 0.09 + 0.03 * s,
+        hips: [0, s * 0.35, 0],
+        chest: [0, s * 0.3],
+        head: [0, -s * 0.3],
+        thighL: [-0.35 - s * 0.12, 0, 0.16],
+        thighR: [-0.35 + s * 0.12, 0, -0.16],
+        shinL: [0.5 + s * 0.12],
+        shinR: [0.5 - s * 0.12],
+        armL: [-1.1 - c * 0.45, 0, 0.1 + s * 0.4],
+        armR: [-1.1 + c * 0.45, 0, -0.1 + s * 0.4],
+        foreL: [-0.7 + c * 0.35],
+        foreR: [-0.7 - c * 0.35],
+      };
+    },
+  ],
+  // At a machine full of toys that never lets go of one
+  play: [
+    16,
+    (a) => ({
+      ...upright(a),
+      spine: [0.12],
+      head: [0.2, Math.sin(a) * 0.1],
+      armL: [-0.75, 0, 0],
+      foreL: [-0.75],
+      armR: [-0.8, 0, 0],
+      foreR: [-0.65 + Math.sin(a) * 0.08, 0, Math.cos(a) * 0.1],
+    }),
+  ],
+  sweep: [
+    28,
+    (a) => {
+      const s = Math.sin(a);
+      return {
+        ...upright(a),
+        spine: [0.2, s * 0.2],
+        chest: [0.12, s * 0.25],
+        head: [0.25],
+        armL: [-0.75, 0, 0.1 + s * 0.2],
+        armR: [-0.55, 0, 0.1 + s * 0.2],
+        foreL: [-0.9],
+        foreR: [-0.55],
+      };
+    },
+  ],
+  // Under a dancing lion, or whatever else is carried over one's head
+  lift: [
+    24,
+    (a) => ({
+      ...stride(a, 0.6, 0),
+      drop: 0.06 + Math.abs(Math.sin(a)) * 0.05,
+      armL: [-2.5, 0, 0.12],
+      armR: [-2.5, 0, -0.12],
+      foreL: [-0.5],
+      foreR: [-0.5],
+    }),
+  ],
+  pray: [
+    40,
+    (a) => {
+      const bow = Math.max(0, Math.sin(a)) ** 2;
+      return {
+        ...upright(0),
+        spine: [bow * 0.32],
+        chest: [bow * 0.22],
+        head: [0.12 + bow * 0.2],
+        armL: [-0.72, 0, 0.12],
+        armR: [-0.72, 0, -0.12],
+        foreL: [-1.45, 0, 0.42],
+        foreR: [-1.45, 0, -0.42],
+      };
+    },
+  ],
+} satisfies Record<string, [frames: number, pose: (a: number) => Pose]>;
+export type Move = keyof typeof rounds;
+
+// All of that as a picture: three dots for every bone, a line for every moment.
+// `line` says where in it a moment of a round is
+export function bakeMoves(pack: Pack) {
+  const { root, bones, joints } = skeletonOf(pack);
+  const back = bones.map((bone) => bone.matrixWorld.clone().invert());
+  const wide = bones.length * 3;
+  // One more at either end, so that the last runs over into the first
+  const high = Object.values(rounds).reduce((sum, [many]) => sum + many + 2, 0);
+  const data = new Uint16Array(wide * high * 4);
+  const from = {} as Record<Move, [first: number, many: number]>;
+  const m = new Matrix4();
+  let y = 0;
+  for (const [name, [many, pose]] of Object.entries(rounds) as [
+    Move,
+    [number, (a: number) => Pose],
+  ][]) {
+    from[name] = [y + 1, many];
+    for (let k = -1; k <= many; k++, y++) {
+      const now = pose((((k + many) % many) / many) * TAU);
+      for (const joint of Object.keys(joints) as Joint[])
+        twist(joints[joint].quaternion, now[joint] ?? [0]);
+      joints.hips.position.y = HIPS - (now.drop ?? 0);
+      root.updateMatrixWorld(true);
+      bones.forEach((bone, i) => {
+        const { elements: e } = m.multiplyMatrices(bone.matrixWorld, back[i]);
+        for (let row = 0; row < 3; row++)
+          for (let column = 0; column < 4; column++)
+            data[((y * wide + i * 3 + row) * 4 + column) as number] =
+              DataUtils.toHalfFloat(e[column * 4 + row]);
+      });
+    }
+  }
+  const texture = new DataTexture(data, wide, high, RGBAFormat, HalfFloatType);
+  texture.minFilter = texture.magFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return {
+    texture,
+    line(move: Move, at: number) {
+      const [first, many] = from[move];
+      return (first + (at - Math.floor(at)) * many + 0.5) / high;
+    },
+  };
+}
+
 // Everybody of a kind wears the same shape
 const shapes = new WeakMap<Pack, Map<string, Fineness>>();
 const shape = (
@@ -221,7 +461,7 @@ const shape = (
   return known.get(name)!;
 };
 
-function assemble(pack: Pack, shape: BufferGeometry, material: Material) {
+function skeletonOf(pack: Pack) {
   const root = new Group();
   const bones = pack.bones.map((bone) => {
     const joint = new Bone();
@@ -241,6 +481,10 @@ function assemble(pack: Pack, shape: BufferGeometry, material: Material) {
   ) as unknown as Record<Joint, Object3D>;
   root.add(joints.hips);
   root.updateMatrixWorld(true);
+  return { root, bones, joints };
+}
+function assemble(pack: Pack, shape: BufferGeometry, material: Material) {
+  const { root, bones, joints } = skeletonOf(pack);
   const skeleton = new Skeleton(bones);
   const wear = (geometry: BufferGeometry, coat: Material) => {
     const mesh = new SkinnedMesh(geometry, coat);
@@ -278,6 +522,11 @@ const step = new Quaternion();
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
 const Z = new Vector3(0, 0, 1);
+const twist = (out: Quaternion, [x, y = 0, z = 0]: Turn, more = 0) =>
+  out
+    .setFromAxisAngle(Y, y + more)
+    .multiply(step.setFromAxisAngle(X, x))
+    .multiply(step.setFromAxisAngle(Z, z));
 function animate(
   { root, joints, skeleton, skin, stir }: ReturnType<typeof assemble>,
   shapes: Fineness,
@@ -316,10 +565,7 @@ function animate(
             : { ...base, ...poses[act](time) };
       const soon = 1 - Math.exp(-dt * 14);
       for (const name of names) {
-        const [x, y = 0, z = 0] = pose[name] ?? [0];
-        q.setFromAxisAngle(Y, y + (name === "head" ? look : 0));
-        q.multiply(step.setFromAxisAngle(X, x));
-        q.multiply(step.setFromAxisAngle(Z, z));
+        twist(q, pose[name] ?? [0], name === "head" ? look : 0);
         joints[name].quaternion.slerp(q, soon);
       }
       // The tail hangs behind the walk by a moment
@@ -407,28 +653,35 @@ export function makeLion(pack: Pack) {
   };
 }
 
-export function makeAnimal(
-  pack: Pack,
-  kind: Animal,
-  shirt: string,
-  slacks: string,
-): Body {
-  const skin = { bear: "#4d423c", cat: "#b98a55", rabbit: "#e8e0d4" }[kind];
+export const skins: Record<Animal, string> = {
+  bear: "#4d423c",
+  cat: "#b98a55",
+  rabbit: "#e8e0d4",
+};
+export function animalShape(pack: Pack, kind: Animal) {
   // Their necks are shorter than what the lion hides under his mane
   const [face] = pack.meshes.get(kind)!;
   if (!face.userData.low) {
     face.translate(0, -0.1, 0.01);
     face.userData.low = true;
   }
-  const animal = shape(pack, kind, [
+  return shape(pack, kind, [
     [kind, 0],
     ["shirt", 1],
     ["slacks", 2],
     ["limbs", 3],
     ["kicks", 0],
   ]);
+}
+export function makeAnimal(
+  pack: Pack,
+  kind: Animal,
+  shirt: string,
+  slacks: string,
+): Body {
+  const animal = animalShape(pack, kind);
   return animate(
-    assemble(pack, animal[0], sculpted("#fff", shirt, slacks, skin)),
+    assemble(pack, animal[0], sculpted("#fff", shirt, slacks, skins[kind])),
     animal,
   );
 }

@@ -11,10 +11,18 @@ import type { BufferGeometry, Frustum, Material, Vector3 } from "three";
 import { placed, weld } from "./pack";
 import type { Fineness, Pack } from "./pack";
 import { bodywork, darkGlass, shade } from "./skins";
+import { addWagons } from "./wagons";
 
 // Cars from the sculpted parts (scripts/city/cars.py), and how each drives.
 
-export type CarKind = "roadster" | "taxi" | "van" | "scooter";
+export type CarKind =
+  | "roadster"
+  | "taxi"
+  | "van"
+  | "scooter"
+  | "bus"
+  | "truck"
+  | "garbage";
 export type Make = {
   front: number; // where the axles are, along z (forwards is +z)
   back: number;
@@ -80,6 +88,45 @@ export const makes: Record<CarKind, Make> = {
     top: 24,
     pull: 11,
     grip: 7,
+  },
+  bus: {
+    front: 3.5,
+    back: -2.9,
+    track: 1.06,
+    wheel: 0.47,
+    width: 1.27,
+    length: 5.5,
+    height: 3.2,
+    seat: [0.62, 0.62, 4.3],
+    top: 20,
+    pull: 4,
+    grip: 5,
+  },
+  truck: {
+    front: 1.35,
+    back: -1.25,
+    track: 0.74,
+    wheel: 0.31,
+    width: 0.84,
+    length: 2.25,
+    height: 1.95,
+    seat: [0.36, 0.32, 1.2],
+    top: 25,
+    pull: 7,
+    grip: 4.6,
+  },
+  garbage: {
+    front: 2.35,
+    back: -1.65,
+    track: 0.98,
+    wheel: 0.45,
+    width: 1.18,
+    length: 3.7,
+    height: 2.9,
+    seat: [0.55, 0.72, 2.75],
+    top: 18,
+    pull: 4,
+    grip: 5,
   },
 };
 
@@ -170,6 +217,7 @@ export class Motorcade {
   private all: Lot[] = [];
 
   constructor(pack: Pack) {
+    addWagons(pack);
     const paint = bodywork();
     const glass = darkGlass();
     const lot = (...given: ConstructorParameters<typeof Lot>) => {
@@ -186,9 +234,12 @@ export class Motorcade {
       );
     for (const [kind, most] of [
       ["roadster", 6],
-      ["taxi", 20],
-      ["van", 8],
-      ["scooter", 4],
+      ["taxi", 60],
+      ["van", 20],
+      ["scooter", 36],
+      ["bus", 4],
+      ["truck", 10],
+      ["garbage", 1],
       ["parked", 320],
     ] as const) {
       const name = kind === "parked" ? "scooter" : kind;
@@ -216,7 +267,8 @@ export class Motorcade {
       if (pane && kind !== "parked")
         this.windows.set(kind, lot(pane[0].clone(), glass, most));
     }
-    this.wheels = lots(weld([[get("wheel"), 0]]), 80);
+    const [round, plain, plainest] = get("wheel");
+    this.wheels = lots(weld([[[round, plain, plainest], 0]]), 400);
   }
 
   add(kind: CarKind, dye: string): Car {
@@ -247,6 +299,13 @@ export class Motorcade {
     );
     ball.radius += 1.2;
     this.rows.push({ ball, scooters: places });
+  }
+
+  // A car that stands there
+  leave(kind: CarKind, dye: string, x: number, z: number, heading: number) {
+    const car = this.add(kind, dye);
+    car.root.position.set(x, 0, z);
+    car.root.rotation.y = heading;
   }
 
   // One of each, wherever it is, in one of its finenesses

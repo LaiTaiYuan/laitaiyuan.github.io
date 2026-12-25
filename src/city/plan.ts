@@ -339,3 +339,62 @@ export type House = {
   seed: number;
   low?: number;
 };
+
+// --- Traffic lights ---------------------------------------------------------------
+// Every crossing has the same round, some a little later than others: green for
+// those who go north and south, then for those who go east and west
+export const ROUND = 38;
+const GREEN = 15;
+const YELLOW = 2.5;
+export const later = (i: number, j: number) => ((i * 7 + j * 12) % 19) * 2;
+export type Lamp = "green" | "yellow" | "red";
+// What is lit for whoever goes that way over the crossing of line i and line j,
+// and for how many seconds more
+export function lamp(
+  time: number,
+  i: number,
+  j: number,
+  northSouth: boolean,
+): { lamp: Lamp; left: number } {
+  const t = (time + later(i, j) + (northSouth ? 0 : ROUND / 2)) % ROUND;
+  return t < GREEN
+    ? { lamp: "green", left: GREEN - t }
+    : t < GREEN + YELLOW
+      ? { lamp: "yellow", left: GREEN + YELLOW - t }
+      : { lamp: "red", left: ROUND - t };
+}
+// The same for the shaders: seconds into the round of a lamp
+export const LAMPS = /* glsl */ `
+  const float ROUND = ${ROUND.toFixed(1)}, GREEN = ${GREEN.toFixed(1)}, AMBER = ${(GREEN + YELLOW).toFixed(1)};`;
+
+// --- Where one may park -------------------------------------------------------------
+// White boxes along the kerb, six metres each, on a third of all sides (drawn by
+// the street itself, land.ts): the middle of each, and which way it runs
+export function bays() {
+  const all: { x: number; z: number; northSouth: boolean; side: number }[] = [];
+  LINES.forEach((line, street) => {
+    for (let part = 0; part < 5; part++)
+      for (const side of [-1, 1])
+        for (const northSouth of [true, false]) {
+          const rule =
+            street * 2 +
+            part * 3 +
+            (side > 0 ? 1 : 0) +
+            (northSouth ? 0 : 1) +
+            Math.floor(part / 2);
+          if (rule % 3) continue;
+          for (let k = 0; k < 8; k++) {
+            // Up to four from either crossing
+            const on = 21 + (k % 4) * 6;
+            const along = -210 + 84 * part + (k < 4 ? on : 84 - on);
+            const across = line + side * 5.98;
+            all.push(
+              northSouth
+                ? { x: across, z: along, northSouth, side }
+                : { x: along, z: across, northSouth, side },
+            );
+          }
+        }
+  });
+  return all;
+}

@@ -61,7 +61,7 @@ const street = () =>
           // Which street this is, how far from its middle and from the crossing
           bool ns = a.x < a.y;
           float across = ns ? q.x : q.y, along = ns ? p.y : p.x, on = ns ? a.y : a.x, w = abs(across);
-          vec3 tar = vec3(0.078, 0.079, 0.082) * (0.7 + 0.55 * wide.r) * (0.25 + 1.5 * grit.r);
+          vec3 tar = vec3(0.084, 0.082, 0.076) * (0.7 + 0.55 * wide.r) * (0.25 + 1.5 * grit.r);
           // Where it was dug up and closed again, with a seam of bitumen around it
           vec2 plot = vec2(across * 0.5, along) / vec2(3.5, 11.0), id = floor(plot + vec2(0.0, 7.0));
           float chance = hash1(id + (ns ? 3.0 : 17.0));
@@ -75,19 +75,31 @@ const street = () =>
           float track = (abs(w - 2.75) - 0.78) * 2.6, drip = (w - 2.75) * 2.2;
           float rolled = exp(-track * track);
           tar *= 1.0 - 0.2 * rolled - 0.3 * exp(-drip * drip) * smoothstep(0.45, 0.75, fine.r + 0.3 * wide.g);
-          // Cracks, and some of them filled
-          float crack = abs(texture2D(uNoise, p * 0.045 + 0.3).g - 0.5);
-          float old = smoothstep(0.5, 0.62, wide.g);
-          tar *= 1.0 - 0.5 * old * smoothstep(0.012, 0.003, crack);
+          // Cracks, only here and there, and never all the way round
+          float crack = abs(texture2D(uNoise, p * vec2(0.034, 0.05) + 0.022 * fine.rg + 0.3).g - 0.5);
+          float old = smoothstep(0.52, 0.64, texture2D(uNoise, p * 0.026 + 0.61).g);
+          tar *= 1.0 - 0.42 * old * smoothstep(0.008, 0.001, crack);
           // Markings, along whichever street this is
           vec3 ink = vec3(0.72);
           if (on > 12.0 || mile) {
             float two = band(w, 0.09, 0.2);
             if (two > 0.0) { paint = two; ink = vec3(0.68, 0.38, 0.03); }
             paint = max(paint, band(w, 5.05, 5.17) * step(mile ? 0.0 : 17.5, on));
-            // No stopping: a red line along the kerb, here and there a yellow one
-            float line = mile ? 0.0 : band(w, 6.18, 6.29);
-            if (line > 0.0) { paint = line; ink = hash1(vec2(floor(along / 21.0), sign(across) + (ns ? 5.0 : 9.0))) > 0.3 ? vec3(0.5, 0.035, 0.03) : vec3(0.68, 0.38, 0.03); }
+            // Along the kerb: no stopping (red), not for long (yellow), or white
+            // boxes to park in. The same rule as in 'bays' (plan.ts)
+            if (!mile) {
+              vec2 cell = ns ? vec2(p.x + 252.0, p.y + 210.0) : vec2(p.y + 252.0, p.x + 210.0);
+              cell = floor(cell / 84.0);
+              float rule = mod(cell.x * 2.0 + cell.y * 3.0 + (across > 0.0 ? 1.0 : 0.0) + (ns ? 0.0 : 1.0) + floor(cell.y * 0.5), 3.0);
+              bool bay = rule < 0.5 && on > 18.0;
+              if (bay) {
+                float line = max(band(w, 5.02, 5.12), step(5.05, w) * step(w, 6.42) * band(abs(mod(on - 18.0, 6.0) - 3.0), 2.95, 3.1));
+                if (line > 0.0) { paint = line; ink = vec3(0.72); }
+              } else {
+                float line = band(w, 6.18, 6.29);
+                if (line > 0.0) { paint = line; ink = rule < 1.5 && on > 18.0 ? vec3(0.68, 0.38, 0.03) : vec3(0.5, 0.035, 0.03); }
+              }
+            }
           }
           if (!mile) {
             paint = max(paint, band(on, 8.4, 11.2) * step(w, 6.2) * band(mod(w, 1.15), 0.0, 0.58));
@@ -102,7 +114,7 @@ const street = () =>
           // Worn off the tops of the pebbles, most where the wheels run
           paint *= smoothstep(0.02, 0.3, 0.46 + 0.5 * (grit.r - 0.5) + 0.5 * (fine.g - 0.5) - 0.2 * rolled - 0.3 * old * step(crack, 0.006));
           diffuseColor.rgb = mix(tar, ink * (0.72 + 0.5 * wide.r), paint * 0.92);
-          lean = (grit.gb * 2.0 - 1.0) * (1.0 - 0.45 * paint);
+          lean = (grit.gb * 2.0 - 1.0) * (0.72 - 0.35 * paint);
           // The gutter: slabs of concrete with a grating every few steps
           stone = mile ? 0.0 : smoothstep(6.46, 6.48, w) * step(6.9, on);
           if (stone > 0.0) {
