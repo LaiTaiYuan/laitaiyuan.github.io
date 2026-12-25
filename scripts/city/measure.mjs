@@ -53,8 +53,11 @@ const [wide, high] = (process.env.SIZE ?? (real ? "1600x900" : "640x360"))
   .split("x")
   .map(Number);
 
-// A mission, and how many seconds of it are played before anything is counted
+// A mission, and how many seconds of it are played before anything is counted;
+// or some other place: x, z, which way he looks, and the hour
 const places = (process.env.PLACES ? JSON.parse(process.env.PLACES) : null) ?? [
+  ["shops", 3, [80, -121, 2.4, 0.35]],
+  ["night", 3, [120, -116, -2.4, 2]],
   ["studio", 1],
   ["office", 2],
   ["plaza", 2],
@@ -316,8 +319,14 @@ const enterDev = async (settings) => {
     const { world, game } = window;
     world.stop();
     world.start = () => {};
-    window.playTo = async (id, seconds) => {
-      void game.start(id);
+    window.playTo = async ([id, seconds, spot]) => {
+      if (spot) {
+        const [x, z, heading, hour] = spot;
+        game.roam();
+        world.setTarget(null);
+        world.setHour(hour, true);
+        world.moveTo(x, z, heading);
+      } else void game.start(id);
       for (let i = 0; i < seconds * 30; i++) {
         world.step(1 / 30);
         await Promise.resolve();
@@ -333,42 +342,40 @@ const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 const reports = {
   async frames(kind) {
     const { browser, page } = await enterDev({ quality: kind });
-    for (const [id, seconds] of places) {
-      const all = await page.evaluate(
-        async ([id, seconds]) => {
-          const { world, tally } = window;
-          await window.playTo(id, seconds);
+    for (const place of places) {
+      const [id] = place;
+      const all = await page.evaluate(async (place) => {
+        const { world, tally } = window;
+        await window.playTo(place);
+        world.draw();
+        tally.skip = true; // only the asking is timed, not the painting
+        const [steps, draws] = [[], []];
+        for (let i = 0; i < 20; i++) {
+          world.step(1 / 60);
           world.draw();
-          tally.skip = true; // only the asking is timed, not the painting
-          const [steps, draws] = [[], []];
-          for (let i = 0; i < 20; i++) {
-            world.step(1 / 60);
-            world.draw();
-          }
-          tally.draws = tally.triangles = 0;
-          window.gc?.();
-          const heap = performance.memory.usedJSHeapSize;
-          for (let i = 0; i < 60; i++) {
-            const a = performance.now();
-            world.step(1 / 60);
-            const b = performance.now();
-            world.draw();
-            steps.push(b - a);
-            draws.push(performance.now() - b);
-            if (i % 10 === 9) await new Promise((go) => setTimeout(go));
-          }
-          const waste = (performance.memory.usedJSHeapSize - heap) / 1024 / 60;
-          tally.skip = false;
-          return {
-            steps,
-            draws,
-            waste,
-            calls: tally.draws / 60,
-            triangles: tally.triangles / 60,
-          };
-        },
-        [id, seconds],
-      );
+        }
+        tally.draws = tally.triangles = 0;
+        window.gc?.();
+        const heap = performance.memory.usedJSHeapSize;
+        for (let i = 0; i < 60; i++) {
+          const a = performance.now();
+          world.step(1 / 60);
+          const b = performance.now();
+          world.draw();
+          steps.push(b - a);
+          draws.push(performance.now() - b);
+          if (i % 10 === 9) await new Promise((go) => setTimeout(go));
+        }
+        const waste = (performance.memory.usedJSHeapSize - heap) / 1024 / 60;
+        tally.skip = false;
+        return {
+          steps,
+          draws,
+          waste,
+          calls: tally.draws / 60,
+          triangles: tally.triangles / 60,
+        };
+      }, place);
       console.log(
         `${kind} ${id.padEnd(7)} step ${middle(all.steps).toFixed(2)} ms  draw ${middle(all.draws).toFixed(2)} ms  longest ${Math.max(...all.steps.map((ms, i) => ms + all.draws[i])).toFixed(1)} ms  ${all.calls.toFixed(0)} draws  ${(all.triangles / 1000).toFixed(0)}k triangles  ${all.waste.toFixed(0)} kB`,
       );
@@ -378,27 +385,25 @@ const reports = {
 
   async late(kind) {
     const { browser, page } = await enterDev({ quality: kind });
-    for (const [id, seconds] of places) {
-      const all = await page.evaluate(
-        async ([id, seconds]) => {
-          const { world, tally } = window;
-          const before = { ...tally };
-          await window.playTo(id, seconds);
-          tally.skip = true;
-          for (let i = 0; i < 60; i++) {
-            world.step(1 / 60);
-            if (i % 10 === 0) world.draw();
-          }
-          tally.skip = false;
-          return Object.fromEntries(
-            ["links", "pictures", "models", "bytes"].map((key) => [
-              key,
-              tally[key] - before[key],
-            ]),
-          );
-        },
-        [id, seconds],
-      );
+    for (const place of places) {
+      const [id] = place;
+      const all = await page.evaluate(async (place) => {
+        const { world, tally } = window;
+        const before = { ...tally };
+        await window.playTo(place);
+        tally.skip = true;
+        for (let i = 0; i < 60; i++) {
+          world.step(1 / 60);
+          if (i % 10 === 0) world.draw();
+        }
+        tally.skip = false;
+        return Object.fromEntries(
+          ["links", "pictures", "models", "bytes"].map((key) => [
+            key,
+            tally[key] - before[key],
+          ]),
+        );
+      }, place);
       console.log(
         `${kind} ${id.padEnd(7)} ${all.links} shaders  ${all.pictures} pictures  ${all.models} models (${(all.bytes / 1024).toFixed(0)} kB) sent while playing`,
       );
@@ -409,34 +414,32 @@ const reports = {
 
   async sums(kind) {
     const { browser, page } = await enterDev({ quality: kind, strict: true });
-    for (const [id, seconds] of places) {
-      const all = await page.evaluate(
-        async ([id, seconds]) => {
-          await window.playTo(id, seconds);
-          const { world } = window;
-          world.draw();
-          const small = document.createElement("canvas");
-          [small.width, small.height] = [96, 54];
-          const c = small.getContext("2d");
-          c.drawImage(world.renderer.domElement, 0, 0, 96, 54);
-          const { data } = c.getImageData(0, 0, 96, 54);
-          let [light, dark, white] = [0, 0, 0];
-          for (let i = 0; i < data.length; i += 4) {
-            const v = data[i] + data[i + 1] + data[i + 2];
-            light += v / 3;
-            if (v < 6) dark++;
-            if (v > 759) white++;
-          }
-          const n = data.length / 4;
-          return {
-            light: light / n,
-            dark: dark / n,
-            white: white / n,
-            picture: world.renderer.domElement.toDataURL("image/jpeg", 0.8),
-          };
-        },
-        [id, seconds],
-      );
+    for (const place of places) {
+      const [id] = place;
+      const all = await page.evaluate(async (place) => {
+        await window.playTo(place);
+        const { world } = window;
+        world.draw();
+        const small = document.createElement("canvas");
+        [small.width, small.height] = [96, 54];
+        const c = small.getContext("2d");
+        c.drawImage(world.renderer.domElement, 0, 0, 96, 54);
+        const { data } = c.getImageData(0, 0, 96, 54);
+        let [light, dark, white] = [0, 0, 0];
+        for (let i = 0; i < data.length; i += 4) {
+          const v = data[i] + data[i + 1] + data[i + 2];
+          light += v / 3;
+          if (v < 6) dark++;
+          if (v > 759) white++;
+        }
+        const n = data.length / 4;
+        return {
+          light: light / n,
+          dark: dark / n,
+          white: white / n,
+          picture: world.renderer.domElement.toDataURL("image/jpeg", 0.8),
+        };
+      }, place);
       const bad = all.dark > 0.25 || all.white > 0.12 || all.light < 8;
       console.log(
         `${kind} ${id.padEnd(7)} ${bad ? "FAIL" : "ok  "} light ${all.light.toFixed(0)}  black ${(all.dark * 100).toFixed(1)}%  white ${(all.white * 100).toFixed(1)}%`,
@@ -508,7 +511,7 @@ const reports = {
         },
         [how, kind],
       );
-      const bad = all.share > 0.0015;
+      const bad = all.share > 0.0004;
       console.log(
         `${kind} ${how.padEnd(7)} ${bad ? "FAIL" : "ok  "} ${(all.share * 100).toFixed(2)}% of the picture was from the moment before`,
       );
@@ -561,26 +564,24 @@ const reports = {
 
   async pixels(kind) {
     const { browser, page } = await enterDev({ quality: kind });
-    for (const [id, seconds] of places.slice(0, 4)) {
-      const times = await page.evaluate(
-        async ([id, seconds]) => {
-          await window.playTo(id, seconds);
-          const { world, tally } = window;
-          const one = new Uint8Array(4);
-          const { gl } = tally;
-          const times = [];
-          for (let i = 0; i < 7; i++) {
-            world.step(1 / 60);
-            const from = performance.now();
-            world.draw();
-            gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
-            times.push(performance.now() - from);
-            await new Promise((go) => setTimeout(go));
-          }
-          return times;
-        },
-        [id, seconds],
-      );
+    for (const place of places.slice(0, 4)) {
+      const [id] = place;
+      const times = await page.evaluate(async (place) => {
+        await window.playTo(place);
+        const { world, tally } = window;
+        const one = new Uint8Array(4);
+        const { gl } = tally;
+        const times = [];
+        for (let i = 0; i < 7; i++) {
+          world.step(1 / 60);
+          const from = performance.now();
+          world.draw();
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
+          times.push(performance.now() - from);
+          await new Promise((go) => setTimeout(go));
+        }
+        return times;
+      }, place);
       console.log(
         `${kind} ${id.padEnd(7)} ${middle(times).toFixed(0)} ms a frame, painted in software at ${wide}x${high}`,
       );
@@ -590,10 +591,11 @@ const reports = {
 
   async parts(kind) {
     const { browser, page } = await enterDev({ quality: kind });
-    for (const [id, seconds] of places) {
+    for (const place of places) {
+      const [id] = place;
       const all = await page.evaluate(
-        async ([id, seconds, kind]) => {
-          await window.playTo(id, seconds);
+        async ([place, kind]) => {
+          await window.playTo(place);
           const { world, tally } = window;
           const { gl } = tally;
           const { scene, renderer, lion, pace } = world;
@@ -639,6 +641,8 @@ const reports = {
             cars: hide(of("bodywork", "glass")),
             walls: hide(of("facade")),
             clay: hide(of("built")),
+            crowd: hide(of("folk")),
+            "small things": hide(of("ironwork", "signals", "painted", "cable")),
             trees: hide(of("foliage-palm", "foliage-tree")),
             streets: hide(of("street")),
             paving: hide(of("paving")),
@@ -687,7 +691,7 @@ const reports = {
             took,
           };
         },
-        [id, seconds, kind],
+        [place, kind],
       );
       const whole = middle(all.took.everything);
       console.log(
