@@ -47,7 +47,8 @@ function lap(box: Box, r: number, s: number, out: Stand) {
       out.x = x + dx * ahead - dz * right2;
       out.z = z + dz * ahead + dx * right2;
       out.heading -= a;
-      out.left = -1;
+      // How far to its end, below 0
+      out.left = s - bow - 0.01;
       return out;
     }
     s -= bow;
@@ -67,6 +68,11 @@ export type Driver = {
   rolled: number;
   off: number; // to the right of his lane
   yaw: number; // how far he is turned towards it
+  sin: number; // of where he points, all in all
+  cos: number;
+  turns: boolean; // at the next corner
+  n: number;
+  by: number; // the number of the one he waits for
   waits: number; // where he likes to wait before a light, if he may choose
   stuck: number; // for how long he has stood without a reason
   at: Someone; // at the wheel, or in the saddle
@@ -130,6 +136,29 @@ export function makeTraffic(
     ];
     driver.s = roll() * 900;
   };
+  const onLap: Stand = { x: 0, z: 0, heading: 0, left: 0 };
+  const bend = (driver: Driver) => 7.3 - driver.lane;
+  // Somewhere on the road where nobody is, out of sight of the lion
+  const settle = (driver: Driver, me?: { x: number; z: number }) => {
+    const { box, s } = driver;
+    for (let tries = 0; tries < 12; tries++) {
+      lapOf(driver, me);
+      const { x, z } = lap(driver.box, bend(driver), driver.s, onLap);
+      const far = me ? dist(x - me.x, z - me.z) : 100;
+      if (far < 85 || far > 150) continue;
+      let taken = false;
+      for (const other of all)
+        taken ||=
+          other !== driver &&
+          dist(x - other.x, z - other.z) <
+            driver.car.make.length + other.car.make.length + 3;
+      if (taken) continue;
+      Object.assign(driver, { x, z, off: 0 });
+      return;
+    }
+    // He asks again a moment later
+    if (me) Object.assign(driver, { box, s });
+  };
   const add = (kind: CarKind, dye: string) => {
     const scooter = kind === "scooter";
     const at = someone(roll, {
@@ -157,13 +186,18 @@ export function makeTraffic(
       rolled: 0,
       off: 0,
       yaw: 0,
+      sin: 0,
+      cos: 1,
+      turns: false,
+      n: all.length,
+      by: -1,
       waits: scooter ? 1.1 + roll() * 4 : 0,
       stuck: 0,
       at,
       dry: { things: at.things, shirt: at.shirt },
       soon: 0.2 + roll() * 0.5,
     };
-    lapOf(driver);
+    settle(driver);
     all.push(driver);
   };
   const several = (many: number, kind: CarKind, dye: () => string) => {
@@ -179,8 +213,7 @@ export function makeTraffic(
   const truck = all[all.length - 1];
   truck.want = 4.6;
 
-  const onLap: Stand = { x: 0, z: 0, heading: 0, left: 0 };
-  const bend = (driver: Driver) => 7.3 - driver.lane;
+  const onExit: Stand = { x: 0, z: 0, heading: 0, left: 0 };
   type Thing = { x: number; z: number };
   type Block = Thing & {
     heading: number;
@@ -218,14 +251,21 @@ export function makeTraffic(
       const z = onLap.z + s * driver.off;
       if (dist(x - me.x, z - me.z) > 165) {
         // Nobody sees him any more: he comes along another street
-        for (let tries = 0; tries < 8; tries++) {
-          lapOf(driver, me);
-          lap(driver.box, r, driver.s, onLap);
-          const far = dist(onLap.x - me.x, onLap.z - me.z);
-          if (far > 85 && far < 150) break;
-        }
-        driver.off = 0;
+        settle(driver, me);
         continue;
+      }
+      // Before a corner and in it he also looks along the street he turns into:
+      // how far it is to there, and how far he himself is on it already
+      const turns = left < 14;
+      const to = left < 0 ? -left : left + (Math.PI / 2) * r;
+      let es = 0;
+      let ec = 0;
+      let mine = 0;
+      if (turns) {
+        lap(box, r, driver.s + to + 0.02, onExit);
+        es = Math.sin(onExit.heading);
+        ec = Math.cos(onExit.heading);
+        mine = (x - onExit.x) * es + (z - onExit.z) * ec;
       }
       // How far he may go: to whoever is before him, to a red light, slowly
       // round a corner. From how far to how fast. Everybody looks at everybody
@@ -234,6 +274,7 @@ export function makeTraffic(
       const sight = left < 0 ? 7 : 26; // in a corner one sees less far
       let aside = 0;
       let round = false; // something that stands in his way
+      let gap = 99; // and how far it is to there
       let shut = false; // for as long as it moves, or has just stopped
       for (const block of blocks) {
         const dx = block.x - onLap.x;
@@ -265,51 +306,130 @@ export function makeTraffic(
               ? under
               : 0;
         if ((past || beside) && block.stood > 2.5) {
-          if (past) {
-            aside = past;
-            round = true;
-          }
-          if (close && ahead > 0)
-            limit = Math.min(
-              limit,
-              Math.max(2.4, Math.sqrt(8 * Math.max(0, free))),
-            );
+          // Beside where he belongs, but in the way of where he is: back there
+          round ||= !!past || (beside && close);
+          if (Math.abs(past) > Math.abs(aside)) aside = past;
+          if (close && ahead > 0) gap = Math.min(gap, free);
         } else if (close && ahead > 0) {
           limit = Math.min(limit, stopIn(free, 5));
           shut ||= free < 1;
         }
       }
       let held = shut;
+      let by = -1; // whom he waits for
       let queues = false; // behind somebody who goes the same way
       let least = -9; // how far to either side there is room
       let most = 9;
+      // On his way over his nose is there before him
+      const nose = 0.1 + Math.abs(driver.yaw) * make.length * 0.7;
+      const swing = round ? aside - driver.off : 0;
       for (const other of all) {
         const dx = other.x - x;
         const dz = other.z - z;
         if (Math.abs(dx) > 28 || Math.abs(dz) > 28 || other === driver)
           continue;
         const { width, length } = other.car.make;
-        const wide = make.width + width;
-        const long = make.length + length;
+        // As long and as wide as it lies there
+        const along = Math.abs(s * other.sin + c * other.cos);
+        const across = Math.abs(s * other.cos - c * other.sin);
+        const wide = make.width + along * width + across * length;
+        const long = make.length + along * length + across * width;
         const ahead = dx * s + dz * c;
         const right = dz * s - dx * c;
         // Side by side, neither moves over into the other
         if (Math.abs(ahead) < long) {
-          if (right > 0) most = Math.min(most, driver.off + right - wide - 0.1);
-          else least = Math.max(least, driver.off + right + wide + 0.1);
+          if (right > 0)
+            most = Math.min(most, driver.off + right - wide - nose);
+          else least = Math.max(least, driver.off + right + wide + nose);
         }
-        if (ahead <= 0 || ahead > 26 || Math.abs(right) > wide - 0.12) continue;
+        if (turns) {
+          // Whoever comes along on his right and goes straight on goes first
+          if (
+            left > 0 &&
+            !other.turns &&
+            right > 0.4 &&
+            right < wide + 1.2 &&
+            ahead < long &&
+            ahead > -long - other.speed * 1.2 &&
+            along > 0.8
+          )
+            limit = Math.min(limit, stopIn(left, 5));
+          const ex = other.x - onExit.x;
+          const ez = other.z - onExit.z;
+          const on = ex * es + ez * ec;
+          const along2 = Math.abs(es * other.sin + ec * other.cos);
+          const across2 = Math.abs(es * other.cos - ec * other.sin);
+          const long2 = make.length + along2 * length + across2 * width;
+          if (
+            on < 16 &&
+            on > -24 &&
+            Math.abs(ez * es - ex * ec) <
+              make.width + along2 * width + across2 * length - 0.12
+          ) {
+            const same = es * other.sin + ec * other.cos > 0.7;
+            if (on > Math.max(mine + 0.5, -long2)) {
+              const free = to + on - long2 - (scooter ? 0.35 : 0.9);
+              limit = Math.min(limit, stopIn(free, 5));
+              if (free < 1) {
+                held = true;
+                queues ||= same;
+              }
+            } else if (left > 0 && same && other.speed > 1 && !other.turns)
+              // And so does whoever is still on his way across
+              limit = Math.min(limit, stopIn(left, 5));
+          }
+        }
+        // In his way, or where he is about to go
+        if (
+          ahead <= 0 ||
+          ahead > 26 ||
+          right < Math.min(0, swing) - wide + 0.12 ||
+          right > Math.max(0, swing) + wide - 0.12
+        )
+          continue;
         const free = ahead - long - (scooter ? 0.35 : 0.9);
         if (free > sight) continue;
+        // Where each waits for the other, one of the two has to go
+        if (free < 1 && other.by === driver.n && driver.n < other.n) continue;
         limit = Math.min(limit, stopIn(free, 5));
         if (free < 1) {
+          by = other.n;
           held = true;
           queues ||= Math.cos(other.heading - heading) > 0.7;
         }
       }
+      if (gap < 99) {
+        if (aside < least || aside > most) {
+          // Somebody is beside him: he waits where he can still go round
+          limit = Math.min(
+            limit,
+            stopIn(gap - Math.abs(aside - driver.off) * 4, 5),
+          );
+          queues = true;
+        } else
+          limit = Math.min(
+            limit,
+            Math.max(2.4, Math.sqrt(8 * Math.max(0, gap))),
+          );
+      }
       for (const walker of crossing) {
         const dx = walker.x - x;
         const dz = walker.z - z;
+        if (Math.abs(dx) > 28 || Math.abs(dz) > 28) continue;
+        if (turns) {
+          const ex = walker.x - onExit.x;
+          const ez = walker.z - onExit.z;
+          const on = ex * es + ez * ec;
+          if (
+            on > Math.max(mine + 0.5, 0) &&
+            on < 12 &&
+            Math.abs(ez * es - ex * ec) < make.width + 0.7
+          ) {
+            const free = to + on - make.length - 1.4;
+            limit = Math.min(limit, stopIn(free, 5));
+            if (free < 1) held = true;
+          }
+        }
         const ahead = dx * s + dz * c;
         if (ahead <= 0 || ahead > 26) continue;
         if (Math.abs(dz * s - dx * c) > make.width + 0.7) continue;
@@ -345,7 +465,7 @@ export function makeTraffic(
           }
         }
       }
-      const slides = (red ? 0.55 : 0.24) * driver.speed * dt;
+      const slides = (red && scooter ? 0.55 : 0.24) * driver.speed * dt;
       const slid = clamp(
         aside - driver.off,
         Math.max(-slides, Math.min(0, least - driver.off)),
@@ -372,6 +492,10 @@ export function makeTraffic(
       driver.x = x;
       driver.z = z;
       driver.heading = heading;
+      driver.turns = left < 24;
+      driver.by = by;
+      driver.sin = Math.sin(heading + driver.yaw);
+      driver.cos = Math.cos(heading + driver.yaw);
       car.root.position.set(x, 0, z);
       const wheel = near(heading, turn);
       car.root.rotation.set(

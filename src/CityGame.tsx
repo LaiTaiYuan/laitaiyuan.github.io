@@ -906,16 +906,16 @@ export default function CityGame({
         <div className="city-top">
           <div className="city-side">
             <div className="city-goal">
-              {mission && <p className="city-goal-name">{mission.title}</p>}
+              {mission && <div className="city-goal-name">{mission.title}</div>}
               {hud?.goal && (
-                <p>
+                <div>
                   {!mission && <span>{t("下一關：")}</span>}
                   {!mission && gap}
                   {hud.goal}
-                </p>
+                </div>
               )}
               {(hud?.count || hud?.clock != null) && (
-                <p className="city-count">
+                <div className="city-count">
                   {hud.count && (
                     <span>
                       <b>{hud.count[0]}</b> / {hud.count[1]}
@@ -926,7 +926,7 @@ export default function CityGame({
                       {t("{0} 秒", hud.clock)}
                     </span>
                   )}
-                </p>
+                </div>
               )}
               {hud?.meter != null && (
                 <div className="city-meter">
@@ -977,14 +977,18 @@ export default function CityGame({
           <Beats beats={hud.beats} hit={game.hit} patient={patient} />
         )}
         {/* Beside and above each other in one grid (see .city-low): whatever
-            comes up, however long its words are, covers nothing else */}
+            comes up, however long its words are, covers nothing else. None of it
+            is a paragraph: whoever sets more space below those (WCAG 1.4.12)
+            would lose what is above */}
         <div className="city-low">
           <div className="city-says" aria-live="polite">
-            {hud?.toast && <p className="city-toast">{withNames(hud.toast)}</p>}
+            {hud?.toast && (
+              <div className="city-toast">{withNames(hud.toast)}</div>
+            )}
             {hud?.quiz && (
               <div className="city-quiz">
-                <p>{hud.quiz.text}</p>
-                <div>
+                <div className="city-ask">{hud.quiz.text}</div>
+                <div className="city-answers">
                   {[true, false].map((yes) => (
                     <button
                       type="button"
@@ -1008,7 +1012,7 @@ export default function CityGame({
                   ))}
                 </div>
                 {answered && (
-                  <p className="city-verdict">
+                  <div className="city-verdict">
                     {hud.quiz.answered === hud.quiz.right ? (
                       <>
                         <Icon d={icons.tick} />
@@ -1020,11 +1024,11 @@ export default function CityGame({
                         {t("答錯了。")}
                       </>
                     )}
-                  </p>
+                  </div>
                 )}
               </div>
             )}
-            {hud?.line && <p className="city-line">{hud.line}</p>}
+            {hud?.line && <div className="city-line">{hud.line}</div>}
           </div>
 
           {hud?.photo && hud.photos.length > 0 && (
@@ -1093,7 +1097,7 @@ export default function CityGame({
             </div>
           )}
           {!touch && (
-            <p className="city-keys" aria-hidden="true">
+            <div className="city-keys" aria-hidden="true">
               {[
                 [letters ? "WASD" : cap, driving ? t("開車") : t("走路")],
                 ...(driving
@@ -1115,7 +1119,7 @@ export default function CityGame({
                   <kbd>{key}</kbd> {what}
                 </span>
               ))}
-            </p>
+            </div>
           )}
         </div>
       </div>

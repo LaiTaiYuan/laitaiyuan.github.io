@@ -501,6 +501,11 @@ html.city-open #root {
   justify-items: start;
   gap: 8px;
 }
+/* Like paragraphs, which they are not (see CityGame.tsx) */
+.city-goal,
+.city-says {
+  overflow-wrap: anywhere;
+}
 .city-map {
   position: fixed;
   inset-block-end: calc(var(--pad) + env(safe-area-inset-bottom));
@@ -518,7 +523,7 @@ html.city-open #root {
 .city-hud.is-tight .city-map,
 .city-hud.is-tighter
   :is(
-    .city-goal p:not(.city-count),
+    .city-goal > :not(.city-count, .city-meter),
     .city-goal:not(:has(.city-count, .city-meter))
   ) {
   display: none;
@@ -700,12 +705,13 @@ html.city-open #root {
   border-radius: 20px;
   background: rgb(10 12 28 / 0.92);
 }
-.city-quiz p {
+.city-ask,
+.city-verdict {
   font-size: 20px;
   font-weight: 700;
   text-wrap: balance;
 }
-.city-quiz div {
+.city-answers {
   display: grid;
   direction: ltr;
   grid-template-columns: 1fr 1fr;
@@ -1262,10 +1268,11 @@ html.city-open #root {
   .city-quiz {
     padding: 12px 14px 14px;
   }
-  .city-quiz p {
+  .city-ask,
+  .city-verdict {
     font-size: 17px;
   }
-  .city-quiz div {
+  .city-answers {
     margin-top: 10px;
   }
   .city-game .city-quiz button {
@@ -1363,14 +1370,15 @@ html.city-open #root {
     width: 640px;
     padding: 10px 14px;
   }
-  .city-quiz p {
+  .city-ask,
+  .city-quiz .city-verdict {
     font-size: 16px;
     line-height: 1.4;
   }
-  .city-quiz:not(:has(.city-verdict)) p {
+  .city-ask:not(:has(~ .city-verdict)) {
     grid-row: span 2;
   }
-  .city-quiz div {
+  .city-answers {
     grid-area: 1 / 2 / span 2;
     grid-template-columns: 76px 76px;
     gap: 10px;
