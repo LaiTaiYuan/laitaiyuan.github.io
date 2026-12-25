@@ -13,6 +13,7 @@ import {
 } from "three";
 import type { Material } from "three";
 import { Clay, dice, paint, sweep, TAU, v3 } from "../worldKit";
+import { stays } from "./shadows";
 import { shade, surface } from "./skins";
 
 // Palms along the beach, camphor trees in the streets.
@@ -289,7 +290,7 @@ export function makeGreens(plants: Plant[], bark: Material) {
       });
       wood.customDepthMaterial = shade.crowd;
       for (const item of [wood, green]) {
-        item.castShadow = item.receiveShadow = true;
+        stays(item).receiveShadow = true;
         item.renderOrder = item === wood ? 1 : 3;
         item.layers.enable(1);
         item.computeBoundingSphere();

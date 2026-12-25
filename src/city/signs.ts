@@ -7,7 +7,7 @@ import {
   SRGBColorSpace,
   TextureLoader,
 } from "three";
-import { LIMIT, shared } from "./skins";
+import { AIR, LIMIT, shared } from "./skins";
 
 // Everything written in the city, on one big picture: shop signs, names of
 // places. They stay in Chinese and English in every language, as signs do.
@@ -192,14 +192,26 @@ export function shining(
     roughness: 0.35,
   });
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uNight = shared.uNight;
+    Object.assign(shader.uniforms, shared);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vWorld;")
+      .replace(
+        "#include <project_vertex>",
+        "#include <project_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;",
+      );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uNight;")
+      .replace(
+        "#include <common>",
+        `#include <common>\nuniform float uNight; varying vec3 vWorld;\n${AIR}`,
+      )
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>\ntotalEmissiveRadiance *= mix(0.12, ${power.toFixed(2)}, uNight);`,
       )
-      .replace("#include <opaque_fragment>", LIMIT);
+      .replace(
+        "#include <opaque_fragment>",
+        `outgoingLight = air(outgoingLight, vWorld - cameraPosition);\n${LIMIT}`,
+      );
   };
   return material;
 }

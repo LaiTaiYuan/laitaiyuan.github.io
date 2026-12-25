@@ -67,6 +67,7 @@ const enters = (s: Solid, a: Spot, b: Spot, room: number) => {
 const covers = (s: Solid, p: Spot, room: number) =>
   Math.abs(p.x - s.x) < s.w + room && Math.abs(p.z - s.z) < s.d + room;
 export class Solids {
+  all: Solid[] = [];
   private cells = new Map<number, Solid[]>();
   private key(i: number, j: number) {
     return (i + 512) * 4096 + j + 512;
@@ -74,6 +75,7 @@ export class Solids {
   // w and d are half sizes
   add(x: number, z: number, w: number, d: number, top: number, low = -9) {
     const solid = { x, z, w, d, top, low };
+    this.all.push(solid);
     for (
       let i = Math.floor((x - w) / CELL);
       i <= Math.floor((x + w) / CELL);

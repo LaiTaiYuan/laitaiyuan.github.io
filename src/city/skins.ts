@@ -11,6 +11,7 @@ import {
   OneMinusSrcColorFactor,
   RepeatWrapping,
   RGBAFormat,
+  ShaderChunk,
   ShaderMaterial,
   Vector3,
   Vector4,
@@ -18,9 +19,11 @@ import {
 } from "three";
 import type {
   MeshStandardMaterialParameters,
+  Texture,
   WebGLProgramParametersWithUniforms,
 } from "three";
 import { dice } from "../worldKit";
+import { GRAIN } from "./grain";
 
 // Surfaces of LAI CITY. All of them are three's own physically based material,
 // lit by the same sun and sky, with the detail (asphalt, windows with rooms
@@ -32,7 +35,8 @@ export const shared = {
   uWet: { value: 0.35 },
   uNoise: { value: null as DataTexture | null },
   // By night: the two lamps closest to him and his headlights, each with where
-  // it is and how strong; and the way the headlights look
+  // it is and how strong (below 0 it only glitters); and the way the headlights
+  // look
   uLamps: { value: [new Vector4(), new Vector4(), new Vector4()] },
   uAhead: { value: new Vector3(0, 0, 1) },
   // What the sky sends down from each side (skylight in sky.ts)
@@ -40,7 +44,50 @@ export const shared = {
   // 1 where nothing glows by itself (glow.ts) and light has to be painted
   // around the sun and the lamps
   uGlare: { value: 1 },
+  // The air: the sky just above the horizon and a little higher, where the sun
+  // is and its colour, and how much of the air one sees a metre
+  uAirLow: { value: new Color() },
+  uAirMiddle: { value: new Color() },
+  uAirSun: { value: new Color() },
+  uSunWay: { value: new Vector3(0, 1, 0) },
+  uAir: { value: 0.001 },
+  // Maps of the ground (floor.ts): how much of the sky it sees, and what light
+  // falls on it by night
+  uOpen: { value: null as Texture | null },
+  uLit: { value: null as Texture | null },
+  // What things are made of, seen from close by (grain.ts)
+  uGrain: { value: null as Texture | null },
 };
+
+// What is far away goes over into the sky behind it: into the light around the
+// sun on that side, into blue on the other. There is less air the higher one gets
+export const AIR = /* glsl */ `
+  uniform vec3 uAirLow, uAirMiddle, uAirSun, uSunWay; uniform float uAir;
+  vec3 horizon(vec3 d) {
+    float s = max(dot(d, uSunWay), 0.0), s2 = s * s;
+    float beside = max(dot(normalize(d.xz + 1e-4), normalize(uSunWay.xz)), 0.0);
+    return mix(uAirLow, uAirMiddle, 0.55 * (1.0 - beside * beside)) + uAirSun * 0.3 * s2 * s2 * s2 * s;
+  }
+  vec3 air(vec3 c, vec3 way) {
+    float far = length(way);
+    vec3 d = way / max(far, 0.01);
+    float rise = d.y * far * 0.0075;
+    float thin = abs(rise) > 0.001 ? (1.0 - exp(-rise)) / rise : 1.0;
+    float much = 1.0 - exp(-uAir * far * thin * exp(-max(cameraPosition.y, 0.0) * 0.0075));
+    return mix(c, horizon(d) * 0.94, much);
+  }`;
+
+// How light becomes colour on a screen: just as it is up to a light grey, then
+// softly towards white. The curve that films are fond of (ACES) makes a blue sky
+// violet, and everything under it (a fit to the one by H. Uchimura)
+ShaderChunk.tonemapping_pars_fragment =
+  ShaderChunk.tonemapping_pars_fragment.replace(
+    "vec3 CustomToneMapping( vec3 color ) { return color; }",
+    `vec3 CustomToneMapping( vec3 color ) {
+      vec3 x = max(color * toneMappingExposure, 0.0);
+      return min(x * (1.7572 * x + 0.6045) / (x * (1.768 * x + 0.3274) + 0.8504), 1.0);
+    }`,
+  );
 
 // Four kinds of noise that repeat: soft clouds, finer ones, grain, specks
 export function makeNoise() {
@@ -174,23 +221,47 @@ const LIGHT_HEAD = /* glsl */ `
       + uSky[4] * (d.x * d.y) + uSky[5] * (d.y * d.z) + uSky[6] * (d.z * d.x)
       + uSky[7] * (d.x * d.x - d.z * d.z) + uSky[8] * (3.0 * d.y * d.y - 1.0), 0.0);
   }
-  // 1 in the sun, 0 where something stands before it
+  // Four soft looks, turned against the grid: an edge without steps
+  #define FOUR(map, at, dots) 0.25 * ( \
+    textureLod(map, at + vec3(vec2(-0.9, -0.3) * dots, 0.0), 0.0) + \
+    textureLod(map, at + vec3(vec2(0.3, -0.9) * dots, 0.0), 0.0) + \
+    textureLod(map, at + vec3(vec2(0.9, 0.3) * dots, 0.0), 0.0) + \
+    textureLod(map, at + vec3(vec2(-0.3, 0.9) * dots, 0.0), 0.0))
+  // 1 in the sun, 0 where something stands before it: near him on the fine map,
+  // and from its edges on on the wide one (shadows.ts)
   float sunlight() {
-    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 1
+    if (!receiveShadow) return 1.0;
     vec3 at = vDirectionalShadowCoord[0].xyz;
-    at.z += directionalLightShadows[0].shadowBias;
     vec2 off = abs(at.xy - 0.5);
-    if (receiveShadow && max(off.x, off.y) < 0.499 && at.z < 1.0) {
-      // Four soft looks, turned against the grid: an edge without steps
-      vec2 dot1 = directionalLightShadows[0].shadowRadius / directionalLightShadows[0].shadowMapSize;
-      return 0.25 * (
-        textureLod(directionalShadowMap[0], at + vec3(vec2(-0.9, -0.3) * dot1, 0.0), 0.0) +
-        textureLod(directionalShadowMap[0], at + vec3(vec2(0.3, -0.9) * dot1, 0.0), 0.0) +
-        textureLod(directionalShadowMap[0], at + vec3(vec2(0.9, 0.3) * dot1, 0.0), 0.0) +
-        textureLod(directionalShadowMap[0], at + vec3(vec2(-0.3, 0.9) * dot1, 0.0), 0.0));
+    float edge = smoothstep(0.43, 0.495, max(off.x, off.y));
+    float near = 1.0, far = 1.0;
+    if (edge < 1.0) {
+      at.z += directionalLightShadows[0].shadowBias;
+      vec2 dots = 1.35 / directionalLightShadows[0].shadowMapSize;
+      near = FOUR(directionalShadowMap[0], at, dots);
     }
-    #endif
+    if (edge > 0.0) {
+      at = vDirectionalShadowCoord[1].xyz;
+      off = abs(at.xy - 0.5);
+      if (max(off.x, off.y) < 0.497) {
+        at.z += directionalLightShadows[1].shadowBias;
+        vec2 dots = 1.0 / directionalLightShadows[1].shadowMapSize;
+        far = FOUR(directionalShadowMap[1], at, dots);
+      }
+    }
+    return mix(near, far, edge);
+    #else
     return 1.0;
+    #endif
+  }
+  uniform sampler2D uOpen, uLit;
+  vec2 onFloor() { return vWorld.xz / 600.0 + 0.5; }
+  // How much of the sky a place sees: what stands next to it takes some away,
+  // less the higher one is
+  vec2 openness() {
+    vec2 seen = texture2D(uOpen, onFloor()).rg;
+    return mix(seen, vec2(1.0), vec2(smoothstep(2.6, 4.6, vWorld.y), clamp(vWorld.y / 26.0, 0.0, 1.0)));
   }`;
 const LIGHTS = /* glsl */ `{
     vec3 eye = normalize(vViewPosition);
@@ -227,22 +298,29 @@ const LIGHTS = /* glsl */ `{
     if (dull < 0.6)
       there = mix(textureCubeUV(envMap, way, dull).rgb * envMapIntensity, there, smoothstep(0.4, 0.6, dull));
     #endif
-    reflectedLight.indirectDiffuse += dye * (1.0 - back) * skylight(facing);
-    reflectedLight.indirectSpecular += back * there;
+    vec2 open = openness();
+    float sees = open.x * open.y;
+    reflectedLight.indirectDiffuse += dye * (1.0 - back) * skylight(facing) * sees;
+    reflectedLight.indirectSpecular += back * there * mix(sees, 1.0, 0.35);
 
     if (uNight > 0.25) {
+      // What the lamps and the shops of the whole street throw on the ground,
+      // and on whoever stands there
+      vec3 lit = texture2D(uLit, onFloor()).rgb * (smoothstep(0.25, 0.95, uNight) * smoothstep(9.0, 2.0, vWorld.y));
+      reflectedLight.directDiffuse += lit * dye * (0.62 + 0.38 * facing.y);
       vec3 look = normalize(cameraPosition - vWorld);
       for (int k = 0; k < 3; k++) {
         vec3 to = uLamps[k].xyz - vWorld;
         float far = max(length(to), 0.1);
         to /= far;
         float fade = clamp(1.0 - pow4(far / (k < 2 ? 22.0 : 46.0)), 0.0, 1.0);
-        float power = uLamps[k].w * fade * fade * pow(far, k < 2 ? -1.6 : -1.2) * clamp(dot(facing, to), 0.0, 1.0);
+        float power = abs(uLamps[k].w) * fade * fade * pow(far, k < 2 ? -1.6 : -1.2) * clamp(dot(facing, to), 0.0, 1.0);
         if (k == 2) power *= smoothstep(0.765, 1.0, -dot(to, uAhead));
         vec3 light = power * (k < 2 ? vec3(1.0, 0.46, 0.13) : vec3(1.0, 0.87, 0.66));
         float mirrored = clamp(dot(facing, normalize(to + look + vec3(0.0, 1e-4, 0.0))), 0.0, 1.0);
         float spread = mirrored * mirrored * (soft2 - 1.0) + 1.0;
-        reflectedLight.directDiffuse += light * dye * RECIPROCAL_PI;
+        // That of a street lamp is on the map already: here it only glitters
+        if (uLamps[k].w > 0.0) reflectedLight.directDiffuse += light * dye * RECIPROCAL_PI;
         reflectedLight.directSpecular += light * gloss * min(soft2 / (4.0 * PI * spread * spread), 40.0);
       }
     }
@@ -258,10 +336,15 @@ export const shade = {
 
 // A city that is closed: what outlives it would keep all of it in memory. The
 // next one may be on its way already, with a noise of its own
-export const forget = (noise: DataTexture) => {
+export const forget = (
+  noise: DataTexture,
+  grain: { texture: Texture; dispose(): void },
+) => {
   for (const material of Object.values(shade)) material.dispose();
-  noise.dispose();
   if (shared.uNoise.value === noise) shared.uNoise.value = null;
+  if (shared.uGrain.value === grain.texture) shared.uGrain.value = null;
+  noise.dispose();
+  grain.dispose();
 };
 
 type Patch = {
@@ -320,6 +403,8 @@ export function surface(
         uniform float uTime, uNight, uWet;
         uniform sampler2D uNoise;
         uniform vec4 uLamps[3]; uniform vec3 uAhead;
+        ${AIR}
+        ${GRAIN}
         float hash1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         ${patch.head ?? ""}`,
       )
@@ -346,7 +431,10 @@ export function surface(
       .replace("#include <lights_fragment_begin>", LIGHTS)
       .replace("#include <lights_fragment_maps>", "")
       .replace("#include <lights_fragment_end>", "")
-      .replace("#include <opaque_fragment>", LIMIT);
+      .replace(
+        "#include <opaque_fragment>",
+        `outgoingLight = air(outgoingLight, vWorld - cameraPosition);\n${LIMIT}`,
+      );
   };
   material.customProgramCacheKey = () => patch.name;
   return material;

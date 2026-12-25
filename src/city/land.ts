@@ -11,6 +11,8 @@ import {
 import type { Material, Texture } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { dice } from "../worldKit";
+import { page } from "./grain";
+import type { Grain } from "./grain";
 import {
   blockAt,
   BLOCK,
@@ -34,6 +36,9 @@ export const mirror = {
   uShine: { value: 0 },
 };
 
+// Which page of the book of materials (grain.ts) the shaders below look at
+const PAGE = (grain: Grain) => `${page(grain)}`;
+
 const street = () =>
   surface(
     { roughness: 0.9 },
@@ -42,7 +47,7 @@ const street = () =>
       uniforms: mirror,
       head: /* glsl */ `
         uniform sampler2D uMirror; uniform mat4 uThrough; uniform float uShine;
-        float wet = 0.0; vec4 rough4 = vec4(0.0); float paint = 0.0; vec2 ripple = vec2(0.0);
+        float wet = 0.0, paint = 0.0, stone = 0.0; vec2 lean = vec2(0.0), ripple = vec2(0.0); vec4 grit;
         float band(float v, float from, float to) { float w = fwidth(v) + 0.004; return smoothstep(from - w, from + w, v) * (1.0 - smoothstep(to - w, to + w, v)); }`,
       color: /* glsl */ `
         {
@@ -51,54 +56,74 @@ const street = () =>
           vec2 q = mod(p + 252.0, 84.0) - 42.0; // from the middle of the nearest streets
           if (mile) q = vec2(40.0, p.y - ${MILE.toFixed(1)});
           vec2 a = abs(q);
-          rough4 = texture2D(uNoise, p * 0.017);
-          vec4 fine = texture2D(uNoise, p * 0.31);
-          vec4 grit = texture2D(uNoise, p * 1.9);
-          vec3 tar = vec3(0.052, 0.053, 0.057) * (0.72 + 0.4 * rough4.r + 0.35 * grit.b);
-          // Tyre tracks, patches where it was dug up, cracks
-          float lane = a.x < 7.0 && a.y > 7.0 ? a.x : a.y;
-          float track = (abs(lane - 2.7) - 0.8) * 2.4;
-          tar *= 1.0 - 0.22 * exp(-track * track);
-          vec2 tile = floor(p / vec2(9.0, 6.0));
-          tar *= hash1(tile) > 0.9 ? 0.7 : 1.0;
-          float crack = abs(texture2D(uNoise, p * 0.045 + 0.3).g - 0.5);
-          tar *= 0.65 + 0.35 * smoothstep(0.0, 0.012, crack + 0.02 * step(0.55, rough4.g));
-          // Markings, along whichever street this is
+          vec4 wide = texture2D(uNoise, p * 0.017), fine = texture2D(uNoise, p * 0.31);
+          grit = grainAt(${PAGE("asphalt")}, p);
+          // Which street this is, how far from its middle and from the crossing
           bool ns = a.x < a.y;
-          float across = ns ? q.x : q.y, on = ns ? a.y : a.x, w = abs(across);
-          vec3 ink = vec3(0.75);
+          float across = ns ? q.x : q.y, along = ns ? p.y : p.x, on = ns ? a.y : a.x, w = abs(across);
+          vec3 tar = vec3(0.078, 0.079, 0.082) * (0.7 + 0.55 * wide.r) * (0.25 + 1.5 * grit.r);
+          // Where it was dug up and closed again, with a seam of bitumen around it
+          vec2 plot = vec2(across * 0.5, along) / vec2(3.5, 11.0), id = floor(plot + vec2(0.0, 7.0));
+          float chance = hash1(id + (ns ? 3.0 : 17.0));
+          if (chance > 0.72) {
+            vec2 off = abs(fract(plot) - 0.5) * vec2(7.0, 11.0) - vec2(1.0 + 2.0 * fract(chance * 37.0), 1.2 + 3.4 * fract(chance * 91.0));
+            float in1 = max(off.x, off.y) + 0.05 * (fine.g - 0.5);
+            tar *= mix(1.0, 0.62 + 0.75 * fract(chance * 13.0), smoothstep(0.01, -0.01, in1));
+            tar *= 1.0 - 0.55 * smoothstep(0.05, 0.02, abs(in1));
+          }
+          // Tyres polish it, engines drip in the middle of the lane
+          float track = (abs(w - 2.75) - 0.78) * 2.6, drip = (w - 2.75) * 2.2;
+          float rolled = exp(-track * track);
+          tar *= 1.0 - 0.2 * rolled - 0.3 * exp(-drip * drip) * smoothstep(0.45, 0.75, fine.r + 0.3 * wide.g);
+          // Cracks, and some of them filled
+          float crack = abs(texture2D(uNoise, p * 0.045 + 0.3).g - 0.5);
+          float old = smoothstep(0.5, 0.62, wide.g);
+          tar *= 1.0 - 0.5 * old * smoothstep(0.012, 0.003, crack);
+          // Markings, along whichever street this is
+          vec3 ink = vec3(0.72);
           if (on > 12.0 || mile) {
             float two = band(w, 0.09, 0.2);
-            if (two > 0.0) { paint = two; ink = vec3(0.72, 0.42, 0.04); }
-            paint = max(paint, band(w, 5.35, 5.47) * step(mile ? 0.0 : 17.5, on));
+            if (two > 0.0) { paint = two; ink = vec3(0.68, 0.38, 0.03); }
+            paint = max(paint, band(w, 5.05, 5.17) * step(mile ? 0.0 : 17.5, on));
+            // No stopping: a red line along the kerb, here and there a yellow one
+            float line = mile ? 0.0 : band(w, 6.18, 6.29);
+            if (line > 0.0) { paint = line; ink = hash1(vec2(floor(along / 21.0), sign(across) + (ns ? 5.0 : 9.0))) > 0.3 ? vec3(0.5, 0.035, 0.03) : vec3(0.68, 0.38, 0.03); }
           }
           if (!mile) {
             paint = max(paint, band(on, 8.4, 11.2) * step(w, 6.2) * band(mod(w, 1.15), 0.0, 0.58));
             float mine = ns ? q.x * sign(q.y) : -q.y * sign(q.x); // they keep to the right
             if (mine > 0.3) {
-              paint = max(paint, band(on, 12.2, 12.65) * step(w, 6.4));
+              paint = max(paint, band(on, 12.2, 12.65) * step(w, 6.05));
               // The box where scooters wait in front of the cars
-              float box = max(abs(on - 15.0) - 2.2, abs(w - 3.4) - 2.8);
+              float box = max(abs(on - 15.0) - 2.2, abs(w - 3.2) - 2.6);
               paint = max(paint, band(box, -0.14, 0.0));
             }
           }
-          paint *= 0.55 + 0.45 * smoothstep(0.3, 0.55, fine.g + 0.3 * grit.b);
-          diffuseColor.rgb = mix(tar, ink, paint * 0.86);
-          float gutter = smoothstep(5.4, 6.9, w);
-          wet = smoothstep(0.62, 0.42, rough4.r + 0.14 * (fine.g - 0.5) - gutter * 0.12) * uWet * 1.7;
-          wet = clamp(wet, 0.0, 1.0);
+          // Worn off the tops of the pebbles, most where the wheels run
+          paint *= smoothstep(0.02, 0.3, 0.46 + 0.5 * (grit.r - 0.5) + 0.5 * (fine.g - 0.5) - 0.2 * rolled - 0.3 * old * step(crack, 0.006));
+          diffuseColor.rgb = mix(tar, ink * (0.72 + 0.5 * wide.r), paint * 0.92);
+          lean = (grit.gb * 2.0 - 1.0) * (1.0 - 0.45 * paint);
+          // The gutter: slabs of concrete with a grating every few steps
+          stone = mile ? 0.0 : smoothstep(6.46, 6.48, w) * step(6.9, on);
+          if (stone > 0.0) {
+            vec4 s = grainAt(${PAGE("plaster")}, p);
+            float part = abs(fract(along / 1.2) - 0.5) * 1.2, grate = step(0.86, hash1(vec2(floor(along / 1.2), across > 0.0 ? 2.0 : 5.0)));
+            vec3 slab1 = vec3(0.27, 0.265, 0.25) * (0.3 + 1.3 * s.r) * (0.7 + 0.5 * wide.g) * mix(0.35, 1.0, smoothstep(0.004, 0.012, 0.6 - part));
+            float bars = smoothstep(0.35, 0.5, abs(fract(along * 16.0) - 0.5) + 0.25) * step(part, 0.5) * step(abs(w - 6.72), 0.17);
+            slab1 = mix(slab1, vec3(0.012), grate * bars);
+            diffuseColor.rgb = mix(diffuseColor.rgb, slab1, stone);
+            lean = mix(lean, s.gb * 2.0 - 1.0, stone);
+          }
+          wet = smoothstep(0.6, 0.4, wide.r + 0.14 * (fine.g - 0.5) - smoothstep(5.0, 6.9, w) * 0.16 + 0.12 * (0.5 - uWet)) * uWet * 1.7;
+          wet = clamp(wet - 0.35 * stone, 0.0, 1.0);
           diffuseColor.rgb *= 1.0 - 0.5 * wet;
         }`,
       rough:
-        "roughnessFactor = mix(0.86 - 0.2 * paint, 0.07, wet); metalnessFactor = 0.0;",
+        "roughnessFactor = mix(clamp(grit.a - 0.02 - 0.2 * paint, 0.3, 1.0), 0.07, wet); metalnessFactor = 0.0;",
       normal: /* glsl */ `
         {
-          vec2 p = vWorld.xz * 0.9;
-          vec4 here = texture2D(uNoise, p);
-          ripple = here.rg - 0.5;
-          vec2 slope = here.g - vec2(texture2D(uNoise, p + vec2(0.024, 0.0)).g, texture2D(uNoise, p + vec2(0.0, 0.024)).g);
-          slope *= 0.55 * (1.0 - wet * 0.93);
-          normal = normalize((viewMatrix * vec4(slope.x, 1.0, slope.y, 0.0)).xyz);
+          ripple = texture2D(uNoise, vWorld.xz * 0.9).rg - 0.5;
+          normal = normalize((viewMatrix * vec4(lean.x * (1.0 - wet * 0.95), 1.0, lean.y * (1.0 - wet * 0.95), 0.0)).xyz);
         }`,
       emissive: /* glsl */ `
         if (uShine > 0.0) {
@@ -112,39 +137,51 @@ const street = () =>
           vec3 light = pow(max(seen.rgb, 0.0), vec3(2.2)) * 0.9 * exp2((1.0 - seen.a) * 6.0);
           float graze = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
           float f = 0.03 + 0.72 * pow(graze, 4.0);
-          totalEmissiveRadiance += light * f * (0.16 + 0.84 * wet) * uShine;
+          totalEmissiveRadiance += light * f * (0.05 + 0.95 * wet) * uShine;
         }`,
     },
   );
 
-// Paving, by what is painted on the points: red tiles, granite, planks
+// Paving. Every point says which page of the book it is laid with
 const paving = () =>
   surface(
     { vertexColors: true, roughness: 0.88 },
     {
       name: "paving",
+      vertexHead: "attribute float page; varying float vPage;",
+      world: "vPage = page;",
+      head: "varying float vPage; vec4 stone; float smooth1 = 0.0;",
       color: /* glsl */ `
-        if (vFace.y > 0.5) {
-          vec2 p = vWorld.xz;
-          vec4 n = texture2D(uNoise, p * 0.03);
-          vec2 size = vec2(0.6, 0.3);
-          vec2 at = p / size; at.x += 0.5 * mod(floor(at.y), 2.0);
-          vec2 id = floor(at), f = fract(at);
-          vec2 soft = fwidth(at);
-          float far = smoothstep(0.3, 0.9, max(soft.x, soft.y));
-          float joint = min(smoothstep(0.0, 0.03 + soft.x, min(f.x, 1.0 - f.x)), smoothstep(0.0, 0.06 + soft.y, min(f.y, 1.0 - f.y)));
-          diffuseColor.rgb *= mix((0.82 + 0.3 * hash1(id)) * mix(0.55, 1.0, joint), 0.94, far) * (0.74 + 0.45 * n.r);
-          // A yellow line of studs to feel one's way along the kerb
+        {
+          bool top = vFace.y > 0.5;
+          vec2 p = sideOf(vFace, vWorld);
+          vec4 n = texture2D(uNoise, p * 0.03), f = texture2D(uNoise, p * 0.41);
+          stone = grainAt(int(vPage + 0.5), p);
+          vec3 c = diffuseColor.rgb * (0.12 + 1.76 * stone.r) * (0.72 + 0.5 * n.r);
+          // Chewing gum, oil and what trees let fall
+          c *= 1.0 - 0.3 * smoothstep(0.62, 0.8, f.r + 0.2 * n.g) - 0.35 * smoothstep(0.3, 0.8, texture2D(uNoise, p * 0.17).a);
           vec2 q = abs(mod(p + 210.0, 84.0) - 42.0);
           float edge = 35.0 - max(q.x, q.y);
-          if (edge > 1.0 && edge < 1.36 && abs(p.x) < 217.0 && abs(p.y) < 217.0) {
-            vec2 dots = fract(p * 8.0) - 0.5;
-            diffuseColor.rgb = vec3(0.62, 0.42, 0.05) * mix(0.75 + 0.5 * smoothstep(0.36, 0.2, length(dots)), 1.0, far);
+          bool town1 = top && abs(p.x) < 217.0 && abs(p.y) < 217.0;
+          // A yellow line of studs to feel one's way along the kerb
+          if (town1 && edge > 1.0 && edge < 1.36) {
+            vec2 dots = fract(p * 8.33) - 0.5;
+            float far = smoothstep(0.2, 0.6, fwidth(p.x * 8.33) + fwidth(p.y * 8.33));
+            c = vec3(0.6, 0.39, 0.045) * mix(0.72 + 0.5 * smoothstep(0.36, 0.22, length(dots)), 0.95, far) * (0.7 + 0.5 * n.r);
+            stone.gb = mix(0.5 + clamp(dots, -0.4, 0.4) * smoothstep(0.42, 0.3, length(dots)) * smoothstep(0.12, 0.26, length(dots)), vec2(0.5), far);
           }
-          if (edge < 0.28) diffuseColor.rgb = vec3(0.34, 0.34, 0.33) * (0.8 + 0.3 * n.g);
+          // Kerb stones, a metre each
+          if (!top || (town1 && edge < 0.3)) {
+            float along = top ? (q.x > q.y ? p.y : p.x) : p.x;
+            stone = grainAt(${PAGE("plaster")}, p * 1.3);
+            c = vec3(0.36, 0.355, 0.34) * (0.3 + 1.3 * stone.r) * (0.66 + 0.5 * n.g) * mix(0.4, 1.0, smoothstep(0.005, 0.014, abs(fract(along) - 0.5) * -1.0 + 0.5));
+          }
+          diffuseColor.rgb = c;
+          smooth1 = uWet * smoothstep(0.55, 0.4, texture2D(uNoise, vWorld.xz * 0.02).r);
         }`,
-      rough:
-        "roughnessFactor = mix(0.9, 0.42, uWet * smoothstep(0.55, 0.4, texture2D(uNoise, vWorld.xz * 0.02).r));",
+      rough: "roughnessFactor = mix(stone.a, 0.34, smooth1);",
+      normal:
+        "normal = normalize(normal + mat3(viewMatrix) * leaning(vFace, stone.gb * 2.0 - 1.0) * (1.0 - 0.6 * smooth1));",
     },
   );
 
@@ -153,12 +190,18 @@ const lawn = () =>
     { roughness: 0.96 },
     {
       name: "lawn",
+      head: "vec4 blades;",
       color: /* glsl */ `
         {
-          vec4 n = texture2D(uNoise, vWorld.xz * 0.024), f = texture2D(uNoise, vWorld.xz * 0.6), g = texture2D(uNoise, vWorld.xz * vec2(2.6, 1.7));
-          vec3 c = mix(vec3(0.05, 0.12, 0.02), vec3(0.15, 0.21, 0.04), n.r * 0.7 + f.g * 0.4);
-          diffuseColor.rgb = c * (1.0 + 1.3 * g.b);
+          vec4 n = texture2D(uNoise, vWorld.xz * 0.024), f = texture2D(uNoise, vWorld.xz * 0.6);
+          blades = grainAt(${PAGE("grass")}, vWorld.xz);
+          vec3 c = mix(vec3(0.045, 0.105, 0.018), vec3(0.17, 0.21, 0.045), clamp(n.r * 0.9 + f.g * 0.5 - 0.2, 0.0, 1.0));
+          // Bare where everybody takes the shorter way
+          c = mix(c, vec3(0.2, 0.15, 0.09), smoothstep(0.66, 0.78, n.g + 0.2 * f.r));
+          diffuseColor.rgb = c * (0.05 + 1.9 * blades.r);
         }`,
+      normal:
+        "normal = normalize(normal + mat3(viewMatrix) * leaning(vFace, blades.gb * 2.0 - 1.0));",
     },
   );
 
@@ -167,21 +210,18 @@ const sand = () =>
     { roughness: 0.95 },
     {
       name: "sand",
+      head: "vec4 grains; float damp = 0.0;",
       color: /* glsl */ `
-        float damp = 0.0;
         {
-          vec4 n = texture2D(uNoise, vWorld.xz * 0.02), g = texture2D(uNoise, vWorld.xz * 1.4), r = texture2D(uNoise, vWorld.xz * vec2(0.5, 0.12));
+          vec4 n = texture2D(uNoise, vWorld.xz * 0.02);
+          grains = grainAt(${PAGE("sand")}, vWorld.xz);
           float tide = 0.12 * sin(uTime * 0.55 + n.r * 5.0);
           damp = smoothstep(-0.75 + tide, -1.25 + tide, vWorld.y);
-          diffuseColor.rgb = vec3(0.6, 0.46, 0.3) * (0.72 + 0.25 * n.r + 0.22 * g.b + 0.2 * r.g) * mix(1.0, 0.42, damp);
+          diffuseColor.rgb = vec3(0.6, 0.47, 0.32) * (0.74 + 0.3 * n.r) * (0.3 + 1.4 * grains.r) * mix(1.0, 0.42, damp);
         }`,
       rough: "roughnessFactor = mix(0.95, 0.12, damp);",
-      normal: /* glsl */ `
-        {
-          float e = 0.02; vec2 p = vWorld.xz * vec2(0.42, 0.13);
-          vec2 slope = vec2(texture2D(uNoise, p + vec2(e, 0.0)).g - texture2D(uNoise, p - vec2(e, 0.0)).g, texture2D(uNoise, p + vec2(0.0, e)).g - texture2D(uNoise, p - vec2(0.0, e)).g);
-          normal = normalize(normal + (viewMatrix * vec4(-slope.x, 0.0, -slope.y, 0.0)).xyz * 0.9 * (1.0 - damp));
-        }`,
+      normal:
+        "normal = normalize(normal + mat3(viewMatrix) * leaning(vFace, grains.gb * 2.0 - 1.0) * (1.0 - 0.95 * damp));",
     },
   );
 
@@ -230,17 +270,17 @@ const woods = () =>
     { roughness: 0.95 },
     {
       name: "woods",
+      head: "vec4 crowns;",
       color: /* glsl */ `
         {
-          vec4 n = texture2D(uNoise, vWorld.xz * 0.006), f = texture2D(uNoise, vWorld.xz * 0.05), g = texture2D(uNoise, vWorld.xz * 0.21);
-          diffuseColor.rgb = mix(vec3(0.02, 0.06, 0.018), vec3(0.09, 0.14, 0.035), n.r * 0.5 + f.g * 0.6) * (0.35 + 1.1 * g.g);
+          // Two sizes of trees, so that no eye finds where the picture repeats
+          vec4 n = texture2D(uNoise, vWorld.xz * 0.0045), f = texture2D(uNoise, vWorld.xz * 0.033);
+          crowns = mix(grainAt(${PAGE("canopy")}, vWorld.xz), grainAt(${PAGE("canopy")}, vWorld.zx * 0.61 + 17.0), smoothstep(0.42, 0.58, n.g));
+          vec3 c = mix(vec3(0.018, 0.055, 0.016), vec3(0.085, 0.13, 0.03), clamp(n.r * 0.7 + f.g * 0.8 - 0.25, 0.0, 1.0));
+          diffuseColor.rgb = c * (0.05 + 1.9 * crowns.r);
         }`,
-      normal: /* glsl */ `
-        {
-          float e = 0.012; vec2 p = vWorld.xz * 0.09;
-          vec2 s = vec2(texture2D(uNoise, p + vec2(e, 0.0)).g - texture2D(uNoise, p - vec2(e, 0.0)).g, texture2D(uNoise, p + vec2(0.0, e)).g - texture2D(uNoise, p - vec2(0.0, e)).g);
-          normal = normalize(normal + (viewMatrix * vec4(-s.x, 0.0, -s.y, 0.0)).xyz * 3.2);
-        }`,
+      normal:
+        "normal = normalize(normal + mat3(viewMatrix) * leaning(vec3(0.0, 1.0, 0.0), crowns.gb * 2.0 - 1.0) * 1.1);",
     },
   );
 
@@ -257,16 +297,17 @@ const flat = (
     .rotateX(-Math.PI / 2)
     .translate((x0 + x1) / 2, y, (z0 + z1) / 2);
 
-const painted = (geometry: BufferGeometry, color: string) => {
+type Stone = readonly [color: string, grain: Grain];
+const painted = (geometry: BufferGeometry, [color, grain]: Stone) => {
   const c = new Color(color);
   const count = geometry.getAttribute("position").count;
-  geometry.setAttribute(
-    "color",
+  const all = (...one: number[]) =>
     new Float32BufferAttribute(
-      Array.from({ length: count }, () => [c.r, c.g, c.b]).flat(),
-      3,
-    ),
-  );
+      Array.from({ length: count }, () => one).flat(),
+      one.length,
+    );
+  geometry.setAttribute("color", all(c.r, c.g, c.b));
+  geometry.setAttribute("page", all(page(grain)));
   return geometry;
 };
 const slab = (
@@ -274,7 +315,7 @@ const slab = (
   z0: number,
   x1: number,
   z1: number,
-  color: string,
+  stone: Stone,
   top = KERB,
   low = -0.4,
 ) =>
@@ -286,7 +327,7 @@ const slab = (
         (z0 + z1) / 2,
       ),
     ),
-    color,
+    stone,
   );
 
 export function makeLand() {
@@ -308,10 +349,10 @@ export function makeLand() {
     "street",
   );
   // Blocks, each with a paving that suits it
-  const red = "#8d5a48";
-  const grey = "#9a9892";
-  const pale = "#c2b8a6";
-  const own: Record<string, string> = {};
+  const red: Stone = ["#94604c", "paver"];
+  const grey: Stone = ["#8f8d87", "slab"];
+  const pale: Stone = ["#b5ab99", "slab"];
+  const own: Record<string, Stone> = {};
   for (const [name, [i, j]] of Object.entries(landmarks))
     own[`${i},${j}`] = /campus|homes|tools/.test(name)
       ? red

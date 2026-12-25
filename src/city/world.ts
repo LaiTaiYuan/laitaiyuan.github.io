@@ -1,6 +1,6 @@
 import {
-  ACESFilmicToneMapping,
   BufferGeometry,
+  CustomToneMapping,
   Float32BufferAttribute,
   Frustum,
   Group,
@@ -21,6 +21,7 @@ import { Motorcade } from "./cars";
 import type { Car, CarKind } from "./cars";
 import fleetFile from "./fleet.bin?url";
 import { likeScreen, makeGlow } from "./glow";
+import { bakeGrain } from "./grain";
 import { mirror } from "./land";
 import { makePace } from "./pace";
 import type { Quality } from "./pace";
@@ -28,7 +29,8 @@ import { unpack } from "./pack";
 import type { Pack } from "./pack";
 import { blockAt, centre, fence, ground, LINES, onRoad, route } from "./plan";
 import type { Spot } from "./plan";
-import { makeSky } from "./sky";
+import { makeShadows } from "./shadows";
+import { fetchClouds, makeSky } from "./sky";
 import { built, forget, makeNoise, shared } from "./skins";
 import type { Sound } from "./sound";
 import { makeTown } from "./town";
@@ -164,19 +166,22 @@ export async function makeWorld(
     powerPreference: "high-performance",
   });
   const pace = makePace(renderer, options.quality, () => fit());
-  const [cast, fleetPack] = await Promise.all([
+  const [cast, fleetPack, clouds] = await Promise.all([
     unpack(castFile),
     unpack(fleetFile),
+    fetchClouds(),
   ]);
   const motorcade = new Motorcade(fleetPack);
   progress(0.3);
   await breathe();
-  renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.92;
+  renderer.toneMapping = CustomToneMapping;
+  renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.info.autoReset = false;
   const noise = makeNoise();
+  const grain = bakeGrain(renderer, coarse ? 256 : 512);
+  shared.uGrain.value = grain.texture;
   // The signs are painted with the font of the page, if it comes in time
   await Promise.race([
     document.fonts?.load?.('900 40px "Noto Sans TC"', "獅子城").catch(() => []),
@@ -185,29 +190,16 @@ export async function makeWorld(
   const scene = new Scene();
   scene.matrixWorldAutoUpdate = false; // once a picture is enough (see draw)
   const camera = new PerspectiveCamera(58, 1, 0.12, 2800);
-  const sky = makeSky(scene, renderer);
+  const sky = makeSky(scene, renderer, clouds);
   progress(0.4);
   await breathe();
-  const town = makeTown(motorcade, coarse);
+  const town = makeTown(motorcade, coarse, renderer);
   scene.add(town.group, motorcade.group);
   const { solids } = town;
   progress(0.7);
   await breathe();
   const { sun } = sky;
-  sun.castShadow = true;
-  const shade = coarse ? 1024 : 2048;
-  const reach = coarse ? 36 : 54;
-  sun.shadow.mapSize.set(shade, shade);
-  Object.assign(sun.shadow.camera, {
-    left: -reach,
-    right: reach,
-    top: reach,
-    bottom: -reach,
-    near: 1,
-    far: 420,
-  });
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.05;
+  const shadows = makeShadows(scene, renderer, sun, coarse);
 
   // --- The lion ---------------------------------------------------------------------
   const lion = makeLion(cast);
@@ -986,7 +978,6 @@ export async function makeWorld(
     lion.hair(hair);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    picture = 0;
     stood.x = 1e4;
   };
   let detail: 0 | 1 | 2 = 0; // how fine the lion is just now
@@ -1015,13 +1006,13 @@ export async function makeWorld(
     );
     // Nobody counts his whiskers in a puddle
     lion.finer(2);
+    renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(pond);
     renderer.render(scene, below);
     renderer.setRenderTarget(null);
+    renderer.shadowMap.autoUpdate = true;
     lion.finer(detail);
   };
-  renderer.shadowMap.autoUpdate = false;
-  let picture = 0;
   let drawn: (() => void) | null = null; // somebody waits for the next picture
   const photos: string[] = [];
   const stood = { x: 1e4, z: 0 }; // where the small things were put out for
@@ -1036,17 +1027,6 @@ export async function makeWorld(
     // other time, the lion was where he had been a moment ago, and one saw two
     // of him. So it hears that a new one begins
     renderer.info.render.frame++;
-    // The sun stands over whatever is being looked at, in whole steps of its map
-    const spot = at();
-    const step = (reach * 2) / shade;
-    const cx =
-      Math.round((spot.x + Math.sin(view.yaw) * reach * 0.45) / step) * step;
-    const cz =
-      Math.round((spot.z + Math.cos(view.yaw) * reach * 0.45) / step) * step;
-    sun.target.position.set(cx, spot.y > 20 ? spot.y : 0, cz);
-    sun.position
-      .copy(sun.target.position)
-      .addScaledVector(sun.userData.way as Vector3, 200);
     scene.updateMatrixWorld();
     camera.updateMatrixWorld();
     lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -1056,13 +1036,11 @@ export async function makeWorld(
       pace.look.reach,
       zoom(),
     );
-    // Shadows and the mirror are painted in turns, each every other time. Where
-    // nothing is mirrored, the shadows keep up with who throws them
-    const even = picture++ % 2 === 0;
+    const spot = at();
+    shadows.follow(spot.x, spot.y, spot.z, view.yaw, shared.uSunWay.value);
     const shine = pace.look.mirror && camera.position.y < 40;
     mirror.uShine.value = shine ? 1 : 0;
-    if (shine && (!even || picture === 1)) reflectStreet();
-    renderer.shadowMap.needsUpdate = even || !shine;
+    if (shine) reflectStreet();
     const next = paper();
     renderer.setRenderTarget(next);
     renderer.render(scene, camera);
@@ -1245,10 +1223,10 @@ export async function makeWorld(
           two.copy(one);
           second = first;
           first = far;
-          one.set(x, y - 0.4, z, power);
+          one.set(x, y - 0.4, z, -power);
         } else {
           second = far;
-          two.set(x, y - 0.4, z, power);
+          two.set(x, y - 0.4, z, -power);
         }
       }
     }
@@ -1308,7 +1286,6 @@ export async function makeWorld(
       for (const body of bodies) body.finer(fineness);
       motorcade.rehearse(fineness);
       scene.updateMatrixWorld();
-      renderer.shadowMap.needsUpdate = true;
       renderer.setRenderTarget(paper());
       renderer.render(scene, camera);
     }
@@ -1445,10 +1422,12 @@ export async function makeWorld(
       observer.disconnect();
       pace.dispose();
       sky.dispose();
+      town.dispose();
+      shadows.dispose();
       pond.dispose();
       glow.dispose();
       if (mirror.uMirror.value === pond.texture) mirror.uMirror.value = null;
-      forget(noise);
+      forget(noise, grain);
       renderer.dispose();
       renderer.forceContextLoss();
       for (const thing of scene.children)

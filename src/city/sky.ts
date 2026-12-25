@@ -3,20 +3,24 @@ import {
   Color,
   CubeUVReflectionMapping,
   DirectionalLight,
-  FogExp2,
   HalfFloatType,
+  ImageBitmapLoader,
+  LinearFilter,
   Mesh,
   PMREMGenerator,
+  RedFormat,
+  RepeatWrapping,
   Scene,
   ShaderMaterial,
   SphereGeometry,
-  Vector3,
+  Texture,
   WebGLRenderTarget,
 } from "three";
-import type { Texture, WebGLRenderer } from "three";
+import type { WebGLRenderer } from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
-import { clamp, mix } from "../worldKit";
-import { bright, shared } from "./skins";
+import { clamp, mix, RAW } from "../worldKit";
+import cloudFile from "./clouds.webp?url";
+import { AIR, bright, shared } from "./skins";
 
 // One long evening and the morning after it: 0 a golden afternoon, 1 sunset,
 // 2 night, 3 sunrise. The story moves this clock; sun, sky, fog, lamps and
@@ -25,69 +29,127 @@ type Hour = {
   zenith: string;
   middle: string;
   low: string;
-  fog: string;
   sun: string;
   power: number;
   east: number;
   high: number; // where the light stands
   night: number;
   ambient: number;
-  cloud: string;
+  lit: string; // clouds, where the sun gets to them and where it does not
+  dark: string;
+  thick: number; // the air: how much of it one sees over a hundred metres
+  wet: number; // the street
 };
 const hours: Hour[] = [
   {
-    zenith: "#2f68b4",
-    middle: "#86aed2",
-    low: "#f8d2a0",
-    fog: "#d9bfa2",
-    sun: "#ffc98a",
+    zenith: "#1f5cab",
+    middle: "#6ba3d8",
+    low: "#cfdcdf",
+    sun: "#ffd9a6",
+    power: 5.4,
+    east: -1,
+    high: 0.4,
+    night: 0,
+    ambient: 1.45,
+    lit: "#fff1dc",
+    dark: "#8fa3be",
+    thick: 0.075,
+    wet: 0.12,
+  },
+  {
+    zenith: "#36578f",
+    middle: "#b98c93",
+    low: "#ffb066",
+    sun: "#ff9148",
     power: 4.6,
     east: -1,
-    high: 0.36,
-    night: 0,
-    ambient: 0.85,
-    cloud: "#fff0dc",
-  },
-  {
-    zenith: "#2c3b86",
-    middle: "#c0638f",
-    low: "#ff9a4e",
-    fog: "#c98077",
-    sun: "#ff8240",
-    power: 3.9,
-    east: -1,
-    high: 0.14,
+    high: 0.15,
     night: 0.62,
-    ambient: 0.8,
-    cloud: "#ff9d86",
+    ambient: 1.35,
+    lit: "#ffb074",
+    dark: "#77658c",
+    thick: 0.11,
+    wet: 0.3,
   },
   {
-    zenith: "#050a20",
-    middle: "#131d46",
-    low: "#3b3f6e",
-    fog: "#1a2040",
-    sun: "#93aeea",
-    power: 1.5,
-    east: 0.5,
-    high: 0.9,
+    zenith: "#060b1f",
+    middle: "#141d3f",
+    low: "#3a3d5e",
+    sun: "#9fb6ea",
+    power: 1.3,
+    east: 0.6,
+    high: 0.8,
     night: 1,
     ambient: 1.7,
-    cloud: "#2b355e",
+    lit: "#39456a",
+    dark: "#232b48",
+    thick: 0.09,
+    wet: 0.5,
   },
   {
-    zenith: "#3a62a8",
-    middle: "#d39cb4",
-    low: "#ffca8c",
-    fog: "#dcb3a2",
-    sun: "#ffb070",
-    power: 4.2,
+    zenith: "#3a6aae",
+    middle: "#c9a7bb",
+    low: "#ffd29c",
+    sun: "#ffbd80",
+    power: 4.8,
     east: 1,
-    high: 0.16,
-    night: 0.25,
-    ambient: 0.9,
-    cloud: "#ffd2b8",
+    high: 0.18,
+    night: 0.2,
+    ambient: 1.4,
+    lit: "#ffd9b4",
+    dark: "#8d8fb0",
+    thick: 0.12,
+    wet: 0.28,
   },
 ];
+
+// The clouds (scripts/city/clouds.py): four pictures in grey come one below the
+// other, and go onto the graphics chip as the four numbers of one picture
+export async function fetchClouds() {
+  const picture = await new ImageBitmapLoader()
+    .setOptions({ ...RAW, imageOrientation: "none" })
+    .loadAsync(cloudFile);
+  const sheet = new Texture(picture);
+  sheet.format = RedFormat;
+  sheet.minFilter = LinearFilter;
+  sheet.generateMipmaps = false;
+  sheet.flipY = false;
+  sheet.needsUpdate = true;
+  return sheet;
+}
+const layClouds = (renderer: WebGLRenderer, sheet: Texture) => {
+  const { width, height } = sheet.image as ImageBitmap;
+  const laid = new WebGLRenderTarget(width, height / 4, { depthBuffer: false });
+  laid.texture.wrapS = RepeatWrapping;
+  const quad = new FullScreenQuad(
+    new ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      uniforms: { uSheet: { value: sheet } },
+      vertexShader:
+        "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }",
+      // The horizon at the bottom, how much cloud there is first
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uSheet;
+        void main() {
+          ivec2 at = ivec2(gl_FragCoord.xy);
+          int high = textureSize(uSheet, 0).y / 4;
+          float part[4];
+          for (int k = 0; k < 4; k++)
+            part[k] = texelFetch(uSheet, ivec2(at.x, high * (k + 1) - 1 - at.y), 0).r;
+          gl_FragColor = vec4(part[0], part[1], part[2], part[3]);
+        }`,
+    }),
+  );
+  renderer.setRenderTarget(laid);
+  quad.render(renderer);
+  renderer.setRenderTarget(null);
+  quad.material.dispose();
+  quad.dispose();
+  sheet.dispose();
+  (sheet.image as ImageBitmap).close();
+  return laid;
+};
 
 export type Heaven = {
   sun: DirectionalLight;
@@ -104,25 +166,27 @@ const ways = Array.from({ length: 160 }, (_, k) => {
   const r = Math.sqrt(1 - y * y);
   return [Math.cos(k * 2.39996) * r, y, Math.sin(k * 2.39996) * r];
 });
-const CLOUDY = 0.05;
+const CLOUDY = 0.18;
 const smooth = (from: number, to: number, v: number) => {
   const t = clamp((v - from) / (to - from));
   return t * t * (3 - 2 * t);
 };
 
-export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
+export function makeSky(
+  scene: Scene,
+  renderer: WebGLRenderer,
+  sheet: Texture,
+): Heaven {
+  const clouds = layClouds(renderer, sheet);
   const uniforms = {
-    uTime: shared.uTime,
-    uNoise: shared.uNoise,
+    ...shared,
     uZenith: { value: new Color() },
-    uMiddle: { value: new Color() },
-    uLow: { value: new Color() },
-    uSun: { value: new Color() },
-    uCloud: { value: new Color() },
-    uWay: { value: new Vector3() },
+    uClouds: { value: clouds.texture },
+    uLit: { value: new Color() },
+    uDark: { value: new Color() },
+    uEast: { value: 0 }, // which side the clouds are lit from
     uStars: { value: 0 },
     uDisc: { value: 1 },
-    uGlare: shared.uGlare,
   };
   const material = new ShaderMaterial({
     side: BackSide,
@@ -138,37 +202,37 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 vWay;
-      uniform sampler2D uNoise;
-      uniform vec3 uZenith, uMiddle, uLow, uSun, uCloud, uWay;
-      uniform float uStars, uTime, uDisc, uGlare;
+      uniform sampler2D uNoise, uClouds;
+      uniform vec3 uZenith, uLit, uDark;
+      uniform float uStars, uTime, uDisc, uGlare, uEast;
+      ${AIR}
       void main() {
         vec3 d = normalize(vWay);
         float h = max(d.y, 0.0);
-        float s = max(dot(d, uWay), 0.0);
-        float beside = max(dot(normalize(d.xz + 1e-4), normalize(uWay.xz)), 0.0);
-        vec3 low = mix(uLow, uMiddle, 0.55 * (1.0 - beside * beside));
-        vec3 c = mix(low, uMiddle, smoothstep(0.0, 0.26, h));
-        c = mix(c, uZenith, smoothstep(0.1, 0.75, h));
-        c += uSun * (0.32 * pow(s, 9.0) + 0.9 * pow(s, 160.0) + 1.3 * uGlare * uDisc * pow(s, 320.0)) * (1.0 - uStars * 0.7);
+        float s = max(dot(d, uSunWay), 0.0);
+        vec3 low = horizon(d);
+        vec3 c = mix(low, uAirMiddle, smoothstep(0.0, 0.3, h));
+        c = mix(c, uZenith, smoothstep(0.08, 0.7, h));
+        c += uAirSun * (0.9 * pow(s, 160.0) + 1.3 * uGlare * uDisc * pow(s, 320.0)) * (1.0 - uStars * 0.7);
         if (uStars > 0.1 && d.y > 0.02) {
           vec2 q = d.xz / (0.4 + d.y) * 1.6;
           float star = texture2D(uNoise, q).a;
           c += vec3(0.8, 0.88, 1.0) * smoothstep(0.93, 1.0, star) * uStars * smoothstep(0.02, 0.3, h) * 1.6;
         }
-        // Two layers of cloud, lit from where the sun is
+        float disc = smoothstep(0.99925, 0.9996, dot(d, uSunWay));
+        c += uAirSun * disc * uDisc * mix(22.0, 3.0, uStars);
         if (d.y > 0.0) {
-          vec2 q = d.xz / (d.y + 0.16);
-          vec2 drift = vec2(uTime * 0.0012, uTime * 0.0005);
-          float a = texture2D(uNoise, q * vec2(0.055, 0.12) + drift).r * 0.62 + texture2D(uNoise, q * 0.16 + drift * 1.7).g * 0.38;
-          float b = texture2D(uNoise, (q + uWay.xz * 0.35) * vec2(0.055, 0.12) + drift).r * 0.62 + texture2D(uNoise, (q + uWay.xz * 0.35) * 0.16 + drift * 1.7).g * 0.38;
-          float dense = smoothstep(0.5, 0.78, a) * smoothstep(0.0, 0.16, d.y);
-          float bright = clamp(0.62 + (a - b) * 4.0, 0.15, 1.5);
-          vec3 cloud = mix(uMiddle * 0.7, uCloud * 1.12, bright) + uSun * pow(s, 5.0) * 0.5 * (1.0 - uStars);
-          c = mix(c, cloud, dense * 0.82);
-        }
-        float disc = smoothstep(0.99925, 0.9996, dot(d, uWay));
-        c += uSun * disc * uDisc * mix(22.0, 3.0, uStars);
-        if (d.y < 0.0) c = mix(c, uLow * 0.5, min(-d.y * 3.0, 1.0));
+          // The rows of the picture are closer together near the horizon
+          float up = (sqrt(0.356293 + 3.895575 * asin(min(d.y, 1.0))) - 0.596903) / 1.947787;
+          vec4 seen = textureLod(uClouds, vec2(atan(d.z, d.x) * 0.1591549 - uTime * 0.0002, up), 0.0);
+          // Finer at the edges than any picture of them
+          float torn = textureLod(uNoise, d.xz / (d.y + 0.3) * 1.7, 0.0).g - 0.5;
+          float much = clamp(seen.r + torn * 1.1 * seen.r * (1.0 - seen.r), 0.0, 1.0);
+          float light = mix(seen.g, seen.b, uEast), open = seen.a * seen.a;
+          vec3 cloud = uLit * (light * light) * (1.0 + 1.6 * pow(s, 6.0) * (1.0 - uStars)) * 1.9 + uDark * open * 1.35;
+          cloud = mix(cloud, low, 0.75 * exp(-h * 11.0));
+          c = mix(c, cloud, much);
+        } else c = mix(c, uAirLow * 0.5, min(-d.y * 3.0, 1.0));
         gl_FragColor.rgb = c;
         ${bright("c")}
         #include <tonemapping_fragment>
@@ -183,7 +247,6 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
   const sun = new DirectionalLight();
   sun.layers.enable(1);
   scene.add(sun, sun.target);
-  scene.fog = new FogExp2("#000", 0.0021);
   // What shiny things reflect: the same sky, without the disc of the sun
   const studio = new Scene();
   const mirror = new Mesh(dome.geometry, material);
@@ -245,8 +308,9 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
   // nine colours (spherical harmonics, dulled the way a rough surface does it).
   // Its clouds are laid evenly over it
   const skylight = (power: number) => {
-    const { uZenith, uMiddle, uLow, uSun, uCloud, uWay, uStars } = uniforms;
-    const [way, stars] = [uWay.value, uStars.value];
+    const { uZenith, uAirMiddle, uAirLow, uAirSun, uDark, uSunWay, uStars } =
+      uniforms;
+    const [way, stars] = [uSunWay.value, uStars.value];
     const flat = Math.hypot(way.x, way.z);
     const sums = new Float32Array(27);
     const c = [0, 0, 0];
@@ -256,10 +320,10 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
     const rgb = (color: Color) => color.toArray();
     const [zenith, middle, low, sun, cloud] = [
       uZenith,
-      uMiddle,
-      uLow,
-      uSun,
-      uCloud,
+      uAirMiddle,
+      uAirLow,
+      uAirSun,
+      uDark,
     ].map(({ value }) => rgb(value));
     for (const [x, y, z] of ways) {
       const s = Math.max(0, x * way.x + y * way.y + z * way.z);
@@ -268,16 +332,11 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
         (x * way.x + z * way.z) / (Math.hypot(x, z) * flat),
       );
       over(1, (k) => mix(low[k], middle[k], 0.55 * (1 - beside * beside)));
-      over(smooth(0, 0.26, y), (k) => middle[k]);
-      over(smooth(0.1, 0.75, y), (k) => zenith[k]);
-      const halo = (0.32 * s ** 9 + 0.9 * s ** 160) * (1 - stars * 0.7);
+      over(smooth(0, 0.3, y), (k) => middle[k]);
+      over(smooth(0.08, 0.7, y), (k) => zenith[k]);
+      const halo = (0.3 * s ** 7 + 0.9 * s ** 160) * (1 - stars * 0.7);
       over(1, (k) => c[k] + sun[k] * halo);
-      over(
-        CLOUDY * smooth(0, 0.16, y),
-        (k) =>
-          mix(middle[k] * 0.7, cloud[k] * 1.12, 0.62) +
-          sun[k] * s ** 5 * 0.5 * (1 - stars),
-      );
+      over(CLOUDY, (k) => cloud[k] + sun[k] * 0.3 * (1 - stars));
       over(clamp(-y * 3), (k) => low[k] * 0.5);
       const shape = [
         1,
@@ -294,10 +353,14 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
         for (const k of [0, 1, 2]) sums[i * 3 + k] += share * c[k];
       });
     }
-    shared.uSky.value.forEach((color, i) =>
-      color.fromArray(sums, i * 3).multiplyScalar(power / ways.length),
-    );
+    // The town itself throws light about too, and takes the colour out of it
+    shared.uSky.value.forEach((color, i) => {
+      color.fromArray(sums, i * 3).multiplyScalar(power / ways.length);
+      const grey = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
+      color.lerp(plain.setScalar(grey), 0.3);
+    });
   };
+  const plain = new Color();
   const one = new Color();
   const two = new Color();
   const glare = new Color();
@@ -308,13 +371,15 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
     const b = hours[i + 1];
     const mixed = (
       to: Color,
-      key: "zenith" | "middle" | "low" | "cloud" | "fog",
+      key: "zenith" | "middle" | "low" | "lit" | "dark",
     ) => to.copy(one.set(a[key])).lerp(two.set(b[key]), t);
     mixed(uniforms.uZenith.value, "zenith");
-    mixed(uniforms.uMiddle.value, "middle");
-    mixed(uniforms.uLow.value, "low");
-    mixed(uniforms.uCloud.value, "cloud");
-    mixed((scene.fog as FogExp2).color, "fog");
+    mixed(shared.uAirMiddle.value, "middle");
+    mixed(shared.uAirLow.value, "low");
+    mixed(uniforms.uLit.value, "lit");
+    mixed(uniforms.uDark.value, "dark");
+    shared.uAir.value = mix(a.thick, b.thick, t) / 100;
+    shared.uWet.value = mix(a.wet, b.wet, t);
     const night = mix(a.night, b.night, t);
     shared.uNight.value = night;
     uniforms.uStars.value = clamp(night * 2.5 - 1.5);
@@ -327,18 +392,19 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
       : mix(a.power, b.power, t);
     const high = now ? now.high : mix(a.high, b.high, t);
     const east = now ? now.east : mix(a.east, b.east, t);
+    uniforms.uEast.value = east > 0 ? 1 : 0;
     sun.color.set(now?.sun ?? a.sun);
     if (!now) sun.color.lerp(two.set(b.sun), t);
     sun.intensity = power;
     // At night these are the lamps, and not the moon
     glare.copy(sun.color).lerp(one.set("#ffe9c8"), uniforms.uStars.value);
-    uniforms.uWay.value
+    shared.uSunWay.value
       .set(east, high, now && now.high > 0.5 ? -0.5 : 0.24)
       .normalize();
-    uniforms.uSun.value
+    shared.uAirSun.value
       .copy(sun.color)
       .multiplyScalar(now ? Math.abs(1 - 2 * t) : 1);
-    sun.userData.way = uniforms.uWay.value;
+    sun.userData.way = shared.uSunWay.value;
     skylight(scene.environmentIntensity);
   };
   const heaven: Heaven = {
@@ -353,6 +419,7 @@ export function makeSky(scene: Scene, renderer: WebGLRenderer): Heaven {
     },
     dispose() {
       around?.dispose();
+      clouds.dispose();
       for (const one of skies) one.dispose();
       blend.material.dispose();
       blend.dispose();

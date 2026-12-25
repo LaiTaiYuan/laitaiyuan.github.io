@@ -1,19 +1,17 @@
 import {
   BoxGeometry,
-  CanvasTexture,
   Color,
   CylinderGeometry,
   Group,
   InstancedMesh,
   Mesh,
-  MeshBasicMaterial,
   Object3D,
   PlaneGeometry,
   Quaternion,
   ShaderMaterial,
   TorusGeometry,
 } from "three";
-import type { BufferGeometry, Matrix4, Vector3 } from "three";
+import type { BufferGeometry, Matrix4, Vector3, WebGLRenderer } from "three";
 import {
   at,
   ball,
@@ -30,6 +28,7 @@ import type { Coat } from "../worldKit";
 import type { Motorcade } from "./cars";
 import { quarters } from "./pack";
 import { facade, Walls } from "./facades";
+import { Floor } from "./floor";
 import { makeGreens } from "./greens";
 import type { Plant } from "./greens";
 import { makeLand } from "./land";
@@ -43,6 +42,7 @@ import {
   MILE_END,
   Solids,
 } from "./plan";
+import { stays } from "./shadows";
 import { screen, Signs } from "./signs";
 import type { SignLook } from "./signs";
 import { built, LIGHT, shade, shared } from "./skins";
@@ -59,6 +59,7 @@ export type Town = {
   tick(time: number): void;
   // Small things are only there around this spot
   around(x: number, z: number, reach: number): void;
+  dispose(): void;
 };
 
 const STEEL = "#a9b0b4";
@@ -109,7 +110,11 @@ const looks: SignLook[] = [
 ];
 const NAME: SignLook = { back: "#0a3a9e", ink: "#ffffff", edge: "#ffb020" };
 
-export function makeTown(fleet: Motorcade, coarse: boolean): Town {
+export function makeTown(
+  fleet: Motorcade,
+  coarse: boolean,
+  renderer: WebGLRenderer,
+): Town {
   const group = new Group();
   const solids = new Solids();
   const roll = dice(2024);
@@ -1167,7 +1172,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
   // What is cheap to paint comes first and hides what is not (`order`), and the
   // wet street mirrors only what stands high enough to be seen in it (layer 1)
   const add = (mesh: Mesh, order: number, cast = true, mirrored = true) => {
-    mesh.castShadow = cast;
+    if (cast) stays(mesh);
     mesh.receiveShadow = true;
     mesh.renderOrder = order;
     if (mirrored) mesh.layers.enable(1);
@@ -1178,9 +1183,11 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
   for (const part of quarters(walls.build(), 84)) add(new Mesh(part, front), 2);
   for (const part of quarters(clay.build(), 84))
     add(new Mesh(part, material), 1);
-  const small = quarters(bits.build(), 84).map((part) =>
-    add(new Mesh(part, material), 1, !coarse, false),
-  );
+  const small = quarters(bits.build(), 84).map((part) => {
+    const mesh = add(new Mesh(part, material), 1, false, false);
+    mesh.castShadow = !coarse;
+    return mesh;
+  });
   add(signs.build(), 2, false);
   for (const [work, x, y, z, turn] of screens) {
     const picture = screen(
@@ -1223,34 +1230,19 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
   }
   group.add(makeGreens(plants, built()));
 
-  // Pools of lamplight on the ground
-  const glow = document.createElement("canvas");
-  glow.width = glow.height = 128;
-  const c = glow.getContext("2d")!;
-  const fade = c.createRadialGradient(64, 64, 0, 64, 64, 64);
-  fade.addColorStop(0, "#ffffff");
-  fade.addColorStop(0.35, "#7a7a7a");
-  fade.addColorStop(1, "#000000");
-  c.fillStyle = fade;
-  c.fillRect(0, 0, 128, 128);
-  const pool = new MeshBasicMaterial({
-    ...LIGHT,
-    map: new CanvasTexture(glow),
-    color: "#ffb566",
-  });
-  const pools = new InstancedMesh(
-    new PlaneGeometry(23, 23).rotateX(-Math.PI / 2),
-    pool,
-    lamps.length,
-  );
-  lamps.forEach(({ x, z }, k) => {
-    place.position.set(x, KERB + 0.04, z);
-    place.rotation.set(0, 0, 0);
-    place.updateMatrix();
-    pools.setMatrixAt(k, place.matrix);
-  });
-  pools.renderOrder = 6;
-  group.add(pools);
+  // What stands on the ground takes light from it, and the lamps give some
+  const floor = new Floor();
+  for (const { x, z, w, d, top, low } of solids.all) {
+    if (low > 0.5 || top < 0.4) continue;
+    const high = Math.min(top, 60);
+    floor.shade(x, z, w, d, high < 2 ? 0.34 : 0.5, high < 2 ? 0.8 : 2.4);
+    if (high > 6 && Math.min(w, d) > 2)
+      floor.shade(x, z, w, d, 0.3 + high * 0.004, 5 + high * 0.28, true);
+  }
+  for (const { x, z, size, kind } of plants)
+    if (kind === "tree") floor.shade(x, z, 0, 0, 0.45, 3.4 * size);
+  for (const { x, z } of lamps) floor.lamp(x, z, 13, "#ffb56a", 0.95);
+  const forgetFloor = floor.bake(renderer, coarse ? 512 : 1024);
   // And the air around every lamp
   const halos = new InstancedMesh(
     new PlaneGeometry(2, 2),
@@ -1318,10 +1310,8 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
         cabins.setMatrixAt(k, place.matrix);
       }
       cabins.instanceMatrix.needsUpdate = true;
-      const on = Math.max(0, shared.uNight.value - 0.3);
-      pool.opacity = on * 0.75;
-      pools.visible = on > 0.02;
-      halos.visible = pools.visible && shared.uGlare.value > 0;
+      halos.visible = shared.uNight.value > 0.32 && shared.uGlare.value > 0;
     },
+    dispose: forgetFloor,
   };
 }
