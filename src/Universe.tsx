@@ -11,6 +11,7 @@ import type {
 import { works } from "./data/works";
 import { Link } from "./Link";
 import { createLionMind } from "./lionMind";
+import { Name } from "./Rows";
 import { WorldContext } from "./universeState";
 import type { WorldStatus } from "./universeState";
 import type { World } from "./universeWorld";
@@ -293,7 +294,9 @@ function WorkStop({ index }: { index: number }) {
             <span>/ 0{works.length}</span>
           </p>
           <p className="uv-kind">{work.kind}</p>
-          <h3 id={`work-${work.id}-title`}>{work.name}</h3>
+          <h3 id={`work-${work.id}-title`}>
+            <Name>{work.name}</Name>
+          </h3>
           <p className="uv-headline">{work.headline}</p>
           <p className="uv-text">{work.text}</p>
           {work.note && <p className="uv-note">✦ {work.note}</p>}

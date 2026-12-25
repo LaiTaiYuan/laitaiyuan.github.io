@@ -251,6 +251,15 @@
     flex: 0 1 34em;
   }
 }
+/* There is always room for both: the text can do with less */
+@media (min-width: 1101px) {
+  .lp-world .lp-section-heading {
+    flex-wrap: nowrap;
+  }
+  .lp-world .lp-section-heading > div:first-child {
+    flex: 0 1 auto;
+  }
+}
 .lp-postcards {
   --in-a-row: 7;
   --gap: 18px;
@@ -346,6 +355,13 @@
   font-size: 13px;
   font-weight: 700;
   line-height: 1.5;
+}
+/* Here the cards are narrow for „Yogyakarta" with more space between the letters
+   (WCAG 1.4.12) */
+@media (max-width: 345px), (min-width: 1101px) and (max-width: 1180px) {
+  .lp-postcard-name b {
+    font-size: 14.5px;
+  }
 }
 @media (max-width: 1100px) {
   .lp-postcards {

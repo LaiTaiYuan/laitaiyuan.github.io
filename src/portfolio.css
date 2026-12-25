@@ -807,12 +807,24 @@ html:not(.tb-js) .lp-lion-poke {
   font-weight: 700;
   letter-spacing: var(--title-space, 0.01em);
 }
+/* Side by side as long as the longest word of the title has room there, which
+   more space between the letters can take away (WCAG 1.4.12) */
 .lp-section-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 40px;
+  gap: 14px 40px;
   margin-bottom: 48px;
+}
+.lp-section-heading > * {
+  max-width: 100%;
+}
+.lp-section-heading > div:first-child {
+  flex: 1 1 min-content;
+}
+.lp-section-heading :is(h2, h2 span) {
+  overflow-wrap: break-word;
 }
 .lp-section-heading > p {
   color: var(--tb-muted);
@@ -938,7 +950,7 @@ html:not(.tb-js) .lp-lion-poke {
   line-height: 1.4;
   margin-bottom: 20px;
 }
-.lp-project-copy h3 span {
+.lp-project-copy h3 > span:not(.soft) {
   display: block;
   font-size: 17px;
   font-weight: 500;
@@ -2446,11 +2458,9 @@ html:not(.tb-js) .lp-lion-poke {
   .lp-eyebrow {
     letter-spacing: 0.08em;
   }
-  /* Side by side only where both have room for their lines: squeezed, a long
-     title would come apart letter by letter */
-  .lp-section-heading {
-    flex-wrap: wrap;
-    row-gap: 14px;
+  /* Side by side only where the title has room for whole lines */
+  .lp-section-heading > div:first-child {
+    flex: 0 1 auto;
   }
   /* Higher, so that the card leaves the foot of the tower in sight. It is
      nearly as wide as the panel: the lion leans on its corner */
@@ -2901,6 +2911,17 @@ html:not(.tb-js) .lp-lion-poke {
   }
   .lp-tool-signs span {
     font-size: 15px;
+  }
+  @media (max-width: 375px) {
+    .lp-tool-signs span {
+      font-size: 14px;
+    }
+  }
+  /* A desktop window zoomed to 400%: „presentaciones" needs a whole row */
+  @media (max-width: 345px) {
+    .lp-tool-signs {
+      grid-template-columns: 1fr;
+    }
   }
   .lp-press-row {
     grid-template-columns: 1fr auto;

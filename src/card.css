@@ -327,11 +327,19 @@ html:has(.cd-page) {
   letter-spacing: 0.02em;
 }
 .cd-company {
+  --cd-names: clamp(76px, 10.9vw, 96px);
+  display: grid;
+  /* No name of an entry is torn apart, also where the visitor has set more
+     space between the letters (WCAG 1.4.12) */
+  grid-template-columns: minmax(var(--cd-names), min-content) minmax(0, 1fr);
+  column-gap: 16px;
   margin: 0;
 }
 .cd-company > div {
   display: grid;
-  grid-template-columns: clamp(76px, 10.9vw, 96px) minmax(0, 1fr);
+  grid-column: 1 / -1;
+  grid-template-columns: var(--cd-names) minmax(0, 1fr);
+  grid-template-columns: subgrid;
   gap: 16px;
   padding-block: 16px;
   border-top: 1px solid var(--tb-hairline);
@@ -518,8 +526,8 @@ html:has(.cd-page) {
     grid-template-columns: minmax(0, 1fr);
     gap: 48px;
   }
-  .cd-company > div {
-    grid-template-columns: 76px minmax(0, 1fr);
+  .cd-company {
+    --cd-names: 76px;
   }
   .cd-links a {
     flex-direction: column;

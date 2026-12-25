@@ -215,7 +215,9 @@ export function LanguageMenu({ page }: { page: string }) {
                     <span className="lang-name">
                       <b>{item.name}</b>
                       <span>
-                        {city} {now && <time>{timeAt(item, now)}</time>}
+                        {/* A space on its own gets lost in the link's name */}
+                        {`${city} `}
+                        {now && <time>{timeAt(item, now)}</time>}
                       </span>
                     </span>
                     {been && (
