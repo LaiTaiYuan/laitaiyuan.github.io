@@ -1,13 +1,14 @@
 import type { Frustum, Vector3 } from "three";
 import { Matrix4 } from "three";
 import { clamp, dice, TAU } from "../worldKit";
-import type { Car, CarKind, Motorcade } from "./cars";
+import type { Car, CarKind, Make, Motorcade } from "./cars";
 import { having, someone } from "./crowd";
 import type { Crowd, Someone } from "./crowd";
-import { lamp, LINES } from "./plan";
+import { lightAhead, LINES } from "./plan";
 
 // Everybody else on the road. Each goes round and round a few blocks, keeps to
-// the right, stops where the light is red and for whoever is before him.
+// the right, stops where the light is red and for whoever is before him, and
+// goes round what somebody has left in the middle of the street.
 // Scooters squeeze past the cars at a red light and wait in the box before
 // them, as they do in all of Taiwan.
 
@@ -66,6 +67,7 @@ export type Driver = {
   heading: number;
   rolled: number;
   off: number; // to the right of his lane
+  yaw: number; // how far he is turned towards it
   waits: number; // where he likes to wait before a light, if he may choose
   stuck: number; // for how long he has stood without a reason
   at: Someone; // at the wheel, or in the saddle
@@ -148,6 +150,7 @@ export function makeTraffic(
       heading: 0,
       rolled: 0,
       off: 0,
+      yaw: 0,
       waits: scooter ? 1.1 + roll() * 4 : 0,
       stuck: 0,
       at,
@@ -166,19 +169,19 @@ export function makeTraffic(
   const truck = all[all.length - 1];
   truck.want = 4.6;
 
-  const closest = (v: number) =>
-    LINES.reduce(
-      (best, line, n) =>
-        Math.abs(line - v) < Math.abs(LINES[best] - v) ? n : best,
-      0,
-    );
   const onLap: Stand = { x: 0, z: 0, heading: 0, left: 0 };
   const bend = (driver: Driver) => 7.3 - driver.lane;
   type Thing = { x: number; z: number };
+  type Block = Thing & {
+    heading: number;
+    stood: number; // for how many seconds
+    car: { make: Pick<Make, "length" | "width"> };
+  };
   const step = (
     dt: number,
     time: number,
-    me: Thing,
+    me: Thing, // the lion, wherever he is
+    blocks: readonly Block[], // he himself, and all that he could drive
     crossing: readonly Thing[],
   ) => {
     for (const driver of all) {
@@ -218,25 +221,69 @@ export function makeTraffic(
         until(ahead - room);
         return ahead - room < 1;
       };
-      const mine = before(
-        me.x - x,
-        me.z - z,
-        make.width + 0.8,
-        make.length + 1.6,
-      );
-      let held = mine;
+      let aside = 0;
+      let round = false; // something that stands in his way
+      let shut = false; // for as long as it moves, or has just stopped
+      for (const block of blocks) {
+        const [dx, dz] = [block.x - onLap.x, block.z - onLap.z];
+        if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue;
+        // How long and how wide it lies in his way
+        const { width, length } = block.car.make;
+        const sin = Math.abs(Math.sin(block.heading - heading));
+        const cos = Math.abs(Math.cos(block.heading - heading));
+        const room = make.length + cos * length + sin * width;
+        const clear = make.width + sin * length + cos * width + 0.3;
+        const ahead = dx * s + dz * c;
+        const right = dz * s - dx * c;
+        if (ahead < -room - 1 || ahead > 28 || Math.abs(right) > clear + 3)
+          continue;
+        if (left < 0 && ahead > 7 + room) continue;
+        const free = ahead - room - 1.1;
+        const close = Math.abs(right - driver.off) < clear;
+        // Round it, if it is not only waiting: towards the middle of the
+        // street as far as nobody comes, or along the kerb
+        const over = right - clear;
+        const under = right + clear;
+        const beside = over > 0 || under < 0;
+        const past = beside
+          ? 0
+          : over > -driver.lane - 0.35
+            ? over
+            : driver.lane + under + make.width < 6.1
+              ? under
+              : 0;
+        if ((past || beside) && block.stood > 2.5) {
+          if (past) [aside, round] = [past, true];
+          if (close && ahead > 0)
+            limit = Math.min(
+              limit,
+              Math.max(2.4, Math.sqrt(8 * Math.max(0, free))),
+            );
+        } else if (close && ahead > 0) {
+          until(free);
+          shut ||= free < 1;
+        }
+      }
+      let held = shut;
+      let queues = false; // behind somebody who goes the same way
+      let [least, most] = [-9, 9]; // how far to either side there is room
       for (const other of all) {
         if (other === driver) continue;
         const [dx, dz] = [other.x - x, other.z - z];
         if (Math.abs(dx) > 28 || Math.abs(dz) > 28) continue;
         const { width, length } = other.car.make;
-        held =
-          before(
-            dx,
-            dz,
-            make.width + width - 0.12,
-            make.length + length + (scooter ? 0.35 : 0.9),
-          ) || held;
+        const wide = make.width + width;
+        const long = make.length + length;
+        // Side by side, neither moves over into the other
+        if (Math.abs(dx * s + dz * c) < long) {
+          const right = driver.off + dz * s - dx * c;
+          if (right > driver.off) most = Math.min(most, right - wide - 0.1);
+          else least = Math.max(least, right + wide + 0.1);
+        }
+        if (before(dx, dz, wide - 0.12, long + (scooter ? 0.35 : 0.9))) {
+          held = true;
+          queues ||= Math.cos(other.heading - heading) > 0.7;
+        }
       }
       for (const walker of crossing)
         held =
@@ -246,28 +293,17 @@ export function makeTraffic(
             make.width + 0.7,
             make.length + 1.4,
           ) || held;
-      if (mine && driver.speed > 5) horn(x, z);
+      if (shut && driver.speed > 5) horn(x, z);
       let red = false;
-      let aside = 0;
       if (left > 0) {
         until(left + 3.2, 3); // about 4.4 m/s in the bend itself
-        const ns = Math.abs(c) > 0.5;
-        const dir = Math.sign(ns ? c : s);
-        const [p, q] = ns ? [z, x] : [x, z];
-        const next = LINES.findIndex((line) => {
-          const to = (line - p) * dir;
-          return to > 11.5 && to < 84;
-        });
-        if (next >= 0) {
-          const to = (LINES[next] - p) * dir;
-          const mine2 = closest(q);
+        const light = lightAhead(x, z, s, c, time);
+        if (light) {
+          const { to, lamp: now } = light;
           // Cars stop before the box that is for scooters
           const gap =
             to -
             (scooter ? 13.9 + (driver.waits % 1.6) * 1.2 : 17.5 + make.length);
-          const now = ns
-            ? lamp(time, mine2, next, true).lamp
-            : lamp(time, next, mine2, false).lamp;
           const brakes = (driver.speed * driver.speed) / 12;
           if (
             now !== "green" &&
@@ -277,15 +313,24 @@ export function makeTraffic(
             until(gap, 4);
             red = gap < 34;
             // Into the box, wherever he likes to wait
-            aside =
-              scooter && to < 18.8 ? driver.waits - driver.lane : driver.off;
+            if (!round)
+              aside =
+                scooter && to < 18.8 ? driver.waits - driver.lane : driver.off;
           }
         }
       }
-      const slides = (red ? 0.55 : 0.2) * driver.speed * dt;
-      driver.off += clamp(aside - driver.off, -slides, slides);
+      const slides = (red ? 0.55 : 0.24) * driver.speed * dt;
+      const slid = clamp(
+        aside - driver.off,
+        Math.max(-slides, Math.min(0, least - driver.off)),
+        Math.min(slides, Math.max(0, most - driver.off)),
+      );
+      driver.off += slid;
+      driver.yaw +=
+        (-0.8 * Math.atan2(slid, driver.speed * dt + 0.001) - driver.yaw) *
+        Math.min(1, dt * 5);
       // Two who wait for each other would wait for ever
-      if (driver.speed < 0.3 && !red && !mine) driver.stuck += dt;
+      if (driver.speed < 0.3 && !red && !shut && !queues) driver.stuck += dt;
       else driver.stuck = Math.max(0, driver.stuck - dt * 3);
       if (driver.stuck > 7) limit = Math.max(limit, 3);
       if (driver.stuck > 9) driver.stuck = 0;
@@ -305,7 +350,7 @@ export function makeTraffic(
       const wheel = near(heading, turn);
       car.root.rotation.set(
         0,
-        heading,
+        heading + driver.yaw,
         scooter
           ? driver.speed < 0.2
             ? 0

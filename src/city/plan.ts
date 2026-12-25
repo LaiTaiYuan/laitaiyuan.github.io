@@ -350,9 +350,45 @@ export function lamp(
       ? { lamp: "yellow", left: GREEN + YELLOW - t }
       : { lamp: "red", left: ROUND - t };
 }
+// The next light before somebody who goes along a street, and how far it is to
+// the middle of its crossing. s and c are the sine and cosine of where he goes
+const light = { to: 0, lamp: "green" as Lamp };
+export function lightAhead(
+  x: number,
+  z: number,
+  s: number,
+  c: number,
+  time: number,
+) {
+  const ns = Math.abs(c) > Math.abs(s);
+  const dir = Math.sign(ns ? c : s);
+  const [p, q] = ns ? [z, x] : [x, z];
+  let next = -1;
+  let mine = 0;
+  LINES.forEach((line, k) => {
+    const to = (line - p) * dir;
+    if (to > 11.5 && to < 84) [next, light.to] = [k, to];
+    if (Math.abs(line - q) < Math.abs(LINES[mine] - q)) mine = k;
+  });
+  if (next < 0) return null;
+  light.lamp = ns
+    ? lamp(time, mine, next, true).lamp
+    : lamp(time, next, mine, false).lamp;
+  return light;
+}
 // The same for the shaders: seconds into the round of a lamp
 export const LAMPS = /* glsl */ `
   const float ROUND = ${ROUND.toFixed(1)}, GREEN = ${GREEN.toFixed(1)}, AMBER = ${(GREEN + YELLOW).toFixed(1)};`;
+
+// --- Road works -------------------------------------------------------------------
+// Half a lane of the street is shut there (eggs.ts); everybody goes round it
+export const works = {
+  x: 101,
+  z: -47.9,
+  heading: Math.PI / 2,
+  stood: 99,
+  car: { make: { length: 5.9, width: 1.7 } },
+};
 
 // --- Where one may park -------------------------------------------------------------
 // White boxes along the kerb, six metres each, on a third of all sides (drawn by

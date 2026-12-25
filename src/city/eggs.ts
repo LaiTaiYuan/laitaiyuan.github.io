@@ -25,7 +25,7 @@ import type { Coast } from "./coast";
 import { having } from "./crowd";
 import { bow, orb, rod, slab, spot, turned, WOOD } from "./kit";
 import type { Egg, Place, Spot } from "./kit";
-import { blockAt, centre, KERB, lamp, LINES } from "./plan";
+import { blockAt, centre, KERB, lamp, LINES, works } from "./plan";
 import type { Painter } from "./signs";
 import { built, shade } from "./skins";
 
@@ -537,7 +537,7 @@ function streets(site: Place) {
   }
   // Road works, and somebody who never tires of waving
   {
-    const p = spot(site, 101, -46.6, 0, 341);
+    const p = spot(site, works.x, works.z, 0, 341);
     const [ax, az] = p.s.on(0, 0);
     site.clear.push({ x: ax, z: az, r: 12 });
     for (let k = 0; k < 7; k++) {

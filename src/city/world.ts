@@ -18,6 +18,7 @@ import castFile from "./cast.bin?url";
 import { makeAnimal, makeLion } from "./cast";
 import type { Act, Animal, Body } from "./cast";
 import { Motorcade } from "./cars";
+import { makeChauffeur } from "./chauffeur";
 import { Crowd } from "./crowd";
 import type { Car, CarKind } from "./cars";
 import fleetFile from "./fleet.bin?url";
@@ -32,7 +33,7 @@ import { makePace } from "./pace";
 import type { Quality } from "./pace";
 import { unpack } from "./pack";
 import type { Pack, Step } from "./pack";
-import { centre, fence, ground, route } from "./plan";
+import { centre, fence, ground, route, works } from "./plan";
 import type { Spot } from "./plan";
 import { makeShadows } from "./shadows";
 import { fetchClouds, makeSky } from "./sky";
@@ -63,6 +64,7 @@ export type Ride = {
   turned: number;
   rolled: number;
   lean: number;
+  stood: number; // for how many seconds
 };
 export type Person = {
   body: Body;
@@ -243,6 +245,7 @@ export async function makeWorld(
       turned: 0,
       rolled: 0,
       lean: 0,
+      stood: 99,
     };
     rides.push(ride);
     return ride;
@@ -259,7 +262,7 @@ export async function makeWorld(
   addRide("scooter", "#d9482e", -46.5, 60, 0);
   addRide("roadster", "#e8c02a", 47.5, 120, Math.PI);
   addRide("scooter", "#3f8a78", 121, -110, 0);
-  const van = addRide("van", "#eef2f2", 62, 37, -Math.PI / 2);
+  const van = addRide("van", "#eef2f2", 72, 37, -Math.PI / 2);
 
   // --- Traffic, and everybody who has nothing to do with the story ------------------------
   const crowd = new Crowd(cast, coarse ? 80 : 160);
@@ -280,6 +283,13 @@ export async function makeWorld(
   } = makeTraffic(motorcade, crowd, coarse, (x, z) =>
     sound.play("horn", 0.6, { x, z }),
   );
+  const chauffeur = makeChauffeur(traffic);
+  // He himself, for whoever would run him over
+  const himself = {
+    ...{ x: 0, z: 0, heading: 0, stood: 0 },
+    car: { make: { length: 0.6, width: 0.6 } },
+  };
+  const inTheWay = [himself, ...rides, works];
   const music: Egg = { id: "garbage", x: 0, z: 0, reach: 15 };
   town.eggs.push(music);
   const folk = makeFolk(crowd, solids, town.posts, coarse ? 60 : 130, (x, z) =>
@@ -333,15 +343,35 @@ export async function makeWorld(
     photo: false,
     lights: null as null | Vector3,
   };
-  const look = (dx: number, dy: number) => {
+  const turn = (dx: number, dy: number) => {
     view.yaw -= dx;
     view.pitch = clamp(view.pitch + dy, view.photo ? -0.9 : -0.62, 1.15);
     view.idle = 0;
   };
+  const toGo = { x: 0, y: 0 };
+  const look = (dx: number, dy: number) => {
+    toGo.x = toGo.y = 0;
+    turn(dx, dy);
+  };
+  // What dragging does, with a single press: whatever somebody points at (from
+  // -1 to 1, right and up) comes to the middle
+  const lookAt = (right: number, up: number) => {
+    const half = Math.tan((camera.fov * Math.PI) / 360);
+    toGo.x = Math.atan(right * half * camera.aspect);
+    toGo.y = -Math.atan(up * half);
+  };
+  const lookOn = (dt: number) => {
+    const part = options.still ? 1 : 1 - Math.exp(-dt * 7);
+    turn(toGo.x * part, toGo.y * part);
+    toGo.x *= 1 - part;
+    toGo.y *= 1 - part;
+    if (Math.hypot(toGo.x, toGo.y) < 0.002) toGo.x = toGo.y = 0;
+  };
   let auto = false; // he finds the way himself
   let target: (Spot & { y?: number }) | null = null;
   let way: Spot[] = [];
-  let wayAge = 9;
+  const OLD = 99;
+  let wayAge = OLD;
   const listeners = {
     hit: new Set<(power: number) => void>(),
     land: new Set<() => void>(),
@@ -419,7 +449,7 @@ export async function makeWorld(
         solids.push(me, 0.36);
       }
       // and looks for another way, if that does not help
-      if (stuck > 3) [stuck, wayAge] = [0, 9];
+      if (stuck > 3) [stuck, wayAge] = [0, OLD];
     } else stuck = 0;
     // Wherever he ends up, he gets there: the last resort is a step further on
     let more = 0;
@@ -528,45 +558,15 @@ export async function makeWorld(
       turn = input.x;
       brake = input.brake || input.jump;
       if (auto && target && Math.abs(gas) < 0.1 && Math.abs(turn) < 0.1) {
-        const next = nextOnWay(9);
-        if (next) {
-          const off = near(
-            ride.heading,
-            Math.atan2(next.x - ride.x, next.z - ride.z),
-          );
-          const left = Math.hypot(next.x - ride.x, next.z - ride.z);
-          turn = clamp(-off * 2.4, -1, 1);
-          const limit =
-            Math.abs(off) > 0.5 ? 5 : mix(6, 19, clamp((left - 8) / 40));
-          const blocked = traffic.some((other) => {
-            const [dx, dz] = [other.x - ride.x, other.z - ride.z];
-            const ahead =
-              dx * Math.sin(ride.heading) + dz * Math.cos(ride.heading);
-            return (
-              ahead > 0 &&
-              ahead < 5 + ride.ahead &&
-              Math.abs(
-                dx * Math.cos(ride.heading) - dz * Math.sin(ride.heading),
-              ) < 2
-            );
-          });
-          gas =
-            ride.ahead < (blocked ? 0 : limit)
-              ? 0.8
-              : ride.ahead > limit + 2 || blocked
-                ? -0.8
-                : 0;
-          if (Math.abs(ride.ahead) < 0.6 && gas > 0) stuck += dt;
-          else stuck = 0;
-          if (stuck > 2.2) {
-            // Back onto the street, and on
-            stuck = 0;
-            [ride.x, ride.z] = [
-              next.x - Math.sin(ride.heading) * 2,
-              next.z - Math.cos(ride.heading) * 2,
-            ];
-          }
-        }
+        nextOnWay(9);
+        if (chauffeur.lost(ride)) wayAge = OLD;
+        else
+          ({ gas, turn, brake } = chauffeur.drive(
+            ride,
+            dt,
+            time,
+            folk.crossing(),
+          ));
       }
     }
     const v = ride.ahead;
@@ -621,11 +621,22 @@ export async function makeWorld(
           else bump(dx / far, dz / far);
         }
         for (const other of traffic) {
-          const [dx, dz] = [spot.x - other.x, spot.z - other.z];
+          let [dx, dz] = [spot.x - other.x, spot.z - other.z];
+          if (Math.abs(dx) > 8 || Math.abs(dz) > 8) continue;
+          // As long as it is, with round ends
+          const { width, length } = other.car.make;
+          const [os, oc] = [Math.sin(other.heading), Math.cos(other.heading)];
+          const along = clamp(
+            dx * os + dz * oc,
+            width - length,
+            length - width,
+          );
+          [dx, dz] = [dx - os * along, dz - oc * along];
           const far = Math.hypot(dx, dz);
-          if (far < make.width + 1.7 && far > 0.01) {
-            ride.x += (dx / far) * (make.width + 1.7 - far);
-            ride.z += (dz / far) * (make.width + 1.7 - far);
+          const wide = make.width + width;
+          if (far < wide && far > 0.01) {
+            ride.x += (dx / far) * (wide - far);
+            ride.z += (dz / far) * (wide - far);
             bump(dx / far, dz / far);
             other.speed = 0;
           }
@@ -684,7 +695,7 @@ export async function makeWorld(
     me.speed = 0;
     view.idle = 9;
     way = [];
-    wayAge = 9;
+    wayAge = OLD;
     sound.play("door");
     sound.engine(true);
   };
@@ -714,8 +725,9 @@ export async function makeWorld(
     Object.assign(me, { x, y, z, heading, speed: 0, fall: 0, mode: "foot" });
     view.yaw = heading;
     view.idle = 9;
+    toGo.x = toGo.y = 0;
     way = [];
-    wayAge = 9;
+    wayAge = OLD;
     left = Infinity;
     settle = true;
   };
@@ -743,18 +755,19 @@ export async function makeWorld(
     const spot = at();
     const speed = me.ride ? Math.abs(me.ride.ahead) : me.speed;
     view.idle += dt;
+    if (toGo.x || toGo.y) lookOn(dt);
     const face = me.ride
       ? me.ride.heading + (me.ride.ahead < -2 ? Math.PI : 0)
       : me.heading;
     // It swings round behind him when nobody else moves it. On foot one steers by
     // what one sees: there it backs away from whoever comes towards it, or he
     // would run in circles
-    const turn = near(view.yaw, face);
+    const back = near(view.yaw, face);
     const swift = me.ride ? 2.6 : me.mode === "glide" ? 2.4 : led() ? 0.9 : 0;
     if (view.idle > (me.ride ? 0.9 : 1.6) && speed > 0.8 && !view.photo)
       view.yaw += swift
-        ? turn * Math.min(1, dt * swift)
-        : Math.sin(turn) * (1 + Math.cos(turn)) * 0.65 * dt;
+        ? back * Math.min(1, dt * swift)
+        : Math.sin(back) * (1 + Math.cos(back)) * 0.65 * dt;
     if (view.idle > 2.5 && speed > 2)
       view.pitch +=
         ((me.mode === "glide" ? 0.34 : me.ride ? 0.15 : 0.18) - view.pitch) *
@@ -962,7 +975,7 @@ export async function makeWorld(
       sky.set(sky.hour + clamp(hourTo - sky.hour, -dt * 0.22, dt * 0.22));
     // The way to where he is wanted
     wayAge += dt;
-    if (target && wayAge > (auto ? 4 : 1.2)) {
+    if (target && wayAge > (!auto ? 1.2 : me.ride ? 60 : 4)) {
       wayAge = 0;
       // On foot he goes straight across the block he is on
       const [here, block] = [at(), (v: number) => Math.round((v + 168) / 84)];
@@ -973,7 +986,10 @@ export async function makeWorld(
       const legs = same ? [here, target] : route(here, target);
       way = legs.slice(1);
       if (!me.ride) way = way.flatMap((spot, i) => solids.round(legs[i], spot));
-      if (me.ride && way.length > 2) way.pop();
+      if (me.ride) {
+        chauffeur.plan(legs, me.ride.car.kind === "scooter");
+        if (way.length > 2) way.pop();
+      }
     }
     if (me.mode === "glide") glide(dt);
     else if (me.ride) drive(me.ride, dt, true);
@@ -983,6 +999,7 @@ export async function makeWorld(
         if (Math.abs(ride.ahead) > 0.05) drive(ride, dt, false);
         else ride.ahead = 0;
       }
+      ride.stood = Math.abs(ride.ahead) < 0.3 ? ride.stood + dt : 0;
       placeRide(ride);
     }
     const { x: ex, z: ez } = camera.position;
@@ -998,7 +1015,10 @@ export async function makeWorld(
       heading: me.ride.heading + (me.ride.ahead < 0 ? Math.PI : 0),
     };
     folk.step(dt, time, lionAt);
-    driving.step(dt, time, who, folk.crossing());
+    himself.x = me.ride ? 1e6 : me.x;
+    himself.z = me.z;
+    himself.stood = me.speed < 0.3 ? himself.stood + dt : 0;
+    driving.step(dt, time, who, inTheWay, folk.crossing());
     [music.x, music.z] = [truck.x, truck.z];
     sound.truck(
       clamp(1 - Math.hypot(truck.x - who.x, truck.z - who.z) / 62) ** 1.6,
@@ -1234,6 +1254,7 @@ export async function makeWorld(
     fit,
     rehearse,
     look,
+    lookAt,
     at,
     enter,
     leave,
@@ -1251,7 +1272,7 @@ export async function makeWorld(
     },
     setAuto(on: boolean) {
       auto = on;
-      wayAge = 9;
+      wayAge = OLD;
       stuck = 0;
     },
     get target() {
@@ -1261,7 +1282,7 @@ export async function makeWorld(
       const same = next && target && next.x === target.x && next.z === target.z;
       target = next;
       if (same) return;
-      [wayAge, way] = [9, []];
+      [wayAge, way] = [OLD, []];
       left = Infinity;
     },
     setHour(hour: number, now = false) {

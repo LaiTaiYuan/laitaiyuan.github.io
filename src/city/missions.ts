@@ -62,6 +62,7 @@ export type Hud = {
   photos: string[];
   card: { mission: Mission; photos: string[] } | null;
   failed: string;
+  rushed: boolean; // it failed for want of time
   fade: boolean;
   done: MissionId[];
   stars: number[];
@@ -82,6 +83,7 @@ const blank: Hud = {
   photos: [],
   card: null,
   failed: "",
+  rushed: false,
   fade: false,
   done: [],
   stars: [],
@@ -106,7 +108,7 @@ export const starts: Record<MissionId, Spot & { heading: number }> = (() => {
     cloud: by("cloud", 0, 26, Math.PI),
     office: by("office", 0, 31, Math.PI),
     homes: by("homes", 0, -31, 0),
-    hospital: by("campus", -31, 22, Math.PI),
+    hospital: by("park", 34, 22, Math.PI),
     exam: by("exam", 0, 26, Math.PI),
     plaza: by("plaza", 0, 29, Math.PI),
     wheel: by("wheel", 14, -31, -0.4),
@@ -245,6 +247,8 @@ function storey(name: string, tint: string) {
   return group;
 }
 class Left extends Error {}
+// Did not make it, though with more time one would
+class Late extends Error {}
 
 export type Game = ReturnType<typeof makeGame>;
 
@@ -252,6 +256,7 @@ export function makeGame(
   world: World,
   kept: Pick<Hud, "done" | "stars" | "eggs">,
   save: (hud: Hud) => void,
+  patient = false, // nothing runs out, and what is said stays to be read
 ) {
   const { me, sound, view } = world;
   const later = new Set<() => void>();
@@ -345,6 +350,7 @@ export function makeGame(
     me.act = null;
     world.setAuto(false);
     point(null);
+    if (patient) tell({ toast: "" });
     tell({
       goal: "",
       line: "",
@@ -357,6 +363,7 @@ export function makeGame(
       photo: false,
       photos: [],
       failed: "",
+      rushed: false,
       fade: false,
     });
   };
@@ -411,6 +418,9 @@ export function makeGame(
       };
       tell({ button: label });
     });
+  // Time to read what was said; whoever takes his own says when
+  const pause = (seconds: number) =>
+    patient ? pressed(t("繼續")) : wait(seconds);
   const isAt = (spot: Spot & { y?: number }, near: number) => {
     const who = world.at();
     return (
@@ -487,11 +497,12 @@ export function makeGame(
   // Seconds on the clock; too late, and it is over
   const limit = (seconds: number) => {
     let last = Math.ceil(seconds);
-    tell({ clock: last });
     return new Promise<never>((_, reject) => {
       leave.signal.addEventListener("abort", () => reject(new Left()), {
         once: true,
       });
+      if (patient) return;
+      tell({ clock: last });
       const tick = (dt: number) => {
         seconds -= dt;
         const now = Math.max(0, Math.ceil(seconds));
@@ -502,7 +513,7 @@ export function makeGame(
         }
         if (seconds <= 0) {
           ticks = ticks.filter((item) => item !== tick);
-          reject(new Error(t("時間到了，差一點點！")));
+          reject(new Late(t("時間到了，差一點點！")));
         }
       };
       ticks.push(tick);
@@ -604,7 +615,7 @@ export function makeGame(
         const drop = pressed(t("放下")).then(() => (dropped = true));
         drop.catch(() => undefined); // left meanwhile: until() says so as well
         await until<void>((done) => (dt) => {
-          time += dt;
+          time += patient ? dt * 0.5 : dt;
           slab.position.set(
             px + Math.sin(time * (1.25 + placed * 0.22)) * 6.2,
             high,
@@ -814,7 +825,7 @@ export function makeGame(
       const { van } = world;
       if (me.ride) world.leave();
       Object.assign(van, {
-        x: -122.7,
+        x: -129.6,
         z: -58,
         y: 0,
         heading: 0,
@@ -822,7 +833,7 @@ export function makeGame(
         side: 0,
       });
       // The van and who is on it look at him
-      world.moveTo(-117.8, -50.2, -2.9);
+      world.moveTo(-134.2, -50.2, 2.9);
       const robot = new Group();
       const clay = new Clay()
         .add(
@@ -911,10 +922,18 @@ export function makeGame(
       const { x, z } = centre("exam");
       world.moveTo(x, z - 4, Math.PI);
       me.held = true;
-      view.shot = {
-        from: new Vector3(x + 1.3, 1.9, z - 7.9),
-        to: new Vector3(x - 0.1, 0.72, z - 4),
-      };
+      // On a phone held upright he stands beside what there is to do, not behind
+      const aside = document.dir === "rtl" ? -1 : 1;
+      view.shot =
+        world.camera.aspect < 0.8
+          ? {
+              from: new Vector3(x + aside, 2, z - 8.6),
+              to: new Vector3(x + aside * 0.8, 0.2, z - 4),
+            }
+          : {
+              from: new Vector3(x + 1.3, 1.9, z - 7.9),
+              to: new Vector3(x - 0.1, 0.72, z - 4),
+            };
       world.lion.root.rotation.y = Math.PI;
       let right = 0;
       for (const [k, question] of questions.entries()) {
@@ -944,8 +963,9 @@ export function makeGame(
             right: question.right,
           },
         });
-        say(question.why, 3);
-        await wait(2.8);
+        say(question.why, Infinity);
+        await pressed(k < questions.length - 1 ? t("下一題") : t("交卷"));
+        tell({ line: "" });
       }
       tell({ quiz: null, count: null });
       if (right < 3) throw new Error(t("答對 {0} 題，再考一次吧！", right));
@@ -1131,7 +1151,7 @@ export function makeGame(
         tell({ count: [++n, 4] });
         toast(`${names[k][0]} · ${names[k][1]}`);
       }
-      await wait(1.2);
+      await pause(1.2);
     },
 
     async stage() {
@@ -1155,6 +1175,11 @@ export function makeGame(
           "dance",
         );
       sound.tune(-1);
+      // What he says stays until it is read, and the notes want its place
+      if (patient) {
+        await pause(0);
+        tell({ line: "" });
+      }
       // An amber little tune over four chords; the lane is how high it is
       const bpm = 104;
       const unit = 60 / bpm / 2;
@@ -1186,6 +1211,9 @@ export function makeGame(
       let drum = 0;
       await until<void>((done) => (dt) => {
         beats.now += dt;
+        // For whoever takes his time, the song waits for every note
+        const next = patient && list.find((beat) => !beat.hit);
+        if (next) beats.now = Math.min(beats.now, next.at);
         if (beats.now > 3 + drum * unit * 2.5 && beats.now < end) {
           sound.drum(0.55);
           drum++;
@@ -1197,9 +1225,9 @@ export function makeGame(
       const good = list.filter((beat) => beat.hit === "good").length;
       tell({ beats: null });
       if (good < list.length * 0.5)
-        throw new Error(t("接到 {0} 個音符，再唱一次！", good));
+        throw new Late(t("接到 {0} 個音符，再唱一次！", good));
       say(t("謝謝大家！這首還沒有名字，你覺得叫什麼好？"));
-      await wait(1.6);
+      await pause(1.6);
     },
 
     async mile() {
@@ -1269,7 +1297,7 @@ export function makeGame(
         to: new Vector3(MILE_END + 10, 9, MILE + 1),
       };
       say(t("願這些歌成為經典，一代一代，持續詠唱。"), 4);
-      await wait(4);
+      await pause(4);
     },
   };
   let reply: ((answer: boolean) => void) | null = null;
@@ -1306,6 +1334,8 @@ export function makeGame(
     save(hud);
   };
 
+  const aim = ({ goal, calm }: Mission) => (patient && calm) || goal;
+
   // "cut" goes there at once, "here" is where he stands already, and "first"
   // is what the loading screen gives way to
   const start = async (
@@ -1316,7 +1346,7 @@ export function makeGame(
     const mission = missions.find((item) => item.id === id)!;
     const spot = starts[id];
     kept3 = [];
-    tell({ card: null, mission: id, goal: mission.goal });
+    tell({ card: null, mission: id, goal: aim(mission) });
     world.setHour(mission.hour, how !== "here");
     const { signal } = leave;
     try {
@@ -1332,11 +1362,11 @@ export function makeGame(
     } catch (error) {
       if (error instanceof Left || signal.aborted) return;
       if (!(error instanceof Error)) throw error;
-      const reason = error.message;
+      const { message: failed } = error;
       clean();
       me.held = true;
       sound.play("bad");
-      tell({ failed: reason, mission: id });
+      tell({ failed, rushed: error instanceof Late, mission: id });
     }
   };
 
@@ -1404,8 +1434,10 @@ export function makeGame(
     turn += dt;
     rest -= dt;
     for (const each of [...ticks]) each(dt);
-    if (toastFor > 0 && (toastFor -= dt) <= 0) tell({ toast: "" });
-    if (lineFor > 0 && (lineFor -= dt) <= 0) tell({ line: "" });
+    if (!patient) {
+      if (toastFor > 0 && (toastFor -= dt) <= 0) tell({ toast: "" });
+      if (lineFor > 0 && (lineFor -= dt) <= 0) tell({ line: "" });
+    }
     const who = world.at();
     // It has shown the way once he is there
     const { x, z } = glow.position;
@@ -1463,6 +1495,7 @@ export function makeGame(
     get hud() {
       return hud;
     },
+    tell, // scripts/city/hud.mjs puts anything on the screen with it
     listen(run: () => void) {
       later.add(run);
       return () => void later.delete(run);
@@ -1489,6 +1522,13 @@ export function makeGame(
         const ride = world.nearestRide();
         if (ride) world.enter(ride);
       }
+    },
+    // From now on nothing runs out, or as usual
+    take(time: boolean) {
+      patient = time;
+      if (time) clockOver?.();
+      const mission = missions.find(({ id }) => id === hud.mission);
+      if (mission?.calm && hud.goal) tell({ goal: aim(mission) });
     },
     answer(yes: boolean) {
       const to = reply;

@@ -30,6 +30,7 @@ export type Mission = {
   hour: number; // how late it is in the city (src/city/sky.ts)
   title: string;
   goal: string;
+  calm?: string; // the same without a clock, for whoever has switched it off
   hello: string; // what the lion says when it starts
   deed: {
     title: string;
@@ -133,6 +134,7 @@ export const missions: Mission[] = [
     hour: 0.6,
     title: t("挨家挨戶找下一步"),
     goal: t("時間到之前，拜訪 4 戶人家"),
+    calm: t("拜訪 4 戶人家"),
     hello: t("錢的煩惱，不該一個人扛。走，我們去按門鈴！"),
     deed: work("familyfinhealth"),
   },
@@ -173,6 +175,7 @@ export const missions: Mission[] = [
     hour: 0.9,
     title: t("把名片遞出去"),
     goal: t("時間到之前，跟 5 個人交換名片"),
+    calm: t("跟 5 個人交換名片"),
     hello: t("認識一個人，常常只差一張名片。看到人就走過去吧！"),
     deed: work("lynkyou"),
   },
@@ -244,7 +247,7 @@ export const questions: { text: string; right: boolean; why: string }[] = [
   {
     text: t("台灣藍鵲，是只有台灣才有的鳥。"),
     right: true,
-    why: t("沒錯，牠是台灣特有種。"),
+    why: t("牠是台灣特有種，野外只有台灣看得到。"),
   },
   {
     text: t("AI 講得很有自信，就一定是對的。"),
