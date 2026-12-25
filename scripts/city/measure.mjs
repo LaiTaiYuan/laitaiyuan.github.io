@@ -19,7 +19,8 @@
 //           version with another on the same machine
 //   again   in and out of the city six times: what stays behind in memory. Fails
 //           if every visit leaves something
-//   entry   where the time goes from the button to the city: twice, because the
+//   entry   where the time goes from the button to the city, and how fine the
+//           pictures are then and twelve seconds later: twice, because the
 //           browser keeps the shaders of the first time
 //
 // Two more are for a computer with a card, in a window that can be seen:
@@ -122,7 +123,11 @@ const spy = ({ quality, strict }) => {
   if (quality !== undefined)
     localStorage.setItem(
       "lai-city",
-      JSON.stringify({ done: ["studio"], ...(quality ? { quality } : {}) }),
+      JSON.stringify({
+        ...JSON.parse(localStorage.getItem("lai-city") ?? "{}"),
+        done: ["studio"],
+        ...(quality ? { quality } : {}),
+      }),
     );
   const tally = (window.tally = {
     links: 0,
@@ -576,6 +581,29 @@ const reports = {
       });
       console.log(
         `${chosen.length ? kind : "auto"} ${time} ${(last - began).toFixed(0)} ms: ${parts.join(", ")}; ${pixels.join("x")}`,
+      );
+      // It may find out while it runs that there is time for more (pace.ts), and
+      // keeps that for the next time when the menu opens
+      await until(() => document.querySelector(".city-loading.is-over"));
+      const from = await page.evaluate(() => performance.now());
+      await new Promise((go) => setTimeout(go, 12000));
+      await page.keyboard.press("KeyM");
+      await page.waitForSelector(".city-menu");
+      const then = await page.evaluate((from) => {
+        const { frames, gl } = window.tally;
+        const at = frames.map(([now]) => now).filter((now) => now > from);
+        const gaps = at.slice(1).map((now, i) => now - at[i]);
+        const beat = [...gaps].sort((a, b) => a - b)[gaps.length >> 1];
+        return {
+          pixels: [gl.canvas.width, gl.canvas.height].join("x"),
+          late: gaps.filter((gap) => gap > beat * 1.5).length,
+          of: gaps.length,
+          longest: Math.max(...gaps),
+          worn: JSON.parse(localStorage.getItem("lai-city")).worn,
+        };
+      }, from);
+      console.log(
+        `            12 seconds later ${then.pixels}, ${then.worn ? `${then.worn.glow ? "with" : "without"} glow and mirror` : "not settled yet"}; ${then.late} of ${then.of} pictures late, the longest wait ${then.longest.toFixed(0)} ms`,
       );
       await page.reload({ waitUntil: "domcontentloaded" });
     }
