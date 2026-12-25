@@ -4,6 +4,7 @@ import { Rows } from "./Rows";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent } from "react";
 import { track } from "./analytics";
+import { useFullStage } from "./fullStage";
 import { brandLogo } from "./data/brandMark";
 import { allEggsLine, islandEggs, playLines } from "./data/islandPlay";
 import type { EggId, PlayAct, PlayId } from "./data/islandPlay";
@@ -36,6 +37,11 @@ const skies: Record<Daypart, string> = {
   night: "M20 14.6A8.4 8.4 0 1 1 9.4 4a6.7 6.7 0 0 0 10.6 10.6Z",
 };
 const carryLine = t("要放哪裡？點一下那個地方，或用方向鍵帶著走。");
+const walkLine = t("用方向鍵可以帶小獅子走動");
+// Every landmark in turn, island by island: the tour of the arrows below.
+const stops = islands.flatMap((island) =>
+  island.spots.map((spot, look) => ({ island: island.id, look, spot })),
+);
 const konami = [
   "ArrowUp",
   "ArrowUp",
@@ -51,7 +57,7 @@ const konami = [
 
 type Handlers = Pick<
   IslandEvents,
-  "pick" | "look" | "play" | "turned" | "hand"
+  "pick" | "look" | "play" | "turned" | "hand" | "over" | "zoomed"
 >;
 
 // Loads the three.js world (src/islandWorld.ts) once the section is near, and
@@ -97,11 +103,13 @@ function useIslandWorld(handlers: Handlers) {
             stage,
             canvas,
             {
-              pick: (id) => handlersRef.current.pick(id),
+              pick: (id, look) => handlersRef.current.pick(id, look),
               look: (index) => handlersRef.current.look(index),
               play: (id, act, eggs) => handlersRef.current.play(id, act, eggs),
               turned: (on) => handlersRef.current.turned(on),
               hand: (pet) => handlersRef.current.hand(pet),
+              over: (id) => handlersRef.current.over(id),
+              zoomed: (more, less) => handlersRef.current.zoomed(more, less),
               reveal: () => setRevealed(true),
               lost: drop,
             },
@@ -351,11 +359,16 @@ export function IslandsSection() {
   const [chosenTime, setChosenTime] = useState<Daypart | null>(null);
   const taipei = useDaypart();
   const time = chosenTime ?? taipei;
-  const choose = useCallback((id: IslandId | null) => {
+  const choose = useCallback((id: IslandId | null, at?: number) => {
     setFocus(id);
     setSpot(null);
-    setLook(null);
+    setLook(at ?? null);
   }, []);
+  // What the mouse is over, and whether the view can go closer or back out.
+  const [over, setOver] = useState<PlayId | null>(null);
+  const [zoom, setZoom] = useState({ more: true, less: false });
+  // The lion has been sent somewhere: the bubble need not say how any more.
+  const [walked, setWalked] = useState(false);
   const fun = useIslandPlay();
   const { play } = fun;
   // 賴導's take (the director's chair, three claps in a row): the stage goes
@@ -371,12 +384,25 @@ export function IslandsSection() {
     look: setLook,
     play: (id, act, eggs) => {
       if (eggs?.includes("director-take")) setTake((count) => count + 1);
+      if (act === "walk") setWalked(true);
       play(id, act, eggs);
     },
     turned: setTurned,
     hand: setPet,
+    over: setOver,
+    zoomed: (more, less) => setZoom({ more, less }),
   });
   const { worldRef, live, stageRef } = world;
+  const { full, enter, leave: shrink } = useFullStage(stageRef);
+  // The room the stage leaves in the page while it has the screen
+  const [room, setRoom] = useState(0);
+  useEffect(() => {
+    worldRef.current?.full(full);
+  }, [full, live, worldRef]);
+  // The world went away (the graphics card did): so does the way back
+  useEffect(() => {
+    if (full && !live) shrink();
+  }, [full, live, shrink]);
 
   // ↑↑↓↓←→←→BA while the islands are on screen: everyone parties.
   useEffect(() => {
@@ -436,10 +462,35 @@ export function IslandsSection() {
     event.preventDefault();
     worldRef.current?.carry(step[0] * 0.04, step[1] * 0.04);
   };
+  // The tour: from landmark to landmark, and at the end back up into the air.
+  const stop = focus
+    ? stops.findIndex(
+        ({ island, look: at }) => island === focus && at === (look ?? 0),
+      )
+    : -1;
+  const visit = (way: 1 | -1) => {
+    const next = focus && look === null && way === 1 ? stop : stop + way;
+    const to = stops[next];
+    choose(to?.island ?? null, to?.look);
+  };
+  const last = look !== null && stop === stops.length - 1;
+  // The arrow keys lead the lion on while the tour's buttons have the focus.
+  const stroll = (event: KeyboardEvent) => {
+    const step = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    }[event.key];
+    if (!step || !focus || !live) return;
+    event.preventDefault();
+    worldRef.current?.stroll(step[0], step[1]);
+  };
   const toggleLook = (index: number) =>
     setLook((value) => (value === index ? null : index));
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape") return;
+    // Over the whole screen, Escape closes that first (fullStage.ts)
+    if (event.key !== "Escape" || full) return;
     if (look !== null) setLook(null);
     else if (focus) choose(null);
   };
@@ -518,6 +569,7 @@ export function IslandsSection() {
             data-spot={spot ?? undefined}
             data-look={look ?? undefined}
             data-time={time}
+            data-full={full ? "" : undefined}
           >
             <IslandMap focus={focus} pick={choose} />
             <canvas
@@ -566,6 +618,10 @@ export function IslandsSection() {
                 )),
               )}
             </div>
+            {/* The name of what the mouse is over; the world puts it there */}
+            <span className="isl-name-tag" data-isl-name="" aria-hidden="true">
+              {over && <span key={over}>{playLines[over].name}</span>}
+            </span>
             {take > 0 && (
               <div key={take} className="isl-film" aria-hidden="true">
                 <span />
@@ -638,12 +694,38 @@ export function IslandsSection() {
                     >
                       <Chevron />
                     </button>
+                    {(
+                      [
+                        [1, t("放大"), zoom.more, "M12 5v14M5 12h14"],
+                        [-1, t("縮小"), zoom.less, "M5 12h14"],
+                      ] as const
+                    ).map(([way, label, able, d]) => (
+                      <button
+                        type="button"
+                        key={way}
+                        className="isl-back isl-zooms"
+                        aria-label={label}
+                        aria-disabled={!able}
+                        onClick={() => worldRef.current?.zoom(way)}
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                          aria-hidden="true"
+                        >
+                          <path d={d} />
+                        </svg>
+                      </button>
+                    ))}
                   </span>
                 )}
                 {turned && (
                   <button
                     type="button"
-                    className="isl-back"
+                    className="isl-back isl-straighten"
                     onClick={() => worldRef.current?.straighten()}
                   >
                     <span aria-hidden="true">↺</span>
@@ -690,24 +772,57 @@ export function IslandsSection() {
                     </button>
                   ))}
                 </div>
-                <button
-                  type="button"
-                  className="isl-eggs"
-                  aria-label={t(
-                    "彩蛋：找到 {0} 個，共 {1} 個。聽一個提示",
-                    fun.found.size,
-                    islandEggs.length,
-                  )}
-                  title={t("彩蛋提示")}
-                  data-track="island/hint"
-                  data-track-title="聽彩蛋提示"
-                  onClick={() => fun.out(fun.hint)}
-                >
-                  <span aria-hidden="true">🥚</span>
-                  <span>
-                    <b>{fun.found.size}</b>/{islandEggs.length}
-                  </span>
-                </button>
+                <div className="isl-corner">
+                  <button
+                    type="button"
+                    className="isl-eggs"
+                    aria-label={t(
+                      "彩蛋：找到 {0} 個，共 {1} 個。聽一個提示",
+                      fun.found.size,
+                      islandEggs.length,
+                    )}
+                    title={t("彩蛋提示")}
+                    data-track="island/hint"
+                    data-track-title="聽彩蛋提示"
+                    onClick={() => fun.out(fun.hint)}
+                  >
+                    <span aria-hidden="true">🥚</span>
+                    <span>
+                      <b>{fun.found.size}</b>/{islandEggs.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="isl-back isl-full"
+                    aria-label={full ? t("離開全螢幕") : t("全螢幕")}
+                    title={full ? t("離開全螢幕") : t("全螢幕")}
+                    data-track="island/full"
+                    data-track-title="群島全螢幕"
+                    onClick={() => {
+                      if (full) return shrink();
+                      setRoom(stageRef.current?.offsetHeight ?? 0);
+                      void enter();
+                    }}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d={
+                          full
+                            ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"
+                            : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"
+                        }
+                      />
+                    </svg>
+                  </button>
+                </div>
               </div>
             </div>
             <p className="isl-toast" role="status">
@@ -721,7 +836,11 @@ export function IslandsSection() {
             <p className="toolbox-sr-only" aria-live="polite">
               {fun.heard}
             </p>
-            <p className="isl-lion" aria-hidden="true">
+            <p
+              className="isl-lion"
+              data-said={fun.say || pet?.held ? "" : undefined}
+              aria-hidden="true"
+            >
               <img
                 src={`${base}images/lion/head.webp`}
                 alt=""
@@ -754,7 +873,14 @@ export function IslandsSection() {
                     {current?.lion}
                   </>
                 ) : current ? (
-                  current.lion
+                  walked ? (
+                    current.lion
+                  ) : (
+                    <>
+                      <strong>{current.lion}</strong>
+                      {t("點地面，小獅子就走過去")}
+                    </>
+                  )
                 ) : world.revealed ? (
                   <>
                     <strong>{t("從上面看，是 LAI 😎")}</strong>
@@ -765,7 +891,79 @@ export function IslandsSection() {
                 )}
               </span>
             </p>
+            <div
+              className="isl-tour"
+              role="group"
+              aria-label={t("一站一站逛")}
+              onKeyDown={stroll}
+            >
+              {/* The guide beside the stage is out of sight then */}
+              {full && looking && (
+                <div className="isl-story">
+                  <p>{withNames(looking.text)}</p>
+                  <a
+                    href={looking.link.href}
+                    {...(looking.link.external
+                      ? { target: "_blank", rel: "noopener noreferrer" }
+                      : {})}
+                    onClick={(event) => {
+                      if (!looking.link.href.startsWith("#")) return;
+                      event.preventDefault();
+                      shrink(looking.link.href);
+                    }}
+                  >
+                    {looking.link.label}
+                    {looking.link.external && (
+                      <span className="toolbox-sr-only">
+                        {t("（另開分頁）")}
+                      </span>
+                    )}{" "}
+                    <span aria-hidden="true">→</span>
+                  </a>
+                </div>
+              )}
+              {focus && (
+                <button
+                  type="button"
+                  className="isl-tour-back"
+                  aria-label={t("上一站")}
+                  onClick={() => visit(-1)}
+                >
+                  <Chevron />
+                </button>
+              )}
+              <span className="isl-tour-name" aria-live="polite">
+                {looking ? (
+                  <>
+                    <small>
+                      {stop + 1}/{stops.length}
+                    </small>{" "}
+                    {looking.name}
+                  </>
+                ) : (
+                  current?.name
+                )}
+              </span>
+              <button
+                type="button"
+                className="isl-tour-next"
+                aria-describedby="isl-walk"
+                data-track="island/tour"
+                data-track-title="群島下一站"
+                onClick={() => visit(1)}
+              >
+                <span>
+                  {last ? t("回到天空") : focus ? t("下一站") : t("一站一站逛")}
+                </span>
+                <Chevron />
+              </button>
+              <span id="isl-walk" hidden>
+                {walkLine}
+              </span>
+            </div>
           </div>
+
+          {full && <div style={{ height: room }} />}
 
           <div className="isl-index">
             <p className="isl-index-head">

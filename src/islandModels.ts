@@ -1,11 +1,13 @@
 import { t } from "./i18n";
 import {
+  BufferGeometry,
   CapsuleGeometry,
   CatmullRomCurve3,
   Color,
   ConeGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
+  Float32BufferAttribute,
   Group,
   LatheGeometry,
   Mesh,
@@ -21,13 +23,7 @@ import {
   Vector2,
   Vector3,
 } from "three";
-import type {
-  BufferGeometry,
-  Material,
-  Object3D,
-  SpriteMaterial,
-  Texture,
-} from "three";
+import type { Material, Object3D, SpriteMaterial, Texture } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { PlayId } from "./data/islandPlay";
 
@@ -301,6 +297,35 @@ export const starShape = (radius: number) => {
   shape.quadraticCurveTo(0, 0, 0, radius);
   return shape;
 };
+// The same star as a cut gem: a ridge runs down each point and the middle
+// stands `lift` high, front and back. Two geometries, for its two tones.
+const facetStar = (radius: number, lift: number) =>
+  [0, 1].map((tone) => {
+    const positions: number[] = [];
+    for (let point = 0; point < 4; point++) {
+      const turn = (point * Math.PI) / 2;
+      const at = (t: number): [number, number] => {
+        // Half of the curve from one tip to the next, from `starShape`
+        const k = tone ? 1 - t / 2 : t / 2;
+        const x = k * k * radius;
+        const y = (1 - k) * (1 - k) * radius;
+        return [
+          x * Math.cos(turn) - y * Math.sin(turn),
+          x * Math.sin(turn) + y * Math.cos(turn),
+        ];
+      };
+      for (let k = 0; k < 10; k++) {
+        const [a, b] = [at(k / 10), at((k + 1) / 10)];
+        const [first, second] = tone ? [a, b] : [b, a];
+        positions.push(0, 0, lift, ...first, 0, ...second, 0);
+        positions.push(0, 0, -lift, ...second, 0, ...first, 0);
+      }
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+    geometry.computeVertexNormals();
+    return geometry;
+  });
 const heartShape = (size: number) => {
   const s = size;
   const shape = new Shape();
@@ -745,24 +770,65 @@ function lionHead(kit: Kit, options: { glasses?: boolean; phones?: boolean }) {
   const group = new Group();
   const back = put(
     group,
-    kit.solid(ball(0.29), kit.paint(c.mane)),
+    kit.solid(ball(0.285), kit.paint(c.maneDark)),
     0,
     0.01,
-    -0.08,
+    -0.09,
   );
   back.scale.set(1, 1, 0.62);
-  const spike = new ConeGeometry(0.09, 0.22, 10);
-  for (let k = 0; k < 12; k++) {
-    const a = (k / 12) * Math.PI * 2 + 0.13;
-    const cone = put(
+  // Two rings of plump locks, the inner one lighter, and a forelock.
+  const lock = lathe(
+    [
+      [0, -0.05],
+      [0.062, -0.02],
+      [0.086, 0.045],
+      [0.07, 0.115],
+      [0.034, 0.18],
+      [0, 0.215],
+    ],
+    10,
+  );
+  const locks = [
+    { count: 13, reach: 0.255, z: -0.1, size: 0.86, lean: -0.2, shift: 0.12 },
+    { count: 12, reach: 0.21, z: -0.02, size: 0.72, lean: 0.12, shift: 0.38 },
+  ];
+  locks.forEach(({ count, reach, z, size, lean, shift }, ring) => {
+    for (let k = 0; k < count; k++) {
+      const a = (k / count) * Math.PI * 2 + shift;
+      const tuft = put(
+        group,
+        kit.solid(
+          lock,
+          kit.paint(
+            ring
+              ? mix(c.mane, c.fur, k % 2 ? 0.16 : 0.3)
+              : k % 2
+                ? c.mane
+                : c.maneDark,
+          ),
+        ),
+        Math.cos(a) * reach,
+        Math.sin(a) * reach + 0.01,
+        z,
+      );
+      tuft.rotation.set(lean, 0, a - Math.PI / 2 + (k % 2 ? 0.1 : -0.1));
+      tuft.scale.set(size, size * (k % 3 ? 1 : 1.12), size * 0.72);
+    }
+  });
+  for (const [x, turn, size] of [
+    [-0.055, 0.5, 0.5],
+    [0.05, -0.42, 0.52],
+    [0, 0.06, 0.66],
+  ] as const) {
+    const tuft = put(
       group,
-      kit.solid(spike, kit.paint(k % 2 ? c.mane : c.maneDark)),
-      Math.cos(a) * 0.29,
-      Math.sin(a) * 0.29 + 0.01,
-      -0.07,
+      kit.solid(lock, kit.paint(mix(c.mane, c.fur, 0.2 + size * 0.2))),
+      x,
+      0.215,
+      0.12,
     );
-    cone.rotation.z = a - Math.PI / 2;
-    cone.rotation.x = -0.18;
+    tuft.rotation.set(0.5, 0, turn);
+    tuft.scale.setScalar(size);
   }
   const fur = kit.paint(c.fur);
   put(group, kit.solid(ball(0.245), fur), 0, 0, 0.03);
@@ -784,6 +850,18 @@ function lionHead(kit: Kit, options: { glasses?: boolean; phones?: boolean }) {
       0.245,
     );
     brow.rotation.z = side * -0.18;
+  }
+  // Rosy cheeks
+  for (const side of [-1, 1]) {
+    const cheek = put(
+      group,
+      kit.solid(ball(0.042, 12, 8), kit.paint(mix(c.fur, c.coral, 0.5))),
+      side * 0.178,
+      -0.045,
+      0.172,
+    );
+    cheek.rotation.y = side * 0.75;
+    cheek.scale.set(1.1, 0.72, 0.3);
   }
   const muzzle = put(
     group,
@@ -832,6 +910,13 @@ function lionHead(kit: Kit, options: { glasses?: boolean; phones?: boolean }) {
       side * 0.088 - 0.012,
       0.014,
       0.058,
+    );
+    put(
+      pair,
+      kit.solid(ball(0.006, 6, 5), kit.paint(c.white, 0.6)),
+      side * 0.088 + 0.011,
+      -0.014,
+      0.06,
     );
   }
   const eyes = [pair];
@@ -1856,6 +1941,229 @@ export function lionCub(kit: Kit, carry?: "code"): Cub {
   };
 }
 
+export type Explorer = Model & {
+  // `phase` runs on with every step, `pace` is 0 (standing) to 1 (running),
+  // `greet` when it last waved.
+  move(t: number, phase: number, pace: number): void;
+  greet(t: number): void;
+};
+
+// Leonard's lion out exploring: the same face, glasses and headphones, in a
+// blue sweater with the brand's star on it, a scarf and a backpack. It walks
+// where the visitor points and turns up at every landmark they visit.
+export function lionExplorer(kit: Kit): Explorer {
+  const { c } = kit;
+  const group = live(new Group());
+  const body = live(put(group, new Group(), 0, 0, 0));
+  const knit = mix(c.blue, c.sky, 0.24);
+  const sweater = kit.paint(knit);
+  const fur = kit.paint(c.fur);
+  put(
+    body,
+    kit.solid(
+      lathe(
+        [
+          [0, 0],
+          [0.084, 0],
+          [0.112, 0.03],
+          [0.116, 0.075],
+          [0.1, 0.135],
+          [0.068, 0.185],
+          [0, 0.196],
+        ],
+        22,
+      ),
+      sweater,
+    ),
+    0,
+    0.115,
+    0,
+  );
+  // The hem and the scarf, with one end hanging down
+  const hem = new TorusGeometry(0.1, 0.017, 8, 24);
+  hem.rotateX(Math.PI / 2);
+  put(body, kit.solid(hem, kit.paint(mix(knit, c.white, 0.75))), 0, 0.137, 0);
+  const wrap = new TorusGeometry(0.068, 0.028, 9, 22);
+  wrap.rotateX(Math.PI / 2 - 0.12);
+  put(body, kit.solid(wrap, kit.paint(c.yellow)), 0, 0.302, 0.006);
+  const end = put(
+    body,
+    kit.solid(rounded(0.044, 0.11, 0.022, 0.01), kit.paint(c.yellow)),
+    0.058,
+    0.248,
+    0.088,
+  );
+  end.rotation.set(-0.3, 0.45, 0.14);
+  put(
+    end,
+    kit.solid(rounded(0.046, 0.02, 0.024, 0.008), kit.paint(c.coral)),
+    0,
+    -0.034,
+    0,
+  );
+  const badge = put(
+    body,
+    kit.solid(plate(starShape(0.045), 0.012), kit.paint(c.amber, 0.12)),
+    -0.022,
+    0.206,
+    0.106,
+  );
+  badge.rotation.set(-0.2, -0.18, 0);
+  // Backpack: a flap, a buckle and a rolled-up mat
+  const pack = put(body, new Group(), 0, 0.225, -0.115);
+  put(
+    pack,
+    kit.solid(rounded(0.16, 0.17, 0.085, 0.035), kit.paint(c.woodDark)),
+    0,
+    0,
+    0,
+  );
+  put(
+    pack,
+    kit.solid(rounded(0.168, 0.075, 0.1, 0.03), kit.paint(c.wood)),
+    0,
+    0.05,
+    -0.002,
+  );
+  put(
+    pack,
+    kit.solid(rounded(0.03, 0.045, 0.014, 0.006), kit.paint(c.yellowLight)),
+    0,
+    0.012,
+    -0.052,
+  );
+  const mat = pill(0.03, 0.15);
+  mat.rotateZ(Math.PI / 2);
+  put(pack, kit.solid(mat, kit.paint(c.leaf)), 0, -0.1, -0.012);
+  for (const side of [-1, 1]) {
+    const strap = new TorusGeometry(0.075, 0.011, 6, 16, Math.PI * 1.1);
+    strap.rotateY(Math.PI / 2);
+    strap.rotateX(-1.72);
+    put(
+      body,
+      kit.solid(strap, kit.paint(c.woodDark)),
+      side * 0.064,
+      0.225,
+      0.022,
+    );
+  }
+  const legs = [-1, 1].map((side) => {
+    const hip = live(put(body, new Group(), side * 0.052, 0.14, 0));
+    const shin = pill(0.036, 0.05);
+    put(hip, kit.solid(shin, fur), 0, -0.062, 0);
+    put(
+      hip,
+      kit.solid(disc(0.047, 0.055, 14), kit.paint(mix(c.ink, c.blue, 0.35))),
+      0,
+      -0.018,
+      0,
+    );
+    const boot = put(
+      hip,
+      kit.solid(ball(0.046, 14, 10), kit.paint(c.coral)),
+      0,
+      -0.112,
+      0.016,
+    );
+    boot.scale.set(0.96, 0.66, 1.4);
+    const sole = put(
+      hip,
+      kit.solid(ball(0.047, 14, 8), kit.paint(c.white)),
+      0,
+      -0.127,
+      0.016,
+    );
+    sole.scale.set(1, 0.28, 1.42);
+    return hip;
+  });
+  const arms = [-1, 1].map((side) => {
+    const shoulder = live(put(body, new Group(), side * 0.092, 0.27, 0));
+    const sleeve = pill(0.034, 0.06);
+    put(shoulder, kit.solid(sleeve, sweater), 0, -0.045, 0);
+    const cuff = new TorusGeometry(0.03, 0.01, 6, 14);
+    cuff.rotateX(Math.PI / 2);
+    put(
+      shoulder,
+      kit.solid(cuff, kit.paint(mix(knit, c.white, 0.75))),
+      0,
+      -0.09,
+      0,
+    );
+    put(shoulder, kit.solid(ball(0.037, 12, 9), fur), 0, -0.116, 0.002);
+    return shoulder;
+  });
+  const tail = live(put(body, new Group(), 0, 0.15, -0.095));
+  put(
+    tail,
+    kit.solid(
+      tube(
+        [
+          [0, 0, 0],
+          [0.03, -0.02, -0.09],
+          [0.05, 0.05, -0.15],
+          [0.04, 0.14, -0.15],
+        ],
+        0.014,
+      ),
+      fur,
+    ),
+    0,
+    0,
+    0,
+  );
+  const brush = put(
+    tail,
+    kit.solid(ball(0.036, 10, 8), kit.paint(c.mane)),
+    0.038,
+    0.16,
+    -0.148,
+  );
+  brush.scale.set(0.85, 1.25, 0.85);
+  const head = lionHead(kit, { glasses: true, phones: true });
+  head.group.scale.setScalar(0.64);
+  live(put(body, head.group, 0, 0.462, 0.012));
+  let greeted = -10;
+  return {
+    group,
+    height: 0.75,
+    greet(t) {
+      greeted = t;
+    },
+    poke(t) {
+      greeted = t;
+    },
+    move(t, phase, pace) {
+      const swing = Math.sin(phase);
+      const still = 1 - pace;
+      const wave = t > 0 && t - greeted < 2 ? still : 0;
+      body.position.y =
+        Math.abs(Math.cos(phase)) * 0.035 * pace +
+        Math.sin(t * 2.2) * 0.003 * still;
+      body.rotation.x = pace * 0.13;
+      body.rotation.z = swing * 0.045 * pace;
+      body.scale.y = 1 + Math.sin(t * 2.2) * 0.008 * still;
+      legs.forEach((leg, k) => {
+        leg.rotation.x = (k ? -swing : swing) * 0.85 * pace;
+      });
+      arms.forEach((arm, k) => {
+        const side = k ? 1 : -1;
+        const up = k ? wave : 0;
+        arm.rotation.x = (k ? swing : -swing) * 0.95 * pace;
+        arm.rotation.z =
+          side * (0.34 + pace * 0.12) * (1 - up) +
+          up * (2.5 + Math.sin(t * 13) * 0.3);
+      });
+      tail.rotation.y = Math.sin(t * (2.6 + pace * 5)) * 0.45;
+      head.group.rotation.set(
+        pace * -0.08 + Math.sin(phase * 2) * 0.03 * pace,
+        Math.sin(t * 0.8) * 0.16 * still,
+        swing * -0.05 * pace + Math.sin(t * 1.1) * 0.05 * still + wave * 0.1,
+      );
+      for (const eye of head.eyes) eye.scale.y = blink(t, 1.7);
+    },
+  };
+}
+
 // --- Birds ------------------------------------------------------------------
 
 const birdBody = (length: number, girth: number) => {
@@ -2521,6 +2829,132 @@ export function database(kit: Kit): Model {
   );
   const colors = [c.paper, c.paper, c.yellow];
   const lid = live(put(group, new Group(), 0, 0.49, 0));
+  // The roof: a scalloped edge, a coral band and a knob to lift it by
+  for (let k = 0; k < 20; k++) {
+    const a = (k / 20) * Math.PI * 2;
+    const scallop = put(
+      lid,
+      kit.solid(ball(0.062, 10, 8), kit.paint(k % 2 ? c.white : c.yellow)),
+      Math.cos(a) * 0.392,
+      0.035,
+      Math.sin(a) * 0.392,
+    );
+    scallop.scale.set(1, 0.78, 1);
+  }
+  const band = new TorusGeometry(0.33, 0.018, 8, 36);
+  band.rotateX(Math.PI / 2);
+  put(lid, kit.solid(band, kit.paint(c.coral)), 0, 0.18, 0);
+  put(
+    lid,
+    kit.solid(
+      lathe(
+        [
+          [0, 0],
+          [0.12, 0],
+          [0.105, 0.035],
+          [0.04, 0.05],
+          [0.03, 0.08],
+          [0.052, 0.105],
+          [0.045, 0.14],
+          [0, 0.152],
+        ],
+        20,
+      ),
+      kit.paint(c.white),
+    ),
+    0,
+    0.175,
+    0,
+  );
+  // The way in, round windows, a pipe with a tap, and ivy up the side
+  const around = (angle: number, y: number, r = 0.405) => {
+    const at = put(
+      group,
+      new Group(),
+      Math.sin(angle) * r,
+      y,
+      Math.cos(angle) * r,
+    );
+    at.rotation.y = angle;
+    return at;
+  };
+  put(
+    around(-0.62, 0.045, 0.385),
+    archDoor(kit, 0.15, 0.17, c.coral, c.white),
+    0,
+    0,
+    0.015,
+  );
+  put(
+    around(-0.62, 0.03, 0.47),
+    kit.solid(chip(0.2, 0.035, 0.09, 0.014), kit.paint(c.rock)),
+    0,
+    0,
+    0,
+  );
+  const porthole = new TorusGeometry(0.04, 0.011, 8, 20);
+  const pane = disc(0.038, 0.012, 18);
+  pane.rotateX(Math.PI / 2);
+  for (const angle of [-1.05, -0.62, 0.95]) {
+    const at = around(angle, 0.36);
+    put(at, kit.solid(porthole, kit.paint(c.white)), 0, 0, 0.004);
+    put(at, kit.solid(pane, kit.lamp(c.glass, c.yellow)), 0, 0, 0);
+  }
+  const pipe = kit.paint(mix(c.sky, c.blue, 0.35));
+  put(
+    group,
+    kit.solid(
+      tube(
+        [
+          [0.36, 0.42, 0.18],
+          [0.5, 0.41, 0.24],
+          [0.52, 0.3, 0.25],
+          [0.52, 0.05, 0.25],
+        ],
+        0.024,
+      ),
+      pipe,
+    ),
+    0,
+    0,
+    0,
+  );
+  for (const y of [0.09, 0.27])
+    put(group, kit.solid(disc(0.034, 0.026, 14), pipe), 0.52, y, 0.25);
+  const wheel = new TorusGeometry(0.036, 0.009, 6, 16);
+  put(group, kit.solid(wheel, kit.paint(c.coral)), 0.52, 0.19, 0.285);
+  put(
+    group,
+    kit.solid(ball(0.013, 8, 6), kit.paint(c.yellow)),
+    0.52,
+    0.19,
+    0.285,
+  );
+  for (let k = 0; k < 20; k++) {
+    const at = around(
+      -1.42 + Math.sin(k * 2.1) * 0.13 + k * 0.012,
+      0.04 + k * 0.021,
+      0.408,
+    );
+    put(
+      at,
+      kit.solid(
+        ball(0.03 - k * 0.0006, 8, 6),
+        kit.paint(k % 3 ? c.leaf : c.leafLight),
+      ),
+      0,
+      0,
+      0,
+    ).scale.z = 0.5;
+    if (k % 5 === 2)
+      put(
+        at,
+        kit.solid(ball(0.015, 7, 5), kit.paint(c.white)),
+        0.012,
+        0.008,
+        0.018,
+      );
+  }
   colors.forEach((color, k) =>
     put(
       k === 2 ? lid : group,
@@ -2534,14 +2968,26 @@ export function database(kit: Kit): Model {
   ring.rotateX(Math.PI / 2);
   const leds = [0, 1].map((k) => {
     put(group, kit.solid(ring, kit.lamp(c.sky, c.sky)), 0, 0.245 + k * 0.22, 0);
-    return [-0.12, 0, 0.12].map((x) => {
+    // The lights sit in a dark strip that follows the curve
+    const strip = new CylinderGeometry(
+      0.414,
+      0.414,
+      0.07,
+      18,
+      1,
+      true,
+      -0.1,
+      0.76,
+    );
+    put(group, kit.solid(strip, kit.paint(c.ink)), 0, 0.14 + k * 0.22, 0);
+    return [0.02, 0.28, 0.54].map((angle) => {
       const material = new MeshBasicMaterial({ color: c.green.clone() });
       put(
-        group,
-        new Mesh(ball(0.022, 8, 6), material),
-        x,
-        0.14 + k * 0.22,
-        0.405,
+        around(angle, 0.14 + k * 0.22, 0.414),
+        new Mesh(ball(0.021, 8, 6), material),
+        0,
+        0,
+        0,
       );
       return material;
     });
@@ -2940,7 +3386,74 @@ export function stackTower(kit: Kit): Model {
       0.075 + k * 0.155,
       ((k % 3) - 1) * 0.02,
     );
+    // Every floor has its lights on; the ground floor has the door
+    const floor = put(
+      tower,
+      new Group(),
+      (k % 2 ? 1 : -1) * 0.03,
+      0.075 + k * 0.155,
+      ((k % 3) - 1) * 0.02,
+    );
+    const lit = kit.lamp(
+      mix(c.glass, c.white, 0.3),
+      mix(c.yellow, c.yellowLight, 0.35),
+    );
+    for (const turn of [0, -Math.PI / 2, Math.PI / 2]) {
+      const face = put(floor, new Group(), 0, 0, 0);
+      face.rotation.y = turn;
+      for (const u of [-0.3, 0, 0.3]) {
+        if (!k && !u && !turn) continue;
+        put(
+          face,
+          kit.solid(
+            chip(w * 0.2, 0.082, 0.018, 0.008),
+            kit.paint(color === c.white ? c.sky : c.white),
+          ),
+          w * u,
+          0.004,
+          w / 2 + 0.002,
+        );
+        put(
+          face,
+          kit.solid(new PlaneGeometry(w * 0.15, 0.056), lit),
+          w * u,
+          0.004,
+          w / 2 + 0.012,
+        );
+      }
+    }
+    if (!k)
+      put(
+        floor,
+        archDoor(kit, 0.11, 0.115, c.coral, c.white),
+        0,
+        -0.07,
+        w / 2 + 0.004,
+      );
   });
+  // A flag for whoever gets this high
+  put(
+    tower,
+    kit.solid(disc(0.011, 0.26, 8), kit.paint(c.woodDark)),
+    -0.12,
+    1.2,
+    0,
+  );
+  put(tower, kit.solid(ball(0.02, 8, 6), kit.paint(c.yellow)), -0.12, 1.34, 0);
+  put(
+    tower,
+    kit.solid(rounded(0.17, 0.1, 0.014, 0.006), kit.paint(c.blue)),
+    -0.028,
+    1.275,
+    0,
+  );
+  put(
+    tower,
+    kit.solid(plate(starShape(0.038), 0.01), kit.paint(c.amber, 0.2)),
+    -0.028,
+    1.275,
+    0.01,
+  );
   let shook = -10;
   let fell = -10;
   return {
@@ -2992,39 +3505,93 @@ export function aiStar(
 ): Model & { kick(t: number): void } {
   const { c } = kit;
   const group = new Group();
-  const amber = kit.paint(c.amber, 0.35);
-  const inlay = new ExtrudeGeometry(starShape(inlayRadius), {
-    depth: 0.04,
-    bevelEnabled: false,
+  // On the lawn, the logo's star in two tones of amber tiles inside a kerb
+  // of pale stone; above it, the same star cut like a gem.
+  const tones = [
+    kit.paint(mix(c.amber, c.yellowLight, 0.22), 0.1),
+    kit.paint(mix(c.amber, c.coral, 0.16), 0.1),
+  ];
+  const kerb = new ExtrudeGeometry(starShape(inlayRadius * 1.07), {
+    depth: 0.03,
+    bevelEnabled: true,
+    bevelThickness: 0.01,
+    bevelSize: 0.045,
+    bevelSegments: 2,
     curveSegments: 18,
   });
-  inlay.rotateX(-Math.PI / 2);
-  put(group, kit.solid(inlay, amber), 0, 0.004, 0);
+  kerb.rotateX(-Math.PI / 2);
+  put(group, kit.solid(kerb, kit.paint(mix(c.path, c.white, 0.5))), 0, 0, 0);
+  facetStar(inlayRadius, 0.03).forEach((half, k) => {
+    half.rotateX(-Math.PI / 2);
+    put(group, kit.solid(half, tones[k]), 0, 0.044, 0);
+  });
+  // Steps up to a fluted stand
+  const stone = kit.paint(mix(c.paper, c.rock, 0.22));
+  for (const [r, y, h] of [
+    [0.36, 0.05, 0.07],
+    [0.28, 0.11, 0.06],
+  ] as const)
+    put(
+      group,
+      kit.solid(
+        lathe(
+          [
+            [0, 0],
+            [r, 0],
+            [r, h * 0.7],
+            [r - 0.016, h],
+            [0, h],
+          ],
+          32,
+        ),
+        stone,
+      ),
+      0,
+      y,
+      0,
+    );
   put(
     group,
     kit.solid(
       lathe(
         [
           [0, 0],
-          [0.24, 0],
-          [0.18, 0.08],
-          [0.12, 0.42],
-          [0.18, 0.48],
-          [0, 0.48],
+          [0.17, 0],
+          [0.17, 0.03],
+          [0.12, 0.07],
+          [0.095, 0.26],
+          [0.12, 0.31],
+          [0.2, 0.35],
+          [0.2, 0.38],
+          [0, 0.38],
         ],
-        24,
+        28,
       ),
       kit.paint(c.paper),
     ),
     0,
-    0.04,
+    0.16,
     0,
   );
-  const glowRing = new TorusGeometry(0.2, 0.025, 8, 28);
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2;
+    const flute = put(
+      group,
+      kit.solid(pill(0.014, 0.17), kit.paint(c.white)),
+      Math.cos(a) * 0.106,
+      0.33,
+      Math.sin(a) * 0.106,
+    );
+    flute.rotation.set(-Math.sin(a) * 0.12, 0, Math.cos(a) * 0.12);
+  }
+  const glowRing = new TorusGeometry(0.19, 0.022, 8, 28);
   glowRing.rotateX(Math.PI / 2);
-  put(group, kit.solid(glowRing, kit.lamp(c.amber, c.amber)), 0, 0.52, 0);
-  const charm = plate(starShape(0.42), 0.12, 0.035);
-  const floating = live(put(group, kit.solid(charm, amber), 0, 1.25, 0));
+  put(group, kit.solid(glowRing, kit.lamp(c.amber, c.amber)), 0, 0.545, 0);
+  const floating = live(put(group, new Group(), 0, 1.25, 0));
+  floating.userData.flying = true; // no hard shadow under a light
+  facetStar(0.44, 0.11).forEach((half, k) =>
+    put(floating, kit.solid(half, tones[k]), 0, 0, 0),
+  );
   const glow = put(group, kit.halo(c.amber, 2.4, 0.35, 1), 0, 1.25, 0);
   // The lawn would cut the glow off in a straight line.
   (glow.material as SpriteMaterial).depthTest = false;
@@ -3600,6 +4167,81 @@ export function testLab(kit: Kit): Model {
     0.24,
   );
   panel.rotation.x = -0.1;
+  put(
+    group,
+    new Mesh(
+      new PlaneGeometry(0.2, 0.05),
+      new MeshBasicMaterial({
+        map: kit.words("AIEC", 200, 50, kit.hex.ink, kit.hex.yellow),
+      }),
+    ),
+    0.18,
+    0.293,
+    0.262,
+  );
+  put(
+    group,
+    kit.solid(rounded(0.23, 0.066, 0.03, 0.012), kit.paint(c.yellow)),
+    0.18,
+    0.293,
+    0.244,
+  );
+  // Solar panels on a stand, scalloped eaves and a hedge along the front
+  for (const x of [0.12, 0.28]) {
+    const solar = put(group, new Group(), x, 0.405, 0.12);
+    solar.rotation.x = 0.6;
+    put(
+      solar,
+      kit.solid(chip(0.145, 0.018, 0.17, 0.006), kit.paint(c.white)),
+      0,
+      0,
+      0,
+    );
+    for (const dx of [-0.034, 0.034])
+      for (const dz of [-0.052, 0, 0.052])
+        put(
+          solar,
+          kit.solid(
+            chip(0.058, 0.012, 0.045, 0.004),
+            kit.paint(mix(c.blue, c.sky, 0.18)),
+          ),
+          dx,
+          0.008,
+          dz,
+        );
+  }
+  for (let k = 0; k < 13; k++)
+    put(
+      group,
+      kit.solid(ball(0.037, 10, 7), kit.paint(k % 2 ? c.white : c.sky)),
+      -0.432 + k * 0.072,
+      0.312,
+      0.256,
+    ).scale.set(1, 0.85, 0.5);
+  for (let k = 0; k < 9; k++) {
+    const x = -0.08 + k * 0.05;
+    put(
+      group,
+      kit.solid(
+        ball(0.042 + (k % 2) * 0.008, 10, 8),
+        kit.paint(k % 3 ? c.leaf : c.leafLight),
+      ),
+      x,
+      0.035,
+      0.3,
+    );
+    if (k % 2)
+      put(
+        group,
+        kit.solid(
+          ball(0.014, 7, 5),
+          kit.paint(k % 4 === 1 ? c.coral : c.white),
+        ),
+        x,
+        0.078,
+        0.322,
+      );
+  }
   const steps = [c.yellow, c.coral, c.green].map((color, k) => {
     const material = new MeshBasicMaterial({ color: mix(color, c.ink, 0.6) });
     put(
@@ -3631,6 +4273,8 @@ export function testLab(kit: Kit): Model {
   bowl.rotateX(Math.PI);
   const tilt = put(dish, kit.solid(bowl, kit.paint(c.white)), 0, 0.06, 0);
   tilt.rotation.x = -0.9;
+  put(tilt, kit.solid(disc(0.006, 0.13, 6), kit.paint(c.metal)), 0, -0.05, 0);
+  put(tilt, kit.solid(ball(0.02, 10, 8), kit.paint(c.coral)), 0, 0.02, 0);
   let tested = -10;
   let spun = 0;
   return {
@@ -3662,13 +4306,99 @@ export function testLab(kit: Kit): Model {
 export function recordPlayer(kit: Kit): Model {
   const { c } = kit;
   const group = new Group();
+  // A round rug under a walnut case with a cream top and brass knobs
+  for (const [r, y, color] of [
+    [0.84, 0.007, c.coral],
+    [0.76, 0.013, c.cream],
+    [0.68, 0.019, c.sky],
+    [0.6, 0.025, c.cream],
+  ] as const) {
+    const rug = put(
+      group,
+      kit.solid(disc(r, 0.014, 44), kit.paint(color)),
+      0,
+      y,
+      0,
+    );
+    rug.scale.z = 0.62;
+  }
   put(
     group,
-    kit.solid(rounded(0.84, 0.18, 0.64, 0.05), kit.paint(c.wood)),
+    kit.solid(rounded(0.84, 0.15, 0.64, 0.05), kit.paint(c.woodDark)),
     0,
-    0.09,
+    0.095,
     0,
   );
+  put(
+    group,
+    kit.solid(rounded(0.86, 0.04, 0.66, 0.018), kit.paint(c.wood)),
+    0,
+    0.165,
+    0,
+  );
+  for (const x of [-0.34, 0.34])
+    for (const z of [-0.24, 0.24])
+      put(
+        group,
+        kit.solid(disc(0.035, 0.03, 12), kit.paint(c.yellow)),
+        x,
+        0.025,
+        z,
+      );
+  put(
+    group,
+    kit.solid(rounded(0.62, 0.075, 0.02, 0.008), kit.paint(c.cream)),
+    0,
+    0.095,
+    0.322,
+  );
+  for (const [x, r] of [
+    [-0.24, 0.024],
+    [-0.17, 0.017],
+    [0.24, 0.024],
+  ] as const) {
+    const knob = disc(r, 0.03, 16);
+    knob.rotateX(Math.PI / 2);
+    put(group, kit.solid(knob, kit.paint(c.yellow)), x, 0.095, 0.338);
+  }
+  for (let k = 0; k < 7; k++)
+    put(
+      group,
+      kit.solid(
+        chip(0.018, 0.02 + ((k * 3) % 5) * 0.008, 0.012, 0.004),
+        kit.lamp(k > 4 ? c.coral : c.green, k > 4 ? c.coral : c.green),
+      ),
+      -0.07 + k * 0.032,
+      0.095,
+      0.333,
+    );
+  // A crate of records to flick through
+  const crate = put(group, new Group(), -0.5, 0.02, 0.36);
+  crate.rotation.y = 0.35;
+  for (const [x, z, w, d] of [
+    [0, 0.085, 0.26, 0.02],
+    [0, -0.085, 0.26, 0.02],
+    [-0.12, 0, 0.02, 0.17],
+    [0.12, 0, 0.02, 0.17],
+  ] as const)
+    for (const y of [0.035, 0.095])
+      put(
+        crate,
+        kit.solid(chip(w, 0.045, d, 0.006), kit.paint(c.wood)),
+        x,
+        y,
+        z,
+      );
+  [c.coral, c.sky, c.yellow, c.green, c.white, c.blue].forEach((color, k) => {
+    const sleeve = put(
+      crate,
+      kit.solid(chip(0.2, 0.2, 0.014, 0.004), kit.paint(color)),
+      ((k * 5) % 3) * 0.008 - 0.008,
+      0.13 + (k % 2) * 0.012,
+      0.055 - k * 0.022,
+    );
+    sleeve.rotation.x = -0.16;
+  });
   const platter = live(put(group, new Group(), -0.08, 0.19, 0));
   put(platter, kit.solid(disc(0.27, 0.025, 36), kit.paint(c.metal)), 0, 0, 0);
   put(platter, kit.solid(disc(0.25, 0.012, 36), kit.paint(c.ink)), 0, 0.018, 0);
@@ -3708,18 +4438,55 @@ export function recordPlayer(kit: Kit): Model {
     const speaker = put(group, new Group(), side * 0.58, 0, -0.05);
     put(
       speaker,
-      kit.solid(rounded(0.26, 0.42, 0.24, 0.04), kit.paint(c.ink)),
+      kit.solid(rounded(0.26, 0.42, 0.22, 0.04), kit.paint(c.woodDark)),
       0,
-      0.21,
-      0,
+      0.23,
+      -0.01,
     );
+    put(
+      speaker,
+      kit.solid(rounded(0.22, 0.38, 0.03, 0.014), kit.paint(c.cream)),
+      0,
+      0.23,
+      0.105,
+    );
+    for (const x of [-0.08, 0.08])
+      put(
+        speaker,
+        kit.solid(disc(0.018, 0.03, 10), kit.paint(c.yellow)),
+        x,
+        0.015,
+        0.03,
+      );
     for (const [y, r] of [
-      [0.29, 0.07],
-      [0.12, 0.05],
+      [0.17, 0.082],
+      [0.345, 0.048],
     ] as const) {
-      const cone = disc(r, 0.02, 20);
+      const rim = new TorusGeometry(r, 0.012, 8, 24);
+      put(speaker, kit.solid(rim, kit.paint(c.ink)), 0, y, 0.124);
+      const cone = lathe(
+        [
+          [0, 0],
+          [r * 0.35, 0.002],
+          [r, 0.026],
+        ],
+        24,
+      );
       cone.rotateX(Math.PI / 2);
-      put(speaker, new Mesh(cone, kit.paint(c.steel)), 0, y, 0.122);
+      put(
+        speaker,
+        kit.solid(cone, kit.paint(mix(c.coral, c.ink, 0.12))),
+        0,
+        y,
+        0.121,
+      );
+      put(
+        speaker,
+        kit.solid(ball(r * 0.36, 12, 8), kit.paint(c.yellow)),
+        0,
+        y,
+        0.12,
+      );
     }
   }
   const cat = leopardCat(kit);
@@ -3973,14 +4740,48 @@ export function staffRoad(kit: Kit, lift: number): Model {
   strip.rotation.x = -Math.PI / 2;
   put(group, strip, 0, -lift + 0.035, -length / 2 - 0.3);
   const arch = put(group, new Group(), 0, 0, -0.1);
-  for (const side of [-1, 1])
+  for (const side of [-1, 1]) {
+    // Barber-striped posts on stone feet, each with a ball on top
+    for (let k = 0; k < 6; k++)
+      put(
+        arch,
+        kit.solid(disc(0.042, 0.096, 16), kit.paint(k % 2 ? c.white : c.coral)),
+        side * 0.52,
+        0.1 + k * 0.095,
+        0,
+      );
     put(
       arch,
-      kit.solid(rounded(0.07, 0.62, 0.07, 0.02), kit.paint(c.ink)),
+      kit.solid(rounded(0.18, 0.08, 0.18, 0.03), kit.paint(c.rock)),
       side * 0.52,
-      0.31,
+      0.03,
       0,
     );
+    put(
+      arch,
+      kit.solid(ball(0.06, 14, 10), kit.paint(c.amber, 0.12)),
+      side * 0.52,
+      0.79,
+      0,
+    );
+  }
+  // Bunting under the board
+  for (let k = 0; k < 9; k++) {
+    const u = (k + 0.5) / 9;
+    const flag = new ConeGeometry(0.042, 0.085, 3);
+    flag.rotateY(Math.PI);
+    flag.scale(1, -1, 0.22);
+    put(
+      arch,
+      kit.solid(
+        flag.index ? flag.toNonIndexed() : flag,
+        kit.paint([c.coral, c.yellow, c.green, c.sky, c.white][k % 5]),
+      ),
+      -0.46 + u * 0.92,
+      0.5 - Math.sin(u * Math.PI) * 0.07,
+      0.02,
+    );
+  }
   put(
     arch,
     kit.solid(rounded(1.2, 0.18, 0.06, 0.03), kit.paint(c.yellow)),
@@ -4453,6 +5254,42 @@ export function storySign(kit: Kit): Model {
   }
   put(eaves, kit.solid(ball(0.035, 12, 8), kit.paint(c.yellow)), 0, 0.09, 0);
   put(group, potted(kit, 0.85, c.catNose), -0.42, 0, 0.02);
+  // A pencil as long as the island is wide, put down after the first line,
+  // and its eraser
+  const pencil = put(group, new Group(), 0.12, 0.07, 0.62);
+  pencil.rotation.set(0, 0.16, Math.PI / 2);
+  for (const [r, h, y, color] of [
+    [0.062, 0.62, 0, c.yellow],
+    [0.066, 0.06, 0.34, c.metal],
+    [0.06, 0.08, 0.4, c.catNose],
+  ] as const)
+    put(
+      pencil,
+      kit.solid(new CylinderGeometry(r, r, h, 6), kit.paint(color)),
+      0,
+      y,
+      0,
+    );
+  const point = new CylinderGeometry(0.062, 0.018, 0.12, 6);
+  put(pencil, kit.solid(point, kit.paint(c.cream)), 0, -0.37, 0);
+  const lead = new CylinderGeometry(0.02, 0.002, 0.045, 6);
+  put(pencil, kit.solid(lead, kit.paint(c.ink)), 0, -0.445, 0);
+  const rubber = put(group, new Group(), -0.52, 0.045, 0.42);
+  rubber.rotation.y = 0.5;
+  put(
+    rubber,
+    kit.solid(rounded(0.2, 0.09, 0.12, 0.025), kit.paint(c.white)),
+    0,
+    0,
+    0,
+  );
+  put(
+    rubber,
+    kit.solid(rounded(0.13, 0.096, 0.126, 0.012), kit.paint(c.blue)),
+    -0.03,
+    0,
+    0,
+  );
   const host = lionCub(kit);
   live(put(group, host.group, 0.42, 0, 0.22)).rotation.y = -0.35;
   const cheer = (t: number) => {

@@ -66,6 +66,7 @@ import {
   lathe,
   lionCub,
   lionDesk,
+  lionExplorer,
   magpie,
   put,
   recordPlayer,
@@ -79,6 +80,9 @@ import {
   toolShop,
 } from "./islandModels";
 import { flora } from "./islandFlora";
+import { furnish, furniture } from "./islandProps";
+import { footing } from "./islandWalk";
+import type { Spot } from "./islandWalk";
 import {
   beachSand,
   cliffRock,
@@ -831,15 +835,24 @@ export type IslandWorld = {
   turn(way: number): void;
   hold(): void;
   carry(dx: number, dy: number): void;
+  // Closer (1) or further away (-1), a step at a time.
+  zoom(way: number): void;
+  // Send the lion a few steps on, as seen on the stage (the arrow keys).
+  stroll(dx: number, dy: number): void;
   // Every landmark and animal at once, with fireworks (the Konami code).
   party(): void;
   // Turn the view back to the way it was framed.
   straighten(): void;
+  // The stage has the whole screen, or is part of the page again. Then
+  // nothing is there to scroll: a finger tilts the view too, and the wheel
+  // zooms by itself.
+  full(on: boolean): void;
   destroy(): void;
 };
 
 export type IslandEvents = {
-  pick(id: IslandId | null): void;
+  // (up close to one of its landmarks, if `look` is given)
+  pick(id: IslandId | null, look?: number): void;
   // The camera has risen high enough for the name to read.
   reveal(): void;
   lost(): void;
@@ -854,6 +867,10 @@ export type IslandEvents = {
   // The animal last touched, and whether it is up in the air; null once the
   // view has moved on.
   hand(pet: { id: PlayId; held: boolean } | null): void;
+  // What the mouse is over, for the name above it.
+  over(id: PlayId | null): void;
+  // How far in the view is: whether there is any further to go.
+  zoomed(in_: boolean, out: boolean): void;
 };
 
 type Pose = { target: Vector3; yaw: number; pitch: number; distance: number };
@@ -932,6 +949,10 @@ export function createIslandWorld(
     Math.min(window.innerWidth, window.innerHeight) < 700 ? 1.75 : 2,
   );
   renderer.setPixelRatio(pixelRatio);
+  // The whole screen can be five times the stage: it gets a fixed number of
+  // pixels to draw, and fewer still (`share`) where that is too slow.
+  const FULL_PIXELS = 2.1e6;
+  const whole = { on: false, share: 1, first: 0, settled: false };
   // Shadows only move when the light or the islands do, so the map is
   // redrawn on demand rather than every frame.
   renderer.shadowMap.enabled = true;
@@ -1448,6 +1469,8 @@ export function createIslandWorld(
     return best;
   }
 
+  const up = new Vector3(0, 1, 0);
+  const afloat: Object3D[] = [];
   const wood = paint(c.wood);
   const woodDark = paint(c.woodDark);
   const bridge = (from: Point, to: Point, rise: number) => {
@@ -1537,13 +1560,14 @@ export function createIslandWorld(
 
   // Lamp posts along the footpath, lit at night.
   const lampLight = kit.lamp(mix(c.yellowLight, c.white, 0.4), c.yellow);
-  for (const [lx, ly] of [
+  const posts: Spot[] = [
     [42, 132],
     [58, 147],
     [104, 128],
     [131, 118],
     [186, 150],
-  ] as const) {
+  ];
+  for (const [lx, ly] of posts) {
     const at = ground(lx, ly);
     const post = new Group();
     const iron = paint(mix(c.ink, c.blue, 0.25));
@@ -1560,6 +1584,29 @@ export function createIslandWorld(
     land.spot("glow", at.x, at.z, 1.15, 0.85);
     land.spot("shade", at.x, at.z, 0.14, 0.6);
     islandRoots.get(nearestIsland(at))?.add(post);
+  }
+
+  // --- Fences, benches, a tent: what makes it a home ---------------------------
+  for (const item of furniture) {
+    const prop = furnish(kit, item);
+    const at = ground(
+      item.at[0],
+      item.at[1],
+      item.on === "lawn" ? TOP : item.on === "beach" ? BEACH - 0.012 : 0,
+    );
+    prop.position.copy(at);
+    if (item.on === "sea") {
+      scene.add(prop);
+      afloat.push(prop);
+      continue;
+    }
+    islandRoots.get(item.island)?.add(prop);
+    if (item.length)
+      for (let k = -4; k <= 4; k++)
+        land.spot("shade", at.x, at.z + (k / 8) * item.length, 0.13, 0.4);
+    else land.spot("shade", at.x, at.z, 0.12 + item.room * 0.09, 0.6);
+    if (item.prop === "campfire" || item.prop === "tent")
+      land.spot("glow", at.x, at.z + 0.1, 1.1, 0.8);
   }
 
   // --- Trees, flowers and rocks -------------------------------------------------
@@ -1598,6 +1645,14 @@ export function createIslandWorld(
         );
       }),
     );
+  // Taken by a bench, a tent and so on.
+  const cluttered = (x: number, y: number, room: number) =>
+    furniture.some((item) => {
+      if (!item.room) return false;
+      const along = item.length ? (item.length / 2) * 10 : 0;
+      const dy = Math.max(0, Math.abs(y - item.at[1]) - along);
+      return Math.hypot(x - item.at[0], dy) < item.room + room;
+    });
   type Plant = {
     x: number;
     z: number;
@@ -1626,7 +1681,7 @@ export function createIslandWorld(
           continue;
         if (lanes.some(([sx, sy]) => Math.hypot(sx - jx, sy - jy) < 5.2))
           continue;
-        if (onTrail(jx, jy, 3.6)) continue;
+        if (onTrail(jx, jy, 3.6) || cluttered(jx, jy, 2.4)) continue;
         if (
           id === "a" &&
           Math.hypot(
@@ -1751,6 +1806,8 @@ export function createIslandWorld(
   const tufts: Plant[] = [];
   const stones: Plant[] = [];
   const finds: Plant[] = [];
+  const clovers: Plant[] = [];
+  const stools: Plant[] = [];
   const open = (id: "l" | "a" | "i", jx: number, jy: number, room: number) => {
     const points = outlines[id];
     return (
@@ -1758,6 +1815,7 @@ export function createIslandWorld(
       edgeDistance(points, jx, jy) * S > GRASS.inset + 0.09 &&
       !keepClear.some(([sx, sy]) => Math.hypot(sx - jx, sy - jy) < 8) &&
       !onTrail(jx, jy, room) &&
+      !cluttered(jx, jy, 0.6) &&
       !(
         id === "a" &&
         Math.hypot(jx - brandLogo.starCenter[0], jy - brandLogo.starCenter[1]) <
@@ -1798,6 +1856,19 @@ export function createIslandWorld(
       const jx = 14 + roll() * 196;
       const jy = 26 + roll() * 150;
       if (open(id, jx, jy, 1.9)) tufts.push(spot(jx, jy, TOP, 0));
+    }
+    // Clover grows in patches; toadstools here and there.
+    for (let k = 0; k < (small ? 60 : 110); k++) {
+      const bx = 14 + roll() * 196;
+      const by = 26 + roll() * 150;
+      if (!open(id, bx, by, 2.6)) continue;
+      for (let n = 0; n < 5; n++) {
+        const fx = bx + Math.cos(n * 2.4) * Math.sqrt(n) * 1.2;
+        const fy = by + Math.sin(n * 2.4) * Math.sqrt(n) * 1.2;
+        if (open(id, fx, fy, 2.2)) clovers.push(spot(fx, fy, TOP, 0));
+      }
+      if (k % 4 === 0 && open(id, bx + 3, by + 1, 2.4))
+        stools.push(spot(bx + 3, by + 1, TOP, (k / 4) % 2));
     }
     // Rocks just off the beach, half in the water, and things washed up.
     for (let i = 0; i < points.length; i++) {
@@ -1851,6 +1922,19 @@ export function createIslandWorld(
     ),
   );
   grow(shapes.tuft, tufts.filter(roomy), { shadow: false });
+  grow(shapes.clover, clovers.filter(roomy), { shadow: false });
+  shapes.toadstools.forEach((kind, k) =>
+    grow(
+      kind,
+      stools.filter(roomy).filter((p) => p.kind === k),
+      { stiff: true, shadow: false, shade: 0.09 },
+    ),
+  );
+  grow(
+    shapes.petals,
+    rounds.filter((_, k) => orchard[k % orchard.length] === 3),
+    { stiff: true, shadow: false },
+  );
   shapes.boulders.forEach((rock, kind) =>
     grow(
       rock,
@@ -1980,6 +2064,7 @@ export function createIslandWorld(
   // Landmarks (and the animals that stay put) cast shadows; the animals on
   // the move get a soft blob under them instead.
   for (const root of islandRoots.values()) bake(root, true);
+  for (const boat of afloat) bake(boat, false);
   // Merged into their islands, landmarks are found by clicks through
   // invisible stand-ins.
   const standIn = new CylinderGeometry(0.62, 0.62, 1, 12).translate(0, 0.5, 0);
@@ -2147,6 +2232,237 @@ export function createIslandWorld(
       carriers[carriers.length - 1],
     );
   }
+
+  // The visitor's own: the lion out exploring. It goes where the visitor
+  // points, waits at every landmark they visit, and strolls about by itself
+  // while nobody is asking for anything.
+  const [youX, youY] = youIsland.center;
+  const spans = [
+    { from: 67, to: 88, a: 71, b: 84, rise: 0.2 },
+    { from: 149, to: 182, a: 155, b: 176, rise: 0.38 },
+  ];
+  const thick: Partial<Record<string, number>> = { i1: 7.6, i2: 5.4, a0: 4.4 };
+  const solids = [
+    ...landmarks.map(({ island, at }, k) => {
+      const nth = landmarks
+        .slice(0, k)
+        .filter((item) => item.island === island).length;
+      return {
+        x: at.x,
+        z: at.z,
+        r: (thick[`${island}${nth}`] ?? (island === "you" ? 3 : 5)) * S,
+      };
+    }),
+    ...furniture
+      .filter((item) => item.room > 1.5)
+      .map((item) => ({
+        x: wx(item.at[0]),
+        z: wz(item.at[1]),
+        r: item.room * 0.8 * S,
+      })),
+    ...posts.map(([x, y]) => ({ x: wx(x), z: wz(y), r: 0.14 })),
+    ...plants
+      .filter(({ y }) => y === TOP)
+      .map(({ x, z, scale }) => ({ x, z, r: 0.17 * scale })),
+  ];
+  const free = (x: number, y: number) => {
+    const onBridge =
+      Math.abs(y - 152) < 1.2 &&
+      spans.some(({ from, to }) => x > from && x < to);
+    if (!onBridge && depthIn(x, y) < GRASS.inset + 0.05) return false;
+    const [px, pz] = [wx(x), wz(y)];
+    return solids.every(
+      (solid) => Math.hypot(solid.x - px, solid.z - pz) > solid.r,
+    );
+  };
+  const land3 = footing(free);
+  const logo = (p: Vector3): Spot => [p.x / S + ORIGIN[0], p.z / S + ORIGIN[1]];
+  const GUIDE_SCALE = 0.84;
+  const guide = lionExplorer(kit);
+  const guideRoot = new Group();
+  scene.add(guideRoot);
+  guideRoot.add(guide.group);
+  bake(guide.group, false);
+  guide.group.scale.setScalar(GUIDE_SCALE);
+  adopt(
+    {
+      id: "guide",
+      group: guide.group,
+      hang: 0.46,
+      reach: 0.46,
+      settle: 0.46,
+      poke: (t) => guide.greet(t),
+    },
+    "land",
+  );
+  const explorer = critters[critters.length - 1];
+  const guideShadow = shadowFor();
+  explorer.blob = guideShadow;
+  const GUIDE_SIZE = 0.4;
+  // Where it waits for the visitor on each island
+  const meet: Record<IslandId, Spot> = {
+    l: [38, 92],
+    a: [108, 121],
+    i: [194.5, 118],
+    you: [youX - 3.5, youY + 5.5],
+  };
+  const walk = {
+    at: ground(...(land3.nearest(...meet.a) ?? meet.a)),
+    path: [] as Vector3[],
+    // A leap over the water, where no bridge goes
+    leap: null as { from: Vector3; to: Vector3; start: number } | null,
+    after: null as Spot | null,
+    heading: 0.4,
+    // Turned towards the camera once there; otherwise the way it came
+    face: true,
+    pace: 0,
+    phase: 0,
+    speed: 1,
+    // When it next goes for a stroll of its own accord
+    stroll: 6,
+    arrived: -10,
+    told: false,
+  };
+  const heightAt = (x: number, y: number) => {
+    const span = spans.find(
+      ({ from, to }) => x > from && x < to && Math.abs(y - 152) < 2.4,
+    );
+    if (!span || depthIn(x, y) > GRASS.inset + 0.02) return TOP;
+    const u = (x - span.a) / (span.b - span.a);
+    return TOP + 0.045 + Math.sin(clamp(u, 0, 1) * Math.PI) * span.rise;
+  };
+  const isYou = ([x, y]: Spot) => Math.hypot(x - youX, y - youY) < 20;
+  // `soon`: the visitor is waiting, so a long way is run (and the part of it
+  // nobody can see is skipped).
+  const walkTo = (to: Spot, soon: boolean) => {
+    const t = clock();
+    if (still) {
+      walk.at = ground(...to);
+      walk.path = [];
+      return;
+    }
+    if (walk.leap) {
+      walk.after = to;
+      return;
+    }
+    const from = logo(walk.at);
+    if (isYou(from) !== isYou(to)) {
+      walk.path = [];
+      walk.leap = { from: walk.at.clone(), to: ground(...to), start: t };
+      return;
+    }
+    const route = land3.route(from, to);
+    if (!route) return;
+    let path = route.slice(1).map(([x, y]) => ground(x, y));
+    let far = 0;
+    path.forEach((p, k) => {
+      far += p.distanceTo(k ? path[k - 1] : walk.at);
+    });
+    if (soon && far > 6.5) {
+      // Take it up again five steps before the end
+      let left = 5;
+      for (let k = path.length - 1; k >= 0; k--) {
+        const start = k ? path[k - 1] : walk.at;
+        const leg = path[k].distanceTo(start);
+        if (leg >= left) {
+          walk.at = path[k].clone().lerp(start, left / leg);
+          path = path.slice(k);
+          break;
+        }
+        left -= leg;
+      }
+      far = 5;
+    }
+    walk.path = path;
+    walk.speed = soon ? clamp(far / 2, 1.25, 2.6) : 0.62;
+    walk.stroll = t + 9 + Math.random() * 6;
+  };
+  const stepOn = (t: number, dt: number, eye: Vector3) => {
+    const free = explorer.motion.mode === "home";
+    let going = false;
+    if (free && walk.leap) {
+      const u = clamp((t - walk.leap.start) / 1.25, 0, 1);
+      walk.at.lerpVectors(walk.leap.from, walk.leap.to, u);
+      walk.at.y = TOP + Math.sin(u * Math.PI) * 2.1;
+      walk.heading = Math.atan2(
+        walk.leap.to.x - walk.leap.from.x,
+        walk.leap.to.z - walk.leap.from.z,
+      );
+      if (u === 1) {
+        walk.leap = null;
+        guide.greet(t);
+        const { after } = walk;
+        walk.after = null;
+        if (after) walkTo(after, true);
+      }
+    } else if (free) {
+      let left = walk.speed * dt;
+      while (left > 0 && walk.path.length) {
+        const [next] = walk.path;
+        const dx = next.x - walk.at.x;
+        const dz = next.z - walk.at.z;
+        const far = Math.hypot(dx, dz);
+        if (far > 0.001) {
+          const turn = Math.atan2(dx, dz) - walk.heading;
+          walk.heading +=
+            Math.atan2(Math.sin(turn), Math.cos(turn)) *
+            (1 - Math.exp(-dt * 12));
+          going = true;
+        }
+        if (far <= left) {
+          walk.at.set(next.x, 0, next.z);
+          walk.path.shift();
+          left -= far;
+          if (!walk.path.length) {
+            walk.arrived = t;
+            if (walk.speed > 1) guide.greet(t + 0.15);
+          }
+        } else {
+          walk.at.x += (dx / far) * left;
+          walk.at.z += (dz / far) * left;
+          left = 0;
+        }
+      }
+      walk.at.y = heightAt(...logo(walk.at));
+      if (!going) {
+        const turn =
+          Math.atan2(eye.x - walk.at.x, eye.z - walk.at.z) - walk.heading;
+        walk.heading +=
+          Math.atan2(Math.sin(turn), Math.cos(turn)) *
+          (still ? 1 : 1 - Math.exp(-dt * 6));
+      }
+    }
+    const fast = clamp(walk.speed / 1.6, 0.55, 1);
+    walk.pace += ((going ? fast : 0) - walk.pace) * (1 - Math.exp(-dt * 12));
+    walk.phase += dt * (5 + walk.speed * 4.6) * (going ? 1 : 0.4) * walk.pace;
+    if (!free) {
+      // Held up in the air it keeps on walking
+      guide.move(t, t * 11, explorer.motion.mode === "held" ? 0.8 : 0.1);
+      return;
+    }
+    if (walk.leap) guide.move(t, t * 14, 0.9);
+    else guide.move(t, walk.phase, walk.pace);
+    const id = isYou(logo(walk.at)) ? "you" : nearestIsland(walk.at);
+    const base = islandRoots.get(id)?.position.y ?? 0;
+    explorer.home.position.set(walk.at.x, walk.at.y + base, walk.at.z);
+    explorer.home.quaternion.setFromAxisAngle(up, walk.heading);
+    guide.group.position.copy(explorer.home.position);
+    guide.group.quaternion.copy(explorer.home.quaternion);
+    const floor = groundAt(walk.at.x, walk.at.z);
+    const lifted = Math.max(0, walk.at.y - floor);
+    guideShadow.position.set(
+      walk.at.x,
+      (lifted < 0.5 ? walk.at.y : floor) + base + 0.015,
+      walk.at.z,
+    );
+    guideShadow.scale.setScalar(GUIDE_SIZE / (1 + lifted * 0.4));
+  };
+  // Put down somewhere else, that is where it stays.
+  const resettle = (at: Vector3) => {
+    const spot = land3.nearest(...logo(at));
+    if (spot) walk.at = ground(...spot);
+    walk.path = [];
+  };
 
   // 創: sea turtles bring the finished work home to the visitor's island.
   const turtlePath = curveOf(
@@ -2779,6 +3095,8 @@ export function createIslandWorld(
     anchor: tagAnchors[element.dataset.island as IslandId] ?? new Vector3(),
     wide: 0,
     high: 0,
+    x: 0,
+    y: 0,
     aside: 0, // how far down (or up) it has moved out of the way
   }));
   const pins = Array.from(
@@ -2801,7 +3119,8 @@ export function createIslandWorld(
   );
   const lion = stage.querySelector<HTMLElement>(".isl-lion");
   let taken: { left: number; right: number; bottom: number }[] = [];
-  let said = { left: 0, right: 0, top: Infinity };
+  const bar = stage.querySelector<HTMLElement>(".isl-tour");
+  let said: { left: number; right: number; top: number }[] = [];
   const measure = () => {
     const { left, top } = stage.getBoundingClientRect();
     taken = hud
@@ -2815,13 +3134,21 @@ export function createIslandWorld(
       }));
     // Where the bubble will be: it pops up a little smaller than it is
     const bubble = lion?.lastElementChild as HTMLElement | null | undefined;
+    said = [];
+    stage.style.setProperty("--isl-tour", `${bar?.offsetHeight ?? 0}px`);
+    if (bar)
+      said.push({
+        left: bar.offsetLeft - 6,
+        right: bar.offsetLeft + bar.offsetWidth + 6,
+        top: bar.offsetTop - 6,
+      });
     if (lion && bubble?.offsetWidth) {
       const from = lion.offsetLeft + bubble.offsetLeft;
-      said = {
+      said.push({
         left: from - 6,
         right: from + bubble.offsetWidth + 6,
         top: lion.offsetTop + bubble.offsetTop - 6,
-      };
+      });
     }
     for (const tag of tags) {
       tag.wide = tag.element.offsetWidth;
@@ -2848,15 +3175,51 @@ export function createIslandWorld(
       const { x, y } = placeLabel(element, anchor);
       moveLabel(element, x, y);
     }
-    for (const tag of tags) {
+    // On a narrow phone long names would run into each other, so each one
+    // takes the nearest free height; the last goes first, as it has the lion's
+    // words right under it
+    const set: { x: number; y: number; wide: number; high: number }[] = [];
+    for (const tag of width < 420 ? [...tags].reverse() : tags) {
       const { x, y } = placeLabel(tag.element, tag.anchor);
       const meets = ({ left, right }: { left: number; right: number }) =>
         x + tag.wide / 2 > left && x - tag.wide / 2 < right;
-      let aside = meets(said) ? Math.min(0, said.top - y) : 0;
+      let lowest = Infinity;
+      let highest = -Infinity;
+      for (const part of said)
+        if (meets(part)) lowest = Math.min(lowest, part.top);
       for (const part of taken)
-        if (meets(part)) aside = Math.max(aside, part.bottom + tag.high - y);
-      tag.aside += (aside - tag.aside) * share;
-      moveLabel(tag.element, x, y + tag.aside);
+        if (meets(part)) highest = Math.max(highest, part.bottom + tag.high);
+      let to = Math.max(Math.min(y, lowest), highest);
+      if (width < 420) {
+        const near = set.filter(
+          (other) => (other.wide + tag.wide) / 2 > Math.abs(other.x - x),
+        );
+        const free = [
+          to,
+          ...near.flatMap((other) => [
+            other.y - other.high - 4,
+            other.y + tag.high + 4,
+          ]),
+        ].filter(
+          (at) =>
+            at <= lowest &&
+            at >= highest &&
+            near.every(
+              (other) =>
+                at <= other.y - other.high - 3 || at >= other.y + tag.high + 3,
+            ),
+        );
+        if (free.length)
+          to = free.reduce((best, at) =>
+            Math.abs(at - y) < Math.abs(best - y) ? at : best,
+          );
+        if (tag.element.style.visibility !== "hidden")
+          set.push({ x, y: to, wide: tag.wide, high: tag.high });
+      }
+      tag.aside += (to - y - tag.aside) * share;
+      tag.x = x;
+      tag.y = y + tag.aside;
+      moveLabel(tag.element, x, tag.y);
     }
   };
 
@@ -2948,7 +3311,7 @@ export function createIslandWorld(
     | { kind: "landmark"; index: number }
     | { kind: "balloon" }
     | { kind: "cloud"; index: number }
-    | { kind: "island"; id: IslandId };
+    | { kind: "island"; id: IslandId; at: Vector3 };
   const shown = (root: Object3D, out: Object3D[] = []) => {
     if (!root.visible) return out;
     if (root instanceof Mesh) out.push(root);
@@ -2987,16 +3350,21 @@ export function createIslandWorld(
       raycaster.intersectObjects(shown(balloon), false).length
     )
       return { kind: "balloon" };
-    const hit = raycaster.intersectObjects(
+    const first = raycaster.intersectObjects(
       [...proxies, ...cloudMeshes, ...pickables],
       false,
-    )[0]?.object;
-    if (!hit) return null;
+    )[0];
+    if (!first) return null;
+    const hit = first.object;
     if (hit.userData.landmark !== undefined)
       return { kind: "landmark", index: hit.userData.landmark as number };
     if (hit.userData.cloud !== undefined)
       return { kind: "cloud", index: hit.userData.cloud as number };
-    return { kind: "island", id: hit.userData.island as IslandId };
+    return {
+      kind: "island",
+      id: hit.userData.island as IslandId,
+      at: first.point,
+    };
   };
   const setHover = (id: IslandId | null) => {
     if (id === hovered) return;
@@ -3012,7 +3380,74 @@ export function createIslandWorld(
     cursor = style;
     canvas.style.cursor = style;
   };
+  // The lion waits beside a landmark the visitor looks at: a little in
+  // front and well to the side, so that it hides nothing.
+  const comeAlong = (island: IslandId, index: number) => {
+    const item = landmarks.filter((entry) => entry.island === island)[index];
+    if (!item) return;
+    const yaw = item.model.yaw ?? closeYaw(island, width / height > 1.15);
+    const [x, y] = logo(item.at);
+    let best: Spot | null = null;
+    let least = Infinity;
+    for (const [aside, far] of [
+      [1.1, 8.6],
+      [1.35, 8.6],
+      [0.9, 9],
+      [-1.05, 8.6],
+      [-1.3, 8.6],
+      [-0.85, 9],
+    ]) {
+      const want: Spot = [
+        x + Math.sin(yaw + aside) * far,
+        y + Math.cos(yaw + aside) * far,
+      ];
+      const spot = land3.nearest(want[0], want[1], 6);
+      if (!spot) continue;
+      // Not behind a tree or a lamp, as seen from the camera
+      const hidden = [
+        ...plants,
+        ...posts.map((post) => ({
+          x: wx(post[0]),
+          z: wz(post[1]),
+          scale: 0.6,
+        })),
+      ].some(({ x: px, z: pz, scale }) => {
+        const dx = px - wx(spot[0]);
+        const dz = pz - wz(spot[1]);
+        const ahead = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+        const beside = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+        return ahead > 0 && ahead < 1.6 && Math.abs(beside) < 0.5 * scale;
+      });
+      const off =
+        Math.hypot(spot[0] - want[0], spot[1] - want[1]) + (hidden ? 9 : 0);
+      if (off < least - 0.5) {
+        least = off;
+        best = spot;
+      }
+    }
+    if (best) walkTo(best, true);
+  };
   const canPlay = () => revealed || still;
+  // The name of whatever the mouse is over floats above it.
+  type Named = { id: PlayId; critter?: Critter; item?: Placed };
+  const plate = stage.querySelector<HTMLElement>("[data-isl-name]");
+  let named: Named | null = null;
+  const name = (next: Named | null) => {
+    if (next?.critter !== named?.critter || next?.item !== named?.item)
+      events.over(next?.id ?? null);
+    named = next;
+  };
+  const placeName = () => {
+    if (!plate || !named) return;
+    const { critter, item } = named;
+    if (critter) {
+      critter.group.getWorldPosition(handHit);
+      handHit.y += critter.reach + 0.28;
+    } else if (item) handHit.copy(item.at).setY(TOP + item.model.height + 0.3);
+    const { x, y } = placeLabel(plate, handHit);
+    const half = plate.offsetWidth / 2 + 8;
+    moveLabel(plate, clamp(x, half, width - half), Math.max(y, 74));
+  };
   const hover = (clientX: number, clientY: number) => {
     const hit = canPlay() ? hitTest(clientX, clientY) : null;
     const island =
@@ -3022,13 +3457,22 @@ export function createIslandWorld(
           ? landmarks[hit.index].island
           : null;
     setHover(island === focused ? null : island);
+    name(
+      hit?.kind === "critter"
+        ? { id: hit.critter.id, critter: hit.critter }
+        : hit?.kind === "landmark"
+          ? { id: landmarkId(landmarks[hit.index]), item: landmarks[hit.index] }
+          : null,
+    );
     point(
       hit?.kind === "critter"
         ? "grab"
         : hit && (hit.kind !== "island" || hit.id !== focused)
           ? "pointer"
           : canPlay()
-            ? "grab"
+            ? focused && hit
+              ? "pointer"
+              : "grab"
             : "",
     );
   };
@@ -3128,15 +3572,111 @@ export function createIslandWorld(
       .filter(({ island }) => island === focused)
       .flatMap(({ model }) => model.pets ?? []);
     const about = critters.filter(
-      ({ carrier, group, motion }) =>
+      ({ carrier, group, id, motion }) =>
         motion.mode === "home" &&
-        (focused ? pets.some((pet) => pet.group === group) : carrier),
+        (id === "guide" ||
+          (focused ? pets.some((pet) => pet.group === group) : carrier)),
     );
     const at = round++ % (about.length + (focused ? 0 : 1) || 1);
     if (about[at]) pokeCritter(about[at], t);
     else if (!focused) pokeCloud(0, t);
   };
-  const click = (clientX: number, clientY: number) => {
+  // Where the lion has been sent: a ring that closes in on the spot. Until
+  // it has been sent anywhere, one beside it shows that it can be.
+  const target = {
+    ring: new Mesh(
+      blobShape,
+      new MeshBasicMaterial({
+        map: art.ring.texture,
+        color: c.white,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0,
+      }),
+    ),
+    dot: new Mesh(
+      blobShape,
+      new MeshBasicMaterial({
+        map: art.dot.texture,
+        color: c.yellow,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0,
+      }),
+    ),
+    born: -10,
+    sent: false,
+  };
+  scene.add(target.ring, target.dot);
+  const hint = new Vector3();
+  function mark(t: number) {
+    const ring = target.ring.material as MeshBasicMaterial;
+    const dot = target.dot.material as MeshBasicMaterial;
+    const age = t - target.born;
+    const going = walk.path.length > 0 || age < 0.7;
+    if (target.sent && target.born > 0 && going) {
+      const u = (age * 1.5) % 1;
+      target.ring.scale.setScalar(0.62 - 0.3 * u);
+      ring.opacity = Math.min(1, u * 5) * (1 - u * 0.4);
+      target.dot.scale.setScalar(0.17);
+      dot.opacity = 0.95;
+    } else if (
+      !target.sent &&
+      !still &&
+      focused &&
+      looked === null &&
+      t - flight.start > FLIGHT + 0.6 &&
+      !walk.path.length &&
+      !walk.leap
+    ) {
+      const from = logo(walk.at);
+      if (target.born > -5 || hint.lengthSq() === 0) {
+        const to = [
+          [5, 5],
+          [-5, 5],
+          [0, 8],
+          [5, -5],
+          [-5, -5],
+        ].find(
+          ([dx, dy]) =>
+            land3.route([from[0], from[1]], [from[0] + dx, from[1] + dy])
+              ?.length === 2,
+        );
+        hint.copy(to ? ground(from[0] + to[0], from[1] + to[1]) : walk.at);
+        target.born = -10;
+      }
+      target.ring.position.copy(hint).setY(TOP + 0.03);
+      target.dot.position.copy(target.ring.position);
+      const u = (t * 0.7) % 1;
+      target.ring.scale.setScalar(0.2 + 0.45 * u);
+      ring.opacity = 1 - u;
+      target.dot.scale.setScalar(0.17 + Math.sin(t * 5) * 0.015);
+      dot.opacity = 0.9;
+    } else {
+      ring.opacity += (0 - ring.opacity) * 0.2;
+      dot.opacity += (0 - dot.opacity) * 0.2;
+      if (!target.sent) hint.setScalar(0);
+    }
+    target.ring.visible = ring.opacity > 0.02;
+    target.dot.visible = dot.opacity > 0.02;
+  }
+  const send = (x: number, z: number) => {
+    const to = land3.nearest(x / S + ORIGIN[0], z / S + ORIGIN[1], 14);
+    if (!to || explorer.motion.mode !== "home") return false;
+    walkTo(to, true);
+    target.sent = true;
+    target.born = clock();
+    target.ring.position.copy(ground(...to)).setY(heightAt(...to) + 0.03);
+    target.dot.position.copy(target.ring.position);
+    if (lens.to > 1.12 || looked !== null) lens.follow = true;
+    if (!walk.told) {
+      walk.told = true;
+      events.play("guide", "walk");
+    }
+    wake();
+    return true;
+  };
+  const click = (clientX: number, clientY: number, touch: boolean) => {
     const t = clock();
     const hit = hitTest(clientX, clientY);
     if (canPlay() && hit) {
@@ -3154,6 +3694,21 @@ export function createIslandWorld(
         pokeLandmark(item, t);
         return;
       }
+    }
+    // The ground of this island: the lion walks there.
+    if (canPlay() && hit?.kind === "island" && hit.id === focused) {
+      send(hit.at.x, hit.at.z);
+      return;
+    }
+    // A landmark seen from afar: with a mouse, straight to it. A finger is
+    // too wide for that up there, so it goes to the island first.
+    if (canPlay() && hit?.kind === "landmark" && !touch) {
+      const { island } = landmarks[hit.index];
+      const index = landmarks
+        .filter((entry) => entry.island === island)
+        .indexOf(landmarks[hit.index]);
+      events.pick(island, index);
+      return;
     }
     const id =
       hit?.kind === "island"
@@ -3178,16 +3733,107 @@ export function createIslandWorld(
       );
     orbit.spin = orbit.spin * 0.4 + (ms > 0 ? yaw / (ms / 1000) : 0) * 0.6;
   };
+  // A closer look: how much nearer the camera is than the framed pose, and
+  // how far its aim has moved over the ground. Both ease towards `to` and
+  // `aim`. `follow`: the aim goes along with the lion.
+  const lens = {
+    zoom: 1,
+    to: 1,
+    pan: new Vector3(),
+    aim: new Vector3(),
+    follow: false,
+    in: true,
+    out: false,
+  };
+  const NEAREST = 2.5; // world units between the camera and what it looks at
+  const mostZoom = () => Math.max(1.5, Math.min(5, current.distance / NEAREST));
+  const lensed = (p: Pose): Pose => {
+    // Coming closer, it also comes down, to see things from the side.
+    const down = smooth(clamp((lens.zoom - 1) / 2.2, 0, 1));
+    return {
+      target: p.target.clone().add(lens.pan),
+      yaw: p.yaw,
+      pitch: p.pitch > 0.56 ? p.pitch + (0.56 - p.pitch) * down : p.pitch,
+      distance: p.distance / lens.zoom,
+    };
+  };
+  const reachOf = () => (focused ? (looked === null ? 9 : 3) : 13);
+  // Zoom in or out, keeping what is under (x, y) where it is.
+  const zoomBy = (factor: number, clientX?: number, clientY?: number) => {
+    if (!canPlay()) return;
+    const before = lens.to;
+    const next = clamp(before * factor, 1, mostZoom());
+    if (next === before) return;
+    lens.to = next;
+    lens.follow = false;
+    if (next === 1) lens.aim.setScalar(0);
+    else {
+      let at: Vector3 | null = null;
+      if (clientX !== undefined && clientY !== undefined) {
+        aimAt(clientX, clientY);
+        handPlane.constant = -TOP;
+        at = raycaster.ray.intersectPlane(handPlane, new Vector3());
+      } else if (focused && looked === null) {
+        // The buttons go for the lion
+        at = walk.at.clone();
+        lens.follow = true;
+      }
+      if (at) {
+        const eye = current.target.clone().add(lens.aim);
+        at.y = eye.y;
+        lens.aim.addScaledVector(at.sub(eye), 1 - before / next);
+        lens.aim.clampLength(0, reachOf());
+      }
+    }
+    wake();
+  };
+  const panBy = (dx: number, dy: number) => {
+    // As far over the ground as the finger went over the glass
+    const { distance, pitch, yaw } = lensed(current);
+    const unit =
+      (2 * distance * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, height);
+    const turn = yaw + orbit.yaw;
+    const side = -dx * unit;
+    const ahead = (-dy * unit) / Math.max(0.35, Math.sin(pitch));
+    lens.aim.x += Math.cos(turn) * side + Math.sin(turn) * ahead;
+    lens.aim.z += -Math.sin(turn) * side + Math.cos(turn) * ahead;
+    lens.aim.clampLength(0, reachOf());
+    lens.follow = false;
+    wake();
+  };
+  const focusLens = (dt: number, atOnce: boolean) => {
+    if (lens.follow && explorer.motion.mode === "home") {
+      lens.aim.copy(walk.at).sub(current.target).setY(0);
+      lens.aim.clampLength(0, reachOf());
+    }
+    const ease = atOnce ? 1 : 1 - Math.exp(-dt * (lens.follow ? 3.4 : 11));
+    lens.zoom += (lens.to - lens.zoom) * (atOnce ? 1 : 1 - Math.exp(-dt * 9));
+    if (Math.abs(lens.to - lens.zoom) < 0.002) lens.zoom = lens.to;
+    lens.pan.lerp(lens.aim, ease);
+    const more = lens.to < mostZoom() - 0.01;
+    const less = lens.to > 1.01;
+    if (more !== lens.in || less !== lens.out) {
+      lens.in = more;
+      lens.out = less;
+      events.zoomed(more, less);
+    }
+  };
+
   // Every flight starts from the view as the visitor left it.
   const takeOff = () => {
+    const from = lensed(current);
     flight = {
       from: {
-        ...current,
-        yaw: current.yaw + orbit.yaw,
-        pitch: clamp(current.pitch + orbit.pitch, 0.08, 1.5),
+        ...from,
+        yaw: from.yaw + orbit.yaw,
+        pitch: clamp(from.pitch + orbit.pitch, 0.08, 1.5),
       },
       start: clock(),
     };
+    lens.zoom = lens.to = 1;
+    lens.pan.setScalar(0);
+    lens.aim.setScalar(0);
+    lens.follow = false;
     orbit.yaw = 0;
     orbit.pitch = 0;
     orbit.spin = 0;
@@ -3331,6 +3977,11 @@ export function createIslandWorld(
   };
   const landed = (critter: Critter, t: number, wet: boolean) => {
     if (wet && !still) splash(critter.group.position, t);
+    if (critter === explorer) {
+      if (!wet) resettle(critter.group.position);
+      explorer.home.position.copy(walk.at);
+      events.play("guide", wet ? "wet" : "land");
+    }
     let stay = critter.kind === "sea" ? 1.6 : 0.9;
     if (critter.id === "cat")
       events.play("cat", wet ? "wet" : "land", wet ? ["cat-water"] : undefined);
@@ -3397,7 +4048,7 @@ export function createIslandWorld(
       const { motion, group } = critter;
       if (motion.mode === "home") {
         const hop = jump(t - critter.boing);
-        if (critter.carrier) group.position.y += hop;
+        if (critter.carrier || critter === explorer) group.position.y += hop;
         else group.position.y = critter.home.position.y + hop;
         continue;
       }
@@ -3484,12 +4135,41 @@ export function createIslandWorld(
     lastTime: number;
     critter: Critter | null;
     // place: a button picked it up already, and it is to go here
-    mode: "press" | "turn" | "hold" | "place";
+    mode: "press" | "turn" | "pan" | "hold" | "place";
     touch: boolean;
+    // The right or the middle button moves the view instead of turning it.
+    pans: boolean;
   };
   let press: Press | null = null;
+  // Two fingers: apart or together zooms, and the view goes along with them.
+  const fingers = new Map<number, { x: number; y: number }>();
+  type Span = { x: number; y: number; far: number };
+  let pinch: Span | null = null;
+  const spanOf = (): Span => {
+    const [a, b] = [...fingers.values()];
+    return {
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+      far: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)),
+    };
+  };
+  const lift = (id: number) => {
+    if (!fingers.delete(id)) return;
+    if (fingers.size < 2) pinch = null;
+  };
   const onPointerDown = (event: PointerEvent) => {
-    if ((event.pointerType === "mouse" && event.button !== 0) || press) return;
+    if (event.pointerType === "touch") {
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      // A second finger: no longer a press or a turn, but a pinch.
+      if (fingers.size === 2) {
+        if (press?.mode === "hold") letGo();
+        press = null;
+        orbit.spin = 0;
+        pinch = spanOf();
+      }
+      if (fingers.size > 1) return;
+    }
+    if (press) return;
     const hit = canPlay() ? hitTest(event.clientX, event.clientY) : null;
     const stamp = performance.now();
     press = {
@@ -3506,7 +4186,9 @@ export function createIslandWorld(
           : null,
       mode: held ? "place" : "press",
       touch: event.pointerType !== "mouse",
+      pans: event.pointerType === "mouse" && event.button !== 0,
     };
+    if (press.pans) event.preventDefault();
     pointer.tx = 0;
     pointer.ty = 0;
     try {
@@ -3516,16 +4198,27 @@ export function createIslandWorld(
     }
   };
   const onPointerMove = (event: PointerEvent) => {
+    if (fingers.has(event.pointerId)) {
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pinch) {
+        const now = spanOf();
+        zoomBy(now.far / pinch.far, now.x, now.y);
+        if (lens.to > 1) panBy(now.x - pinch.x, now.y - pinch.y);
+        pinch = now;
+        return;
+      }
+    }
     if (press && event.pointerId === press.pointer) {
       const stamp = performance.now();
       if (
         press.mode === "press" &&
         Math.hypot(event.clientX - press.x, event.clientY - press.y) > 6
       ) {
-        if (press.critter) grab(press.critter);
+        if (press.critter && !press.pans) grab(press.critter);
         else if (canPlay()) {
-          press.mode = "turn";
+          press.mode = event.shiftKey || press.pans ? "pan" : "turn";
           setHover(null);
+          name(null);
           point("grabbing");
         }
       }
@@ -3534,8 +4227,10 @@ export function createIslandWorld(
           event.clientX - press.lastX,
           event.clientY - press.lastY,
           stamp - press.lastTime,
-          press.touch,
+          press.touch && !whole.on,
         );
+      else if (press.mode === "pan")
+        panBy(event.clientX - press.lastX, event.clientY - press.lastY);
       else if (press.mode !== "press") aimHand(event.clientX, event.clientY);
       press.lastX = event.clientX;
       press.lastY = event.clientY;
@@ -3551,6 +4246,7 @@ export function createIslandWorld(
     wake();
   };
   const onPointerUp = (event: PointerEvent) => {
+    lift(event.pointerId);
     if (!press || event.pointerId !== press.pointer) return;
     const done = press;
     press = null;
@@ -3581,13 +4277,15 @@ export function createIslandWorld(
       letGo();
     } else if (done.mode === "turn") {
       if (still || stamp - done.lastTime > 80) orbit.spin = 0;
-    } else if (stamp - done.time < 700) click(event.clientX, event.clientY);
+    } else if (done.mode === "press" && !done.pans && stamp - done.time < 700)
+      click(event.clientX, event.clientY, done.touch);
     point("");
     if (event.pointerType === "mouse") hover(event.clientX, event.clientY);
     wake();
   };
   // The browser took the gesture over (a scroll, say).
   const onPointerCancel = (event: PointerEvent) => {
+    lift(event.pointerId);
     if (!press || event.pointerId !== press.pointer) return;
     const done = press;
     press = null;
@@ -3600,15 +4298,62 @@ export function createIslandWorld(
     pointer.ty = 0;
     if (press) return;
     setHover(null);
+    name(null);
     point("");
   };
   // A finger that lands on an animal is picking it up, not scrolling.
   const onTouchStart = (event: TouchEvent) => {
-    if (event.touches.length !== 1 || !canPlay()) return;
+    if (!canPlay()) return;
+    if (event.touches.length > 1) {
+      event.preventDefault();
+      return;
+    }
     const touch = event.touches[0];
     if (hitTest(touch.clientX, touch.clientY)?.kind === "critter")
       event.preventDefault();
   };
+  const onTouchMove = (event: TouchEvent) => {
+    if (event.touches.length > 1 && event.cancelable) event.preventDefault();
+  };
+  // A pinch on a trackpad arrives as a wheel with Ctrl; the plain wheel is
+  // for the page, which scrolls on as if the islands were not there.
+  const onWheel = (event: WheelEvent) => {
+    const pinched = event.ctrlKey || event.metaKey;
+    if (!pinched && !whole.on) return;
+    event.preventDefault();
+    const by = event.deltaY * (event.deltaMode === 1 ? 24 : 1);
+    zoomBy(
+      Math.exp(clamp(-by, -60, 60) * (pinched ? 0.0085 : 0.0045)),
+      event.clientX,
+      event.clientY,
+    );
+  };
+  // Safari has its own events for that pinch.
+  let gesture = 1;
+  const onGesture = (event: Event) => {
+    event.preventDefault();
+    const { scale, clientX, clientY } = event as Event & {
+      scale: number;
+      clientX: number;
+      clientY: number;
+    };
+    if (event.type === "gesturestart") gesture = 1;
+    else if (!fingers.size && scale > 0) {
+      zoomBy(scale / gesture, clientX, clientY);
+      gesture = scale;
+    }
+  };
+  // The right button moves the view.
+  const onMenu = (event: Event) => event.preventDefault();
+  const extras = [
+    ["touchmove", onTouchMove],
+    ["wheel", onWheel],
+    ["gesturestart", onGesture],
+    ["gesturechange", onGesture],
+    ["contextmenu", onMenu],
+  ] as [string, (event: Event) => void][];
+  for (const [type, listener] of extras)
+    canvas.addEventListener(type, listener, { passive: false });
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerleave", onPointerLeave);
   canvas.addEventListener("pointerdown", onPointerDown);
@@ -3629,7 +4374,6 @@ export function createIslandWorld(
   const islandIds = islands.map((island) => island.id);
   const matrix = new Matrix4();
   const spin = new Quaternion();
-  const up = new Vector3(0, 1, 0);
   const size = new Vector3();
   const place3 = new Vector3();
   let lastFrame = 0;
@@ -3678,6 +4422,15 @@ export function createIslandWorld(
         ? 1
         : clamp((t - flight.start) / FLIGHT, 0, 1);
     current = k < 1 ? lerpPose(flight.from, base, easeInOut(k)) : base;
+    if (k < 1 && !still) {
+      // On the way to somewhere further off it rises over the trees.
+      const far = flight.from.target.distanceTo(base.target);
+      const hump = Math.sin(easeInOut(k) * Math.PI) * clamp(far / 9, 0, 1);
+      current.distance *= 1 + hump * 0.35;
+      current.pitch += hump * Math.max(0, 0.75 - current.pitch) * 0.5;
+    }
+    focusLens(dt, atOnce);
+    const seen = lensed(current);
     // A flicked view spins on and slows down.
     if (press?.mode !== "turn" && orbit.spin) {
       orbit.yaw += orbit.spin * dt;
@@ -3685,17 +4438,19 @@ export function createIslandWorld(
       if (Math.abs(orbit.spin) < 0.01) orbit.spin = 0;
     }
     place({
-      ...current,
-      yaw: current.yaw + orbit.yaw + (still ? 0 : pointer.x * 0.045),
+      ...seen,
+      yaw: seen.yaw + orbit.yaw + (still ? 0 : pointer.x * 0.045),
       pitch: clamp(
-        current.pitch + orbit.pitch + (still ? 0 : -pointer.y * 0.03),
+        seen.pitch + orbit.pitch + (still ? 0 : -pointer.y * 0.03),
         0.08,
         1.5,
       ),
     });
     const turned =
       Math.abs(Math.atan2(Math.sin(orbit.yaw), Math.cos(orbit.yaw))) > 0.35 ||
-      Math.abs(orbit.pitch) > 0.2;
+      Math.abs(orbit.pitch) > 0.2 ||
+      lens.to > 1.05 ||
+      lens.aim.length() > 0.4;
     if (turned !== orbit.turned) {
       orbit.turned = turned;
       events.turned(turned);
@@ -3750,6 +4505,11 @@ export function createIslandWorld(
         mesh.instanceMatrix.needsUpdate = true;
       }
     }
+    afloat.forEach((boat, k) => {
+      boat.position.y = -0.05 + Math.sin(time * 1.3 + k) * 0.018;
+      boat.rotation.z = Math.sin(time * 0.9 + k) * 0.05;
+      boat.rotation.x = Math.sin(time * 1.1 + k * 2) * 0.03;
+    });
     bridges.position.y = Math.min(
       ...(["l", "a", "i"] as const).map(
         (id) => islandRoots.get(id)?.position.y ?? 0,
@@ -3790,6 +4550,31 @@ export function createIslandWorld(
       );
       carrier.shadow.visible = pop(u) * ready > 0.05;
     }
+    // Left to itself it goes for a stroll around the island it is on.
+    if (
+      !still &&
+      !focused &&
+      revealed &&
+      t > walk.stroll &&
+      !walk.path.length
+    ) {
+      const here = logo(walk.at);
+      const a = Math.random() * Math.PI * 2;
+      const r = 5 + Math.random() * 16;
+      const to = land3.nearest(
+        here[0] + Math.cos(a) * r,
+        here[1] + Math.sin(a) * r,
+        5,
+      );
+      walk.stroll = t + 5 + Math.random() * 8;
+      if (to && isYou(to) === isYou(here)) walkTo(to, false);
+    }
+    stepOn(t, dt, camera.position);
+    if (explorer.motion.mode === "home") {
+      guide.group.scale.setScalar(GUIDE_SCALE * ready);
+      guideShadow.visible = ready > 0.05;
+    }
+    mark(t);
     tend(t, dt);
     flutter(time);
     float(t, dt);
@@ -3932,12 +4717,34 @@ export function createIslandWorld(
     }
     renderer.render(scene, camera);
     placeLabels(atOnce ? 1 : 1 - Math.exp(-dt * 9));
+    placeName();
   }
 
   // A phone that cannot keep up draws fewer pixels instead of dropping
   // frames, and while the page is being scrolled the islands take every other
   // frame, so the scroll itself always has room.
   const pace = { last: 0, sum: 0, count: 0, skip: false };
+  function sharpen() {
+    renderer.setPixelRatio(
+      whole.on
+        ? Math.min(pixelRatio, Math.sqrt(FULL_PIXELS / (width * height))) *
+            whole.share
+        : pixelRatio,
+    );
+    renderer.setSize(width, height, false);
+  }
+  // Fewer pixels step by step; if even the fewest change nothing, the screen
+  // itself is slow (a phone saving power): the sharp picture comes back.
+  function ease(mean: number) {
+    if (mean < 22 || whole.settled) return;
+    whole.first ||= mean;
+    if (whole.share > 0.6) whole.share = Math.max(0.6, whole.share * 0.85);
+    else {
+      whole.settled = true;
+      if (mean > whole.first * 0.9) whole.share = 1;
+    }
+    sharpen();
+  }
   let scrolled = -1000;
   const onScroll = () => {
     scrolled = performance.now();
@@ -3970,10 +4777,11 @@ export function createIslandWorld(
     } else if (pace.last && start - pace.last < 250) {
       pace.sum += start - pace.last;
       if (++pace.count === 45) {
-        if (pace.sum / pace.count > 22 && pixelRatio > 1) {
+        const mean = pace.sum / pace.count;
+        if (whole.on) ease(mean);
+        else if (mean > 22 && pixelRatio > 1) {
           pixelRatio = Math.max(1, pixelRatio * 0.8);
-          renderer.setPixelRatio(pixelRatio);
-          renderer.setSize(width, height, false);
+          sharpen();
         }
         pace.sum = 0;
         pace.count = 0;
@@ -4003,7 +4811,7 @@ export function createIslandWorld(
     const rect = canvas.getBoundingClientRect();
     width = Math.max(1, rect.width);
     height = Math.max(1, rect.height);
-    renderer.setSize(width, height, false);
+    sharpen();
     resolution.value.set(width, height);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -4026,6 +4834,7 @@ export function createIslandWorld(
   for (const part of [...hud, ...tags.map(({ element }) => element)])
     measurer.observe(part);
   if (lion) measurer.observe(lion);
+  if (bar) measurer.observe(bar);
   const onVisibility = () => (document.hidden ? sleep() : wake());
   document.addEventListener("visibilitychange", onVisibility);
   applyLight(now);
@@ -4103,8 +4912,13 @@ export function createIslandWorld(
             focused = null;
             flight = { from: opening, start: clock() + 1e6 };
           }
+          if (at && looked !== null) comeAlong(at[1] as IslandId, looked);
+          else if (at) walkTo(land3.nearest(...meet[at[1] as IslandId])!, true);
           wake();
         },
+        lens,
+        walk,
+        free,
       },
     });
 
@@ -4123,6 +4937,13 @@ export function createIslandWorld(
       looked = null;
       bouncing = null;
       setHover(null);
+      name(null);
+      if (id) {
+        const to = land3.nearest(...meet[id]);
+        const here = logo(walk.at);
+        const at = isYou(here) ? "you" : nearestIsland(walk.at);
+        if (to && at !== id) walkTo(to, true);
+      }
       wake();
     },
     light(next) {
@@ -4149,6 +4970,8 @@ export function createIslandWorld(
       if (index === looked) return;
       moveOn();
       looked = index;
+      name(null);
+      if (focused && index !== null) comeAlong(focused, index);
       wake();
     },
     poke() {
@@ -4189,6 +5012,18 @@ export function createIslandWorld(
     carry(dx, dy) {
       if (held) carryTo(grip.x + dx, grip.y + dy);
     },
+    zoom(way) {
+      zoomBy(way > 0 ? 1.45 : 1 / 1.45);
+    },
+    stroll(dx, dy) {
+      if (!canPlay() || !focused) return;
+      const turn = lensed(current).yaw + orbit.yaw;
+      const from = walk.at;
+      send(
+        from.x + (Math.cos(turn) * dx + Math.sin(turn) * dy) * 0.7,
+        from.z + (-Math.sin(turn) * dx + Math.cos(turn) * dy) * 0.7,
+      );
+    },
     party() {
       const t = clock();
       partyAt = t;
@@ -4207,12 +5042,20 @@ export function createIslandWorld(
       takeOff();
       wake();
     },
+    full(on) {
+      if (on === whole.on) return;
+      whole.on = on;
+      pace.sum = pace.count = 0;
+      layout();
+    },
     destroy() {
       sleep();
       resizer.disconnect();
       measurer.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("scroll", onScroll);
+      for (const [type, listener] of extras)
+        canvas.removeEventListener(type, listener);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerleave", onPointerLeave);
       canvas.removeEventListener("pointerdown", onPointerDown);
