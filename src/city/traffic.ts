@@ -67,6 +67,7 @@ export type Driver = {
   heading: number;
   rolled: number;
   off: number; // to the right of his lane
+  goal: number; // and where he wants to be
   yaw: number; // how far he is turned towards it
   sin: number; // of where he points, all in all
   cos: number;
@@ -138,14 +139,18 @@ export function makeTraffic(
   };
   const onLap: Stand = { x: 0, z: 0, heading: 0, left: 0 };
   const bend = (driver: Driver) => 7.3 - driver.lane;
-  // Somewhere on the road where nobody is, out of sight of the lion
+  const toLine = (v: number) =>
+    LINES.reduce((least, line) => Math.min(least, Math.abs(v - line)), 99);
+  // Somewhere on the road where nobody is, out of sight of the lion and well
+  // before the next junction
   const settle = (driver: Driver, me?: { x: number; z: number }) => {
     const { box, s } = driver;
-    for (let tries = 0; tries < 12; tries++) {
+    for (let tries = 0; tries < 20; tries++) {
       lapOf(driver, me);
       const { x, z } = lap(driver.box, bend(driver), driver.s, onLap);
       const far = me ? dist(x - me.x, z - me.z) : 100;
-      if (far < 85 || far > 150) continue;
+      if (far < 85 || far > 150 || Math.max(toLine(x), toLine(z)) < 26)
+        continue;
       let taken = false;
       for (const other of all)
         taken ||=
@@ -153,7 +158,7 @@ export function makeTraffic(
           dist(x - other.x, z - other.z) <
             driver.car.make.length + other.car.make.length + 3;
       if (taken) continue;
-      Object.assign(driver, { x, z, off: 0 });
+      Object.assign(driver, { x, z, off: 0, goal: 0 });
       return;
     }
     // He asks again a moment later
@@ -185,6 +190,7 @@ export function makeTraffic(
       heading: 0,
       rolled: 0,
       off: 0,
+      goal: 0,
       yaw: 0,
       sin: 0,
       cos: 1,
@@ -322,11 +328,13 @@ export function makeTraffic(
       let most = 9;
       // On his way over his nose is there before him
       const nose = 0.1 + Math.abs(driver.yaw) * make.length * 0.7;
-      const swing = round ? aside - driver.off : 0;
+      const swing = (round ? aside : driver.goal) - driver.off;
+      let taken = false; // somebody comes towards him there
+      const view = round ? 48 : 28;
       for (const other of all) {
         const dx = other.x - x;
         const dz = other.z - z;
-        if (Math.abs(dx) > 28 || Math.abs(dz) > 28 || other === driver)
+        if (Math.abs(dx) > view || Math.abs(dz) > view || other === driver)
           continue;
         const { width, length } = other.car.make;
         // As long and as wide as it lies there
@@ -379,6 +387,15 @@ export function makeTraffic(
               limit = Math.min(limit, stopIn(left, 5));
           }
         }
+        if (round && ahead > 0 && s * other.sin + c * other.cos < -0.7) {
+          // Both go round something, towards the same place: whoever is further
+          // over already goes first
+          const more = Math.abs(other.off) - Math.abs(driver.off);
+          const there = right - other.goal + other.off - swing;
+          taken ||=
+            Math.abs(there) < wide &&
+            (more > 0.2 || (more > -0.2 && other.n < driver.n));
+        }
         // In his way, or where he is about to go
         if (
           ahead <= 0 ||
@@ -389,6 +406,14 @@ export function makeTraffic(
           continue;
         const free = ahead - long - (scooter ? 0.35 : 0.9);
         if (free > sight) continue;
+        if (
+          round &&
+          Math.abs(right) > wide - 0.12 &&
+          s * other.sin + c * other.cos < -0.7
+        ) {
+          taken = true;
+          continue;
+        }
         // Where each waits for the other, one of the two has to go
         if (free < 1 && other.by === driver.n && driver.n < other.n) continue;
         limit = Math.min(limit, stopIn(free, 5));
@@ -399,12 +424,13 @@ export function makeTraffic(
         }
       }
       if (gap < 99) {
-        if (aside < least || aside > most) {
-          // Somebody is beside him: he waits where he can still go round
+        if (taken || aside < least || aside > most) {
+          // There is somebody: he waits where he can still go round
           limit = Math.min(
             limit,
             stopIn(gap - Math.abs(aside - driver.off) * 4, 5),
           );
+          if (taken) aside = 0;
           queues = true;
         } else
           limit = Math.min(
@@ -472,6 +498,7 @@ export function makeTraffic(
         Math.min(slides, Math.max(0, most - driver.off)),
       );
       driver.off += slid;
+      driver.goal = aside;
       driver.yaw +=
         (-0.8 * Math.atan2(slid, driver.speed * dt + 0.001) - driver.yaw) *
         Math.min(1, dt * 5);

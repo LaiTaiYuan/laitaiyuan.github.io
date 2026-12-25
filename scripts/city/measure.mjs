@@ -2,7 +2,7 @@
 // what would only go wrong on one.
 //
 //   npm run dev
-//   NODE_PATH=… node scripts/city/measure.mjs [frames | late | sums | ghosts | pixels | again | entry] [high | low]
+//   NODE_PATH=… node scripts/city/measure.mjs [frames | late | sums | ghosts | traffic | pixels | again | entry] [high | low]
 //
 //   frames  what one frame asks for in five places: milliseconds of the main
 //           thread, draws, triangles, kilobytes thrown away
@@ -15,6 +15,9 @@
 //           picture is painted twice, the way it comes and from scratch; where
 //           they differ, something was left over from the moment before, and one
 //           sees two of it. Fails if anything of any size does
+//   traffic whether everybody on the road stays out of everybody else, and
+//           gets on: two minutes in four places. Fails if a car is deep in
+//           another one, or stands for longer than a red light
 //   pixels  how long the software takes to paint a frame: only to compare one
 //           version with another on the same machine
 //   again   in and out of the city six times: what stays behind in memory. Fails
@@ -53,9 +56,13 @@ const live = jobs.includes("live");
 const whole = jobs.includes("all");
 // Needs the graphics card itself
 const real = live || jobs.includes("parts") || Boolean(process.env.CHROME);
-const [wide, high] = (process.env.SIZE ?? (real ? "1600x900" : "640x360"))
-  .split("x")
-  .map(Number);
+// Below 1000 it is the city of a phone, with half of the cars
+const size = real
+  ? "1600x900"
+  : jobs.includes("traffic")
+    ? "1024x576"
+    : "640x360";
+const [wide, high] = (process.env.SIZE ?? size).split("x").map(Number);
 
 // A mission, and how many seconds of it are played before anything is counted;
 // or some other place: x, z, which way he looks, the hour, and whether it rains
@@ -542,6 +549,84 @@ const reports = {
         );
       if (bad) process.exitCode = 1;
     }
+    await browser.close();
+  },
+
+  async traffic(kind) {
+    const { browser, page } = await enterDev({ quality: kind });
+    const all = await page.evaluate(async () => {
+      const { world, game } = window;
+      const { traffic } = world;
+      world.draw = () => {};
+      game.roam();
+      world.setTarget(null);
+      // How far a car reaches to either side of its middle on some line, and
+      // how deep two of them are in each other
+      const lines = ({ car: { root } }) => {
+        const [sin, cos] = [
+          Math.sin(root.rotation.y),
+          Math.cos(root.rotation.y),
+        ];
+        return [
+          [sin, cos],
+          [cos, -sin],
+        ];
+      };
+      const half = (one, x, z) => {
+        const { length, width } = one.car.make;
+        const [[ax, az], [bx, bz]] = lines(one);
+        return (
+          Math.abs(ax * x + az * z) * length + Math.abs(bx * x + bz * z) * width
+        );
+      };
+      const deep = (a, b) =>
+        Math.min(
+          ...[...lines(a), ...lines(b)].map(
+            ([x, z]) =>
+              half(a, x, z) +
+              half(b, x, z) -
+              Math.abs((a.x - b.x) * x + (a.z - b.z) * z),
+          ),
+        );
+      const stands = traffic.map(() => 0);
+      const out = { deepest: 0, who: "", longest: 0, metres: 0, seconds: 0 };
+      for (const [x, z] of [
+        [-168, 45],
+        [126, 130],
+        [-42, 30],
+        [42, -60],
+      ]) {
+        world.moveTo(x, z, 0);
+        for (let i = 0; i < 900; i++) {
+          world.step(1 / 30);
+          out.seconds += 1 / 30;
+          for (const [k, { speed }] of traffic.entries()) {
+            out.metres += speed / 30 / traffic.length;
+            stands[k] = speed < 0.2 ? stands[k] + 1 / 30 : 0;
+            out.longest = Math.max(out.longest, stands[k]);
+          }
+          // Whoever has just come along another street has settled by then
+          if (i < 60 || i % 5) continue;
+          const near = traffic.filter(
+            (one) => Math.hypot(one.x - x, one.z - z) < 90,
+          );
+          for (const [k, a] of near.entries())
+            for (const b of near.slice(k + 1)) {
+              const now = deep(a, b);
+              if (now <= out.deepest) continue;
+              out.deepest = now;
+              out.who = `${a.car.kind} and ${b.car.kind} at ${a.x.toFixed(0)}, ${a.z.toFixed(0)}`;
+            }
+          if (i % 30 === 0) await new Promise((go) => setTimeout(go));
+        }
+      }
+      return { ...out, cars: traffic.length };
+    });
+    const bad = all.deepest > 0.5 || all.longest > 40;
+    console.log(
+      `${kind} traffic ${bad ? "FAIL" : "ok  "} ${all.cars} on the road, ${(all.metres / all.seconds).toFixed(1)} m/s, the longest stand ${all.longest.toFixed(0)} s, the deepest in another ${all.deepest.toFixed(2)} m${all.who && ` (${all.who})`}`,
+    );
+    if (bad) process.exitCode = 1;
     await browser.close();
   },
 

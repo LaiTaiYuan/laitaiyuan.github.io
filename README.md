@@ -58,7 +58,7 @@ npm run preview
   - 用程式做出來的檔案（套件在 `scripts/city/requirements.txt`）：`cast.bin`、`fleet.bin` 是獅子、路人與車子的模型，由 `scripts/city/build.py` 用數學式做出來，`pack.ts` 讀取；重做之後要接著跑 `node scripts/city/plainer.mjs`，它把三角形排成顯示卡喜歡的順序，並加上遠看用的三種精簡版。`clouds.webp` 是雲（`clouds.py`），`rooms.webp` 是 28 間室內（`rooms.py`）。`scripts/city/stage.html` 可以單獨看一個模型。
   - 檢查（都要先開 `npm run dev`，用法在各檔檔頭）：
     - `scripts/city/play.mjs` 從頭玩到尾，看每一關過不過得了；`eggs.mjs` 一個一個去找彩蛋；`access.mjs` 只用鍵盤、不限時間玩一遍，並檢查念給螢幕報讀軟體的字；`hud.mjs` 量 13 種語言、11 種螢幕大小時畫面上的東西有沒有互相遮住（`SPACED=1` 量訪客自己加大行距與字距的時候）。
-    - `scripts/city/measure.mjs` 改了著色器、光暈或模型就要跑：`sums` 用跟真的顯示卡一樣嚴格的算法看會不會變黑，`ghosts` 把同一刻畫兩次看有沒有殘影，`late` 看玩到一半還有沒有在準備材料，`again` 進出城市六次看記憶體有沒有還回來，`entry` 看進城的時間花在哪裡。有顯示卡的電腦再跑 `live all`（自己玩過 14 關，量每一格準不準時）與 `parts`（顯示卡的時間花在哪裡）。
+    - `scripts/city/measure.mjs` 改了著色器、光暈或模型就要跑：`sums` 用跟真的顯示卡一樣嚴格的算法看會不會變黑，`ghosts` 把同一刻畫兩次看有沒有殘影，`traffic` 看車子有沒有開進別台車裡，`late` 看玩到一半還有沒有在準備材料，`again` 進出城市六次看記憶體有沒有還回來，`entry` 看進城的時間花在哪裡。有顯示卡的電腦再跑 `live all`（自己玩過 14 關，量每一格準不準時）與 `parts`（顯示卡的時間花在哪裡）。
     - `scripts/city/shoot.mjs` 拍海報、分享圖與每關的圖片到 `public/images/city/`，改了造型、街景或光線要重拍；`OUT=<資料夾> … shoot.mjs starts` 拍每一關剛開始的畫面，看招牌有沒有被切掉、要做的事看不看得到。
     - 100 分的評分表與每次量到的數字在 `docs/verification.md`。
 - `src/data/lastMile.ts`：這一哩路上的每一站。寫好一首新歌時，把那一站的 `songs` 改成首數，休止符就會變成音符、首頁與片尾名單的數字一起更新；每站的 `story` 可以直接改成自己的話。
