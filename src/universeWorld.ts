@@ -1131,6 +1131,11 @@ export async function createWorld(
     raf = 0;
     if (!running || document.hidden || dead) return;
     raf = requestAnimationFrame(loop);
+    // Behind something that has the whole screen (fullStage.ts)
+    if (document.documentElement.classList.contains("has-full-stage")) {
+      last = 0;
+      return;
+    }
     const gap = last ? now - last : 16;
     if (window.scrollY === lastScroll && !hand.stand) rest += gap;
     else rest = 0;

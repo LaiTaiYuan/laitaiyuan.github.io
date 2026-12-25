@@ -843,6 +843,10 @@ export type IslandWorld = {
   party(): void;
   // Turn the view back to the way it was framed.
   straighten(): void;
+  // The stage has the whole screen, or is part of the page again. Then
+  // nothing is there to scroll: a finger tilts the view too, and the wheel
+  // zooms by itself.
+  full(on: boolean): void;
   destroy(): void;
 };
 
@@ -945,6 +949,10 @@ export function createIslandWorld(
     Math.min(window.innerWidth, window.innerHeight) < 700 ? 1.75 : 2,
   );
   renderer.setPixelRatio(pixelRatio);
+  // The whole screen can be five times the stage: it gets a fixed number of
+  // pixels to draw, and fewer still (`share`) where that is too slow.
+  const FULL_PIXELS = 2.1e6;
+  const whole = { on: false, share: 1, first: 0, settled: false };
   // Shadows only move when the light or the islands do, so the map is
   // redrawn on demand rather than every frame.
   renderer.shadowMap.enabled = true;
@@ -4219,7 +4227,7 @@ export function createIslandWorld(
           event.clientX - press.lastX,
           event.clientY - press.lastY,
           stamp - press.lastTime,
-          press.touch,
+          press.touch && !whole.on,
         );
       else if (press.mode === "pan")
         panBy(event.clientX - press.lastX, event.clientY - press.lastY);
@@ -4310,11 +4318,12 @@ export function createIslandWorld(
   // A pinch on a trackpad arrives as a wheel with Ctrl; the plain wheel is
   // for the page, which scrolls on as if the islands were not there.
   const onWheel = (event: WheelEvent) => {
-    if (!event.ctrlKey && !event.metaKey) return;
+    const pinched = event.ctrlKey || event.metaKey;
+    if (!pinched && !whole.on) return;
     event.preventDefault();
     const by = event.deltaY * (event.deltaMode === 1 ? 24 : 1);
     zoomBy(
-      Math.exp(clamp(-by, -60, 60) * 0.0085),
+      Math.exp(clamp(-by, -60, 60) * (pinched ? 0.0085 : 0.0045)),
       event.clientX,
       event.clientY,
     );
@@ -4715,6 +4724,27 @@ export function createIslandWorld(
   // frames, and while the page is being scrolled the islands take every other
   // frame, so the scroll itself always has room.
   const pace = { last: 0, sum: 0, count: 0, skip: false };
+  function sharpen() {
+    renderer.setPixelRatio(
+      whole.on
+        ? Math.min(pixelRatio, Math.sqrt(FULL_PIXELS / (width * height))) *
+            whole.share
+        : pixelRatio,
+    );
+    renderer.setSize(width, height, false);
+  }
+  // Fewer pixels step by step; if even the fewest change nothing, the screen
+  // itself is slow (a phone saving power): the sharp picture comes back.
+  function ease(mean: number) {
+    if (mean < 22 || whole.settled) return;
+    whole.first ||= mean;
+    if (whole.share > 0.6) whole.share = Math.max(0.6, whole.share * 0.85);
+    else {
+      whole.settled = true;
+      if (mean > whole.first * 0.9) whole.share = 1;
+    }
+    sharpen();
+  }
   let scrolled = -1000;
   const onScroll = () => {
     scrolled = performance.now();
@@ -4747,10 +4777,11 @@ export function createIslandWorld(
     } else if (pace.last && start - pace.last < 250) {
       pace.sum += start - pace.last;
       if (++pace.count === 45) {
-        if (pace.sum / pace.count > 22 && pixelRatio > 1) {
+        const mean = pace.sum / pace.count;
+        if (whole.on) ease(mean);
+        else if (mean > 22 && pixelRatio > 1) {
           pixelRatio = Math.max(1, pixelRatio * 0.8);
-          renderer.setPixelRatio(pixelRatio);
-          renderer.setSize(width, height, false);
+          sharpen();
         }
         pace.sum = 0;
         pace.count = 0;
@@ -4780,7 +4811,7 @@ export function createIslandWorld(
     const rect = canvas.getBoundingClientRect();
     width = Math.max(1, rect.width);
     height = Math.max(1, rect.height);
-    renderer.setSize(width, height, false);
+    sharpen();
     resolution.value.set(width, height);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -5010,6 +5041,12 @@ export function createIslandWorld(
     straighten() {
       takeOff();
       wake();
+    },
+    full(on) {
+      if (on === whole.on) return;
+      whole.on = on;
+      pace.sum = pace.count = 0;
+      layout();
     },
     destroy() {
       sleep();
