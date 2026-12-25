@@ -11,7 +11,7 @@ import type { Solids } from "./plan";
 // noodles or stand where the town put them. There are only so many of them:
 // whoever is too far away to be seen comes round the next corner instead.
 
-// Somebody who stays where he is
+// Somebody who stays where he is, or strolls between there and another spot
 export type Post = {
   x: number;
   z: number;
@@ -22,6 +22,7 @@ export type Post = {
   size?: number;
   things?: number;
   hue?: number;
+  to?: readonly [x: number, z: number];
 };
 
 type Walker = {
@@ -318,8 +319,49 @@ export function makeFolk(
     if (post.move === "scroll") who.things |= having("phone");
     const y = post.y ?? KERB;
     settle(who, post.x, y, post.z, post.heading);
-    return { ...post, y, who, greets: 0, met: 99, round: roll() };
+    const { to = [post.x, post.z] } = post;
+    const long = Math.hypot(to[0] - post.x, to[1] - post.z);
+    return {
+      ...{ ...post, y, who, long, greets: 0, met: 99, round: roll() },
+      from: [post.x, post.z],
+      gone: roll() * long, // of the way there
+      sense: roll() < 0.5 ? 1 : -1,
+      rests: 0,
+      pace: 0.75 + roll() * 0.4,
+    };
   });
+  type Stay = (typeof stay)[number];
+  // Up and down his street, with a look at the shops now and then
+  const stroll = (post: Stay, dt: number) => {
+    const { who, from, to, long } = post;
+    if (post.rests > 0) {
+      post.rests -= dt;
+      who.move = who.things & having("cup") ? "hold" : "stand";
+      return;
+    }
+    post.gone += post.sense * post.pace * dt;
+    if (post.gone < 0 || post.gone > long) {
+      post.sense = post.gone < 0 ? 1 : -1;
+      post.gone = Math.min(long, Math.max(0, post.gone));
+    }
+    if (roll() < dt * 0.05) {
+      // The stalls are on both sides
+      post.rests = 2 + roll() * 5;
+      post.heading += (roll() < 0.5 ? 1 : -1) * 1.45;
+    }
+    const [dx, dz] = [(to![0] - from[0]) / long, (to![1] - from[1]) / long];
+    const side = post.sense * 0.5; // to the right of whoever comes along
+    post.x = from[0] + dx * post.gone - dz * side;
+    post.z = from[1] + dz * post.gone + dx * side;
+    if (post.rests <= 0)
+      post.heading = turn(
+        post.heading,
+        Math.atan2(dx * post.sense, dz * post.sense),
+        dt * 4,
+      );
+    who.move = who.things & having("cup") ? "sip" : "walk";
+    settle(who, post.x, post.y, post.z, post.heading);
+  };
   const draw = (
     eye: Vector3,
     view: Frustum,
@@ -334,7 +376,12 @@ export function makeFolk(
       if (Math.abs(post.x - eye.x) > close || Math.abs(post.z - eye.z) > close)
         continue;
       const { who } = post;
-      post.round += dt * (beat[post.move] ?? 0.2);
+      if (post.to && !post.greets) stroll(post, dt);
+      post.round +=
+        dt *
+        (post.to && !post.greets && post.rests <= 0
+          ? steps(post.pace, who.size)
+          : (beat[post.move] ?? 0.2));
       post.met += dt;
       const [dx, dz] = [me.x - post.x, me.z - post.z];
       const far = Math.hypot(dx, dz);
@@ -342,7 +389,7 @@ export function makeFolk(
         far < 3.2 &&
         post.met > 30 &&
         !me.ride &&
-        ["stand", "hold", "scroll", "chat"].includes(post.move)
+        ["stand", "hold", "scroll", "chat", "walk"].includes(post.move)
       ) {
         post.met = 0;
         if (roll() < 0.5) post.greets = 2.4;
@@ -352,6 +399,7 @@ export function makeFolk(
         who.move = "greet";
         settle(who, post.x, post.y, post.z, Math.atan2(dx, dz));
         if (post.greets <= 0) {
+          post.greets = 0;
           who.move = post.move;
           settle(who, post.x, post.y, post.z, post.heading);
         }

@@ -426,6 +426,8 @@ function banyan(fine: boolean) {
       BARK,
     );
   }
+  // No light gets through between them
+  clay.add(stick(v3(0, -0.2, 0), v3(0, 3.4, 0), 0.62, 0.5, 7), BARK);
   limbs(clay, v3(0, 3.2, 0), all, 0.24, 0.06, fine);
   // Roots that hang down from its branches, some of them to the ground
   for (let k = 0; k < (fine ? 46 : 0); k++) {

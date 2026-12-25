@@ -1050,7 +1050,7 @@ export async function makeWorld(
         sound.steps(me.speed, dt);
     }
     wing.visible = me.mode === "glide";
-    town.tick(time);
+    town.tick(time, dt, at());
     // The two lamps he is closest to, and the headlights of what he drives
     const spot = at();
     const night = Math.max(0, shared.uNight.value - 0.25);

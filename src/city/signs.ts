@@ -21,8 +21,16 @@ export type SignLook = {
   font?: string;
 };
 
+// Whoever paints a picture himself gets a sheet of w by h dots
+export type Painter = (
+  c: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+) => void;
+
 type Plate = {
   text: string;
+  paint?: Painter;
   look: SignLook;
   upright: boolean;
   w: number; // in dots, and where it is on the picture
@@ -38,7 +46,13 @@ export class Signs {
   private corner: { plate: Plate; right: boolean; up: boolean }[] = [];
   private index: number[] = [];
 
-  private plate(text: string, wide: number, high: number, look: SignLook) {
+  private plate(
+    text: string,
+    wide: number,
+    high: number,
+    look: SignLook,
+    paint?: Painter,
+  ) {
     const upright = high > wide * 1.6;
     const key = `${text}/${upright}/${look.back}`;
     const before = this.plates.get(key);
@@ -50,7 +64,7 @@ export class Signs {
     );
     const w = Math.max(40, Math.round(wide * scale));
     const h = Math.max(40, Math.round(high * scale));
-    const plate = { text, look, upright, w, h, x: 0, y: 0 };
+    const plate = { text, paint, look, upright, w, h, x: 0, y: 0 };
     this.plates.set(key, plate);
     return plate;
   }
@@ -72,6 +86,13 @@ export class Signs {
     const [w, h] = [plate.w * share, plate.h * share];
     c.save();
     c.translate(x, y);
+    if (plate.paint) {
+      c.beginPath();
+      c.rect(0, 0, w, h);
+      c.clip();
+      plate.paint(c, w, h);
+      return c.restore();
+    }
     c.fillStyle = look.back;
     c.fillRect(0, 0, w, h);
     const rim = Math.min(w, h) * 0.07;
@@ -128,8 +149,9 @@ export class Signs {
     look: SignLook,
     both = false,
     deep = 0.12,
+    paint?: Painter,
   ) {
-    const written = this.plate(text, wide, high, look);
+    const written = this.plate(text, wide, high, look, paint);
     const side = [Math.cos(turn), -Math.sin(turn)];
     const out = [Math.sin(turn), Math.cos(turn)];
     const plate = (sign: number) => {

@@ -1193,7 +1193,12 @@ export function builder(site: Site, seed: number) {
   };
 
   // --- A whole block --------------------------------------------------------------------------------------
-  const block = (i: number, j: number, { tall = 5, tower: high = 12 } = {}) => {
+  // `only` these sides of it, if something else stands on the rest
+  const block = (
+    i: number,
+    j: number,
+    { tall = 5, tower: high = 12, only = [0, 1, 2, 3] } = {},
+  ) => {
     const [x, z] = [blockAt(i), blockAt(j)];
     const sides = [0, 1, 2, 3].map((k) => {
       const turn = (k * Math.PI) / 2;
@@ -1209,6 +1214,7 @@ export function builder(site: Site, seed: number) {
     const alley = Math.floor(roll() * 4);
     const rows = sides.map((s, k) => {
       const widths: number[] = [];
+      if (!only.includes(k)) return { s, cut: -1, houses: [] };
       let left = (LINE - DEEP) * 2 - (k === alley ? 3.4 : 0);
       while (left > 11) {
         const w = Math.min(4.8 + roll() * 2.7, left - 4.8);
@@ -1258,8 +1264,12 @@ export function builder(site: Site, seed: number) {
     });
     sides.forEach((s, k) => {
       const two = sides[(k + 1) % 4];
-      const height = (row: { houses: { floors: number }[] }, last: boolean) =>
-        GROUND + row.houses[last ? row.houses.length - 1 : 0].floors * FLOOR;
+      if (!only.includes(k) && !only.includes((k + 1) % 4)) return;
+      const height = (row: { houses: { floors: number }[] }, last: boolean) => {
+        const { length } = row.houses;
+        if (!length) return 0;
+        return GROUND + row.houses[last ? length - 1 : 0].floors * FLOOR;
+      };
       corner(moved(s, LINE - DEEP / 2), moved(two, DEEP / 2 - LINE), ends[k], [
         height(rows[k], true),
         height(rows[(k + 1) % 4], false),

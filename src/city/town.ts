@@ -40,6 +40,7 @@ import { makeGreens } from "./greens";
 import { builder } from "./homes";
 import { Irons, ironwork } from "./irons";
 import type { Plant, Species } from "./greens";
+import type { Place } from "./kit";
 import { makeLand } from "./land";
 import {
   bays,
@@ -52,6 +53,10 @@ import {
   Solids,
 } from "./plan";
 import { stays } from "./shadows";
+import { Steam } from "./steam";
+import { makeMarket } from "./market";
+import { makeTemple } from "./temple";
+import { makeOldStreet } from "./oldstreet";
 import { screen, Signs } from "./signs";
 import { furnish } from "./streets";
 import type { SignLook } from "./signs";
@@ -67,7 +72,7 @@ export type Town = {
   lamps: { x: number; y: number; z: number }[];
   roof: number; // of the cloud tower
   posts: Post[]; // who stands or sits where
-  tick(time: number): void;
+  tick(time: number, dt: number, me: { x: number; z: number }): void;
   // Small things are only there around this spot
   around(x: number, z: number, reach: number): void;
   maps: ReturnType<Floor["bake"]>; // of its ground (floor.ts)
@@ -215,24 +220,34 @@ export function makeTown(
       1,
     );
   };
-  const site = { walls, clay, bits, irons, signs, floor, solids, posts, park };
+  const steam = new Steam();
+  const ticks: Place["ticks"] = [];
+  const site: Place = {
+    ...{ walls, clay, bits, irons, signs, floor, solids, posts, park },
+    ...{ plants, lamps, steam, group, ticks },
+  };
   const lived = new Set<string>();
   for (const [i, j, tall, tower] of [
     [0, 0, 4, 0],
-    [1, 0, 4, 10],
-    [2, 0, 5, 12],
     [3, 0, 5, 14],
     [4, 0, 4, 10],
     [4, 2, 5, 13],
     [4, 3, 5, 12],
     [4, 4, 4, 11],
     [3, 4, 5, 13],
-    [1, 4, 5, 12],
     [0, 4, 4, 0],
   ]) {
     builder(site, i * 31 + j * 7 + 5).block(i, j, { tall, tower });
     lived.add(`${i},${j}`);
   }
+  // The temple has a block to itself, with houses only behind it
+  builder(site, 81).block(2, 0, { tall: 4, tower: 0, only: [2] });
+  makeTemple(site, 2, 0);
+  lived.add("2,0");
+  makeOldStreet(site, 1, 0);
+  lived.add("1,0");
+  makeMarket(site, 1, 4);
+  lived.add("1,4");
 
   // --- Streets: lamps, trees, scooters ----------------------------------------------
   const rows: [number, number, number][] = [];
@@ -241,6 +256,8 @@ export function makeTown(
       landmarks[name as "studio"].join(),
     ),
   );
+  // Sides of a block with a gate in the middle: no tree before it
+  const gates = new Set(["2,0,2", "1,0,2", "1,0,0", "1,4,0", "1,4,2"]);
   // What grows along each street, from the west and from the north
   const avenues: Record<"down" | "across", Species[]> = {
     down: ["palm", "flame", "tree", "gold", "tree", "tree"],
@@ -291,6 +308,7 @@ export function makeTown(
           if (roll() < (shady ? 0.3 : 0.74)) continue;
           const [dx, dz] =
             k === 0 ? [t, -1] : k === 1 ? [1, t] : k === 2 ? [-t, 1] : [-1, -t];
+          if (gates.has(`${i},${j},${k}`) && Math.abs(t) < 0.5) continue;
           const off = shady ? 32.6 : 33.6;
           const [px, pz] = [
             x + dx * (Math.abs(dx) === 1 ? off : 32.6),
@@ -360,6 +378,16 @@ export function makeTown(
   // Whoever found a place to park
   for (const { x, z, northSouth, side } of bays()) {
     if (roll() < (coarse ? 0.6 : 0.4)) continue;
+    // Nobody parks in a gate
+    const [i, j] = [x, z].map((v, axis) => {
+      const on = (v + 210) / 84;
+      return (axis === 0) === northSouth
+        ? Math.round(on) - (side > 0 ? 0 : 1)
+        : Math.floor(on);
+    });
+    const face = northSouth ? (side > 0 ? 3 : 1) : side > 0 ? 0 : 2;
+    const off = northSouth ? z - blockAt(j) : x - blockAt(i);
+    if (gates.has(`${i},${j},${face}`) && Math.abs(off) < 11) continue;
     const r = roll();
     const kind = r < 0.74 ? "taxi" : r < 0.93 ? "van" : "truck";
     const dye =
@@ -1214,11 +1242,11 @@ export function makeTown(
   halos.frustumCulled = false;
   halos.renderOrder = 7;
   group.add(halos);
-  group.add(...furniture);
+  group.add(...furniture, steam.build());
   // None of it moves
   group.updateMatrixWorld(true);
   group.traverse((thing) => {
-    if (thing !== wheel && thing.parent !== wheel)
+    if (thing !== wheel && thing.parent !== wheel && !thing.userData.moves)
       thing.matrixAutoUpdate = false;
   });
 
@@ -1238,7 +1266,8 @@ export function makeTown(
           Math.hypot(center.x - x, center.z - z) - radius * 0.8 < reach;
       }
     },
-    tick(time) {
+    tick(time, dt, me) {
+      for (const move of ticks) move(time, dt, me);
       const spin = time * 0.045;
       wheel.children[0].rotation.x = spin;
       for (let k = 0; k < 18; k++) {
