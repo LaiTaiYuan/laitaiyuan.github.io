@@ -42,6 +42,7 @@ import { makeGreens } from "./greens";
 import { builder } from "./homes";
 import { Irons, ironwork } from "./irons";
 import type { Plant, Species } from "./greens";
+import { turned } from "./kit";
 import type { Egg, Place, Stage } from "./kit";
 import { makeLand } from "./land";
 import {
@@ -93,6 +94,17 @@ const STEEL = "#a9b0b4";
 const CONCRETE = "#8b8a85";
 const DARK = "#23262b";
 const slab = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
+const LAMP_FOOT = turned(
+  [
+    [0.24, 0],
+    [0.24, 0.05],
+    [0.17, 0.09],
+    [0.15, 0.62],
+    [0.1, 0.72],
+    [0.07, 0.74],
+  ],
+  10,
+);
 const UP = v3(0, 1, 0);
 // Posts and wires: straight, from a to b, with no more faces than it takes
 const pole = (a: Vector3, b: Vector3, ra: number, rb = ra, sides = 5) => {
@@ -324,12 +336,8 @@ export function makeTown(
           y: 7.2,
           z: pz + Math.trunc(dz) * 2.2,
         });
-        detail(
-          new CylinderGeometry(0.15, 0.17, 0.7, 8, 1, true),
-          DARK,
-          at(px, KERB + 0.35, pz),
-        );
-        put(pole(v3(px, KERB, pz), v3(px, 7, pz), 0.09, 0.06, 6), DARK);
+        detail(LAMP_FOOT.clone(), DARK, at(px, KERB, pz));
+        put(pole(v3(px, KERB, pz), v3(px, 7, pz), 0.09, 0.06, 8), DARK);
         const [ox, oz] = [Math.trunc(dx), Math.trunc(dz)];
         put(
           pole(
@@ -372,6 +380,21 @@ export function makeTown(
                 : avenues.across[k === 0 ? j : j + 1],
           });
           post(px, pz, 0.22, 3);
+          // The hole in the pavement it grows from, in its frame
+          detail(
+            slab(1, 0.04, 1),
+            { tint: "#3b2f22", gloss: 0 },
+            at(px, KERB + 0.005, pz),
+          );
+          for (const [a, b] of [-0.55, 0.55].flatMap((t) => [
+            [t, 0],
+            [0, t],
+          ]))
+            detail(
+              slab(a ? 0.1 : 1.2, 0.09, a ? 1 : 0.1),
+              { tint: "#a7a296", gloss: 0.1 },
+              at(px + a, KERB + 0.01, pz + b),
+            );
         }
       if (!free.has(`${i},${j}`)) {
         const side = roll() < 0.5 ? 1 : -1;

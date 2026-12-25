@@ -141,6 +141,19 @@ export function makeNoise() {
   return texture;
 }
 
+// What has holes in it, bars or leaves: a dot of the screen they cover half is
+// half theirs. How bright it is (the fourth number, see below) stays that of
+// whatever is behind them
+export const COVER = {
+  side: DoubleSide,
+  alphaToCoverage: true,
+  blending: CustomBlending,
+  blendSrc: OneFactor,
+  blendDst: ZeroFactor,
+  blendSrcAlpha: ZeroFactor,
+  blendDstAlpha: OneFactor,
+} as const;
+
 // Light in the air, laid over what is behind it: the brighter that is, the less
 // there is to see of it
 export const LIGHT = {

@@ -3,7 +3,6 @@ import {
   CatmullRomCurve3,
   Color,
   CylinderGeometry,
-  DoubleSide,
   Float32BufferAttribute,
   Group,
   InstancedMesh,
@@ -12,9 +11,11 @@ import {
   Vector3,
 } from "three";
 import type { Material } from "three";
-import { Clay, dice, paint, sweep, TAU, v3 } from "../worldKit";
+import { Clay, dice, sweep, TAU, v3 } from "../worldKit";
+import { bunchesOf, DOTS, leaves } from "./leaves";
+import type { Leaf } from "./leaves";
 import { stays } from "./shadows";
-import { shade, surface } from "./skins";
+import { COVER, shade, surface } from "./skins";
 
 // What grows in LAI CITY: camphor trees along the streets, coconut palms by the
 // beach, a banyan that lets its roots hang down, a flame tree in blossom, royal
@@ -31,139 +32,14 @@ export type Species =
   | "bamboo"
   | "bush"
   | "bloom";
-type Leaf = "frond" | "leaf" | "blossom" | "golden" | "blade";
-
-const leaves = (kind: Leaf) =>
-  paint(512, 512, (c) => {
-    const roll = dice(
-      { frond: 5, leaf: 8, blossom: 9, golden: 12, blade: 14 }[kind],
-    );
-    const green = (light: number) =>
-      `hsl(${84 + roll() * 26} ${38 + roll() * 22}% ${light}%)`;
-    c.fillStyle = "#22350f00";
-    if (kind === "frond") {
-      // One frond, from its foot (left) to its tip
-      c.lineCap = "round";
-      for (let i = 0; i < 74; i++) {
-        const t = i / 73;
-        const long =
-          236 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.86)) ** 0.7;
-        for (const side of [-1, 1]) {
-          c.strokeStyle = green(17 + roll() * 17);
-          c.lineWidth = 7.5 - t * 3.5;
-          c.beginPath();
-          c.moveTo(12 + t * 470, 256);
-          c.quadraticCurveTo(
-            12 + t * 470 + long * 0.22,
-            256 + side * long * 0.6,
-            12 + t * 470 + long * 0.42,
-            256 + side * long,
-          );
-          c.stroke();
-        }
-      }
-      c.strokeStyle = "#7d7a3c";
-      c.lineWidth = 9;
-      c.beginPath();
-      c.moveTo(0, 256);
-      c.lineTo(490, 256);
-      c.stroke();
-      return;
-    }
-    const one = (
-      x: number,
-      y: number,
-      turn: number,
-      long: number,
-      wide: number,
-      tint: string,
-    ) => {
-      c.save();
-      c.translate(x, y);
-      c.rotate(turn);
-      c.fillStyle = tint;
-      c.beginPath();
-      c.moveTo(-long, 0);
-      c.quadraticCurveTo(0, -wide, long, 0);
-      c.quadraticCurveTo(0, wide, -long, 0);
-      c.fill();
-      c.strokeStyle = "#c8d89a55";
-      c.lineWidth = 1.6;
-      c.beginPath();
-      c.moveTo(-long * 0.8, 0);
-      c.lineTo(long * 0.86, 0);
-      c.stroke();
-      c.restore();
-    };
-    if (kind === "blade") {
-      // Bamboo: bunches of long leaves that hang from thin twigs
-      for (let i = 0; i < 54; i++) {
-        const x = 40 + roll() * 432;
-        const y = 30 + roll() * 330;
-        for (let k = 0; k < 4; k++)
-          one(
-            x + (roll() - 0.5) * 40,
-            y + 40 + roll() * 60,
-            Math.PI / 2 + (roll() - 0.5) * 1.3,
-            44 + roll() * 26,
-            9,
-            `hsl(${72 + roll() * 22} ${40 + roll() * 20}% ${20 + roll() * 22}%)`,
-          );
-      }
-      return;
-    }
-    // A twig from below, and what grows on it: towards the edges it thins out
-    for (let i = 0; i < 330; i++) {
-      const a = roll() * TAU;
-      const r = 214 * roll() ** 0.62;
-      const ragged = 0.72 + 0.28 * Math.sin(a * 5 + 1) * Math.sin(a * 3);
-      one(
-        256 + Math.cos(a) * r * ragged,
-        256 + Math.sin(a) * r * ragged,
-        a + (roll() - 0.5) * 1.8,
-        24 + roll() * 5,
-        14,
-        green(11 + (i / 330) * 22),
-      );
-    }
-    if (kind === "leaf") return;
-    // Blossoms on top of the leaves
-    for (let i = 0; i < (kind === "blossom" ? 190 : 150); i++) {
-      const a = roll() * TAU;
-      const r = 196 * Math.sqrt(roll());
-      const [x, y] = [256 + Math.cos(a) * r, 256 + Math.sin(a) * r];
-      const hue =
-        kind === "blossom"
-          ? 6 + roll() * 14
-          : roll() < 0.6
-            ? 46 + roll() * 8
-            : 14 + roll() * 12;
-      const light = kind === "blossom" ? 40 + roll() * 14 : 44 + roll() * 16;
-      c.fillStyle = `hsl(${hue} ${kind === "blossom" ? 86 : 66}% ${light}%)`;
-      for (let k = 0; k < 5; k++) {
-        c.beginPath();
-        c.ellipse(
-          x + Math.cos((k / 5) * TAU) * 8,
-          y + Math.sin((k / 5) * TAU) * 8,
-          8,
-          5.5,
-          (k / 5) * TAU,
-          0,
-          TAU,
-        );
-        c.fill();
-      }
-    }
-  });
-
 const foliage = (kind: Leaf) => {
   const map = leaves(kind);
   map.anisotropy = 4;
   return surface(
     {
+      ...COVER,
       map,
       alphaTest: 0.42,
-      side: DoubleSide,
       roughness: 0.7,
       envMapIntensity: 0.7,
     },
@@ -179,7 +55,19 @@ const foliage = (kind: Leaf) => {
         transformed += vec3(sin(uTime * 1.4 + root.x + transformed.y * 0.8 + uv.x * 3.0), 0.6 * sin(uTime * 1.9 + root.z + uv.x * 2.0), cos(uTime * 1.1 + root.z + transformed.x)) * loose;
       }`,
       head: "varying float vDeep;",
-      color: "diffuseColor.rgb *= 0.28 + 0.86 * vDeep;",
+      color: `diffuseColor.rgb *= 0.28 + 0.86 * vDeep;${
+        kind === "frond"
+          ? ""
+          : /* glsl */ `
+        {
+          // Seen from its edge a bunch of leaves would be a stroke in the air
+          vec3 face = cross(dFdx(vWorld), dFdy(vWorld));
+          diffuseColor.a *= smoothstep(0.05, 0.34, abs(dot(face, normalize(vWorld - cameraPosition))) / max(length(face), 1e-9));
+          // From afar the gaps would eat up what is between them
+          vec2 dots = fwidth(vMapUv) * ${(DOTS * bunchesOf(kind)).toFixed(1)};
+          diffuseColor.a *= 1.0 + 0.25 * max(log2(max(max(dots.x, dots.y), 1.0)), 0.0);
+        }`
+      }`,
       // Leaves are lit as the round crown they belong to, from both sides
       normal: "normal = normalize(vNormal);",
       // The low sun shines through them
@@ -198,8 +86,12 @@ class Sheets {
   private uv: number[] = [];
   private deep: number[] = [];
   private index: number[] = [];
-  // A strip: middle, sideways, up, how far along it is, how light
-  strip(rows: [Vector3, Vector3, Vector3, number, number?][]) {
+  // A strip: middle, sideways, up, how far along it is, how light; and where on
+  // the picture that is
+  strip(
+    rows: [Vector3, Vector3, Vector3, number, number?][],
+    spot = (u: number, v: number) => [u, v],
+  ) {
     const base = this.position.length / 3;
     rows.forEach(([at, side, up, t, light = 1]) => {
       for (const s of [-1, 1]) {
@@ -209,7 +101,7 @@ class Sheets {
           at.z + side.z * s,
         );
         this.normal.push(up.x, up.y, up.z);
-        this.uv.push(t, 0.5 + s * 0.5);
+        this.uv.push(...spot(t, 0.5 + s * 0.5));
         this.deep.push(light);
       }
     });
@@ -255,8 +147,15 @@ const stem = (
 
 type Bunch = [x: number, y: number, z: number, r: number, cards: number];
 // A crown is made of several bunches of twigs, each round on its own, with the
-// dark between them
-function bunches(all: Bunch[], card: number, squash: number, seed: number) {
+// dark between them. `blooms`: there are four kinds of twigs in the picture, and
+// what blossoms is on top (leaves.ts)
+function bunches(
+  all: Bunch[],
+  card: number,
+  squash: number,
+  seed: number,
+  blooms = false,
+) {
   const roll = dice(seed);
   const sheets = new Sheets();
   const [low, top] = [
@@ -302,6 +201,15 @@ function bunches(all: Bunch[], card: number, squash: number, seed: number) {
             0.22 * whole.length(),
         ),
       );
+      // Turned by quarters, no two next to one another look the same
+      const quarter = Math.floor(roll() * 4);
+      const cell = !blooms
+        ? null
+        : whole.y + way.y * 0.5 < -0.3
+          ? 3
+          : whole.y + way.y * 0.5 < -0.1
+            ? 2
+            : Math.floor(roll() * 2);
       sheets.strip(
         [-1, 1].map((s) => [
           at.clone().addScaledVector(up, s),
@@ -310,6 +218,12 @@ function bunches(all: Bunch[], card: number, squash: number, seed: number) {
           (s + 1) / 2,
           light * (s > 0 ? 1 : 0.86),
         ]),
+        (u, v) => {
+          for (let k = 0; k < quarter; k++) [u, v] = [1 - v, u];
+          return cell === null
+            ? [u, v]
+            : [((cell % 2) + u) / 2, (1 - Math.floor(cell / 2) + v) / 2];
+        },
       );
     }
   return sheets.build();
@@ -340,7 +254,7 @@ function limbs(
     clay.add(stick(bend, to, (ra + rb) / 2, rb, 5), BARK);
   }
 }
-function camphor(fine: boolean) {
+function camphor(fine: boolean, blooms: boolean) {
   const all: Bunch[] = [
     [0.1, 5.7, 0, 1.32, 12],
     [1.45, 4.75, 0.35, 1.08, 9],
@@ -361,7 +275,7 @@ function camphor(fine: boolean) {
     BARK,
   );
   limbs(clay, v3(0, 2.6, 0), all, 0.1, 0.035, fine);
-  return { trunk: clay.build(), crown: bunches(all, 0.86, 0.86, 31) };
+  return { trunk: clay.build(), crown: bunches(all, 0.86, 0.86, 31, blooms) };
 }
 function flame(fine: boolean) {
   // As wide as it is high, and flat on top
@@ -386,7 +300,7 @@ function flame(fine: boolean) {
     BARK,
   );
   limbs(clay, v3(0, 2.9, 0), all, 0.13, 0.04, fine);
-  return { trunk: clay.build(), crown: bunches(all, 1.02, 0.5, 7) };
+  return { trunk: clay.build(), crown: bunches(all, 1.02, 0.5, 7, true) };
 }
 function banyan(fine: boolean) {
   const roll = dice(43);
@@ -621,7 +535,7 @@ function bamboo(fine: boolean) {
 }
 
 // What is clipped every other month: no more than leaves, as high as a knee
-const bush = () => ({
+const bush = (_: boolean, blooms: boolean) => ({
   trunk: null,
   crown: bunches(
     [
@@ -632,6 +546,7 @@ const bush = () => ({
     0.3,
     0.9,
     19,
+    blooms,
   ),
 });
 
@@ -639,7 +554,10 @@ const species: Record<
   Species,
   [
     leaf: Leaf,
-    grow: (fine: boolean) => {
+    grow: (
+      fine: boolean,
+      blooms: boolean,
+    ) => {
       trunk: BufferGeometry | null;
       crown: BufferGeometry;
     },
@@ -679,8 +597,9 @@ export function makeGreens(plants: Plant[], bark: Material) {
     const all = plants.filter((plant) => plant.kind === kind);
     if (!all.length) continue;
     const [leaf, grow] = species[kind];
-    const { trunk, crown } = grow(true);
-    const { trunk: stump, crown: spare } = grow(false);
+    const blooms = bunchesOf(leaf) > 1;
+    const { trunk, crown } = grow(true, blooms);
+    const { trunk: stump, crown: spare } = grow(false, blooms);
     spare.dispose();
     if (!coats.has(leaf)) coats.set(leaf, foliage(leaf));
     const coat = coats.get(leaf)!;

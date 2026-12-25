@@ -1,15 +1,11 @@
 import {
   BufferGeometry,
-  CustomBlending,
-  DoubleSide,
   Float32BufferAttribute,
   Int8BufferAttribute,
-  OneFactor,
   Uint8BufferAttribute,
-  ZeroFactor,
   Color,
 } from "three";
-import { surface } from "./skins";
+import { COVER, surface } from "./skins";
 
 // Bars before the windows of LAI CITY, railings of balconies and fences: flat
 // pieces with holes in them. A bar that is thinner than a dot of the screen
@@ -20,18 +16,7 @@ export type Pattern = (typeof patterns)[number];
 
 export const ironwork = () =>
   surface(
-    {
-      side: DoubleSide,
-      alphaToCoverage: true,
-      roughness: 0.5,
-      // The fourth number of a dot says how bright it is (skins.ts), and stays
-      // that of whatever is behind the bars
-      blending: CustomBlending,
-      blendSrc: OneFactor,
-      blendDst: ZeroFactor,
-      blendSrcAlpha: ZeroFactor,
-      blendDstAlpha: OneFactor,
-    },
+    { ...COVER, roughness: 0.5 },
     {
       name: "ironwork",
       vertexHead:
