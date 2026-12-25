@@ -54,7 +54,7 @@ const hours: Hour[] = [
     lit: "#fff1dc",
     dark: "#8fa3be",
     thick: 0.075,
-    wet: 0.12,
+    wet: 0.1,
   },
   {
     zenith: "#36578f",
@@ -69,7 +69,7 @@ const hours: Hour[] = [
     lit: "#ffb074",
     dark: "#77658c",
     thick: 0.11,
-    wet: 0.3,
+    wet: 0.2,
   },
   {
     zenith: "#060b1f",
@@ -84,7 +84,7 @@ const hours: Hour[] = [
     lit: "#39456a",
     dark: "#232b48",
     thick: 0.09,
-    wet: 0.5,
+    wet: 0.36,
   },
   {
     zenith: "#3a6aae",
@@ -99,7 +99,7 @@ const hours: Hour[] = [
     lit: "#ffd9b4",
     dark: "#8d8fb0",
     thick: 0.12,
-    wet: 0.28,
+    wet: 0.24,
   },
 ];
 

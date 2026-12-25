@@ -189,7 +189,7 @@ export class Motorcade {
       ["taxi", 20],
       ["van", 8],
       ["scooter", 4],
-      ["parked", 220],
+      ["parked", 320],
     ] as const) {
       const name = kind === "parked" ? "scooter" : kind;
       const pane = pack.meshes.get(`${kind}.glass`);

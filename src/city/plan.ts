@@ -1,4 +1,4 @@
-import { clamp, dice } from "../worldKit";
+import { clamp } from "../worldKit";
 
 // The map of LAI CITY: where the streets run, what stands on each block, what
 // one bumps into, and the way from one place to another. x is east, z south,
@@ -339,64 +339,3 @@ export type House = {
   seed: number;
   low?: number;
 };
-const tiles = [
-  "#b9a78f",
-  "#a88f7c",
-  "#c7bfae",
-  "#8f8b83",
-  "#b58f7a",
-  "#9aa39b",
-  "#d0c4b2",
-  "#a3806c",
-];
-const stones = ["#8b8d8f", "#a5a39c", "#74797f", "#b2aca0"];
-export function houses(): House[] {
-  const taken = new Set(Object.values(landmarks).map(([i, j]) => `${i},${j}`));
-  const roll = dice(4711);
-  const out: House[] = [];
-  for (let i = 0; i < 5; i++)
-    for (let j = 0; j < 5; j++) {
-      if (taken.has(`${i},${j}`)) continue;
-      const middle = 1 - Math.hypot(i - 2.3, j - 1.6) / 3.4;
-      const split = (x: number, z: number, w: number, d: number) => {
-        if (w > 15 || d > 15) {
-          const t = 0.4 + roll() * 0.2;
-          if (w > d) {
-            split(x - w * (1 - t), z, w * t, d);
-            split(x + w * t, z, w * (1 - t), d);
-          } else {
-            split(x, z - d * (1 - t), w, d * t);
-            split(x, z + d * t, w, d * (1 - t));
-          }
-          return;
-        }
-        const r = roll();
-        const tall = r < 0.14 + middle * 0.42;
-        const h = tall
-          ? 34 + roll() * 52 * (0.4 + middle)
-          : 11 + Math.floor(roll() * 6) * 3.2;
-        const style = tall
-          ? roll() < 0.55
-            ? 2
-            : 1
-          : roll() < 0.68
-            ? 0
-            : roll() < 0.5
-              ? 1
-              : 3;
-        const pick = style ? stones : tiles;
-        out.push({
-          x,
-          z,
-          w: w - 0.35 - roll() * 0.5,
-          d: d - 0.35 - roll() * 0.5,
-          h: h + 1.2,
-          style,
-          tint: pick[Math.floor(roll() * pick.length)],
-          seed: Math.floor(roll() * 997),
-        });
-      };
-      split(blockAt(i), blockAt(j), 31, 31);
-    }
-  return out;
-}

@@ -20,6 +20,7 @@ import type { Act, Animal, Body } from "./cast";
 import { Motorcade } from "./cars";
 import type { Car, CarKind } from "./cars";
 import fleetFile from "./fleet.bin?url";
+import { fetchRooms } from "./facades";
 import { likeScreen, makeGlow } from "./glow";
 import { bakeGrain } from "./grain";
 import { mirror } from "./land";
@@ -166,10 +167,11 @@ export async function makeWorld(
     powerPreference: "high-performance",
   });
   const pace = makePace(renderer, options.quality, () => fit());
-  const [cast, fleetPack, clouds] = await Promise.all([
+  const [cast, fleetPack, clouds, rooms] = await Promise.all([
     unpack(castFile),
     unpack(fleetFile),
     fetchClouds(),
+    fetchRooms(),
   ]);
   const motorcade = new Motorcade(fleetPack);
   progress(0.3);
@@ -193,7 +195,7 @@ export async function makeWorld(
   const sky = makeSky(scene, renderer, clouds);
   progress(0.4);
   await breathe();
-  const town = makeTown(motorcade, coarse, renderer);
+  const town = makeTown(motorcade, coarse, renderer, rooms);
   scene.add(town.group, motorcade.group);
   const { solids } = town;
   progress(0.7);
@@ -1427,6 +1429,7 @@ export async function makeWorld(
       pond.dispose();
       glow.dispose();
       if (mirror.uMirror.value === pond.texture) mirror.uMirror.value = null;
+      rooms.dispose();
       forget(noise, grain);
       renderer.dispose();
       renderer.forceContextLoss();

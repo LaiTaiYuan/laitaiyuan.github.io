@@ -262,7 +262,29 @@ const LIGHT_HEAD = /* glsl */ `
   vec2 openness() {
     vec2 seen = texture2D(uOpen, onFloor()).rg;
     return mix(seen, vec2(1.0), vec2(smoothstep(2.6, 4.6, vWorld.y), clamp(vWorld.y / 26.0, 0.0, 1.0)));
-  }`;
+  }
+  #ifdef ACROSS
+  // A window does not only mirror the sky, but the other side of the street: a
+  // row of houses that is not there, with their own windows
+  vec3 across(vec3 way, vec3 sky) {
+    float out1 = dot(way, vFace);
+    if (out1 < 0.02 || abs(vFace.y) > 0.5) return sky;
+    vec3 hit = vWorld + way * (24.0 / out1);
+    float along = dot(hit, vec3(vFace.z, 0.0, -vFace.x)), id = floor(along / 8.5);
+    float chance = hash1(vec2(id, floor(dot(vWorld, vFace) / 84.0)));
+    if (hit.y > 8.0 + 17.0 * chance * chance) return sky;
+    vec3 c = mix(vec3(0.4, 0.34, 0.28), vec3(0.24, 0.27, 0.3), fract(chance * 7.3));
+    c *= skylight(-vFace) * 0.55 + 0.12 * directionalLights[0].color * max(-dot(inverseTransformDirection(directionalLights[0].direction, viewMatrix), vFace), 0.0);
+    vec2 grid = vec2(along / 2.8, hit.y / 3.3), g = abs(fract(grid) - 0.5), soft = fwidth(grid) + 0.02;
+    float fine = smoothstep(0.8, 0.2, max(soft.x, soft.y));
+    float hole = smoothstep(0.32 + soft.x, 0.32 - soft.x, g.x) * smoothstep(0.27 + soft.y, 0.27 - soft.y, g.y) * step(3.6, hit.y);
+    vec3 glow = vec3(1.0, 0.72, 0.42) * (0.6 * uNight * step(0.5, hash1(floor(grid) + 0.7)));
+    c = mix(c, c * 0.35 + glow, mix(0.32, hole, fine));
+    if (hit.y < 3.4) c = mix(c * 0.5, vec3(0.8, 0.7, 0.58) * (0.12 + 0.8 * uNight), 0.55);
+    if (hit.y < 0.0) c = vec3(0.075) * skylight(vec3(0.0, 1.0, 0.0));
+    return air(c, hit - vWorld);
+  }
+  #endif`;
 const LIGHTS = /* glsl */ `{
     vec3 eye = normalize(vViewPosition);
     // Where a surface bends within one dot it glitters less
@@ -297,6 +319,9 @@ const LIGHTS = /* glsl */ `{
     #ifdef ENVMAP_TYPE_CUBE_UV
     if (dull < 0.6)
       there = mix(textureCubeUV(envMap, way, dull).rgb * envMapIntensity, there, smoothstep(0.4, 0.6, dull));
+    #endif
+    #ifdef ACROSS
+    if (dull < 0.3) there = across(way, there);
     #endif
     vec2 open = openness();
     float sees = open.x * open.y;

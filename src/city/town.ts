@@ -11,7 +11,13 @@ import {
   ShaderMaterial,
   TorusGeometry,
 } from "three";
-import type { BufferGeometry, Matrix4, Vector3, WebGLRenderer } from "three";
+import type {
+  BufferGeometry,
+  Matrix4,
+  Texture,
+  Vector3,
+  WebGLRenderer,
+} from "three";
 import {
   at,
   ball,
@@ -30,12 +36,13 @@ import { quarters } from "./pack";
 import { facade, Walls } from "./facades";
 import { Floor } from "./floor";
 import { makeGreens } from "./greens";
+import { builder } from "./homes";
+import { Irons, ironwork } from "./irons";
 import type { Plant } from "./greens";
 import { makeLand } from "./land";
 import {
   blockAt,
   centre,
-  houses,
   KERB,
   landmarks,
   MILE,
@@ -77,28 +84,6 @@ const pole = (a: Vector3, b: Vector3, ra: number, rb = ra, sides = 5) => {
     .translate(a.x, a.y, a.z);
 };
 
-const shops = [
-  "珍珠奶茶",
-  "牛肉麵",
-  "Java 咖啡",
-  "滷肉飯",
-  "書店",
-  "眼鏡行",
-  "鹽酥雞",
-  "早餐店",
-  "唱片行",
-  "豆花",
-  "水餃",
-  "機車行",
-  "理髮廳",
-  "藥局",
-  "火鍋",
-  "花店",
-  "小吃部",
-  "影印",
-  "青草茶",
-  "五金行",
-];
 const looks: SignLook[] = [
   { back: "#c8202a", ink: "#fff3c4", edge: "#ffd23c" },
   { back: "#f6c61e", ink: "#b0121c" },
@@ -114,6 +99,7 @@ export function makeTown(
   fleet: Motorcade,
   coarse: boolean,
   renderer: WebGLRenderer,
+  rooms: Texture,
 ): Town {
   const group = new Group();
   const solids = new Solids();
@@ -122,6 +108,8 @@ export function makeTown(
   const walls = new Walls();
   const clay = new Clay();
   const bits = new Clay(); // what nobody sees from afar
+  const irons = new Irons();
+  const floor = new Floor();
   const plants: Plant[] = [];
   const lamps: Town["lamps"] = [];
   const material = built();
@@ -182,161 +170,63 @@ export function makeTown(
     solids.add(x, z, w, d, low + h, low - 0.5);
   };
 
-  // --- Ordinary houses ----------------------------------------------------------
-  for (const h of houses()) {
-    walls.add(h);
-    solids.add(h.x, h.z, h.w, h.d, h.h);
-    // A rim around the roof
-    for (const [dx, dz, w, d] of [
-      [0, h.d - 0.12, h.w * 2, 0.24],
-      [0, -h.d + 0.12, h.w * 2, 0.24],
-      [h.w - 0.12, 0, 0.24, h.d * 2],
-      [-h.w + 0.12, 0, 0.24, h.d * 2],
-    ])
-      put(slab(w, 0.9, d), h.tint, at(h.x + dx, h.h + 0.45, h.z + dz));
-    if (h.style === 2 || h.h > 40) {
-      // Towers step back near the top
-      const [w, d] = [h.w * 0.66, h.d * 0.66];
-      const more = 7 + roll() * 9;
-      walls.add({ ...h, w, d, h: more, low: h.h });
-      put(
-        slab(w * 1.2, 1.6, d * 1.2),
-        DARK,
-        at(h.x, h.h + more + 0.5, h.z, 0, 0, 0, 0.6),
+  // --- Where people live ----------------------------------------------------------
+  // Scooters, side by side as everywhere in Taiwan
+  const place = new Object3D();
+  const paints = [
+    "#e9e6dc",
+    "#b3202a",
+    "#1c4f94",
+    "#23262b",
+    "#5f8a72",
+    "#d99a2b",
+    "#8a8f94",
+  ];
+  let stood = 0;
+  const park = (x: number, z: number, turn: number, many: number) => {
+    const row: Parameters<Motorcade["park"]>[0] = [];
+    for (let k = 0; k < many; k++) {
+      if (many > 4 && roll() >= 0.8) continue;
+      const off = (k - (many - 1) / 2) * 0.78;
+      place.position.set(
+        x + Math.cos(turn) * off,
+        KERB,
+        z - Math.sin(turn) * off,
       );
-      if (roll() < 0.6) {
-        put(
-          pole(v3(h.x, h.h + 8, h.z), v3(h.x, h.h + 28, h.z), 0.22, 0.05),
-          STEEL,
-        );
-        put(
-          ball(0.35, 0.35, 0.35, 8, 6),
-          { tint: "#ff2a1c", glow: 1 },
-          at(h.x, h.h + 28, h.z),
-        );
-      }
-    } else {
-      // Tanks of steel, a shed of corrugated iron, a vent or two
-      for (let k = 0; k < 2; k++) {
-        const [x, z] = [h.x + (roll() - 0.5) * h.w, h.z + (roll() - 0.5) * h.d];
-        detail(slab(1.3, 0.8, 1.3), CONCRETE, at(x, h.h + 0.4, z));
-        detail(
-          new CylinderGeometry(0.62, 0.62, 1.7, 10).translate(0, 0.85, 0),
-          { tint: STEEL, gloss: 1 },
-          at(x, h.h + 0.8, z),
-        );
-      }
-      if (roll() < 0.6)
-        put(
-          slab(h.w * 0.9, 2.5, h.d * 0.8),
-          roll() < 0.5 ? "#4f7f73" : "#8c4a3a",
-          at(h.x - h.w * 0.3, h.h + 1.25, h.z + h.d * 0.3),
-        );
+      place.rotation.set(0, turn + 0.12 + roll() * 0.1, 0.09);
+      place.updateMatrix();
+      row.push({
+        place: place.matrix.clone(),
+        dye: new Color(paints[(stood++ * 5) % paints.length]),
+      });
     }
-    // Which sides look at a street
-    const [bx, bz] = [
-      blockAt(Math.round((h.x + 168) / 84)),
-      blockAt(Math.round((h.z + 168) / 84)),
-    ];
-    const sides = (
-      [
-        [0, h.z + h.d > bz + 27],
-        [Math.PI / 2, h.x + h.w > bx + 27],
-        [Math.PI, h.z - h.d < bz - 27],
-        [-Math.PI / 2, h.x - h.w < bx - 27],
-      ] as const
-    )
-      .filter(([, open]) => open)
-      .map(([turn]) => turn);
-    for (const turn of sides) {
-      const [ox, oz] = [Math.round(Math.sin(turn)), Math.round(Math.cos(turn))];
-      const reach = ox ? h.w : h.d;
-      const half = ox ? h.d : h.w;
-      const on = (along: number, out: number) => [
-        h.x + ox * (reach + out) + (oz ? along : 0),
-        h.z + oz * (reach + out) + (ox ? along : 0),
-      ];
-      // Over the shops: an awning, and their names
-      const wide = half * 2 - 0.8;
-      {
-        const [x, z] = on(0, 0.65);
-        put(
-          slab(ox ? 1.3 : wide, 0.12, ox ? wide : 1.3),
-          ["#b5362c", "#e8e2d2", "#1f5c8f", "#3d7a52"][Math.floor(roll() * 4)],
-          at(x, 3.25, z, oz * 0.16, 0, -ox * 0.16),
-        );
-      }
-      const count = Math.max(1, Math.round(wide / 6));
-      for (let k = 0; k < count; k++) {
-        const along = ((k + 0.5) / count - 0.5) * wide;
-        const [x, z] = on(along, 0.12);
-        const which = Math.floor(roll() * shops.length);
-        signs.add(
-          shops[which],
-          x,
-          3.9,
-          z,
-          Math.min(5, wide / count - 0.5),
-          0.95,
-          turn,
-          looks[which % looks.length],
-        );
-      }
-      if (h.style !== 2 && roll() < 0.85) {
-        // One that hangs out over the pavement, to be read along the street
-        const high = 3.2 + roll() * 2.6;
-        const [x, z] = on((roll() - 0.5) * wide * 0.8, 0.85);
-        const y = 5.6 + high / 2 + roll() * 1.4;
-        const which = Math.floor(roll() * shops.length);
-        signs.add(
-          shops[which],
-          x,
-          y,
-          z,
-          1.15,
-          high,
-          turn + Math.PI / 2,
-          looks[(which + 3) % looks.length],
-          true,
-          0.14,
-        );
-        put(
-          slab(ox ? 1.2 : 0.24, high + 0.1, ox ? 0.24 : 1.2),
-          DARK,
-          at(x, y, z),
-        );
-      }
-      if (h.style === 0)
-        for (let floor = 1; floor * 3.2 + 4.2 < h.h; floor++) {
-          const y = 4.2 + floor * 3.2 - 3.2;
-          const n = Math.max(1, Math.round((half * 2) / 3.5));
-          for (let k = 0; k < n; k++) {
-            const [x, z] = on(((k + 0.5) / n - 0.5) * half * 2, 0.28);
-            const r = roll();
-            if (r < 0.32) {
-              // A balcony with an iron rail, or an air conditioner on its shelf
-              const [bx2, bz2] = on(((k + 0.5) / n - 0.5) * half * 2, 0.5);
-              put(
-                slab(ox ? 1 : 2.7, 0.14, ox ? 2.7 : 1),
-                "#b8b2a6",
-                at(bx2, y + 0.4, bz2),
-              );
-              const [rx, rz] = on(((k + 0.5) / n - 0.5) * half * 2, 0.97);
-              for (let b = 0; b < 3; b++)
-                detail(
-                  slab(ox ? 0.05 : 2.7, 0.05, ox ? 2.7 : 0.05),
-                  "#4a5a56",
-                  at(rx, y + 0.72 + b * 0.32, rz),
-                );
-            } else if (r < 0.62)
-              detail(
-                slab(ox ? 0.42 : 0.85, 0.58, ox ? 0.85 : 0.42),
-                "#d3d1c8",
-                at(x, y + 0.42, z),
-              );
-          }
-        }
-    }
+    if (row.length) fleet.park(row);
+    const half = (many * 0.78) / 2;
+    solids.add(
+      x,
+      z,
+      Math.abs(Math.cos(turn)) * half + 0.5,
+      Math.abs(Math.sin(turn)) * half + 0.5,
+      1,
+    );
+  };
+  const site = { walls, clay, bits, irons, signs, floor, solids, park };
+  const lived = new Set<string>();
+  for (const [i, j, tall, tower] of [
+    [0, 0, 4, 0],
+    [1, 0, 4, 10],
+    [2, 0, 5, 12],
+    [3, 0, 5, 14],
+    [4, 0, 4, 10],
+    [4, 2, 5, 13],
+    [4, 3, 5, 12],
+    [4, 4, 4, 11],
+    [3, 4, 5, 13],
+    [1, 4, 5, 12],
+    [0, 4, 4, 0],
+  ]) {
+    builder(site, i * 31 + j * 7 + 5).block(i, j, { tall, tower });
+    lived.add(`${i},${j}`);
   }
 
   // --- Streets: lamps, trees, scooters ----------------------------------------------
@@ -380,17 +270,23 @@ export function makeTown(
         );
         post(px, pz, 0.14, 7);
       }
+      // Where there are shops, a tree is only in the way of their signs
+      const shady = !lived.has(`${i},${j}`);
       for (let k = 0; k < 4; k++)
         for (const t of [-0.72, -0.12, 0.2, 0.74]) {
-          if (roll() < 0.3) continue;
+          if (roll() < (shady ? 0.3 : 0.74)) continue;
           const [dx, dz] =
             k === 0 ? [t, -1] : k === 1 ? [1, t] : k === 2 ? [-t, 1] : [-1, -t];
-          const [px, pz] = [x + dx * 32.6, z + dz * 32.6];
+          const off = shady ? 32.6 : 33.6;
+          const [px, pz] = [
+            x + dx * (Math.abs(dx) === 1 ? off : 32.6),
+            z + dz * (Math.abs(dz) === 1 ? off : 32.6),
+          ];
           plants.push({
             x: px,
             y: KERB,
             z: pz,
-            size: 0.95 + roll() * 0.35,
+            size: (shady ? 0.95 : 0.72) + roll() * 0.35,
             kind: i === 0 ? "palm" : "tree",
           });
           post(px, pz, 0.22, 3);
@@ -440,44 +336,7 @@ export function makeTown(
   rail(-236, 226.5, 226, 226.5);
   rail(226.5, -226, 226.5, MILE - 9);
   rail(226.5, MILE + 9, 226.5, 226);
-  // Scooters, side by side as everywhere in Taiwan
-  const place = new Object3D();
-  const paints = [
-    "#e9e6dc",
-    "#b3202a",
-    "#1c4f94",
-    "#23262b",
-    "#5f8a72",
-    "#d99a2b",
-    "#8a8f94",
-  ];
-  let stood = 0;
-  for (const [x, z, turn] of rows) {
-    const row: Parameters<Motorcade["park"]>[0] = [];
-    for (let k = 0; k < 9; k++) {
-      if (roll() >= 0.8) continue;
-      place.position.set(
-        x + Math.cos(turn) * (k - 4) * 0.78,
-        KERB,
-        z - Math.sin(turn) * (k - 4) * 0.78,
-      );
-      place.rotation.set(0, turn + 0.12 + roll() * 0.1, 0.09);
-      place.updateMatrix();
-      row.push({
-        place: place.matrix.clone(),
-        dye: new Color(paints[(stood++ * 5) % paints.length]),
-      });
-    }
-    if (row.length) fleet.park(row);
-  }
-  for (const [x, z, turn] of rows)
-    solids.add(
-      x,
-      z,
-      Math.abs(Math.cos(turn)) * 3.4 + 0.5,
-      Math.abs(Math.sin(turn)) * 3.4 + 0.5,
-      1,
-    );
+  for (const [x, z, turn] of rows) park(x, z, turn, 9);
 
   // --- Landmarks ---------------------------------------------------------------------
   const screens: [string, number, number, number, number][] = []; // work, x, y, z, turn
@@ -1179,7 +1038,7 @@ export function makeTown(
     group.add(mesh);
     return mesh;
   };
-  const front = facade();
+  const front = facade(rooms);
   for (const part of quarters(walls.build(), 84)) add(new Mesh(part, front), 2);
   for (const part of quarters(clay.build(), 84))
     add(new Mesh(part, material), 1);
@@ -1188,6 +1047,12 @@ export function makeTown(
     mesh.castShadow = !coarse;
     return mesh;
   });
+  const bars = ironwork();
+  small.push(
+    ...quarters(irons.build(), 84).map((part) =>
+      add(new Mesh(part, bars), 3, false, false),
+    ),
+  );
   add(signs.build(), 2, false);
   for (const [work, x, y, z, turn] of screens) {
     const picture = screen(
@@ -1231,7 +1096,6 @@ export function makeTown(
   group.add(makeGreens(plants, built()));
 
   // What stands on the ground takes light from it, and the lamps give some
-  const floor = new Floor();
   for (const { x, z, w, d, top, low } of solids.all) {
     if (low > 0.5 || top < 0.4) continue;
     const high = Math.min(top, 60);
