@@ -149,6 +149,12 @@ const SHADE = 60; // and how far away it is dark under them
 const LAMPS = 100; // how far away their lamps light the road by night
 export const EMPTY = -1; // for a brake: nobody is in it, no lamp is on
 
+// Only as many of them as there are now
+const send = (list: InstancedBufferAttribute, count: number) => {
+  list.clearUpdateRanges();
+  list.addUpdateRange(0, count * list.itemSize);
+  list.needsUpdate = true;
+};
 // Many of one shape, drawn at once
 class Lot {
   mesh: InstancedMesh;
@@ -183,15 +189,8 @@ class Lot {
     const { mesh, dyes } = this;
     mesh.visible = mesh.count > 0;
     if (!mesh.visible) return;
-    for (const [item, size] of [
-      [mesh.instanceMatrix, 16],
-      [dyes, 4],
-    ] as const) {
-      if (!item) continue;
-      item.clearUpdateRanges();
-      item.addUpdateRange(0, mesh.count * size);
-      item.needsUpdate = true;
-    }
+    send(mesh.instanceMatrix, mesh.count);
+    if (dyes) send(dyes, mesh.count);
   }
 }
 
@@ -222,6 +221,7 @@ const spots = ({ track, front, back }: Make) =>
         [0, front],
         [0, back],
       ];
+const wheelsOf = new Map(Object.values(makes).map((one) => [one, spots(one)]));
 
 // All that drives in the city or stands by the kerb. However many there are,
 // they are a dozen draws: every kind is there in four finenesses, and each
@@ -424,7 +424,7 @@ export class Motorcade {
       if (step > 1) continue;
       this.windows.get(kind)?.put(whole);
       const wide = make.track ? 0.38 : 0.17;
-      for (const [x, z] of spots(make)) {
+      for (const [x, z] of wheelsOf.get(make)!) {
         turn.position.set(x, make.wheel, z);
         turn.rotation.set(0, z > 0 ? car.turned : 0, 0);
         turn.updateMatrix();
@@ -450,9 +450,12 @@ export class Motorcade {
     this.glints.send();
   }
 }
-const fineness = (far: number, small: boolean) =>
-  PLAIN[small ? "scooter" : "car"].filter((until) => far > until)
-    .length as Step;
+const fineness = (far: number, small: boolean) => {
+  const plain = PLAIN[small ? "scooter" : "car"];
+  let step = 0;
+  while (step < plain.length && far > plain[step]) step++;
+  return step as Step;
+};
 const white = new Color("#fff");
 const ball = new Sphere();
 const whole = new Matrix4();

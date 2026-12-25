@@ -1,4 +1,4 @@
-import { clamp } from "../worldKit";
+import { clamp, dist } from "../worldKit";
 
 // The map of LAI CITY: where the streets run, what stands on each block, what
 // one bumps into, and the way from one place to another. x is east, z south,
@@ -123,7 +123,7 @@ export class Solids {
           const cx = Math.abs(dx) - s.w;
           const cz = Math.abs(dz) - s.d;
           if (cx > 0 && cz > 0) {
-            const far = Math.hypot(cx, cz);
+            const far = dist(cx, cz);
             if (far >= radius) continue;
             nx = (Math.sign(dx) * cx) / far;
             nz = (Math.sign(dz) * cz) / far;
@@ -170,7 +170,7 @@ export class Solids {
   private between(a: Spot, b: Spot) {
     let first: Solid | null = null;
     let least = 1;
-    const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2);
+    const steps = Math.ceil(dist(b.x - a.x, b.z - a.z) / 2);
     for (let k = 0; k <= steps; k++) {
       const t = k / (steps || 1);
       for (const s of this.near(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)) {
@@ -211,10 +211,7 @@ export class Solids {
             long +=
               enters(wall!, legs[n - 1], legs[n], 0.3) < 1
                 ? Infinity
-                : Math.hypot(
-                    legs[n].x - legs[n - 1].x,
-                    legs[n].z - legs[n - 1].z,
-                  );
+                : dist(legs[n].x - legs[n - 1].x, legs[n].z - legs[n - 1].z);
           if (long < least) [best, least] = [past, long];
         }
       });
@@ -288,7 +285,7 @@ export function fence(spot: { x: number; z: number }, margin = 0) {
 // --- The way there: along the streets, for the map and for whoever is driven --
 export type Spot = { x: number; z: number };
 export function route(from: Spot, to: Spot): Spot[] {
-  if (Math.hypot(from.x - to.x, from.z - to.z) < 34) return [from, to];
+  if (dist(from.x - to.x, from.z - to.z) < 34) return [from, to];
   // Get onto the nearest street, go along it to a crossing, and so on; with a
   // grid the shortest way is one turn or two.
   const snap = (p: Spot) => {
@@ -331,7 +328,7 @@ export function route(from: Spot, to: Spot): Spot[] {
   } else way.push(a.along === "x" ? { x: b.x, z: a.z } : { x: a.x, z: b.z });
   way.push({ x: b.x, z: b.z }, to);
   return way.filter(
-    (p, i) => !i || Math.hypot(p.x - way[i - 1].x, p.z - way[i - 1].z) > 0.5,
+    (p, i) => !i || dist(p.x - way[i - 1].x, p.z - way[i - 1].z) > 0.5,
   );
 }
 function nearestLine(v: number, lo: number, hi: number) {
@@ -376,14 +373,18 @@ export function lightAhead(
 ) {
   const ns = Math.abs(c) > Math.abs(s);
   const dir = Math.sign(ns ? c : s);
-  const [p, q] = ns ? [z, x] : [x, z];
+  const p = ns ? z : x;
+  const q = ns ? x : z;
   let next = -1;
   let mine = 0;
-  LINES.forEach((line, k) => {
-    const to = (line - p) * dir;
-    if (to > 11.5 && to < 84) [next, light.to] = [k, to];
-    if (Math.abs(line - q) < Math.abs(LINES[mine] - q)) mine = k;
-  });
+  for (let k = 0; k < LINES.length; k++) {
+    const to = (LINES[k] - p) * dir;
+    if (to > 11.5 && to < 84) {
+      next = k;
+      light.to = to;
+    }
+    if (Math.abs(LINES[k] - q) < Math.abs(LINES[mine] - q)) mine = k;
+  }
   if (next < 0) return null;
   light.lamp = ns
     ? lamp(time, mine, next, true).lamp

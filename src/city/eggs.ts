@@ -19,7 +19,7 @@ import {
   ZeroFactor,
 } from "three";
 import type { BufferGeometry } from "three";
-import { at, Clay, dice, TAU } from "../worldKit";
+import { at, Clay, dice, dist, TAU } from "../worldKit";
 import type { Coat } from "../worldKit";
 import type { Coast } from "./coast";
 import { having } from "./crowd";
@@ -309,7 +309,7 @@ function dog(site: Place, x: number, z: number) {
   const root = new Matrix4();
   site.ticks.push((time, dt) => {
     const lion = site.stage.me;
-    const far = Math.hypot(lion.x - me.x, lion.z - me.z);
+    const far = dist(lion.x - me.x, lion.z - me.z);
     const seen = far < 120;
     trunk.visible = tail.visible = legs.visible = seen;
     if (!seen && !me.friend) return;
@@ -323,7 +323,7 @@ function dog(site: Place, x: number, z: number) {
         }
       : { x, z };
     const [dx, dz] = [to.x - me.x, to.z - me.z];
-    const gap = Math.hypot(dx, dz);
+    const gap = dist(dx, dz);
     const want = gap < 0.35 ? 0 : Math.min(me.friend ? 7.4 : 2.4, gap * 2.6);
     me.speed += (want - me.speed) * Math.min(1, dt * 6);
     let face = Math.atan2(dx, dz);
@@ -449,7 +449,7 @@ function lionDance(site: Place, x: number, z: number) {
   let last = -1;
   const root = new Matrix4();
   site.ticks.push((time, dt, me) => {
-    const far = Math.hypot(me.x - x, me.z - z);
+    const far = dist(me.x - x, me.z - z);
     face.visible = back.visible = legs.visible = far < 130;
     if (far > 130) return;
     wild = Math.max(0, wild - dt);
@@ -594,7 +594,7 @@ function streets(site: Place) {
       .add(slab(0.46, 0.36, 0.012).translate(0.24, 1.05, 0), { tint: "#d8241c", gloss: 0.3 }); // prettier-ignore
     const arms = several(site, arm.build(), 2);
     site.ticks.push((time, _dt, me) => {
-      if (Math.hypot(me.x - dx, me.z - dz) > 120) return;
+      if (dist(me.x - dx, me.z - dz) > 120) return;
       man.updateMatrix();
       for (const k of [0, 1]) {
         const e = k ? 1 : -1;
@@ -1000,7 +1000,7 @@ export function makeEggs(site: Place, coast: Coast) {
       if (stage.weather.rain < 0.75) return false;
       const { x, z } = stage.me.ride ?? stage.me;
       const close = (one: { x: number; z: number }) =>
-        Math.hypot(one.x - x, one.z - z) < 20;
+        dist(one.x - x, one.z - z) < 20;
       return stage.riders.filter(close).length > 1;
     },
   });

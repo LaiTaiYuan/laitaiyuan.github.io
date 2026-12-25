@@ -1,4 +1,4 @@
-import { clamp, TAU } from "../worldKit";
+import { clamp, dist, TAU } from "../worldKit";
 import type { Make } from "./cars";
 import { LINES, lightAhead } from "./plan";
 import type { Spot } from "./plan";
@@ -29,12 +29,12 @@ function lay(legs: Spot[], lane: number): Point[] {
   let cut = 0; // what the corner has taken of the way after it
   for (let k = 1; k < legs.length; k++) {
     const [from, to, then] = [legs[k - 1], legs[k], legs[k + 1]];
-    const long = Math.hypot(to.x - from.x, to.z - from.z) || 1;
+    const long = dist(to.x - from.x, to.z - from.z) || 1;
     // To the right of where he goes is -dz, dx
     const [dx, dz] = [(to.x - from.x) / long, (to.z - from.z) / long];
     let [nx, nz] = [dx, dz]; // and where he goes after that
     if (then) {
-      const far = Math.hypot(then.x - to.x, then.z - to.z) || 1;
+      const far = dist(then.x - to.x, then.z - to.z) || 1;
       [nx, nz] = [(then.x - to.x) / far, (then.z - to.z) / far];
     }
     const side = Math.round(nz * dx - nx * dz); // 1 to the right, -1 to the left
@@ -92,7 +92,7 @@ export function makeChauffeur(drivers: readonly Driver[]) {
     },
     // Whether he has left the way so far that he needs another one
     lost: ({ x, z }: Spot) =>
-      !path[here] || Math.hypot(path[here].x - x, path[here].z - z) > 16,
+      !path[here] || dist(path[here].x - x, path[here].z - z) > 16,
     drive(
       ride: Driven,
       dt: number,
@@ -101,8 +101,7 @@ export function makeChauffeur(drivers: readonly Driver[]) {
     ): typeof does {
       const { make, kind } = ride.car;
       const v = Math.max(0, ride.ahead);
-      const to = (point: Spot) =>
-        Math.hypot(point.x - ride.x, point.z - ride.z);
+      const to = (point: Spot) => dist(point.x - ride.x, point.z - ride.z);
       while (here < path.length - 1 && to(path[here + 1]) <= to(path[here]))
         here++;
       const sees = clamp(4 + v * 0.42, 5, 13);

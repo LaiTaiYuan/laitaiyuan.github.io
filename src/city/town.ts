@@ -24,6 +24,7 @@ import {
   ball,
   Clay,
   dice,
+  dist,
   drum,
   plate,
   polygon,
@@ -426,7 +427,7 @@ export function makeTown(
   }
   // A railing along the quays
   const rail = (x0: number, z0: number, x1: number, z1: number) => {
-    const long = Math.hypot(x1 - x0, z1 - z0);
+    const long = dist(x1 - x0, z1 - z0);
     for (const y of [0.55, 1.05])
       put(pole(v3(x0, KERB + y, z0), v3(x1, KERB + y, z1), 0.035), STEEL);
     for (let k = 0; k <= long / 3; k++) {
@@ -457,8 +458,7 @@ export function makeTown(
       if (++kept % 26 === 5) placeKept(site, x, z, heading - Math.PI / 2);
       continue;
     }
-    if (clear.some((spot) => Math.hypot(spot.x - x, spot.z - z) < spot.r))
-      continue;
+    if (clear.some((spot) => dist(spot.x - x, spot.z - z) < spot.r)) continue;
     // Nobody parks in a gate
     const [i, j] = [x, z].map((v, axis) => {
       const on = (v + 210) / 84;
@@ -970,7 +970,7 @@ export function makeTown(
         ),
       );
     cabins.castShadow = true;
-    cabins.customDepthMaterial = shade.crowd;
+    cabins.customDepthMaterial = shade.dyed;
     cabins.frustumCulled = false;
     wheel.add(cabins);
     wheel.position.set(cx, cy, cz);
@@ -1352,7 +1352,7 @@ export function makeTown(
       // Metres to the edge of a square of the map
       const far = ({ geometry }: Mesh) => {
         const { center, radius } = geometry.boundingSphere!;
-        return Math.hypot(center.x - x, center.z - z) - radius;
+        return dist(center.x - x, center.z - z) - radius;
       };
       for (const mesh of heaps) {
         const share = far(mesh) / reach;

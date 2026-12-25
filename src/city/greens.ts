@@ -11,7 +11,7 @@ import {
   Vector3,
 } from "three";
 import type { Material } from "three";
-import { Clay, dice, sweep, TAU, v3 } from "../worldKit";
+import { Clay, dice, dist, sweep, TAU, v3 } from "../worldKit";
 import { bunchesOf, DOTS, leaves } from "./leaves";
 import type { Leaf } from "./leaves";
 import { stays } from "./shadows";
@@ -152,7 +152,7 @@ function bunches(
     Math.max(...all.map(([, y, , r]) => y + r * squash)),
   ];
   const middle = v3(0, (low + top) / 2, 0);
-  const reach = Math.max(...all.map(([x, , z, r]) => Math.hypot(x, z) + r));
+  const reach = Math.max(...all.map(([x, , z, r]) => dist(x, z) + r));
   for (const [x, y, z, r, cards] of all)
     for (let k = 0; k < cards; k++) {
       const high = 1 - ((k + 0.5) / cards) * 1.72;
@@ -663,7 +663,7 @@ export function makeGreens(plants: Plant[], bark: Material) {
   const around = (x: number, z: number) => {
     for (const { fine, plain, green } of near) {
       const { center, radius } = (green as InstancedMesh).boundingSphere!;
-      const far = Math.hypot(center.x - x, center.z - z) - radius;
+      const far = dist(center.x - x, center.z - z) - radius;
       const shines = far < SHINE ? 2 : 0;
       fine.visible = far < FAR;
       green.layers.mask = fine.layers.mask | shines;
@@ -671,7 +671,7 @@ export function makeGreens(plants: Plant[], bark: Material) {
     }
     for (const green of low) {
       const { center, radius } = green.boundingSphere!;
-      green.visible = Math.hypot(center.x - x, center.z - z) - radius < LOW;
+      green.visible = dist(center.x - x, center.z - z) - radius < LOW;
     }
   };
   around(0, 0);

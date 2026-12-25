@@ -1,6 +1,6 @@
 import type { Frustum, Vector3 } from "three";
 import { Matrix4 } from "three";
-import { clamp, dice, TAU } from "../worldKit";
+import { clamp, dice, dist, TAU } from "../worldKit";
 import type { Car, CarKind, Make, Motorcade } from "./cars";
 import { HUES, having, someone } from "./crowd";
 import type { Crowd, Someone } from "./crowd";
@@ -15,12 +15,11 @@ import { lightAhead, LINES } from "./plan";
 // Around some blocks, with round corners: how far along, to a place and a heading
 type Box = [left: number, top: number, right: number, bottom: number];
 type Stand = { x: number; z: number; heading: number; left: number };
-function lap(
-  [left, top, right, bottom]: Box,
-  r: number,
-  s: number,
-  out: Stand,
-) {
+function lap(box: Box, r: number, s: number, out: Stand) {
+  const left = box[0];
+  const top = box[1];
+  const right = box[2];
+  const bottom = box[3];
   const bow = (Math.PI / 2) * r;
   const all = 2 * (right - left + bottom - top - r * 4) + 4 * bow;
   s = ((s % all) + all) % all;
@@ -95,6 +94,9 @@ const saddles = [
   "#d99a2b",
 ];
 
+// How fast one may go at most, to come to a stop in that many metres
+const stopIn = (free: number, pull: number) =>
+  free > 0 ? Math.sqrt(2 * pull * free) : 0;
 const near = (from: number, to: number) => {
   let d = (to - from) % TAU;
   if (d > Math.PI) d -= TAU;
@@ -207,41 +209,33 @@ export function makeTraffic(
       const scooter = kind === "scooter";
       const turn = lap(box, r, driver.s + 3, onLap).heading;
       const { heading, left } = lap(box, r, driver.s, onLap);
-      const [s, c] = [Math.sin(heading), Math.cos(heading)];
+      const s = Math.sin(heading);
+      const c = Math.cos(heading);
       // To the right of where he goes is -cos, sin
       const x = onLap.x - c * driver.off;
       const z = onLap.z + s * driver.off;
-      if (Math.hypot(x - me.x, z - me.z) > 165) {
+      if (dist(x - me.x, z - me.z) > 165) {
         // Nobody sees him any more: he comes along another street
         for (let tries = 0; tries < 8; tries++) {
           lapOf(driver, me);
           lap(driver.box, r, driver.s, onLap);
-          const far = Math.hypot(onLap.x - me.x, onLap.z - me.z);
+          const far = dist(onLap.x - me.x, onLap.z - me.z);
           if (far > 85 && far < 150) break;
         }
         driver.off = 0;
         continue;
       }
       // How far he may go: to whoever is before him, to a red light, slowly
-      // round a corner. From how far to how fast
+      // round a corner. From how far to how fast. Everybody looks at everybody
+      // here, thousands of times a second: no functions, no lists
       let limit = driver.want;
-      const until = (free: number, pull = 5) => {
-        limit = Math.min(limit, Math.sqrt(2 * pull * Math.max(0, free)));
-      };
-      const before = (dx: number, dz: number, wide: number, room: number) => {
-        const ahead = dx * s + dz * c;
-        if (ahead <= 0 || ahead > 26 || Math.abs(dx * c - dz * s) > wide)
-          return false;
-        // In a corner one sees less far
-        if (left < 0 && ahead > 7 + room) return false;
-        until(ahead - room);
-        return ahead - room < 1;
-      };
+      const sight = left < 0 ? 7 : 26; // in a corner one sees less far
       let aside = 0;
       let round = false; // something that stands in his way
       let shut = false; // for as long as it moves, or has just stopped
       for (const block of blocks) {
-        const [dx, dz] = [block.x - onLap.x, block.z - onLap.z];
+        const dx = block.x - onLap.x;
+        const dz = block.z - onLap.z;
         if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue;
         // How long and how wide it lies in his way
         const { width, length } = block.car.make;
@@ -269,50 +263,64 @@ export function makeTraffic(
               ? under
               : 0;
         if ((past || beside) && block.stood > 2.5) {
-          if (past) [aside, round] = [past, true];
+          if (past) {
+            aside = past;
+            round = true;
+          }
           if (close && ahead > 0)
             limit = Math.min(
               limit,
               Math.max(2.4, Math.sqrt(8 * Math.max(0, free))),
             );
         } else if (close && ahead > 0) {
-          until(free);
+          limit = Math.min(limit, stopIn(free, 5));
           shut ||= free < 1;
         }
       }
       let held = shut;
       let queues = false; // behind somebody who goes the same way
-      let [least, most] = [-9, 9]; // how far to either side there is room
+      let least = -9; // how far to either side there is room
+      let most = 9;
       for (const other of all) {
-        if (other === driver) continue;
-        const [dx, dz] = [other.x - x, other.z - z];
-        if (Math.abs(dx) > 28 || Math.abs(dz) > 28) continue;
+        const dx = other.x - x;
+        const dz = other.z - z;
+        if (Math.abs(dx) > 28 || Math.abs(dz) > 28 || other === driver)
+          continue;
         const { width, length } = other.car.make;
         const wide = make.width + width;
         const long = make.length + length;
+        const ahead = dx * s + dz * c;
+        const right = dz * s - dx * c;
         // Side by side, neither moves over into the other
-        if (Math.abs(dx * s + dz * c) < long) {
-          const right = driver.off + dz * s - dx * c;
-          if (right > driver.off) most = Math.min(most, right - wide - 0.1);
-          else least = Math.max(least, right + wide + 0.1);
+        if (Math.abs(ahead) < long) {
+          if (right > 0) most = Math.min(most, driver.off + right - wide - 0.1);
+          else least = Math.max(least, driver.off + right + wide + 0.1);
         }
-        if (before(dx, dz, wide - 0.12, long + (scooter ? 0.35 : 0.9))) {
+        if (ahead <= 0 || ahead > 26 || Math.abs(right) > wide - 0.12) continue;
+        const free = ahead - long - (scooter ? 0.35 : 0.9);
+        if (free > sight) continue;
+        limit = Math.min(limit, stopIn(free, 5));
+        if (free < 1) {
           held = true;
           queues ||= Math.cos(other.heading - heading) > 0.7;
         }
       }
-      for (const walker of crossing)
-        held =
-          before(
-            walker.x - x,
-            walker.z - z,
-            make.width + 0.7,
-            make.length + 1.4,
-          ) || held;
+      for (const walker of crossing) {
+        const dx = walker.x - x;
+        const dz = walker.z - z;
+        const ahead = dx * s + dz * c;
+        if (ahead <= 0 || ahead > 26) continue;
+        if (Math.abs(dz * s - dx * c) > make.width + 0.7) continue;
+        const free = ahead - make.length - 1.4;
+        if (free > sight) continue;
+        limit = Math.min(limit, stopIn(free, 5));
+        if (free < 1) held = true;
+      }
       if (shut && driver.speed > 5) horn(x, z);
       let red = false;
       if (left > 0) {
-        until(left + 3.2, 3); // about 4.4 m/s in the bend itself
+        // About 4.4 m/s in the bend itself
+        limit = Math.min(limit, stopIn(left + 3.2, 3));
         const light = lightAhead(x, z, s, c, time);
         if (light) {
           const { to, lamp: now } = light;
@@ -326,7 +334,7 @@ export function makeTraffic(
             gap > -0.8 &&
             (now === "red" || gap > brakes)
           ) {
-            until(gap, 4);
+            limit = Math.min(limit, stopIn(gap, 4));
             red = gap < 34;
             // Into the box, wherever he likes to wait
             if (!round)
@@ -388,7 +396,7 @@ export function makeTraffic(
     for (const { car, at, x, z } of all) {
       const scooter = car.kind === "scooter";
       // Behind dark glass one sees them only from close by
-      const far = Math.hypot(x - eye.x, z - eye.z);
+      const far = dist(x - eye.x, z - eye.z);
       if (far > (scooter ? reach : 34)) continue;
       car.root.updateMatrix();
       const [sx, sy, sz] = car.make.seat;

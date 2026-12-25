@@ -23,8 +23,9 @@ import {
   at,
   ball,
   box,
-  Clay,
   clamp,
+  Clay,
+  dist,
   drum,
   eighthNotes,
   plate,
@@ -424,7 +425,7 @@ export function makeGame(
   const isAt = (spot: Spot & { y?: number }, near: number) => {
     const who = world.at();
     return (
-      Math.hypot(who.x - spot.x, who.z - spot.z) < near &&
+      dist(who.x - spot.x, who.z - spot.z) < near &&
       Math.abs(who.y - (spot.y ?? who.y)) < 4
     );
   };
@@ -456,7 +457,7 @@ export function makeGame(
       time += dt;
       const who = world.at();
       const far = ({ spot }: { spot: Spot }) =>
-        Math.hypot(who.x - spot.x, who.z - spot.z);
+        dist(who.x - spot.x, who.z - spot.z);
       for (const item of [...left]) {
         item.mesh.rotation.y = time * 1.6;
         item.mesh.position.y =
@@ -710,7 +711,7 @@ export function makeGame(
           return;
         }
         const spot = way[k];
-        const far = Math.hypot(me.x - spot.x, me.z - spot.z);
+        const far = dist(me.x - spot.x, me.z - spot.z);
         const through = far < 5.5 && Math.abs(me.y + 1 - spot.y) < 7;
         const ahead =
           (spot.x - me.x) * Math.sin(me.heading) +
@@ -771,7 +772,7 @@ export function makeGame(
           if (
             safe < 0 &&
             me.mode === "foot" &&
-            Math.hypot(me.x - gx, me.z - gz) < 2.7
+            dist(me.x - gx, me.z - gz) < 2.7
           ) {
             safe = 3;
             sound.play("bad");
@@ -992,7 +993,7 @@ export function makeGame(
           one.heading = facing(one, to);
           one.speed = Math.min(
             1.6,
-            Math.hypot(to.x - one.x, to.z - one.z) / Math.max(dt, 0.001),
+            dist(to.x - one.x, to.z - one.z) / Math.max(dt, 0.001),
           );
           one.x = to.x;
           one.z = to.z;
@@ -1004,7 +1005,7 @@ export function makeGame(
       const round = until<void>((done) => () => {
         const left = people.filter((one) => one.act === "walk");
         const who = world.at();
-        const far = (one: Spot) => Math.hypot(one.x - who.x, one.z - who.z);
+        const far = (one: Spot) => dist(one.x - who.x, one.z - who.z);
         const next = left.reduce<Person | null>(
           (best, one) => (!best || far(one) < far(best) ? one : best),
           null,
@@ -1072,12 +1073,12 @@ export function makeGame(
       ticks.push((dt) => {
         const who = world.at();
         const last = trail[0];
-        if (!last || Math.hypot(last.x - who.x, last.z - who.z) > 0.3)
+        if (!last || dist(last.x - who.x, last.z - who.z) > 0.3)
           trail.unshift({ x: who.x, z: who.z });
         trail.length = Math.min(trail.length, 90);
         line.forEach((one, k) => {
           const to = trail[Math.min(trail.length - 1, (k + 1) * 5)];
-          const far = Math.hypot(to.x - one.x, to.z - one.z);
+          const far = dist(to.x - one.x, to.z - one.z);
           const go = Math.min(far, dt * 7.5);
           one.act = "walk";
           one.speed = far > 0.15 ? Math.min(6.6, go / Math.max(dt, 0.001)) : 0;
@@ -1093,8 +1094,8 @@ export function makeGame(
         const next = guests
           .filter((one) => !line.includes(one))
           .reduce((best, one) =>
-            Math.hypot(one.x - who.x, one.z - who.z) <
-            Math.hypot(best.x - who.x, best.z - who.z)
+            dist(one.x - who.x, one.z - who.z) <
+            dist(best.x - who.x, best.z - who.z)
               ? one
               : best,
           );
@@ -1139,8 +1140,8 @@ export function makeGame(
       while (left.size) {
         const who = world.at();
         const k = [...left].reduce((best, i) =>
-          Math.hypot(clerks[i].x - who.x, clerks[i].z - who.z) <
-          Math.hypot(clerks[best].x - who.x, clerks[best].z - who.z)
+          dist(clerks[i].x - who.x, clerks[i].z - who.z) <
+          dist(clerks[best].x - who.x, clerks[best].z - who.z)
             ? i
             : best,
         );
@@ -1438,7 +1439,7 @@ export function makeGame(
     if (me.held || hud.card || hud.failed) return;
     const now = new Set<Egg>();
     for (const egg of world.town.eggs) {
-      if (Math.hypot(egg.x - who.x, egg.z - who.z) > egg.reach) continue;
+      if (dist(egg.x - who.x, egg.z - who.z) > egg.reach) continue;
       if (egg.when && !egg.when()) continue;
       if (about.get(egg.id)!.ask) {
         if (!me.ride && me.mode === "foot") beside ??= egg;
@@ -1466,12 +1467,12 @@ export function makeGame(
     // It has shown the way once he is there
     const { x, z } = glow.position;
     beam.uniforms.uStrength.value =
-      0.75 * clamp((Math.hypot(who.x - x, who.z - z) - 1.2) / 2.4);
+      0.75 * clamp((dist(who.x - x, who.z - z) - 1.2) / 2.4);
     hung.forEach((mesh, k) => {
       if (!mesh.visible) return;
       mesh.rotation.y = turn * 1.8;
       if (
-        Math.hypot(who.x - mesh.position.x, who.z - mesh.position.z) > 2.2 ||
+        dist(who.x - mesh.position.x, who.z - mesh.position.z) > 2.2 ||
         Math.abs(who.y + 1 - mesh.position.y) > 2.8
       )
         return;
@@ -1485,7 +1486,7 @@ export function makeGame(
     // Beside the start of a mission, the button starts it
     if (!hud.mission) {
       const here =
-        open.find((spot) => Math.hypot(spot.x - who.x, spot.z - who.z) < 4.5)
+        open.find((spot) => dist(spot.x - who.x, spot.z - who.z) < 4.5)
           ?.mission ?? null;
       if (here !== offered) {
         offered = here;

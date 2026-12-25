@@ -8,7 +8,7 @@ import {
   Sphere,
   Vector3,
 } from "three";
-import { dice, TAU } from "../worldKit";
+import { dice, dist, TAU } from "../worldKit";
 import { surface } from "./skins";
 
 // Grass one can tell the blades of. The lawns (land.ts) are cut into tiles, and
@@ -125,12 +125,12 @@ function patch(many: number, flowers: number) {
 export function makeGrass(lawns: readonly Lawn[], y: number, coarse: boolean) {
   const uWho = { value: new Vector3() };
   const uFar = { value: coarse ? 13 : 20 };
-  const tiles: number[][] = [];
+  const tiles: number[] = []; // four numbers each: a corner, and its size
   for (const [x0, z0, x1, z1] of lawns) {
     const [nx, nz] = [x1 - x0, z1 - z0].map((v) => Math.round(v / TILE));
     const [w, d] = [(x1 - x0) / nx, (z1 - z0) / nz];
     for (let i = 0; i < nx; i++)
-      for (let j = 0; j < nz; j++) tiles.push([x0 + i * w, z0 + j * d, w, d]);
+      for (let j = 0; j < nz; j++) tiles.push(x0 + i * w, z0 + j * d, w, d);
   }
   const most = coarse ? 60 : 110;
   const one = patch(coarse ? 1200 : 3000, coarse ? 16 : 30);
@@ -153,14 +153,14 @@ export function makeGrass(lawns: readonly Lawn[], y: number, coarse: boolean) {
       uWho.value.copy(who).setY(who.y - y);
       let count = 0;
       if (eye.y < 12)
-        for (const tile of tiles) {
-          const [x, z, w, d] = tile;
-          ball.center.setX(x + w / 2).setZ(z + d / 2);
-          const far = Math.hypot(ball.center.x - eye.x, ball.center.z - eye.z);
+        for (let k = 0; k < tiles.length && count < most; k += 4) {
+          ball.center.x = tiles[k] + tiles[k + 2] / 2;
+          ball.center.z = tiles[k + 1] + tiles[k + 3] / 2;
+          const far = dist(ball.center.x - eye.x, ball.center.z - eye.z);
           if (far > uFar.value + TILE * 0.7 || !view.intersectsSphere(ball))
             continue;
-          here.setXYZW(count++, x, z, w, d);
-          if (count === most) break;
+          for (let i = 0; i < 4; i++) here.array[count * 4 + i] = tiles[k + i];
+          count++;
         }
       mesh.visible = count > 0;
       if (!count) return;

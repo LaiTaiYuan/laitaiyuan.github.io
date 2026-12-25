@@ -14,7 +14,7 @@ import {
   WebGLRenderer,
 } from "three";
 import type { Object3D } from "three";
-import { Clay, clamp, dice, limb, mix, TAU, v3 } from "../worldKit";
+import { clamp, Clay, dice, dist, limb, mix, TAU, v3 } from "../worldKit";
 import castFile from "./cast.bin?url";
 import { makeAnimal, makeLion } from "./cast";
 import type { Act, Animal, Body } from "./cast";
@@ -379,7 +379,7 @@ export async function makeWorld(
     turn(toGo.x * part, toGo.y * part);
     toGo.x *= 1 - part;
     toGo.y *= 1 - part;
-    if (Math.hypot(toGo.x, toGo.y) < 0.002) toGo.x = toGo.y = 0;
+    if (dist(toGo.x, toGo.y) < 0.002) toGo.x = toGo.y = 0;
   };
   let auto = false; // he finds the way himself
   let target: (Spot & { y?: number }) | null = null;
@@ -397,7 +397,7 @@ export async function makeWorld(
     // Where the stick points, seen from the camera; or the way to the target
     let x = 0;
     let z = 0;
-    let push = Math.min(1, Math.hypot(input.x, input.y));
+    let push = Math.min(1, dist(input.x, input.y));
     if (push > 0.12) {
       const a = Math.atan2(input.x, input.y);
       x = Math.sin(view.yaw - a);
@@ -405,7 +405,7 @@ export async function makeWorld(
     } else if (auto && target) {
       const next = nextOnWay(0.8);
       if (next) {
-        const far = Math.hypot(next.x - me.x, next.z - me.z) || 1;
+        const far = dist(next.x - me.x, next.z - me.z) || 1;
         x = (next.x - me.x) / far;
         z = (next.z - me.z) / far;
         push = 1;
@@ -414,10 +414,7 @@ export async function makeWorld(
     return { x, z, push, dt };
   };
   const nextOnWay = (close: number) => {
-    while (
-      way.length > 1 &&
-      Math.hypot(way[0].x - at().x, way[0].z - at().z) < close
-    )
+    while (way.length > 1 && dist(way[0].x - at().x, way[0].z - at().z) < close)
       way.shift();
     return way[0];
   };
@@ -454,7 +451,7 @@ export async function makeWorld(
     if (
       led() &&
       push &&
-      Math.hypot(me.x - before.x, me.z - before.z) < 0.35 * me.speed * dt
+      dist(me.x - before.x, me.z - before.z) < 0.35 * me.speed * dt
     ) {
       stuck += dt;
       if (stuck > 0.5) {
@@ -469,7 +466,7 @@ export async function makeWorld(
     let more = 0;
     if (led() && push)
       way.reduce<Spot>((from, to) => {
-        more += Math.hypot(to.x - from.x, to.z - from.z);
+        more += dist(to.x - from.x, to.z - from.z);
         return to;
       }, me);
     if (more < 1 || more < left - 0.5) [left, idle] = [more || Infinity, 0];
@@ -535,7 +532,7 @@ export async function makeWorld(
     let dive = clamp(input.y, -0.8, 1);
     if (auto && target && !input.y) {
       // Aim for the height of the next ring
-      const far = Math.hypot(target.x - me.x, target.z - me.z);
+      const far = dist(target.x - me.x, target.z - me.z);
       dive = clamp(
         ((me.y - (target.y ?? 0)) / Math.max(far, 1)) * 4 - 1.2,
         -0.8,
@@ -630,7 +627,7 @@ export async function makeWorld(
           ride.x += spot.x - from.x;
           ride.z += spot.z - from.z;
           const [dx, dz] = [spot.x - from.x, spot.z - from.z];
-          const far = Math.hypot(dx, dz) || 1;
+          const far = dist(dx, dz) || 1;
           if (pushed) bump(pushed.x, pushed.z);
           else bump(dx / far, dz / far);
         }
@@ -646,7 +643,7 @@ export async function makeWorld(
             length - width,
           );
           [dx, dz] = [dx - os * along, dz - oc * along];
-          const far = Math.hypot(dx, dz);
+          const far = dist(dx, dz);
           const wide = make.width + width;
           if (far < wide && far > 0.01) {
             ride.x += (dx / far) * (wide - far);
@@ -697,7 +694,7 @@ export async function makeWorld(
     let best: Ride | null = null;
     let closest = 3.6;
     for (const ride of rides) {
-      const far = Math.hypot(ride.x - me.x, ride.z - me.z);
+      const far = dist(ride.x - me.x, ride.z - me.z);
       if (far < closest) [best, closest] = [ride, far];
     }
     return best;
@@ -723,7 +720,7 @@ export async function makeWorld(
       spot.z = ride.z - Math.sin(ride.heading) * out * side;
       const wanted = { x: spot.x, z: spot.z };
       solids.push(spot, 0.4);
-      if (Math.hypot(spot.x - wanted.x, spot.z - wanted.z) < 0.2) break;
+      if (dist(spot.x - wanted.x, spot.z - wanted.z) < 0.2) break;
     }
     [me.x, me.y, me.z, me.heading] = [spot.x, ride.y, spot.z, ride.heading];
     me.ride = null;
@@ -1066,7 +1063,7 @@ export async function makeWorld(
       placeRide(ride);
     }
     const { x: ex, z: ez } = camera.position;
-    if (Math.hypot(ex - stood.x, ez - stood.z) > 5) {
+    if (dist(ex - stood.x, ez - stood.z) > 5) {
       [stood.x, stood.z] = [ex, ez];
       town.around(ex, ez, pace.look.reach);
     }
@@ -1083,13 +1080,11 @@ export async function makeWorld(
     himself.stood = me.speed < 0.3 ? himself.stood + dt : 0;
     driving.step(dt, time, who, inTheWay, folk.crossing(), rain.now.rain);
     [music.x, music.z] = [truck.x, truck.z];
-    sound.truck(
-      clamp(1 - Math.hypot(truck.x - who.x, truck.z - who.z) / 62) ** 1.6,
-    );
+    sound.truck(clamp(1 - dist(truck.x - who.x, truck.z - who.z) / 62) ** 1.6);
     for (const person of people) {
       person.tick?.(dt);
       const { body } = person;
-      const far = Math.hypot(person.x - ex, person.z - ez);
+      const far = dist(person.x - ex, person.z - ez);
       if (far > 95) {
         if (body.root.parent) body.root.removeFromParent();
         continue;
@@ -1181,7 +1176,7 @@ export async function makeWorld(
     } else if (night > 0) {
       let [first, second] = [24, 24];
       for (const { x, y, z } of town.lamps) {
-        const far = Math.hypot(x - spot.x, z - spot.z);
+        const far = dist(x - spot.x, z - spot.z);
         if (far >= second) continue;
         const power = 90 * night * clamp((24 - far) / 8);
         if (far < first) {

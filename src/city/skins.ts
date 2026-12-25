@@ -42,7 +42,7 @@ export const shared = {
   uLamps: { value: [new Vector4(), new Vector4(), new Vector4()] },
   uAhead: { value: new Vector3(0, 0, 1) },
   // What the sky sends down from each side (skylight in sky.ts)
-  uSky: { value: Array.from({ length: 9 }, () => new Color(0)) },
+  uSky: { value: new Float32Array(27) }, // nine colours
   // 1 where nothing glows by itself (glow.ts) and light has to be painted
   // around the sun and the lamps
   uGlare: { value: 1 },
@@ -448,6 +448,7 @@ export const LEAFY = {
 // somebody with bones follows a crowd
 export const shade = {
   crowd: new MeshDepthMaterial(),
+  dyed: new MeshDepthMaterial(), // a crowd in which each has a colour of three's
   body: new MeshDepthMaterial(),
   folk: new MeshDepthMaterial(),
 };

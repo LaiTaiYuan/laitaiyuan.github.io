@@ -14,6 +14,7 @@
 
 /* --- The poster ------------------------------------------------------------- */
 .city-hero {
+  --words: 40vh; /* where they begin */
   position: relative;
   isolation: isolate;
   display: grid;
@@ -51,14 +52,14 @@
   .city-hero::after {
     background: linear-gradient(
       180deg,
-      transparent 22%,
-      rgb(8 6 26 / 0.66) 46%,
+      transparent calc(var(--words) * 0.62),
+      rgb(8 6 26 / 0.7) calc(var(--words) + 3vh),
       rgb(8 6 26 / 0.94)
     );
   }
 }
 .city-hero-copy {
-  padding-block: 40vh 52px;
+  padding-block: var(--words) 52px;
   color: #fff;
 }
 .city-sign {
@@ -1202,12 +1203,13 @@ html.city-open #root {
   .city-game {
     --pad: 10px;
   }
+  /* The way in is on the first screen, above the note about the new stamp */
   .city-hero {
+    --words: 30vh;
     min-height: 0;
   }
-  /* The way in is on the first screen, above the note about the new stamp */
   .city-hero-copy {
-    padding-block: 30vh 40px;
+    padding-block-end: 40px;
   }
   .city-side {
     min-width: 50vw;

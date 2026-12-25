@@ -1,5 +1,5 @@
 import type { Color, Frustum, Vector3 } from "three";
-import { TAU } from "../worldKit";
+import { dist, TAU } from "../worldKit";
 import type { Crowd, Someone } from "./crowd";
 import { HUES, having, settle, someone } from "./crowd";
 import type { Animal, Move } from "./cast";
@@ -97,7 +97,8 @@ export function makeFolk(
   const spot = (w: Walker) => {
     const along = middle(w, w.axis) + w.p;
     const across = middle(w, 1 - w.axis) + w.side * w.lane;
-    [aim.x, aim.z] = w.axis ? [across, along] : [along, across];
+    aim.x = w.axis ? across : along;
+    aim.z = w.axis ? along : across;
     return aim;
   };
   // Somewhere around him, but not right before his eyes
@@ -118,7 +119,7 @@ export function makeFolk(
       w.lane = w.wanted = 32.3 + (clockwise ? 0.42 : -0.42) + roll() * 0.4;
       w.crosses = false;
       spot(w);
-      const far = Math.hypot(aim.x - me.x, aim.z - me.z);
+      const far = dist(aim.x - me.x, aim.z - me.z);
       if (far < 96 && (first || far > 58)) break;
     }
     [w.x, w.z] = [aim.x, aim.z];
@@ -244,10 +245,9 @@ export function makeFolk(
     w.speed = speed;
     const here = spot(w);
     // Something is in the way: wait for him to get past it, further out
-    if (Math.hypot(here.x - w.x, here.z - w.z) > 1.5) {
+    if (dist(here.x - w.x, here.z - w.z) > 1.5) {
       w.lane = Math.min(34.3, w.lane + dt * 1.2);
-      if (Math.hypot(here.x - w.x, here.z - w.z) > 7)
-        [w.x, w.z] = [here.x, here.z];
+      if (dist(here.x - w.x, here.z - w.z) > 7) [w.x, w.z] = [here.x, here.z];
     } else {
       w.p += w.way * speed * dt;
       if (!beyond) w.lane += (w.wanted - w.lane) * dt * 0.25;
@@ -273,23 +273,23 @@ export function makeFolk(
       w.scared = Math.max(0, w.scared - dt);
       if (beside) {
         // At the side of a friend, on the inner side of the pavement
-        const [s, c] = [Math.sin(beside.heading), Math.cos(beside.heading)];
+        const s = Math.sin(beside.heading);
+        const c = Math.cos(beside.heading);
         const off = 0.62;
         w.speed = beside.speed;
         w.x += (beside.x + c * off - w.x) * Math.min(1, dt * 5);
         w.z += (beside.z - s * off - w.z) * Math.min(1, dt * 5);
-        if (Math.hypot(w.x - beside.x, w.z - beside.z) > 3)
+        if (dist(w.x - beside.x, w.z - beside.z) > 3)
           [w.x, w.z] = [beside.x + c * off, beside.z - s * off];
         w.heading = turn(w.heading, beside.heading, dt * 7);
       } else {
-        if (Math.hypot(w.x - me.x, w.z - me.z) > 104) arrive(w, me);
+        if (dist(w.x - me.x, w.z - me.z) > 104) arrive(w, me);
         if (w.greets > 0) w.speed = 0;
         else go(w, dt, time);
         const here = spot(w);
-        const [dx, dz] = [here.x - w.x, here.z - w.z];
         const share = Math.min(1, dt * 5);
-        w.x += dx * share;
-        w.z += dz * share;
+        w.x += (here.x - w.x) * share;
+        w.z += (here.z - w.z) * share;
         const heading = w.axis
           ? w.way > 0
             ? 0
@@ -298,8 +298,9 @@ export function makeFolk(
         if (!w.greets) w.heading = turn(w.heading, heading, dt * 6);
       }
       // The lion: some know him, all make room for him, and more for his car
-      const [dx, dz] = [w.x - me.x, w.z - me.z];
-      const far = Math.hypot(dx, dz) || 1;
+      const dx = w.x - me.x;
+      const dz = w.z - me.z;
+      const far = dist(dx, dz) || 1;
       if (me.ride) {
         if (me.ride.speed > 4.5 && far < 9) {
           const ahead =
@@ -367,7 +368,7 @@ export function makeFolk(
         : ["dance", "greet", "sweep", "lift", "play"].includes(post.move)
           ? "cape"
           : null;
-    const long = Math.hypot(to[0] - post.x, to[1] - post.z);
+    const long = dist(to[0] - post.x, to[1] - post.z);
     return {
       ...{ ...post, y, who, long, greets: 0, met: 99, round: roll() },
       from: [post.x, post.z],
@@ -446,8 +447,9 @@ export function makeFolk(
           ? steps(post.pace, who.size)
           : (beat[post.move] ?? 0.2));
       post.met += dt;
-      const [dx, dz] = [me.x - post.x, me.z - post.z];
-      const far = Math.hypot(dx, dz);
+      const dx = me.x - post.x;
+      const dz = me.z - post.z;
+      const far = dist(dx, dz);
       if (
         far < 3.2 &&
         post.met > 30 &&

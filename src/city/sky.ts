@@ -411,13 +411,12 @@ export function makeSky(
       });
     }
     // The town itself throws light about too, and takes the colour out of it
-    shared.uSky.value.forEach((color, i) => {
-      color.fromArray(sums, i * 3).multiplyScalar(power / ways.length);
-      const grey = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
-      color.lerp(plain.setScalar(grey), 0.4);
-    });
+    for (let i = 0; i < sums.length; i += 3) {
+      one.fromArray(sums, i).multiplyScalar(power / ways.length);
+      const grey = 0.2126 * one.r + 0.7152 * one.g + 0.0722 * one.b;
+      one.lerp(two.setScalar(grey), 0.4).toArray(shared.uSky.value, i);
+    }
   };
-  const plain = new Color();
   const one = new Color();
   const two = new Color();
   const glare = new Color();

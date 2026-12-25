@@ -1,4 +1,4 @@
-import { clamp } from "../worldKit";
+import { clamp, dist } from "../worldKit";
 
 // All that is heard in LAI CITY is worked out on the spot: the engine, steps
 // and bumps, the sea, and a radio with three stations that compose as they go.
@@ -320,8 +320,7 @@ export function makeSound() {
 
   const play = (what: Noise, loud = 1, from?: { x: number; z: number }) => {
     if (!audio || !on) return;
-    if (from)
-      loud *= clamp(1 - Math.hypot(from.x - ears.x, from.z - ears.z) / 60);
+    if (from) loud *= clamp(1 - dist(from.x - ears.x, from.z - ears.z) / 60);
     if (loud < 0.02) return;
     const t = audio.currentTime;
     const to = effects;

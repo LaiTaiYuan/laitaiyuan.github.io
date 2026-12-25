@@ -473,7 +473,9 @@ export class Crowd {
     const size = far * zoom;
     const lots = this.lots[who.kind];
     const line = moves.line(who.move, who.round);
-    lots[FINE.filter((until) => size > until).length].put(who, line);
+    let step = 0;
+    while (step < FINE.length && size > FINE[step]) step++;
+    lots[step].put(who, line);
     if (far < SHINE) {
       lots[4].put(who, line);
       this.footing.put(who.place, ...FEET);

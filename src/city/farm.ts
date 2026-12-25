@@ -11,7 +11,7 @@ import {
   SphereGeometry,
   Vector3,
 } from "three";
-import { Clay, dice, TAU } from "../worldKit";
+import { Clay, dice, dist, TAU } from "../worldKit";
 import { having } from "./crowd";
 import type { Coat } from "./facades";
 import { bow, lantern, orb, rod, slab, spot, tiled, turned, WOOD } from "./kit";
@@ -181,7 +181,7 @@ function fields(site: Place, p: Spot, all: Field[]) {
     site.group.add(sheet);
   }
   site.ticks.push((_time, _dt, me) => {
-    const far = Math.hypot(me.x - mx, me.z - mz);
+    const far = dist(me.x - mx, me.z - mz);
     geometry.instanceCount = Math.ceil(
       many * (far < 62 ? 1 : far < 105 ? 0.5 : far < 200 ? 0.2 : 0),
     );
@@ -400,7 +400,7 @@ function windLion(p: Spot, a: number, o: number) {
   sheet.userData.moves = true;
   p.site.group.add(sheet);
   p.site.ticks.push((time, _dt, me) => {
-    if (Math.hypot(me.x - x, me.z - z) > 70) return;
+    if (dist(me.x - x, me.z - z) > 70) return;
     for (let k = 0; k < spots.count; k++) {
       const [u, v] = [rest[k * 3], rest[k * 3 + 1]];
       const low = (0.75 - v) / 1.5; // 0 at his shoulders
@@ -491,12 +491,12 @@ function egrets(site: Place, p: Spot, spots: [a: number, o: number][]) {
   const [mx, mz] = p.s.on(0, 0);
   const LONG = 5.2;
   site.ticks.push((time, dt, me) => {
-    const near = Math.hypot(me.x - mx, me.z - mz) < 110;
+    const near = dist(me.x - mx, me.z - mz) < 110;
     bodies.visible = wings.visible = near;
     if (!near) return;
     up += dt;
     birds.forEach((bird, k) => {
-      const far = Math.hypot(bird.x - me.x, bird.z - me.z);
+      const far = dist(bird.x - me.x, bird.z - me.z);
       if (bird.air < 0 && far < 8.5) {
         // To the free place that is furthest from whoever comes
         bird.wait += dt;
@@ -505,7 +505,7 @@ function egrets(site: Place, p: Spot, spots: [a: number, o: number][]) {
           let best = bird.seat;
           let most = -1;
           places.forEach(([x, z], seat) => {
-            const away = Math.hypot(x - me.x, z - me.z) + roll() * 14;
+            const away = dist(x - me.x, z - me.z) + roll() * 14;
             if ((!taken.has(seat) || seat === bird.seat) && away > most)
               [best, most] = [seat, away];
           });
@@ -540,7 +540,7 @@ function egrets(site: Place, p: Spot, spots: [a: number, o: number][]) {
           (Math.cos(t * TAU + k) - Math.cos(k)) * 4 * round;
         bird.y = WATER - 0.04 + round * (3.4 + (k % 3) * 0.8);
         const [dx, dz] = [bird.x - x0, bird.z - z0];
-        if (Math.hypot(dx, dz) > 0.002) bird.heading = Math.atan2(dx, dz);
+        if (dist(dx, dz) > 0.002) bird.heading = Math.atan2(dx, dz);
         pitch = 0.9 * Math.min(1, round * 3);
         beat = Math.min(1, round * 5);
         if (t >= 1) bird.air = -1;

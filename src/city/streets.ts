@@ -463,7 +463,13 @@ export class Decals {
 // Never thinner than half a dot of the screen: then they are paler instead
 const cable = () =>
   surface(
-    { side: DoubleSide, transparent: true, depthWrite: false, roughness: 0.8 },
+    {
+      side: DoubleSide,
+      forceSinglePass: true, // or three prepares both sides anew every time
+      transparent: true,
+      depthWrite: false,
+      roughness: 0.8,
+    },
     {
       name: "cable",
       vertexHead:

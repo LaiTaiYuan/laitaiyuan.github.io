@@ -113,6 +113,9 @@ export const RAW = {
 export const clamp = (v: number, lo = 0, hi = 1) =>
   Math.max(lo, Math.min(hi, v));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+// How far that is. Math.hypot does the same, but slowly, and leaves garbage
+// behind: too much where everybody in a city asks it of everybody else
+export const dist = (x: number, z: number) => Math.sqrt(x * x + z * z);
 export const ease = (t: number) => t * t * (3 - 2 * t);
 // 0 → 1 with a bounce, for things that pop into place
 export const pop = (t: number) =>
