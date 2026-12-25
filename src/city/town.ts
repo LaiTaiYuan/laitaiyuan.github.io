@@ -1,24 +1,30 @@
 import {
   BoxGeometry,
-  CanvasTexture,
   Color,
   CylinderGeometry,
   Group,
   InstancedMesh,
   Mesh,
-  MeshBasicMaterial,
   Object3D,
   PlaneGeometry,
   Quaternion,
   ShaderMaterial,
   TorusGeometry,
 } from "three";
-import type { BufferGeometry, Matrix4, Vector3 } from "three";
+import type {
+  OrthographicCamera,
+  BufferGeometry,
+  Matrix4,
+  Texture,
+  Vector3,
+  WebGLRenderer,
+} from "three";
 import {
   at,
   ball,
   Clay,
   dice,
+  dist,
   drum,
   plate,
   polygon,
@@ -28,24 +34,43 @@ import {
 } from "../worldKit";
 import type { Coat } from "../worldKit";
 import type { Motorcade } from "./cars";
-import { quarters } from "./pack";
+import { Heap, quarters } from "./pack";
 import { facade, Walls } from "./facades";
+import type { House } from "./facades";
+import { Floor } from "./floor";
+import type { Post } from "./folk";
 import { makeGreens } from "./greens";
-import type { Plant } from "./greens";
+import { builder } from "./homes";
+import { Irons, ironwork } from "./irons";
+import type { Plant, Species } from "./greens";
+import { turned } from "./kit";
+import type { Egg, Lamp, Place, Stage } from "./kit";
 import { makeLand } from "./land";
 import {
+  bays,
   blockAt,
   centre,
-  houses,
   KERB,
   landmarks,
   MILE,
   MILE_END,
   Solids,
 } from "./plan";
+import { stays } from "./shadows";
+import { Steam } from "./steam";
+import { makeCoast } from "./coast";
+import { makeEggs, placeKept } from "./eggs";
+import { makeFarm } from "./farm";
+import type { Grass } from "./grass";
+import { makeMarket } from "./market";
+import { makeTemple } from "./temple";
+import { makeOldStreet } from "./oldstreet";
 import { screen, Signs } from "./signs";
-import type { SignLook } from "./signs";
-import { built, LIGHT, shade, shared } from "./skins";
+import { makeSquares } from "./squares";
+import { furnish } from "./streets";
+import { makeTower } from "./tower";
+import type { Painter, SignLook } from "./signs";
+import { bark, built, LIGHT, shade, shared } from "./skins";
 
 // LAI CITY, built: houses with their tanks and air conditioners, signs, lamps,
 // trees, scooters along the kerb, and the landmarks of the story.
@@ -54,17 +79,37 @@ export type Town = {
   group: Group;
   solids: Solids;
   roads: Mesh;
-  lamps: { x: number; y: number; z: number }[];
+  lamps: Lamp[];
   roof: number; // of the cloud tower
-  tick(time: number): void;
+  posts: Post[]; // who stands or sits where
+  eggs: Egg[]; // what there is to find
+  stage: Stage; // for them; filled in by whoever runs the town
+  tick(time: number, dt: number, me: { x: number; z: number }): void;
   // Small things are only there around this spot
   around(x: number, z: number, reach: number): void;
+  maps: ReturnType<Floor["bake"]>; // of its ground (floor.ts)
+  grass: Grass;
+  greens: ReturnType<typeof makeGreens>;
 };
 
+// How far away one sees what is of the next smaller size (Heap in pack.ts), in
+// parts of what a look reaches (pace.ts)
+const SIZES = [1.7, 1, 0.55, 0.3];
 const STEEL = "#a9b0b4";
 const CONCRETE = "#8b8a85";
 const DARK = "#23262b";
 const slab = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
+const LAMP_FOOT = turned(
+  [
+    [0.24, 0],
+    [0.24, 0.05],
+    [0.17, 0.09],
+    [0.15, 0.62],
+    [0.1, 0.72],
+    [0.07, 0.74],
+  ],
+  10,
+);
 const UP = v3(0, 1, 0);
 // Posts and wires: straight, from a to b, with no more faces than it takes
 const pole = (a: Vector3, b: Vector3, ra: number, rb = ra, sides = 5) => {
@@ -76,28 +121,6 @@ const pole = (a: Vector3, b: Vector3, ra: number, rb = ra, sides = 5) => {
     .translate(a.x, a.y, a.z);
 };
 
-const shops = [
-  "珍珠奶茶",
-  "牛肉麵",
-  "Java 咖啡",
-  "滷肉飯",
-  "書店",
-  "眼鏡行",
-  "鹽酥雞",
-  "早餐店",
-  "唱片行",
-  "豆花",
-  "水餃",
-  "機車行",
-  "理髮廳",
-  "藥局",
-  "火鍋",
-  "花店",
-  "小吃部",
-  "影印",
-  "青草茶",
-  "五金行",
-];
 const looks: SignLook[] = [
   { back: "#c8202a", ink: "#fff3c4", edge: "#ffd23c" },
   { back: "#f6c61e", ink: "#b0121c" },
@@ -107,20 +130,51 @@ const looks: SignLook[] = [
   { back: "#161022", ink: "#ff5fae", edge: "#ff5fae" },
   { back: "#101a2a", ink: "#46e0ff", edge: "#46e0ff" },
 ];
+// A sheet of canvas that has hung there for a while, with ropes at its corners
+const TO_LET: SignLook = { back: "#efe9d8", ink: "#c0181f", fine: 2 };
+const toLet: Painter = (c, w, h) => {
+  c.fillStyle = "#efe9d8";
+  c.fillRect(0, 0, w, h);
+  const roll = dice(29);
+  for (let k = 0; k < 26; k++) {
+    // Rain has run down it
+    c.fillStyle = `rgb(110 96 70 / ${(0.03 + roll() * 0.06).toFixed(3)})`;
+    c.fillRect(roll() * w, 0, w * (0.004 + roll() * 0.02), h * roll());
+  }
+  c.strokeStyle = "#c0181f";
+  c.lineWidth = h * 0.022;
+  c.strokeRect(h * 0.06, h * 0.06, w - h * 0.12, h * 0.88);
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillStyle = "#c0181f";
+  c.font = `900 ${h * 0.36}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+  c.fillText("廣告招租", w / 2, h * 0.41);
+  c.fillStyle = "#1d2f6f";
+  c.font = `700 ${h * 0.145}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+  c.fillText("意者請洽：獅子", w / 2, h * 0.76);
+};
 const NAME: SignLook = { back: "#0a3a9e", ink: "#ffffff", edge: "#ffb020" };
 
-export function makeTown(fleet: Motorcade, coarse: boolean): Town {
+export function makeTown(
+  fleet: Motorcade,
+  { coarse, plain }: { coarse: boolean; plain: boolean },
+  renderer: WebGLRenderer,
+  rooms: Texture,
+): Town {
   const group = new Group();
   const solids = new Solids();
   const roll = dice(2024);
   const signs = new Signs();
   const walls = new Walls();
-  const clay = new Clay();
-  const bits = new Clay(); // what nobody sees from afar
+  const clay = new Heap();
+  const bits = new Heap(); // what nobody sees from afar
+  const irons = new Irons();
+  const floor = new Floor();
   const plants: Plant[] = [];
-  const lamps: Town["lamps"] = [];
+  const posts: Post[] = [];
+  const lamps: Lamp[] = [];
   const material = built();
-  const { group: land, roads } = makeLand();
+  const { group: land, roads, grass } = makeLand(plain);
   group.add(land);
   const put = (
     geometry: BufferGeometry,
@@ -161,178 +215,100 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
     h: number,
     style: number,
     tint: string,
-    low = 0,
+    more: Partial<House> = {},
   ) => {
-    walls.add({
-      x,
-      z,
-      w,
-      d,
-      h,
-      style,
-      tint,
-      seed: Math.floor(roll() * 997),
-      low,
-    });
+    const seed = Math.floor(roll() * 997);
+    walls.add({ x, z, w, d, h, style, tint, seed, ...more });
+    const low = more.low ?? 0;
     solids.add(x, z, w, d, low + h, low - 0.5);
+    // What is lit behind glass lights the pavement before it
+    if (more.below && low < 1)
+      for (const [px, pz, wide, turn] of [
+        [x, z + d, w, 0],
+        [x + w, z, d, Math.PI / 2],
+        [x, z - d, w, Math.PI],
+        [x - w, z, d, -Math.PI / 2],
+      ])
+        floor.spill(px, pz, wide * 0.96, turn, 9, "#fff0d6", 0.62);
   };
 
-  // --- Ordinary houses ----------------------------------------------------------
-  for (const h of houses()) {
-    walls.add(h);
-    solids.add(h.x, h.z, h.w, h.d, h.h);
-    // A rim around the roof
-    for (const [dx, dz, w, d] of [
-      [0, h.d - 0.12, h.w * 2, 0.24],
-      [0, -h.d + 0.12, h.w * 2, 0.24],
-      [h.w - 0.12, 0, 0.24, h.d * 2],
-      [-h.w + 0.12, 0, 0.24, h.d * 2],
-    ])
-      put(slab(w, 0.9, d), h.tint, at(h.x + dx, h.h + 0.45, h.z + dz));
-    if (h.style === 2 || h.h > 40) {
-      // Towers step back near the top
-      const [w, d] = [h.w * 0.66, h.d * 0.66];
-      const more = 7 + roll() * 9;
-      walls.add({ ...h, w, d, h: more, low: h.h });
-      put(
-        slab(w * 1.2, 1.6, d * 1.2),
-        DARK,
-        at(h.x, h.h + more + 0.5, h.z, 0, 0, 0, 0.6),
+  // --- Where people live ----------------------------------------------------------
+  // Scooters, side by side as everywhere in Taiwan
+  const place = new Object3D();
+  const paints = [
+    "#e9e6dc",
+    "#b3202a",
+    "#1c4f94",
+    "#23262b",
+    "#5f8a72",
+    "#d99a2b",
+    "#8a8f94",
+  ];
+  let stood = 0;
+  const park = (x: number, z: number, turn: number, many: number) => {
+    const row: Parameters<Motorcade["park"]>[0] = [];
+    for (let k = 0; k < many; k++) {
+      if (many > 4 && roll() >= 0.8) continue;
+      const off = (k - (many - 1) / 2) * 0.78;
+      place.position.set(
+        x + Math.cos(turn) * off,
+        KERB,
+        z - Math.sin(turn) * off,
       );
-      if (roll() < 0.6) {
-        put(
-          pole(v3(h.x, h.h + 8, h.z), v3(h.x, h.h + 28, h.z), 0.22, 0.05),
-          STEEL,
-        );
-        put(
-          ball(0.35, 0.35, 0.35, 8, 6),
-          { tint: "#ff2a1c", glow: 1 },
-          at(h.x, h.h + 28, h.z),
-        );
-      }
-    } else {
-      // Tanks of steel, a shed of corrugated iron, a vent or two
-      for (let k = 0; k < 2; k++) {
-        const [x, z] = [h.x + (roll() - 0.5) * h.w, h.z + (roll() - 0.5) * h.d];
-        detail(slab(1.3, 0.8, 1.3), CONCRETE, at(x, h.h + 0.4, z));
-        detail(
-          new CylinderGeometry(0.62, 0.62, 1.7, 10).translate(0, 0.85, 0),
-          { tint: STEEL, gloss: 1 },
-          at(x, h.h + 0.8, z),
-        );
-      }
-      if (roll() < 0.6)
-        put(
-          slab(h.w * 0.9, 2.5, h.d * 0.8),
-          roll() < 0.5 ? "#4f7f73" : "#8c4a3a",
-          at(h.x - h.w * 0.3, h.h + 1.25, h.z + h.d * 0.3),
-        );
+      place.rotation.set(0, turn + 0.12 + roll() * 0.1, 0.09);
+      place.updateMatrix();
+      row.push({
+        place: place.matrix.clone(),
+        dye: new Color(paints[(stood++ * 5) % paints.length]),
+      });
     }
-    // Which sides look at a street
-    const [bx, bz] = [
-      blockAt(Math.round((h.x + 168) / 84)),
-      blockAt(Math.round((h.z + 168) / 84)),
-    ];
-    const sides = (
-      [
-        [0, h.z + h.d > bz + 27],
-        [Math.PI / 2, h.x + h.w > bx + 27],
-        [Math.PI, h.z - h.d < bz - 27],
-        [-Math.PI / 2, h.x - h.w < bx - 27],
-      ] as const
-    )
-      .filter(([, open]) => open)
-      .map(([turn]) => turn);
-    for (const turn of sides) {
-      const [ox, oz] = [Math.round(Math.sin(turn)), Math.round(Math.cos(turn))];
-      const reach = ox ? h.w : h.d;
-      const half = ox ? h.d : h.w;
-      const on = (along: number, out: number) => [
-        h.x + ox * (reach + out) + (oz ? along : 0),
-        h.z + oz * (reach + out) + (ox ? along : 0),
-      ];
-      // Over the shops: an awning, and their names
-      const wide = half * 2 - 0.8;
-      {
-        const [x, z] = on(0, 0.65);
-        put(
-          slab(ox ? 1.3 : wide, 0.12, ox ? wide : 1.3),
-          ["#b5362c", "#e8e2d2", "#1f5c8f", "#3d7a52"][Math.floor(roll() * 4)],
-          at(x, 3.25, z, oz * 0.16, 0, -ox * 0.16),
-        );
-      }
-      const count = Math.max(1, Math.round(wide / 6));
-      for (let k = 0; k < count; k++) {
-        const along = ((k + 0.5) / count - 0.5) * wide;
-        const [x, z] = on(along, 0.12);
-        const which = Math.floor(roll() * shops.length);
-        signs.add(
-          shops[which],
-          x,
-          3.9,
-          z,
-          Math.min(5, wide / count - 0.5),
-          0.95,
-          turn,
-          looks[which % looks.length],
-        );
-      }
-      if (h.style !== 2 && roll() < 0.85) {
-        // One that hangs out over the pavement, to be read along the street
-        const high = 3.2 + roll() * 2.6;
-        const [x, z] = on((roll() - 0.5) * wide * 0.8, 0.85);
-        const y = 5.6 + high / 2 + roll() * 1.4;
-        const which = Math.floor(roll() * shops.length);
-        signs.add(
-          shops[which],
-          x,
-          y,
-          z,
-          1.15,
-          high,
-          turn + Math.PI / 2,
-          looks[(which + 3) % looks.length],
-          true,
-          0.14,
-        );
-        put(
-          slab(ox ? 1.2 : 0.24, high + 0.1, ox ? 0.24 : 1.2),
-          DARK,
-          at(x, y, z),
-        );
-      }
-      if (h.style === 0)
-        for (let floor = 1; floor * 3.2 + 4.2 < h.h; floor++) {
-          const y = 4.2 + floor * 3.2 - 3.2;
-          const n = Math.max(1, Math.round((half * 2) / 3.5));
-          for (let k = 0; k < n; k++) {
-            const [x, z] = on(((k + 0.5) / n - 0.5) * half * 2, 0.28);
-            const r = roll();
-            if (r < 0.32) {
-              // A balcony with an iron rail, or an air conditioner on its shelf
-              const [bx2, bz2] = on(((k + 0.5) / n - 0.5) * half * 2, 0.5);
-              put(
-                slab(ox ? 1 : 2.7, 0.14, ox ? 2.7 : 1),
-                "#b8b2a6",
-                at(bx2, y + 0.4, bz2),
-              );
-              const [rx, rz] = on(((k + 0.5) / n - 0.5) * half * 2, 0.97);
-              for (let b = 0; b < 3; b++)
-                detail(
-                  slab(ox ? 0.05 : 2.7, 0.05, ox ? 2.7 : 0.05),
-                  "#4a5a56",
-                  at(rx, y + 0.72 + b * 0.32, rz),
-                );
-            } else if (r < 0.62)
-              detail(
-                slab(ox ? 0.42 : 0.85, 0.58, ox ? 0.85 : 0.42),
-                "#d3d1c8",
-                at(x, y + 0.42, z),
-              );
-          }
-        }
-    }
+    if (row.length) fleet.park(row);
+    const half = (many * 0.78) / 2;
+    solids.add(
+      x,
+      z,
+      Math.abs(Math.cos(turn)) * half + 0.5,
+      Math.abs(Math.sin(turn)) * half + 0.5,
+      1,
+    );
+  };
+  const steam = new Steam();
+  const ticks: Place["ticks"] = [];
+  const eggs: Egg[] = [];
+  const stage = {} as Stage;
+  const clear: Place["clear"] = [];
+  const site: Place = {
+    ...{ walls, clay, bits, irons, signs, floor, solids, posts, park },
+    ...{ plants, lamps, steam, group, ticks, eggs, stage, clear },
+  };
+  const lived = new Set<string>();
+  for (const [i, j, tall, tower] of [
+    [4, 0, 4, 10],
+    [4, 2, 5, 13],
+    [4, 3, 5, 12],
+    [4, 4, 4, 11],
+    [3, 4, 5, 13],
+    [0, 4, 4, 0],
+  ]) {
+    builder(site, i * 31 + j * 7 + 5).block(i, j, { tall, tower });
+    lived.add(`${i},${j}`);
   }
+  // The temple has a block to itself, with houses only behind it
+  builder(site, 81).block(2, 0, { tall: 4, tower: 0, only: [2] });
+  makeTemple(site, 2, 0);
+  lived.add("2,0");
+  makeOldStreet(site, 1, 0);
+  lived.add("1,0");
+  makeMarket(site, 1, 4);
+  lived.add("1,4");
+  makeFarm(site, 0, 0);
+  lived.add("0,0");
+  // The tall one stands between two rows of houses
+  builder(site, 98).block(3, 0, { tall: 4, tower: 0, only: [1, 3] });
+  makeTower(site, 3, 0);
+  lived.add("3,0");
+  makeEggs(site, makeCoast(site));
+  makeSquares(site);
 
   // --- Streets: lamps, trees, scooters ----------------------------------------------
   const rows: [number, number, number][] = [];
@@ -341,6 +317,15 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
       landmarks[name as "studio"].join(),
     ),
   );
+  // Sides of a block with a gate in the middle: no tree before it
+  const gates = new Set([
+    ...["2,0,2", "1,0,2", "1,0,0", "1,4,0", "1,4,2", "3,0,0", "3,1,2"],
+  ]);
+  // What grows along each street, from the west and from the north
+  const avenues: Record<"down" | "across", Species[]> = {
+    down: ["palm", "flame", "tree", "gold", "tree", "tree"],
+    across: ["tree", "gold", "tree", "flame", "tree", "palm"],
+  };
   for (let i = 0; i < 5; i++)
     for (let j = 0; j < 5; j++) {
       const [x, z] = [blockAt(i), blockAt(j)];
@@ -356,8 +341,8 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
           y: 7.2,
           z: pz + Math.trunc(dz) * 2.2,
         });
-        detail(drum(0.16, 0.7, 10), DARK, at(px, KERB, pz));
-        put(pole(v3(px, KERB, pz), v3(px, 7, pz), 0.09, 0.06, 6), DARK);
+        detail(LAMP_FOOT.clone(), DARK, at(px, KERB, pz));
+        put(pole(v3(px, KERB, pz), v3(px, 7, pz), 0.09, 0.06, 8), DARK);
         const [ox, oz] = [Math.trunc(dx), Math.trunc(dz)];
         put(
           pole(
@@ -375,20 +360,46 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
         );
         post(px, pz, 0.14, 7);
       }
+      // Where there are shops, a tree is only in the way of their signs
+      const shady = !lived.has(`${i},${j}`);
       for (let k = 0; k < 4; k++)
         for (const t of [-0.72, -0.12, 0.2, 0.74]) {
-          if (roll() < 0.3) continue;
+          if (roll() < (shady ? 0.3 : 0.74)) continue;
           const [dx, dz] =
             k === 0 ? [t, -1] : k === 1 ? [1, t] : k === 2 ? [-t, 1] : [-1, -t];
-          const [px, pz] = [x + dx * 32.6, z + dz * 32.6];
+          if (gates.has(`${i},${j},${k}`) && Math.abs(t) < 0.5) continue;
+          const off = shady ? 32.6 : 33.6;
+          const [px, pz] = [
+            x + dx * (Math.abs(dx) === 1 ? off : 32.6),
+            z + dz * (Math.abs(dz) === 1 ? off : 32.6),
+          ];
           plants.push({
             x: px,
             y: KERB,
             z: pz,
-            size: 0.95 + roll() * 0.35,
-            kind: i === 0 ? "palm" : "tree",
+            size: (shady ? 0.95 : 0.72) + roll() * 0.35,
+            // Both sides of a street have the same
+            kind:
+              k % 2
+                ? avenues.down[k === 1 ? i + 1 : i]
+                : avenues.across[k === 0 ? j : j + 1],
           });
           post(px, pz, 0.22, 3);
+          // The hole in the pavement it grows from, in its frame
+          detail(
+            slab(1, 0.04, 1),
+            { tint: "#3b2f22", gloss: 0 },
+            at(px, KERB + 0.005, pz),
+          );
+          for (const [a, b] of [-0.55, 0.55].flatMap((t) => [
+            [t, 0],
+            [0, t],
+          ]))
+            detail(
+              slab(a ? 0.1 : 1.2, 0.09, a ? 1 : 0.1),
+              { tint: "#a7a296", gloss: 0.1 },
+              at(px + a, KERB + 0.01, pz + b),
+            );
         }
       if (!free.has(`${i},${j}`)) {
         const side = roll() < 0.5 ? 1 : -1;
@@ -420,7 +431,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
   }
   // A railing along the quays
   const rail = (x0: number, z0: number, x1: number, z1: number) => {
-    const long = Math.hypot(x1 - x0, z1 - z0);
+    const long = dist(x1 - x0, z1 - z0);
     for (const y of [0.55, 1.05])
       put(pole(v3(x0, KERB + y, z0), v3(x1, KERB + y, z1), 0.035), STEEL);
     for (let k = 0; k <= long / 3; k++) {
@@ -435,52 +446,55 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
   rail(-236, 226.5, 226, 226.5);
   rail(226.5, -226, 226.5, MILE - 9);
   rail(226.5, MILE + 9, 226.5, 226);
-  // Scooters, side by side as everywhere in Taiwan
-  const place = new Object3D();
-  const paints = [
-    "#e9e6dc",
-    "#b3202a",
-    "#1c4f94",
-    "#23262b",
-    "#5f8a72",
-    "#d99a2b",
-    "#8a8f94",
-  ];
-  let stood = 0;
-  for (const [x, z, turn] of rows) {
-    const row: Parameters<Motorcade["park"]>[0] = [];
-    for (let k = 0; k < 9; k++) {
-      if (roll() >= 0.8) continue;
-      place.position.set(
-        x + Math.cos(turn) * (k - 4) * 0.78,
-        KERB,
-        z - Math.sin(turn) * (k - 4) * 0.78,
-      );
-      place.rotation.set(0, turn + 0.12 + roll() * 0.1, 0.09);
-      place.updateMatrix();
-      row.push({
-        place: place.matrix.clone(),
-        dye: new Color(paints[(stood++ * 5) % paints.length]),
-      });
+  for (const [x, z, turn] of rows) park(x, z, turn, 9);
+
+  const furniture = furnish(site, lived);
+  // Whoever found a place to park
+  let kept = 0;
+  for (const { x, z, northSouth, side } of bays()) {
+    const heading = northSouth
+      ? side > 0
+        ? Math.PI
+        : 0
+      : (side * Math.PI) / 2;
+    if (roll() < (plain ? 0.6 : 0.4)) {
+      // or found chairs in it
+      if (++kept % 26 === 5) placeKept(site, x, z, heading - Math.PI / 2);
+      continue;
     }
-    if (row.length) fleet.park(row);
+    if (clear.some((spot) => dist(spot.x - x, spot.z - z) < spot.r)) continue;
+    // Nobody parks in a gate
+    const [i, j] = [x, z].map((v, axis) => {
+      const on = (v + 210) / 84;
+      return (axis === 0) === northSouth
+        ? Math.round(on) - (side > 0 ? 0 : 1)
+        : Math.floor(on);
+    });
+    const face = northSouth ? (side > 0 ? 3 : 1) : side > 0 ? 0 : 2;
+    const off = northSouth ? z - blockAt(j) : x - blockAt(i);
+    if (gates.has(`${i},${j},${face}`) && Math.abs(off) < 11) continue;
+    const r = roll();
+    const kind = r < 0.74 ? "taxi" : r < 0.93 ? "van" : "truck";
+    const dye =
+      kind === "truck"
+        ? "#1f5fae"
+        : ["#d9dbdc", "#23272e", "#7c1f22", "#44607c", "#f0efe9", "#8a8f94"][
+            Math.floor(roll() * 6)
+          ];
+    // They stand the way they came: on the right
+    const slip = (roll() - 0.5) * 0.5;
+    const [px, pz] = northSouth ? [x, z + slip] : [x + slip, z];
+    fleet.leave(kind, dye, px, pz, heading + (roll() - 0.5) * 0.03);
+    solids.add(px, pz, northSouth ? 0.95 : 2.3, northSouth ? 2.3 : 0.95, 1.5);
   }
-  for (const [x, z, turn] of rows)
-    solids.add(
-      x,
-      z,
-      Math.abs(Math.cos(turn)) * 3.4 + 0.5,
-      Math.abs(Math.sin(turn)) * 3.4 + 0.5,
-      1,
-    );
 
   // --- Landmarks ---------------------------------------------------------------------
   const screens: [string, number, number, number, number][] = []; // work, x, y, z, turn
   {
     // The lion's studio: a house by the beach with his mark on the roof
     const { x, z } = centre("studio");
-    house(x + 8, z - 6, 14, 10, 7.6, 3, "#ece7dc");
-    house(x + 14, z - 6, 8, 10, 4.2, 3, "#ece7dc", 7.6);
+    house(x + 8, z - 6, 14, 10, 7.6, 3, "#ece7dc", { below: "studio" });
+    house(x + 14, z - 6, 8, 10, 4.2, 3, "#ece7dc", { low: 7.6 });
     block(x + 8, 7.6, z + 4.4, 28.6, 0.35, 2.4, "#c9955c", false);
     block(x - 14, KERB, z + 12, 12, 0.3, 9, "#a8713f");
     // L A I, and the star in the middle
@@ -556,9 +570,10 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
   {
     // Fu Jen: two brick halls, a clock tower and the gate
     const { x, z } = centre("campus");
-    house(x - 18, z - 14, 7, 12, 14, 1, "#9c4a36");
-    house(x + 18, z - 14, 7, 12, 14, 1, "#9c4a36");
-    house(x, z - 22, 4, 4, 27, 3, "#a5533d");
+    const hall = { below: "school", above: "school" } as const;
+    house(x - 18, z - 14, 7, 12, 14, 1, "#9c4a36", hall);
+    house(x + 18, z - 14, 7, 12, 14, 1, "#9c4a36", hall);
+    house(x, z - 22, 4, 4, 27, 3, "#a5533d", { below: "books" });
     put(
       new CylinderGeometry(0, 6.2, 6, 4),
       "#4a5f5a",
@@ -591,6 +606,22 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
     for (const side of [-1, 1])
       block(x + side * 7.5, KERB, z + 28, 1.8, 6, 1.8, "#9c4a36");
     block(x, KERB + 5.4, z + 28, 17.4, 1.7, 1.4, "#9c4a36", false);
+    // Royal palms on both sides of the way in
+    for (const side of [-1, 1])
+      for (let k = 0; k < 6; k++) {
+        const [px, pz] = [x + side * 9.5, z + 22 - k * 6.4];
+        plants.push({ x: px, y: KERB, z: pz, size: 1.12, kind: "royal" });
+        post(px, pz, 0.32, 6);
+      }
+    for (const [dx, dz, kind] of [
+      [-26, 2, "flame"],
+      [26, 2, "flame"],
+      [-27, 23, "banyan"],
+      [25, 25, "tree"],
+    ] as const) {
+      plants.push({ x: x + dx, y: KERB, z: z + dz, size: 1.05, kind });
+      post(x + dx, z + dz, kind === "banyan" ? 0.9 : 0.4, 3);
+    }
     signs.add("輔仁大學 資訊管理學系", x, 6.4, z + 28.75, 13, 1.25, 0, {
       back: "#2b2422",
       ink: "#f7e7b8",
@@ -665,9 +696,9 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
   {
     // The cloud tower: glass in three steps, a cloud around its head
     const { x, z } = centre("cloud");
-    house(x, z, 14, 14, 30, 2, "#9fb4c4");
-    house(x, z, 11.5, 11.5, 32, 2, "#9fb4c4", 30);
-    house(x, z, 9, 9, roof - 62, 2, "#9fb4c4", 62);
+    house(x, z, 14, 14, 30, 2, "#9fb4c4", { below: "work" });
+    house(x, z, 11.5, 11.5, 32, 2, "#9fb4c4", { low: 30 });
+    house(x, z, 9, 9, roof - 62, 2, "#9fb4c4", { low: 62 });
     for (const [y, w] of [
       [30, 14.3],
       [62, 11.8],
@@ -713,8 +744,8 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
   }
   {
     const { x, z } = centre("office");
-    house(x, z - 13, 17, 11, 37, 2, "#9aa8b6");
-    house(x - 8, z - 13, 7, 9, 8, 2, "#9aa8b6", 37);
+    house(x, z - 13, 17, 11, 37, 2, "#9aa8b6", { below: "work" });
+    house(x - 8, z - 13, 7, 9, 8, 2, "#9aa8b6", { low: 37 });
     signs.add("eGroupAI", x, 34.4, z - 1.95, 17, 3.4, 0, {
       back: "#0d2a52",
       ink: "#ffffff",
@@ -799,8 +830,9 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
   }
   {
     const { x, z } = centre("hospital");
-    house(x, z - 11, 23, 11, 23, 1, "#e8ecec");
-    house(x - 14, z + 9, 8, 9, 11, 1, "#e8ecec");
+    const ward = { below: "care" } as const;
+    house(x, z - 11, 23, 11, 23, 1, "#e8ecec", ward);
+    house(x - 14, z + 9, 8, 9, 11, 1, "#e8ecec", ward);
     block(x + 8, 4.2, z + 5, 15, 0.5, 9, "#dfe6e6", false);
     for (const dx of [1.5, 14.5])
       block(x + dx, KERB, z + 8.6, 0.5, 4, 0.5, STEEL);
@@ -815,7 +847,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
   {
     // The exam hall, and the track beside it
     const { x, z } = centre("exam");
-    house(x, z - 20, 24, 8, 10, 2, "#93a6ae");
+    house(x, z - 20, 24, 8, 10, 2, "#93a6ae", { below: "school" });
     signs.add("AIEC 送測站", x, 7.2, z - 11.9, 15, 2.2, 0, NAME);
     for (const [k, glow] of ["#37d06a", "#37d06a", "#37d06a"].entries())
       put(
@@ -849,17 +881,11 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
     put(drum(0.8, 2.2, 16), "#b9b2a4", at(x, KERB, z));
     solids.add(x, z, 1.2, 1.2, 8);
     screens.push(["lynkyou", x, 7, z - 27, 0]);
-    for (const [dx, dz] of [
-      [-16, 0],
-      [16, 0],
-      [0, 17],
-    ])
-      block(x + dx, KERB, z + dz, 2.6, 0.5, 0.7, "#8a5f3a");
   }
   {
     // The hall: a long roof like a wave
     const { x, z } = centre("expo");
-    house(x, z - 6, 27, 17, 11, 2, "#a9b4ba");
+    house(x, z - 6, 27, 17, 11, 2, "#a9b4ba", { below: "fair" });
     for (let k = 0; k < 9; k++) {
       const t = (k - 4) / 4;
       put(
@@ -872,14 +898,6 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
       back: "#0b5f86",
       ink: "#ffffff",
     });
-    for (let k = 0; k < 5; k++) {
-      const gx = x - 8 + k * 4;
-      block(gx, KERB, z + 17, 0.5, 1.2, 2, {
-        tint: "#2cc4f0",
-        gloss: 0.6,
-        glow: 0.4,
-      });
-    }
     screens.push(["micepass", x + 24, 7, z + 21, -0.3]);
   }
   let wheel: Group | null = null;
@@ -956,7 +974,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
         ),
       );
     cabins.castShadow = true;
-    cabins.customDepthMaterial = shade.crowd;
+    cabins.customDepthMaterial = shade.dyed;
     cabins.frustumCulled = false;
     wheel.add(cabins);
     wheel.position.set(cx, cy, cz);
@@ -985,6 +1003,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
       for (const dz of [10, 26])
         block(x + dx, KERB, z + dz, 0.8, 14, 0.8, STEEL);
     block(x, 13.6, z + 18, 37, 1, 17, "#24262e", false);
+    solids.shelter(x, z + 18, 18.5, 8.5, 13.6);
     put(
       slab(30, 9.4, 0.4),
       { tint: "#0c0f1a", gloss: 0.9 },
@@ -1024,20 +1043,21 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
     // The street of tools: four shops of the animals from the homepage
     const { x, z } = centre("tools");
     const four = [
-      ["貓導演的片場", "#f0862a"],
-      ["海狸工程師工坊", "#e0b030"],
-      ["鸚鵡老師的教室", "#39a27c"],
-      ["浣熊嚮導小屋", "#5470a8"],
+      ["貓導演的片場", "#f0862a", "film"],
+      ["海狸工程師工坊", "#e0b030", "works"],
+      ["鸚鵡老師的教室", "#39a27c", "lessons"],
+      ["浣熊嚮導小屋", "#5470a8", "guide"],
     ] as const;
-    four.forEach(([name, tint], k) => {
+    four.forEach(([name, tint, behind], k) => {
       const side = k % 2 ? 1 : -1;
       const [sx, sz] = [x + side * 14, z + (k < 2 ? -13 : 13)];
-      house(sx, sz, 8, 9, 6.4, 3, "#d8cbb4");
+      house(sx, sz, 8, 9, 6.4, 3, "#d8cbb4", { below: behind });
       put(
         slab(2.2, 0.14, 17),
         tint,
         at(sx - side * 9, 3.6, sz, 0, 0, side * 0.2),
       );
+      solids.shelter(sx - side * 9, sz, 1.1, 8.5, 3.5);
       signs.add(name, sx - side * 8.1, 5, sz, 11, 1.5, (-side * Math.PI) / 2, {
         back: tint,
         ink: "#fff8e6",
@@ -1061,6 +1081,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
     const { x, z } = centre("park");
     put(drum(6, 0.5, 6, 0.05), "#a7a199", at(x, KERB, z));
     solids.add(x, z, 5, 5, KERB + 0.5);
+    solids.shelter(x, z, 5.2, 5.2, 4.4);
     for (let k = 0; k < 6; k++) {
       const a = (k / 6) * TAU;
       put(
@@ -1089,18 +1110,23 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
       { tint: "#ffb020", gloss: 0.9 },
       at(x, 8.2, z),
     );
-    for (const [dx, dz] of [
-      [-18, -18],
-      [18, -18],
-      [18, 18],
-      [-18, 18],
-      [-24, 0],
-      [24, 2],
-      [0, 25],
-      [1, -25],
-    ]) {
-      plants.push({ x: x + dx, y: KERB, z: z + dz, size: 1.55, kind: "tree" });
-      post(x + dx, z + dz, 0.35, 4);
+    for (const [dx, dz, kind, size] of [
+      [-18, -18, "banyan", 1.3],
+      [19, 19, "banyan", 1.15],
+      [18, -18, "flame", 1.4],
+      [-19, 17, "flame", 1.25],
+      [-25, 0, "gold", 1.35],
+      [25, 2, "tree", 1.5],
+      [0, 26, "tree", 1.45],
+      [3, -26, "gold", 1.3],
+      [-27, -28, "bamboo", 1],
+      [-23, -29, "bamboo", 1.15],
+      [-18, -29.5, "bamboo", 0.95],
+      [27, -28, "bamboo", 1.1],
+      [28, -23, "bamboo", 0.9],
+    ] as const) {
+      plants.push({ x: x + dx, y: KERB, z: z + dz, size, kind });
+      post(x + dx, z + dz, kind === "banyan" ? 1 : 0.4, 4);
     }
   }
   // The last mile: lamps, cables and a lighthouse where it ends
@@ -1167,21 +1193,52 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
   // What is cheap to paint comes first and hides what is not (`order`), and the
   // wet street mirrors only what stands high enough to be seen in it (layer 1)
   const add = (mesh: Mesh, order: number, cast = true, mirrored = true) => {
-    mesh.castShadow = cast;
+    if (cast) stays(mesh);
     mesh.receiveShadow = true;
     mesh.renderOrder = order;
     if (mirrored) mesh.layers.enable(1);
     group.add(mesh);
     return mesh;
   };
-  const front = facade();
+  const front = facade(rooms);
   for (const part of quarters(walls.build(), 84)) add(new Mesh(part, front), 2);
-  for (const part of quarters(clay.build(), 84))
-    add(new Mesh(part, material), 1);
-  const small = quarters(bits.build(), 84).map((part) =>
-    add(new Mesh(part, material), 1, !coarse, false),
+  // The further away something is, the bigger is what one still sees of it; and
+  // what is as small as a hand throws no shadow
+  const heaps = [
+    ...quarters(clay.build(), 84).map((part) =>
+      add(new Mesh(part, material), 1),
+    ),
+    ...quarters(bits.build(), 42).map((part) => {
+      const mesh = add(new Mesh(part, material), 1, false, false);
+      if (!coarse) stays(mesh, true);
+      mesh.userData.small = true;
+      return mesh;
+    }),
+  ];
+  // What others have put here that is only seen from so far away (`sight`, in
+  // parts of what a look reaches), or gets plainer too
+  const others: Mesh[] = [];
+  group.traverse((thing) => {
+    if (thing instanceof Mesh && thing.userData.sight) others.push(thing);
+  });
+  for (const mesh of [...heaps, ...others]) {
+    const { until } = mesh.geometry.userData as { until?: number[] };
+    if (!until) continue;
+    let shown = 0;
+    mesh.userData.show = (size: number) => {
+      shown = size;
+      mesh.geometry.setDrawRange(0, until[size]);
+    };
+    mesh.onBeforeShadow = (_, __, ___, camera) => {
+      const wide = (camera as OrthographicCamera).top > 100;
+      mesh.geometry.setDrawRange(0, until[wide ? 1 : plain ? 2 : 3]);
+    };
+    mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, until[shown]);
+  }
+  const bars = ironwork();
+  const grilles = quarters(irons.build(), 84).map((part) =>
+    add(new Mesh(part, bars), 3, false, false),
   );
-  add(signs.build(), 2, false);
   for (const [work, x, y, z, turn] of screens) {
     const picture = screen(
       `${import.meta.env.BASE_URL}images/works/${work}-${coarse ? 768 : 1280}.webp`,
@@ -1195,19 +1252,17 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
     );
     picture.rotation.y = turn;
     add(picture, 2, false);
-    // Whoever comes from behind sees the frame that holds it
+    // Where one comes from behind, it shows on that side too. Elsewhere its back
+    // is still to let, as there is always one in Taiwan
+    if (work === "familyfinhealth" || work === "gooldays") {
+      const other = picture.clone();
+      other.position.set(2 * x - picture.position.x, y, 2 * z - picture.position.z);
+      other.rotation.y = turn + Math.PI;
+      add(other, 2, false);
+    } else
+      signs.add("廣告招租", x, y, z, 9.6, 6, turn + Math.PI, TO_LET, false, 0.32, toLet); // prettier-ignore
     const frame = { tint: DARK, gloss: 0.3 };
-    const back = new Clay()
-      .add(slab(10, 6.4, 0.4), frame, at(0, 0, 0.1))
-      .add(
-        slab(9.7, 6.1, 0.1),
-        { tint: "#79828a", gloss: 0.35 },
-        at(0, 0, -0.1),
-      );
-    for (const dx of [-4.8, -2.4, 0, 2.4, 4.8])
-      back.add(slab(0.16, 6.4, 0.2), frame, at(dx, 0, -0.2));
-    for (const dy of [-3.1, -1, 1, 3.1])
-      back.add(slab(10, 0.16, 0.16), frame, at(0, dy, -0.2));
+    const back = new Clay().add(slab(10, 6.4, 0.5), frame, at(0, 0, 0.03));
     for (const dx of [-3.4, 3.4])
       back.add(slab(0.4, y - 3, 0.4), frame, at(dx, -3 - (y - 3) / 2, 0));
     const stand = add(new Mesh(back.build(), material), 1);
@@ -1221,36 +1276,32 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
       y + 3,
     );
   }
-  group.add(makeGreens(plants, built()));
+  add(signs.build(), 2, false);
+  const greens = makeGreens(plants, bark());
+  group.add(greens.group);
 
-  // Pools of lamplight on the ground
-  const glow = document.createElement("canvas");
-  glow.width = glow.height = 128;
-  const c = glow.getContext("2d")!;
-  const fade = c.createRadialGradient(64, 64, 0, 64, 64, 64);
-  fade.addColorStop(0, "#ffffff");
-  fade.addColorStop(0.35, "#7a7a7a");
-  fade.addColorStop(1, "#000000");
-  c.fillStyle = fade;
-  c.fillRect(0, 0, 128, 128);
-  const pool = new MeshBasicMaterial({
-    ...LIGHT,
-    map: new CanvasTexture(glow),
-    color: "#ffb566",
-  });
-  const pools = new InstancedMesh(
-    new PlaneGeometry(23, 23).rotateX(-Math.PI / 2),
-    pool,
-    lamps.length,
-  );
-  lamps.forEach(({ x, z }, k) => {
-    place.position.set(x, KERB + 0.04, z);
-    place.rotation.set(0, 0, 0);
-    place.updateMatrix();
-    pools.setMatrixAt(k, place.matrix);
-  });
-  pools.renderOrder = 6;
-  group.add(pools);
+  for (const { x, z, w, d } of solids.roofs) floor.roof(x, z, w, d);
+  // What stands on the ground takes light from it, and the lamps give some
+  for (const { x, z, w, d, top, low } of solids.all) {
+    if (low > 1.9 && low < 9 && Math.min(w, d) > 0.7) floor.roof(x, z, w, d);
+    if (low > 0.5 || top < 0.4) continue;
+    const high = Math.min(top, 60);
+    floor.shade(x, z, w, d, high < 2 ? 0.34 : 0.5, high < 2 ? 0.8 : 2.4);
+    if (high > 6 && Math.min(w, d) > 2)
+      floor.shade(x, z, w, d, 0.3 + high * 0.004, 5 + high * 0.28, true);
+  }
+  const crowns: Partial<Record<Species, number>> = {
+    ...{ banyan: 5.4, bamboo: 2.2, bush: 0.8, bloom: 0.8 },
+  };
+  for (const { x, z, size, kind } of plants) {
+    if (!/palm|betel|royal/.test(kind))
+      floor.shade(x, z, 0, 0, 0.45, (crowns[kind] ?? 3.4) * size);
+    if (kind === "flame" || kind === "gold")
+      floor.shed(x, z, (kind === "gold" ? 4 : 5.4) * size, kind === "gold");
+  }
+  for (const { x, z, reach = 16 } of lamps)
+    floor.lamp(x, z, reach, "#ffc588", reach > 16 ? 2.1 : 1.35);
+  const maps = floor.bake(renderer, coarse ? 512 : 1024);
   // And the air around every lamp
   const halos = new InstancedMesh(
     new PlaneGeometry(2, 2),
@@ -1273,7 +1324,7 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
         void main() {
           float r = max(1.0 - length(vAt), 0.0);
           float light = (0.3 * r * r + 0.75 * pow(r, 7.0)) * smoothstep(0.3, 0.9, uNight) * smoothstep(1.0, 6.0, vFar) * exp(-vFar * 0.004);
-          gl_FragColor = vec4(vec3(1.0, 0.72, 0.4) * light, 1.0);
+          gl_FragColor = vec4(vec3(1.0, 0.79, 0.52) * light, 1.0);
         }`,
     }),
     lamps.length,
@@ -1286,10 +1337,11 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
   halos.frustumCulled = false;
   halos.renderOrder = 7;
   group.add(halos);
+  group.add(...furniture, steam.build());
   // None of it moves
   group.updateMatrixWorld(true);
   group.traverse((thing) => {
-    if (thing !== wheel && thing.parent !== wheel)
+    if (thing !== wheel && thing.parent !== wheel && !thing.userData.moves)
       thing.matrixAutoUpdate = false;
   });
 
@@ -1300,14 +1352,39 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
     roads,
     lamps,
     roof,
+    posts,
+    eggs,
+    stage,
     around(x, z, reach) {
-      for (const mesh of small) {
-        const { center, radius } = mesh.geometry.boundingSphere!;
-        mesh.visible =
-          Math.hypot(center.x - x, center.z - z) - radius * 0.8 < reach;
+      greens.around(x, z);
+      // Metres to the edge of a square of the map
+      const far = ({ geometry }: Mesh) => {
+        const { center, radius } = geometry.boundingSphere!;
+        return dist(center.x - x, center.z - z) - radius;
+      };
+      const size = (share: number) =>
+        SIZES.filter((most) => share < most).length;
+      for (const mesh of heaps) {
+        const share = far(mesh) / reach;
+        const { small, show } = mesh.userData;
+        mesh.visible = share < 1 || !small;
+        if (mesh.visible) show(size(share));
+        // Nor does the wet street mirror more than the houses from there
+        if (!small && share < 1) mesh.layers.enable(1);
+        else mesh.layers.disable(1);
+      }
+      for (const mesh of grilles) mesh.visible = far(mesh) < reach;
+      for (const mesh of others) {
+        let nearest = 1e9;
+        const { array } = (mesh as InstancedMesh).instanceMatrix;
+        for (let i = 12; i < array.length; i += 16)
+          nearest = Math.min(nearest, dist(array[i] - x, array[i + 2] - z));
+        mesh.visible = nearest / reach < mesh.userData.sight;
+        mesh.userData.show?.(size(nearest / reach));
       }
     },
-    tick(time) {
+    tick(time, dt, me) {
+      for (const move of ticks) move(time, dt, me);
       const spin = time * 0.045;
       wheel.children[0].rotation.x = spin;
       for (let k = 0; k < 18; k++) {
@@ -1318,10 +1395,10 @@ export function makeTown(fleet: Motorcade, coarse: boolean): Town {
         cabins.setMatrixAt(k, place.matrix);
       }
       cabins.instanceMatrix.needsUpdate = true;
-      const on = Math.max(0, shared.uNight.value - 0.3);
-      pool.opacity = on * 0.75;
-      pools.visible = on > 0.02;
-      halos.visible = pools.visible && shared.uGlare.value > 0;
+      halos.visible = shared.uNight.value > 0.32 && shared.uGlare.value > 0;
     },
+    maps,
+    grass,
+    greens,
   };
 }

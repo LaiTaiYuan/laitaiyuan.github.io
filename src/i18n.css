@@ -699,7 +699,7 @@
   content: "\200b" / "";
 }
 :root:is(:lang(de), :lang(ru), :lang(fr), :lang(es), :lang(pt))
-  :is(h1, h2, h3, p, dd, li),
+  :is(h1, h2, h3, p, dd, li, .city-goal, .city-says),
 :root:lang(de) .lp-press-row span {
   hyphens: auto;
   hyphenate-limit-chars: 11 5 5;

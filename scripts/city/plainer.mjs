@@ -1,6 +1,6 @@
 // After build.py: puts the triangles of every sculpted shape in the order that
 // graphics chips like (each point is worked on once instead of three times) and
-// adds two plainer versions of it, for further away. Those are only more lists
+// adds three plainer versions of it, for further away. Those are only more lists
 // of triangles: they share the points of the whole shape. The files stay about
 // as small as they were, because sorted lists pack better.
 //
@@ -13,9 +13,14 @@ import { MeshoptSimplifier } from "meshoptimizer/simplifier";
 await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const folder = new URL("../../src/city/", import.meta.url);
 
-// How many of the triangles are left: from across a street, from across a square
-const shares = { wheel: [0.42, 0.11] };
-const usual = [0.32, 0.08];
+// How many of the triangles are left: from across a street, from across a square,
+// from the end of the street
+const shares = { wheel: [0.42, 0.25, 0.1] };
+const usual = [0.32, 0.08, 0.03];
+// How much it counts which way they face, and what colour they are. A wheel has
+// to stay round, whatever becomes of its spokes
+const cares = { wheel: [0.05, 0.6] };
+const usually = [0.5, 1];
 
 // Numbers are kept as steps from the one before, one column after another; of
 // two bytes, all the low ones come first (src/city/pack.ts)
@@ -100,6 +105,7 @@ for (const name of ["cast.bin", "fleet.bin"]) {
         look[i * 6 + k] = way[i * 3 + k] / 127;
         look[i * 6 + 3 + k] = tint[i * 4 + k] / 255;
       }
+    const [face, hue] = cares[mesh.name] ?? usually;
     let last = whole;
     const plainer = (shares[mesh.name] ?? usual).map((share) => {
       [last] = MeshoptSimplifier.simplifyWithAttributes(
@@ -108,7 +114,7 @@ for (const name of ["cast.bin", "fleet.bin"]) {
         3,
         look,
         6,
-        [0.5, 0.5, 0.5, 1, 1, 1],
+        [face, face, face, hue, hue, hue],
         null,
         Math.floor(faces * share) * 3,
         1,

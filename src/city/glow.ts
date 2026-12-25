@@ -6,9 +6,10 @@ import {
   ShaderMaterial,
   SRGBColorSpace,
   Vector2,
+  Vector3,
   WebGLRenderTarget,
 } from "three";
-import type { Blending, Texture, WebGLRenderer } from "three";
+import type { Blending, Texture, Vector4, WebGLRenderer } from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 
 // What is brighter than a screen can show spills over into the air around it:
@@ -42,6 +43,7 @@ const pass = (
       uFrom: { value: null as Texture | null },
       uDot: { value: new Vector2() }, // how large one of its dots is
       uGlow: { value: null as Texture | null },
+      uSun: { value: new Vector3() }, // where it is, and how high the horizon
       uPower: { value: 0 },
       uTint: { value: new Color() },
     },
@@ -50,7 +52,7 @@ const pass = (
       void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
     fragmentShader: /* glsl */ `
       varying vec2 vAt;
-      uniform sampler2D uFrom, uGlow; uniform vec2 uDot; uniform float uPower; uniform vec3 uTint;
+      uniform sampler2D uFrom, uGlow; uniform vec2 uDot; uniform float uPower; uniform vec3 uTint, uSun;
       ${head}
       void main() { ${body} }`,
   });
@@ -87,6 +89,24 @@ export function makeGlow(renderer: WebGLRenderer) {
     gl_FragColor = vec4(sum * 1.15 / 16.0, 1.0);`,
     { blending: AdditiveBlending },
   );
+  // Where leaves or houses stand before a low sun, its light comes past them in
+  // shafts: what is bright in the sky around it, drawn out away from it, eight
+  // steps at a time and twice, which makes sixty-four
+  const around = pass(
+    `float far = length((vAt - uSun.xy) * vec2(uDot.y / uDot.x, 1.0));
+    float much = uPower * smoothstep(0.75, 0.0, far) * smoothstep(uSun.z - 0.01, uSun.z + 0.04, vAt.y);
+    gl_FragColor = vec4(min(texture2D(uFrom, vAt).rgb, 6.0) * much, 1.0);`,
+  );
+  const drawn = pass(
+    `vec3 sum = vec3(0.0);
+    for (int i = 0; i < 8; i++)
+      sum += texture2D(uFrom, vAt + (uSun.xy - vAt) * uPower * float(i)).rgb;
+    gl_FragColor = vec4(sum / 8.0, 1.0);`,
+  );
+  const shafts = [0, 1].map(
+    () =>
+      new WebGLRenderTarget(4, 4, { type: HalfFloatType, depthBuffer: false }),
+  );
   // Light on light never gets brighter than white
   const show = pass(
     `vec3 c = texture2D(uFrom, vAt).rgb;
@@ -95,10 +115,14 @@ export function makeGlow(renderer: WebGLRenderer) {
       c = pow(max(c, 0.0), vec3(2.2));
       c = pow(c + more * (1.0 - c), vec3(1.0 / 2.2));
     }
+    // A lens lets a little less through to the corners
+    vec2 off = vAt - 0.5;
+    c *= 1.0 - 0.3 * dot(off, off);
     // A grain too fine to be seen keeps the evening sky from showing steps
     c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
     gl_FragColor = vec4(c, 1.0);`,
   );
+  let first = true; // everything is used once before anybody looks
   const sheet = new FullScreenQuad();
   const run = (
     material: ShaderMaterial,
@@ -113,15 +137,29 @@ export function makeGlow(renderer: WebGLRenderer) {
   };
   return {
     picture, // to be painted into, and then
-    develop(power: number, tint: Color) {
+    // `sun`: where it is in the picture, how high the horizon is, and how much
+    // of its light comes in shafts
+    develop(power: number, tint: Color, sun?: Vector4) {
       const clear = renderer.autoClear;
       renderer.autoClear = false;
       if (power) {
         pick.uniforms.uTint.value.copy(tint);
         run(pick, picture, copies[0]);
         for (let i = 1; i < SMALLER; i++) run(shrink, copies[i - 1], copies[i]);
+        if (sun?.w || first) {
+          for (const { uniforms } of [around, drawn])
+            if (sun) uniforms.uSun.value.copy(sun);
+          around.uniforms.uPower.value = sun?.w ?? 0;
+          run(around, copies[1], shafts[0]);
+          drawn.uniforms.uPower.value = 1 / 8;
+          run(drawn, shafts[0], shafts[1]);
+          drawn.uniforms.uPower.value = 1 / 64;
+          run(drawn, shafts[1], shafts[0]);
+        }
         for (let i = SMALLER - 1; i > 0; i--)
           run(spread, copies[i], copies[i - 1]);
+        if (sun?.w) run(spread, shafts[0], copies[0]);
+        first = false;
       }
       show.uniforms.uGlow.value = copies[0].texture;
       show.uniforms.uPower.value = power;
@@ -136,10 +174,13 @@ export function makeGlow(renderer: WebGLRenderer) {
           Math.max(2, Math.round(high / 4 / 2 ** i)),
         ),
       );
+      for (const shaft of shafts)
+        shaft.setSize(copies[1].width, copies[1].height);
     },
     dispose() {
-      for (const target of [picture, ...copies]) target.dispose();
-      for (const material of [pick, shrink, spread, show]) material.dispose();
+      for (const target of [picture, ...copies, ...shafts]) target.dispose();
+      for (const material of [pick, shrink, around, drawn, spread, show])
+        material.dispose();
       sheet.dispose();
     },
   };

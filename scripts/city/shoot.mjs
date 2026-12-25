@@ -6,8 +6,8 @@
 //   NODE_PATH=… node scripts/city/shoot.mjs [poster | mission …]
 //
 // OUT puts them somewhere else, to compare them first. Not for the page but to
-// look at, and only with OUT: `starts`, what a visitor sees first in every
-// mission. Are the signs whole, and is what to do in sight?
+// look at, and only with OUT: `starts [mission …]`, what a visitor sees first in
+// every mission. Are the signs whole, and is what to do in sight?
 import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import process from "node:process";
@@ -56,7 +56,13 @@ const missions = {
     with: true,
     angle: 52,
   },
-  exam: { after: 1.6 },
+  exam: {
+    after: 1.6,
+    from: [163.9, 1.5, -78.2],
+    to: [168.2, 3.7, -95],
+    angle: 60,
+    lion: [165.2, -81.6, -0.4, "talk"],
+  },
   plaza: {
     after: 5.6,
     from: [-81.8, 1.6, 24.4],
@@ -69,7 +75,7 @@ const missions = {
     from: [-153.4, 1.4, 79],
     to: [-166, 5.6, 79.6],
     angle: 58,
-    lion: [-156.2, 78.2, 1.4, "photo"],
+    lion: [-156.2, 78.2, 1.4, "wave"],
     fill: [-147.6, 5, 73],
   },
   expo: {
@@ -102,11 +108,20 @@ const missions = {
   },
 };
 const poster = {
-  from: [-121.8, 1.15, 43.4],
-  to: [-130, 2.3, 46.2],
-  angle: 46,
-  lion: [-125.2, 43, 1.6, "talk"],
-  fill: [-117.4, 4.4, 39.4],
+  from: [-129.6, 1, 39.2],
+  to: [-139.6, 3.1, 44.3],
+  angle: 50,
+  lion: [-132.6, 39.2, 1.3, "talk"],
+  fill: [-125.6, 4.4, 34.8],
+};
+// For a screen that is held upright: he and the wheel fill the upper third, the
+// words lie over the road below
+const tall = {
+  from: [-128.9, 1.1, 38.3],
+  to: [-139.6, -0.1, 44.4],
+  angle: 66,
+  lion: [-131.7, 39.2, 1.5, "wave"],
+  fill: [-125.6, 4.4, 34.8],
 };
 
 const browser = await chromium.launch({
@@ -175,9 +190,9 @@ async function open(width, height, scale) {
         world.moveTo(x, z, heading);
         me.held = true;
         me.act = act;
-        for (const other of world.walkers)
-          if (Math.hypot(other.x - x, other.z - z) < 7)
-            other.body.root.visible = false;
+        // Whoever is in the way comes round some other corner
+        for (const other of world.folk.walkers)
+          if (Math.hypot(other.x - x, other.z - z) < 7) other.x = other.z = 900;
       }
       if (shot.fill) view.lights = spot(shot.fill);
       if (shot.from) {
@@ -244,10 +259,21 @@ const save = async (
 };
 
 const wanted = process.argv.slice(2);
-const todo = Object.keys(missions).filter(
-  (id) => !wanted.length || wanted.includes(id),
-);
-const jobs = [0, 1].map(async () => {
+const starts = wanted.includes("starts") && process.env.OUT;
+const some = Object.keys(missions).filter((id) => wanted.includes(id));
+const all = some.length ? some : Object.keys(missions);
+const todo = starts || (wanted.length && !some.length) ? [] : all;
+const jobs = [];
+if (starts)
+  jobs.push(async () => {
+    const page = await open(1280, 720, 1);
+    for (const id of all) {
+      await page.evaluate((id) => window.play(id, 3, false), id);
+      await save(page, `start-${id}.jpg`, 1280, 720, "image/jpeg");
+    }
+    await page.close();
+  });
+const stills = async () => {
   if (!todo.length) return;
   const page = await open(960, 600, 1);
   while (todo.length) {
@@ -260,35 +286,40 @@ const jobs = [0, 1].map(async () => {
     await save(page, `${id}-640.webp`, 640, 400);
   }
   await page.close();
-});
+};
+jobs.push(stills, stills);
+const posters = async (shot, width, height, sizes, name, quality) => {
+  const page = await open(width, height, sizes[0] / width);
+  await page.evaluate(() => {
+    const { world, game } = window;
+    game.roam();
+    world.setTarget(null);
+    world.setHour(0.92, true);
+    Object.assign(world.roadster, { x: -138.2, z: 44.8, heading: 0.95 });
+  });
+  await page.evaluate((shot) => window.frame(shot), shot);
+  for (const size of sizes)
+    await save(
+      page,
+      `${name}-${size}.webp`,
+      size,
+      (size * height) / width,
+      "image/webp",
+      quality,
+    );
+  if (shot === poster)
+    await save(page, "share.jpg", 1200, 630, "image/jpeg", 0.86);
+  await page.close();
+};
 if (!wanted.length || wanted.includes("poster"))
   jobs.push(
-    (async () => {
-      const page = await open(1600, 900, 1.5);
-      await page.evaluate(() => {
-        const { world, game } = window;
-        game.roam();
-        world.setTarget(null);
-        world.setHour(0.92, true);
-        Object.assign(world.roadster, { x: -130.5, z: 46.4, heading: 1.15 });
-      });
-      await page.evaluate((shot) => window.frame(shot), poster);
-      for (const width of [2400, 1600, 800])
-        await save(page, `poster-${width}.webp`, width, (width * 9) / 16);
-      await save(page, "share.jpg", 1200, 630, "image/jpeg", 0.86);
-      await page.close();
-    })(),
+    () => posters(poster, 1600, 900, [2400, 1600, 800], "poster", 0.84),
+    () => posters(tall, 800, 1200, [1600, 1200, 800], "poster-tall", 0.72),
   );
-if (wanted.includes("starts") && process.env.OUT)
-  jobs.push(
-    (async () => {
-      const page = await open(1280, 720, 1);
-      for (const id of Object.keys(missions)) {
-        await page.evaluate((id) => window.play(id, 3, false), id);
-        await save(page, `start-${id}.jpg`, 1280, 720, "image/jpeg");
-      }
-      await page.close();
-    })(),
-  );
-await Promise.all(jobs);
+// Two at a time: a third city would starve the others of the machine
+await Promise.all(
+  [0, 1].map(async () => {
+    while (jobs.length) await jobs.shift()();
+  }),
+);
 await browser.close();

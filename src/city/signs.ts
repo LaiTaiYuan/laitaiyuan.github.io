@@ -3,11 +3,10 @@ import {
   CanvasTexture,
   Float32BufferAttribute,
   Mesh,
-  MeshStandardMaterial,
   SRGBColorSpace,
   TextureLoader,
 } from "three";
-import { LIMIT, shared } from "./skins";
+import { surface } from "./skins";
 
 // Everything written in the city, on one big picture: shop signs, names of
 // places. They stay in Chinese and English in every language, as signs do.
@@ -19,49 +18,83 @@ export type SignLook = {
   ink: string;
   edge?: string;
   font?: string;
+  fine?: number; // how much sharper than others, for what one sees close up
+};
+
+// Whoever paints a picture himself gets a sheet of w by h dots
+export type Painter = (
+  c: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+) => void;
+
+type Plate = {
+  text: string;
+  paint?: Painter;
+  look: SignLook;
+  upright: boolean;
+  w: number; // in dots, and where it is on the picture
+  h: number;
+  x: number;
+  y: number;
 };
 
 export class Signs {
-  private canvas = document.createElement("canvas");
-  private c: CanvasRenderingContext2D;
-  private shelf = { x: 0, y: 0, high: 0 };
-  private known = new Map<string, number[]>();
+  private plates = new Map<string, Plate>();
   private position: number[] = [];
   private normal: number[] = [];
-  private uv: number[] = [];
+  private corner: { plate: Plate; right: boolean; up: boolean }[] = [];
   private index: number[] = [];
 
-  constructor() {
-    this.canvas.width = SIZE;
-    this.canvas.height = TALL;
-    this.c = this.canvas.getContext("2d")!;
-    this.c.fillStyle = "#15161a";
-    this.c.fillRect(0, 0, SIZE, TALL);
-  }
-
-  private draw(text: string, wide: number, high: number, look: SignLook) {
-    const key = `${text}/${wide > high}/${look.back}`;
-    const before = this.known.get(key);
-    if (before) return before;
+  private plate(
+    text: string,
+    wide: number,
+    high: number,
+    look: SignLook,
+    paint?: Painter,
+  ) {
     const upright = high > wide * 1.6;
+    const key = `${text}/${upright}/${look.back}`;
+    const before = this.plates.get(key);
+    if (before) return before;
     // As sharp as its longer side deserves
-    const scale = Math.min(
-      upright ? 340 / high : (wide > 6 ? 620 : 440) / wide,
-      128 / Math.min(wide, high),
-    );
+    const scale =
+      (look.fine ?? 1) *
+      Math.min(
+        upright ? 340 / high : (wide > 6 ? 620 : 440) / wide,
+        128 / Math.min(wide, high),
+      );
     const w = Math.max(40, Math.round(wide * scale));
     const h = Math.max(40, Math.round(high * scale));
-    const { shelf, c } = this;
-    if (shelf.x + w > SIZE) {
-      shelf.x = 0;
-      shelf.y += shelf.high + 4;
-      shelf.high = 0;
+    const plate = { text, paint, look, upright, w, h, x: 0, y: 0 };
+    this.plates.set(key, plate);
+    return plate;
+  }
+  // The tallest first, so that every shelf is full
+  private shelve(share: number) {
+    let [x, y, high] = [0, 0, 0];
+    for (const plate of [...this.plates.values()].sort((a, b) => b.h - a.h)) {
+      const [w, h] = [Math.ceil(plate.w * share), Math.ceil(plate.h * share)];
+      if (x + w > SIZE) [x, y, high] = [0, y + high + 4, 0];
+      [plate.x, plate.y] = [x, y];
+      x += w + 4;
+      high = Math.max(high, h);
     }
-    const [x, y] = [shelf.x, shelf.y];
-    shelf.x += w + 4;
-    shelf.high = Math.max(shelf.high, h);
+    return y + high;
+  }
+
+  private draw(c: CanvasRenderingContext2D, plate: Plate, share: number) {
+    const { text, look, upright, x, y } = plate;
+    const [w, h] = [plate.w * share, plate.h * share];
     c.save();
     c.translate(x, y);
+    if (plate.paint) {
+      c.beginPath();
+      c.rect(0, 0, w, h);
+      c.clip();
+      plate.paint(c, w, h);
+      return c.restore();
+    }
     c.fillStyle = look.back;
     c.fillRect(0, 0, w, h);
     const rim = Math.min(w, h) * 0.07;
@@ -103,9 +136,6 @@ export class Signs {
       );
     }
     c.restore();
-    const box = [(x + 0.5) / SIZE, y + h - 0.5, (x + w - 0.5) / SIZE, y + 0.5];
-    this.known.set(key, box);
-    return box;
   }
 
   // Stands at x, y, z facing `turn` (0 is south); written on both sides if
@@ -121,8 +151,9 @@ export class Signs {
     look: SignLook,
     both = false,
     deep = 0.12,
+    paint?: Painter,
   ) {
-    const [u0, v0, u1, v1] = this.draw(text, wide, high, look);
+    const written = this.plate(text, wide, high, look, paint);
     const side = [Math.cos(turn), -Math.sin(turn)];
     const out = [Math.sin(turn), Math.cos(turn)];
     const plate = (sign: number) => {
@@ -140,7 +171,7 @@ export class Signs {
           z + side[1] * across + out[1] * deep * sign,
         );
         this.normal.push(out[0] * sign, 0, out[1] * sign);
-        this.uv.push(a < 0 ? u0 : u1, b < 0 ? v0 : v1);
+        this.corner.push({ plate: written, right: a > 0, up: b > 0 });
       }
       this.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
     };
@@ -156,14 +187,17 @@ export class Signs {
       new Float32BufferAttribute(this.position, 3),
     );
     geometry.setAttribute("normal", new Float32BufferAttribute(this.normal, 3));
-    const tall = Math.min(
-      TALL,
-      Math.ceil((this.shelf.y + this.shelf.high) / 128) * 128,
-    );
+    // Smaller letters, if there is no end to them
+    let share = 1;
+    while (this.shelve(share) > TALL) share *= 0.94;
+    const tall = Math.ceil(this.shelve(share) / 128) * 128;
     geometry.setAttribute(
       "uv",
       new Float32BufferAttribute(
-        this.uv.map((v, i) => (i % 2 ? 1 - v / tall : v)),
+        this.corner.flatMap(({ plate: { x, y, w, h }, right, up }) => [
+          (right ? x + w * share - 0.5 : x + 0.5) / SIZE,
+          1 - (up ? y + 0.5 : y + h * share - 0.5) / tall,
+        ]),
         2,
       ),
     );
@@ -171,12 +205,14 @@ export class Signs {
     const used = document.createElement("canvas");
     used.width = SIZE;
     used.height = tall;
-    used.getContext("2d")!.drawImage(this.canvas, 0, 0);
-    this.canvas.width = this.canvas.height = 1;
+    const c = used.getContext("2d")!;
+    c.fillStyle = "#15161a";
+    c.fillRect(0, 0, SIZE, tall);
+    for (const plate of this.plates.values()) this.draw(c, plate, share);
     const map = new CanvasTexture(used);
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 8;
-    return new Mesh(geometry, shining(map, 0.85));
+    return new Mesh(geometry, shining(map, 1.3));
   }
 }
 
@@ -185,23 +221,13 @@ export function shining(
   map: CanvasTexture | ReturnType<TextureLoader["load"]>,
   power: number,
 ) {
-  const material = new MeshStandardMaterial({
-    map,
-    emissiveMap: map,
-    emissive: "#fff",
-    roughness: 0.35,
-  });
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uNight = shared.uNight;
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uNight;")
-      .replace(
-        "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>\ntotalEmissiveRadiance *= mix(0.12, ${power.toFixed(2)}, uNight);`,
-      )
-      .replace("#include <opaque_fragment>", LIMIT);
-  };
-  return material;
+  return surface(
+    { map, emissiveMap: map, emissive: "#fff", roughness: 0.35 },
+    {
+      name: `shining-${power}`,
+      emissive: `totalEmissiveRadiance *= mix(0.12, ${power.toFixed(2)}, uNight);`,
+    },
+  );
 }
 
 export function screen(url: string, wide: number, high: number) {

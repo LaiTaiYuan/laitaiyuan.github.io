@@ -14,6 +14,7 @@
 
 /* --- The poster ------------------------------------------------------------- */
 .city-hero {
+  --words: 40vh; /* where they begin */
   position: relative;
   isolation: isolate;
   display: grid;
@@ -42,8 +43,23 @@
     rgb(8 6 26 / 0.94)
   );
 }
+/* A screen that is held upright gets a picture of its own: the lion and the
+   wheel above the words, not behind them */
+@media (max-aspect-ratio: 1/1) {
+  .city-poster {
+    object-position: 62% 0;
+  }
+  .city-hero::after {
+    background: linear-gradient(
+      180deg,
+      transparent calc(var(--words) * 0.62),
+      rgb(8 6 26 / 0.7) calc(var(--words) + 3vh),
+      rgb(8 6 26 / 0.94)
+    );
+  }
+}
 .city-hero-copy {
-  padding-block: 40vh 52px;
+  padding-block: var(--words) 52px;
   color: #fff;
 }
 .city-sign {
@@ -270,8 +286,45 @@ html.city-open #root {
   outline-offset: 3px;
 }
 .city-game .city-sheet:focus-visible,
+.city-game .city-view:focus-visible,
 .city-game:focus-visible {
   outline: 0;
+}
+/* Over the city: the yellow lies between two dark lines, so that it is to be
+   seen on a white wall and in a bright sky too */
+.city-hud :focus-visible {
+  box-shadow: 0 0 0 8px #0a0c1c;
+}
+/* The keys are with the city, not with a button: four corners say so */
+.city-here {
+  position: absolute;
+  inset: 5px;
+  visibility: hidden;
+  pointer-events: none;
+}
+.city-view:focus-visible + .city-here {
+  visibility: visible;
+}
+.city-here i::before,
+.city-here i::after {
+  position: absolute;
+  width: 28px;
+  height: 4px;
+  outline: 1.5px solid #0a0c1c;
+  background: #ffc75a;
+  content: "";
+}
+.city-here i::after {
+  width: 4px;
+  height: 28px;
+}
+.city-here i:nth-child(2n)::before,
+.city-here i:nth-child(2n)::after {
+  right: 0;
+}
+.city-here i:nth-child(n + 3)::before,
+.city-here i:nth-child(n + 3)::after {
+  bottom: 0;
 }
 .city-game p,
 .city-game h2,
@@ -282,6 +335,7 @@ html.city-open #root {
 .city-game h3 {
   font-family: var(--tb-body);
   letter-spacing: 0;
+  text-transform: none;
 }
 .city-view,
 .city-view canvas {
@@ -426,6 +480,7 @@ html.city-open #root {
   background: var(--glass);
   font-size: 14px;
   font-weight: 700;
+  overflow-wrap: normal;
   text-align: start;
 }
 .city-tools svg {
@@ -446,6 +501,11 @@ html.city-open #root {
   justify-items: start;
   gap: 8px;
 }
+/* Like paragraphs, which they are not (see CityGame.tsx) */
+.city-goal,
+.city-says {
+  overflow-wrap: anywhere;
+}
 .city-map {
   position: fixed;
   inset-block-end: calc(var(--pad) + env(safe-area-inset-bottom));
@@ -459,19 +519,39 @@ html.city-open #root {
 .is-touch .city-hud:has(.city-quiz, .city-beats) .city-map {
   display: none;
 }
-.city-says {
-  inset-block-end: 84px;
-  inset-inline: 0;
+/* Where not everything has room (fit in CityGame.tsx) */
+.city-hud.is-tight .city-map,
+.city-hud.is-tighter
+  :is(
+    .city-goal > :not(.city-count, .city-meter),
+    .city-goal:not(:has(.city-count, .city-meter))
+  ) {
+  display: none;
+}
+/* What he says and the big button in the middle, the map (168 px) on one side,
+   what the keys do on the other. All of it shares one grid, so that nothing can
+   lie on anything else, however long the words are: scripts/city/hud.mjs */
+.city-low {
+  inset: auto var(--pad) var(--pad);
   display: grid;
-  justify-items: center;
-  gap: 10px;
-  /* The map on one side, what the keys do on the other */
-  padding-inline: 292px;
-  text-align: center;
+  grid-template:
+    ". says side" auto
+    ". acts side" auto
+    / minmax(168px, 1fr) fit-content(760px) minmax(min-content, 1fr);
+  align-items: end;
+  gap: 12px 20px;
 }
 /* The notes have one side to themselves */
-.is-keys .city-hud:has(.city-beats) .city-says {
-  padding-inline-end: calc(12% + 290px);
+.is-keys .city-hud:has(.city-beats) .city-low {
+  inset-inline-end: calc(12% + 290px);
+}
+.city-says {
+  grid-area: says;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
 }
 .city-line,
 .city-toast {
@@ -479,6 +559,7 @@ html.city-open #root {
   border-radius: 12px;
   background: var(--glass);
   font-size: 18px;
+  line-height: 1.5;
   text-wrap: balance;
 }
 .city-toast {
@@ -486,13 +567,13 @@ html.city-open #root {
   color: #1c0f33;
   font-weight: 700;
 }
+/* As high as its button before it comes: what he says does not jump then */
 .city-acts {
-  inset-block-end: var(--pad);
-  inset-inline: 0;
+  grid-area: acts;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 52px;
 }
 .city-game .city-key {
   display: inline-flex;
@@ -527,6 +608,7 @@ html.city-open #root {
   border-radius: 6px;
   background: rgb(255 255 255 / 0.18);
   font: 700 13px/1.6 var(--tb-body);
+  direction: ltr;
   text-align: center;
 }
 .city-key kbd {
@@ -534,12 +616,12 @@ html.city-open #root {
   color: #fff;
 }
 .city-keys {
-  inset-block-end: var(--pad);
-  inset-inline-end: var(--pad);
+  grid-area: side;
+  justify-self: end;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
-  max-width: 262px;
+  width: 262px;
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--glass);
@@ -550,14 +632,26 @@ html.city-open #root {
 }
 
 /* A thumb on each side */
+.is-touch .city-low {
+  inset-inline: 0;
+  bottom: 0;
+  grid-template:
+    "says says" auto
+    "roll roll" auto
+    "stick acts" 1fr
+    "stick pads" auto
+    / auto 1fr;
+  gap: 10px 20px;
+  padding: 0 14px 20px;
+}
 .city-stick {
-  inset-block-end: 22px;
-  inset-inline-start: 18px;
+  position: relative;
+  grid-area: stick;
   width: 128px;
   height: 128px;
   border: 2px solid rgb(255 255 255 / 0.6);
   border-radius: 50%;
-  background: rgb(10 12 28 / 0.42);
+  background: rgb(10 12 28 / 0.62);
   touch-action: none;
 }
 .city-stick span {
@@ -568,12 +662,11 @@ html.city-open #root {
   pointer-events: none;
 }
 .is-touch .city-acts {
-  inset-block-end: 26px;
-  inset-inline: auto 16px;
-  align-items: flex-end;
-  max-width: 54vw;
+  justify-content: flex-end;
 }
 .city-pads {
+  grid-area: pads;
+  justify-self: end;
   display: flex;
   gap: 12px;
 }
@@ -601,27 +694,26 @@ html.city-open #root {
   height: 96px;
   border-width: 2px;
 }
-.is-touch .city-says {
-  inset-block-end: 176px;
-  padding-inline: 14px;
-}
 .is-touch .city-line {
   font-size: 16px;
 }
 
 .city-quiz {
-  width: min(520px, 100%);
+  width: 520px;
+  max-width: 100%;
   padding: 18px 20px 20px;
   border-radius: 20px;
   background: rgb(10 12 28 / 0.92);
 }
-.city-quiz p {
+.city-ask,
+.city-verdict {
   font-size: 20px;
   font-weight: 700;
   text-wrap: balance;
 }
-.city-quiz div {
+.city-answers {
   display: grid;
+  direction: ltr;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
   margin-top: 14px;
@@ -642,11 +734,32 @@ html.city-open #root {
 .city-game .city-quiz button.is-wrong {
   background: #ff9a8c;
 }
+.city-quiz button[aria-disabled="true"] {
+  cursor: default;
+}
+.city-quiz .city-verdict {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.city-verdict svg {
+  width: 26px;
+  height: 26px;
+  stroke-width: 3.4;
+}
 
 /* What comes up while the city moves is drawn with plain colours: the first
    gradient or mask of its kind keeps a browser busy for a tenth of a second */
 .city-frame {
   inset: 12% 8%;
+}
+/* On an upright screen the photo is a band across the middle */
+@media (max-aspect-ratio: 1/1) {
+  .city-frame {
+    inset: calc(50% - 29vw) 2vw;
+  }
 }
 .city-frame i {
   position: absolute;
@@ -659,11 +772,12 @@ html.city-open #root {
   position: absolute;
   inset: 0 0 auto;
   height: 2px;
-  background: rgb(255 255 255 / 0.8);
+  outline: 1.5px solid #0a0c1c;
+  background: #fff;
   content: "";
 }
 .city-frame i::after {
-  inset: 2px auto 0 0;
+  inset: 0 auto 0 0;
   width: 2px;
   height: auto;
 }
@@ -679,10 +793,17 @@ html.city-open #root {
   scale: -1 -1;
 }
 .city-roll {
-  inset-block-start: 40%;
-  inset-inline-end: 16px;
+  grid-area: side;
+  justify-self: end;
   display: grid;
   gap: 8px;
+}
+.is-touch .city-roll {
+  grid-area: roll;
+  grid-auto-flow: column;
+}
+.is-touch .city-roll img {
+  width: min(112px, 26vw);
 }
 .city-roll img {
   width: 112px;
@@ -703,7 +824,7 @@ html.city-open #root {
   inset-inline: calc(50% - 135px) auto;
 }
 /* Before the first note comes down he has finished talking */
-.is-touch .city-hud:has(.city-beats) .city-says {
+.is-touch .city-hud:has(.city-beats) .city-low {
   z-index: 1;
   inset-block: calc(46% + 8px) auto;
 }
@@ -755,6 +876,16 @@ html.city-open #root {
 }
 .city-game .city-beats-keys button:active {
   background: #fff;
+}
+.city-game .city-beats-keys .is-due {
+  box-shadow:
+    0 0 0 4px #14132e,
+    0 0 0 9px #fff;
+}
+.city-game .city-beats-keys .is-due:focus-visible {
+  box-shadow:
+    0 0 0 8px #14132e,
+    0 0 0 13px #fff;
 }
 
 /* What opens over the city */
@@ -845,6 +976,7 @@ html.city-open #root {
 }
 .city-menu-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
@@ -909,24 +1041,181 @@ html.city-open #root {
   color: #1c0f33;
   font-weight: 700;
 }
+.city-options + .city-options,
+.city-switch + .city-options {
+  margin-top: 10px;
+}
+/* On and off: a knob to one side or the other, and a tick */
+.city-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 50px;
+  padding: 9px 14px 9px 16px;
+  border: 1px solid rgb(255 255 255 / 0.42);
+  border-radius: 14px;
+  background: transparent;
+  text-align: start;
+}
+.city-switch + .city-switch {
+  margin-top: 8px;
+}
+.city-switch:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.city-switch :is(b, small) {
+  display: block;
+}
+.city-switch small {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.city-switch i {
+  flex: none;
+  display: grid;
+  align-items: center;
+  width: 56px;
+  height: 32px;
+  padding: 3px;
+  border: 2px solid #fff;
+  border-radius: 16px;
+}
+.city-switch i::before {
+  grid-area: 1 / 1;
+  justify-self: start;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+}
+.city-switch svg {
+  z-index: 1;
+  grid-area: 1 / 1;
+  justify-self: end;
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  color: #ffc75a;
+  stroke-width: 4;
+}
+.city-switch[aria-checked="true"] i {
+  border-color: #ffc75a;
+  background: #ffc75a;
+}
+.city-switch[aria-checked="true"] i::before {
+  justify-self: end;
+  background: #1c0f33;
+}
+.city-keylist {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 16px 16px;
+}
+.city-keylist div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 4px 14px;
+}
+.city-keylist dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.city-keylist dd {
+  margin: 0;
+}
+.city-fold {
+  margin-top: 24px;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 14px;
+}
+.city-fold summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  font-size: 17px;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.city-fold summary::-webkit-details-marker {
+  display: none;
+}
+.city-fold summary::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border: solid currentcolor;
+  border-width: 0 2.5px 2.5px 0;
+  rotate: 45deg;
+  translate: 0 -3px;
+}
+.city-fold[open] summary::before {
+  rotate: 225deg;
+  translate: 0 2px;
+}
+.city-fold summary:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.city-fold summary span {
+  margin-inline-start: auto;
+  color: #ffc75a;
+}
+.city-fold p {
+  padding: 4px 16px 0;
+}
+.city-fold + .city-fold,
+.city-switch + .city-fold {
+  margin-top: 8px;
+}
+.city-eggs ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+}
+.city-eggs li {
+  padding: 10px 12px;
+  border: 1px dashed rgb(255 255 255 / 0.36);
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.city-eggs li b {
+  display: block;
+}
+.city-eggs li.is-found {
+  border: 1px solid #ffc75a;
+  background: rgb(255 199 90 / 0.1);
+}
+.city-eggs li.is-found b {
+  color: #ffc75a;
+}
 .city-menu > .city-choices {
   margin-top: 26px;
 }
 
-@media (max-width: 1279px) {
-  .is-keys .city-says {
-    padding-inline-start: 200px;
-  }
-}
 @media (max-width: 760px) {
   .city-game {
     --pad: 10px;
   }
+  /* The way in is on the first screen, above the note about the new stamp */
   .city-hero {
+    --words: 30vh;
     min-height: 0;
   }
   .city-hero-copy {
-    padding-block: 46vh 40px;
+    padding-block-end: 40px;
   }
   .city-side {
     min-width: 50vw;
@@ -944,16 +1233,30 @@ html.city-open #root {
   .city-sheet {
     padding: 20px 18px 22px;
   }
+  /* No room beside the map for what he says, only for the button */
   .is-keys .city-map {
     width: 110px;
     height: 110px;
   }
-  .is-keys .city-says {
-    padding-inline: 14px;
-    inset-block-end: 130px;
+  .is-keys .city-low {
+    grid-template:
+      "says says says" auto
+      ". acts side" auto
+      / minmax(110px, 1fr) auto minmax(0, 1fr);
+    gap: 12px;
+  }
+  .is-keys .city-acts {
+    min-height: 110px;
+  }
+  /* Under the buttons, which stand above each other here */
+  .is-keys .city-beats {
+    inset-block-start: 172px;
   }
 }
 @media (max-width: 340px) {
+  .city-side {
+    min-width: 42vw;
+  }
   .city-tools button {
     gap: 6px;
     padding-inline: 10px;
@@ -962,11 +1265,40 @@ html.city-open #root {
     width: 64px;
     height: 64px;
   }
-  .is-touch .city-says {
-    inset-block-end: 160px;
+  .city-quiz {
+    padding: 12px 14px 14px;
+  }
+  .city-ask,
+  .city-verdict {
+    font-size: 17px;
+  }
+  .city-answers {
+    margin-top: 10px;
+  }
+  .city-game .city-quiz button {
+    min-height: 56px;
+    font-size: 32px;
   }
 }
-/* A phone on its side */
+/* Little room for many words */
+@media (max-width: 340px), (max-height: 480px) {
+  .city-game .city-goal-name {
+    display: none;
+  }
+  .city-game :is(.city-goal, .city-line, .city-toast) {
+    padding: 7px 14px;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .city-game .city-count b {
+    font-size: 20px;
+  }
+  .city-game .city-key {
+    padding: 7px 16px;
+    font-size: 15px;
+  }
+}
+/* A phone on its side, or a laptop on which everything is twice as large */
 @media (max-height: 480px) {
   .city-tools {
     flex: none;
@@ -975,35 +1307,99 @@ html.city-open #root {
   .city-side {
     min-width: 0;
   }
-  .is-touch .city-goal-name {
-    display: none;
-  }
   /* Between the buttons above and below: the stick has the other side */
-  .is-touch .city-map {
+  .city-game .city-map {
     position: fixed;
-    inset-block: auto 98px;
+    inset-block: calc(var(--pad) + 52px + env(safe-area-inset-top)) auto;
     inset-inline: auto calc(var(--pad) + env(safe-area-inset-right));
     width: 84px;
     height: 84px;
   }
-  .is-touch .city-says {
-    inset-block-end: 14px;
-    padding-inline: 170px 240px;
+  .city-game .city-hud:has(.city-quiz, .city-beats) .city-map {
+    display: none;
   }
-  .city-quiz p {
-    font-size: 17px;
+  .is-keys .city-low {
+    grid-template:
+      "says roll" auto
+      "acts roll" auto
+      / minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+  .is-keys .city-keys {
+    display: none;
+  }
+  .is-touch .city-low {
+    grid-template:
+      "stick says roll" auto
+      "stick acts pads" auto
+      / auto 1fr auto;
+    gap: 6px 12px;
+    padding-bottom: 10px;
+  }
+  .city-game .city-says {
+    gap: 6px;
+  }
+  .city-game .city-meter {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .city-game .city-meter span:first-child {
+    flex: none;
+  }
+  .city-game .city-acts {
+    justify-content: center;
+    min-height: 46px;
+  }
+  .city-game .city-key {
+    min-height: 46px;
+  }
+  .city-game .city-roll {
+    grid-area: roll;
+    grid-auto-flow: row;
+  }
+  .city-game .city-roll img {
+    width: 84px;
+  }
+  /* The answers beside the question */
+  .city-quiz {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 4px 16px;
+    width: 640px;
+    padding: 10px 14px;
+  }
+  .city-ask,
+  .city-quiz .city-verdict {
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .city-ask:not(:has(~ .city-verdict)) {
+    grid-row: span 2;
+  }
+  .city-answers {
+    grid-area: 1 / 2 / span 2;
+    grid-template-columns: 76px 76px;
+    gap: 10px;
+    margin: 0;
   }
   .city-game .city-quiz button {
-    min-height: 52px;
+    min-height: 56px;
+  }
+  .city-quiz .city-verdict {
+    margin: 0;
   }
   /* Under the right thumb, and what he says beside them */
   .city-game .city-beats {
     inset-block-start: 62px;
     inset-inline: auto calc(24px + env(safe-area-inset-right));
   }
-  .is-touch .city-hud:has(.city-beats) .city-says {
-    inset-block: auto 14px;
-    padding-inline: 14px 310px;
+  .city-game .city-hud:has(.city-beats) .city-low {
+    inset-inline-end: 296px;
+  }
+  .is-touch .city-hud:has(.city-beats) .city-low {
+    inset-block: auto 0;
   }
   .city-hero-copy {
     padding-top: 24vh;
@@ -1014,8 +1410,8 @@ html.city-open #root {
   .city-goal {
     max-width: 44vw;
   }
-  .is-touch .city-says {
-    padding-inline: 156px 176px;
+  .city-game :is(.city-goal, .city-line, .city-toast) {
+    font-size: 14px;
   }
   .city-tools span {
     position: absolute;

@@ -1,4 +1,4 @@
-import { clamp } from "../worldKit";
+import { clamp, dist } from "../worldKit";
 
 // All that is heard in LAI CITY is worked out on the spot: the engine, steps
 // and bumps, the sea, and a radio with three stations that compose as they go.
@@ -17,7 +17,13 @@ export type Noise =
   | "ring"
   | "shutter"
   | "win"
-  | "tick";
+  | "tick"
+  | "woof"
+  | "boom"
+  | "taiko"
+  | "gong"
+  | "pop"
+  | "shake";
 export type Station = { id: string; name: string; bpm: number };
 export const stations: readonly Station[] = [
   { id: "sunset", name: "LAI FM 98.1 · SUNSET DRIVE", bpm: 100 },
@@ -27,6 +33,47 @@ export const stations: readonly Station[] = [
 export type Sound = ReturnType<typeof makeSound>;
 
 const hz = (note: number) => 440 * 2 ** ((note - 69) / 12);
+
+// What the garbage truck plays in Taiwan: the beginning of Beethoven's "Für
+// Elise", as notes and eighths of a beat
+const ELISE = [
+  [76, 1],
+  [75, 1],
+  [76, 1],
+  [75, 1],
+  [76, 1],
+  [71, 1],
+  [74, 1],
+  [72, 1],
+  [69, 3],
+  [60, 1],
+  [64, 1],
+  [69, 1],
+  [71, 3],
+  [64, 1],
+  [68, 1],
+  [71, 1],
+  [72, 3],
+  [64, 1],
+  [76, 1],
+  [75, 1],
+  [76, 1],
+  [75, 1],
+  [76, 1],
+  [71, 1],
+  [74, 1],
+  [72, 1],
+  [69, 3],
+  [60, 1],
+  [64, 1],
+  [69, 1],
+  [71, 3],
+  [64, 1],
+  [72, 1],
+  [71, 1],
+  [69, 4],
+  [0, 3],
+];
 
 export function makeSound() {
   let audio: AudioContext | null = null;
@@ -41,12 +88,14 @@ export function makeSound() {
     gain: GainNode;
   } | null = null;
   let sea: GainNode;
+  let pour: { gain: GainNode; filter: BiquadFilterNode };
   let on = true;
   let station = -1;
   let next = 0;
   let beat = 0;
   let timer = 0;
   let stepped = 0;
+  const truck = { next: 0, note: 0 };
   const ears = { x: 0, z: 0, yaw: 0 };
 
   // Only ever called from a press of something
@@ -80,6 +129,17 @@ export function makeSound() {
     sea = audio.createGain();
     sea.gain.value = 0.02;
     wash.connect(low).connect(sea).connect(effects);
+    // Rain on the street, or on a roof
+    const gain = audio.createGain();
+    gain.gain.value = 0;
+    const thin = audio.createBiquadFilter();
+    thin.type = "highpass";
+    thin.frequency.value = 380;
+    const filter = audio.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 7000;
+    wash.connect(thin).connect(filter).connect(gain).connect(effects);
+    pour = { gain, filter };
     wash.start();
     timer = window.setInterval(compose, 90);
   };
@@ -260,8 +320,7 @@ export function makeSound() {
 
   const play = (what: Noise, loud = 1, from?: { x: number; z: number }) => {
     if (!audio || !on) return;
-    if (from)
-      loud *= clamp(1 - Math.hypot(from.x - ears.x, from.z - ears.z) / 60);
+    if (from) loud *= clamp(1 - dist(from.x - ears.x, from.z - ears.z) / 60);
     if (loud < 0.02) return;
     const t = audio.currentTime;
     const to = effects;
@@ -318,6 +377,36 @@ export function makeSound() {
         );
       case "tick":
         return tone(to, 84, t, 0.06, 0.12, "square", 4000);
+      case "woof":
+        return [0, 0.2].forEach((late, k) => {
+          tone(to, 57 - k, t + late, 0.13, 0.34 * loud, "sawtooth", 1300, 0.012, -9); // prettier-ignore
+          burst(to, t + late, 0.09, 0.2 * loud, 700);
+        });
+      case "boom":
+        return (
+          tone(to, 34, t, 0.7, 0.5 * loud, "sine", 500, 0.006, -10),
+          burst(to, t, 0.5, 0.42 * loud, 320, "lowpass"),
+          burst(to, t + 0.55, 0.7, 0.07 * loud, 5200, "highpass")
+        );
+      case "taiko":
+        return (
+          tone(to, 41, t, 0.3, 0.6 * loud, "sine", 700, 0.004, -9),
+          burst(to, t, 0.06, 0.24 * loud, 900)
+        );
+      case "gong":
+        return [63, 70.4, 77.7].forEach((note, k) =>
+          tone(to, note, t, 0.9 - k * 0.2, 0.16 * loud, "square", 5200, 0.003),
+        );
+      case "pop":
+        return (
+          burst(to, t, 0.05, 0.8 * loud, 1700),
+          tone(to, 74, t, 0.07, 0.3 * loud, "triangle", 5000, 0.002, -16)
+        );
+      case "shake":
+        return [0, 1, 2, 3, 4, 5, 6].forEach(
+          (k) =>
+          burst(to, t + k * 0.14, 0.12, 0.16 * loud * Math.sin(((k + 1) / 8) * Math.PI), k % 2 ? 2600 : 3400), // prettier-ignore
+        );
       case "win": {
         // A phrase of its own for a mission done
         const line = [60, 64, 67, 72, 71, 74, 79];
@@ -360,6 +449,23 @@ export function makeSound() {
       if (!audio || !on) return;
       kick(audio.currentTime, loud);
       burst(effects, audio.currentTime, 0.05, 0.08, 7000, "highpass");
+    },
+    // The truck that everybody runs after, how loud it is from here
+    truck(loud: number) {
+      if (!audio || !on || audio.state !== "running" || loud < 0.03) return;
+      const now = audio.currentTime;
+      if (truck.next < now - 1) truck.next = now;
+      while (truck.next < now + 0.2) {
+        const [note, long] = ELISE[truck.note++ % ELISE.length];
+        const last = long * 0.17;
+        if (note)
+          for (const [up, power] of [
+            [0, 0.1],
+            [12, 0.035],
+          ])
+            tone(effects, note + up, truck.next, last + 0.18, power * loud, "square", 2600, 0.008); // prettier-ignore
+        truck.next += last;
+      }
     },
     steps(speed: number, dt: number) {
       stepped += dt * (2.6 + speed * 1.42);
@@ -420,6 +526,25 @@ export function makeSound() {
           audio.currentTime,
           0.5,
         );
+    },
+    // How hard it rains, and whether there is a roof over his ears
+    rain(hard: number, under: boolean) {
+      if (!audio) return;
+      const now = audio.currentTime;
+      pour.gain.gain.setTargetAtTime(0.11 * hard * (under ? 0.8 : 1), now, 0.3);
+      pour.filter.frequency.setTargetAtTime(under ? 1500 : 7000, now, 0.2);
+    },
+    // The further away, the later and the softer
+    thunder(far: number) {
+      if (!audio || !on || audio.state !== "running") return;
+      const at = audio.currentTime + 0.7 + far * 2.4;
+      const loud = 0.75 - 0.5 * far;
+      for (const [late, long, power] of [
+        [0, 1.1, 0.8],
+        [0.35, 2.2, 1],
+        [1.3, 2.8, 0.6],
+      ])
+        burst(effects, at + late, long, loud * power, 150 - 60 * far, "lowpass", 0.6); // prettier-ignore
     },
     tune(to: number) {
       station = to;

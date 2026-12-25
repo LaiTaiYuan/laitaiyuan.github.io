@@ -5,6 +5,7 @@ import castFile from "/src/city/cast.bin?url";
 import fleetFile from "/src/city/fleet.bin?url";
 import { Motorcade } from "/src/city/cars.ts";
 import { unpack } from "/src/city/pack.ts";
+import { Footing } from "/src/city/patches.ts";
 import { makeNoise } from "/src/city/skins.ts";
 
 const ask = new URLSearchParams(location.search);
@@ -16,7 +17,8 @@ if (ask.get("of") === "world") {
 const number = (name, or) => Number(ask.get(name) ?? or);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.CustomToneMapping; // the city's own (skins.ts)
+renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 document.body.append(renderer.domElement);
 const scene = new THREE.Scene();
@@ -45,13 +47,15 @@ if (/lion|bear|cat|rabbit/.test(of)) {
   body.hair?.(number("coats", 16));
   place.add(body.root);
 } else {
-  const fleet = new Motorcade(await unpack(fleetFile));
+  const footing = new Footing(9);
+  const fleet = new Motorcade(await unpack(fleetFile), footing);
   fleet.add(of, ask.get("dye") ?? "#1f55d8");
-  place.add(fleet.group);
+  place.add(fleet.group, footing.mesh);
   const all = new THREE.Frustum().setFromProjectionMatrix(
     new THREE.Matrix4().makeOrthographic(-9, 9, 9, -9, -9, 9),
   );
   fleet.draw(new THREE.Vector3(0, 0, 1), all, 99, [1, 20, 99][plain]);
+  footing.send();
   high = 0.7;
 }
 high = number("high", high);

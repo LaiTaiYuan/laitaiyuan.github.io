@@ -1,4 +1,4 @@
-import { clamp, dice } from "../worldKit";
+import { clamp, dist } from "../worldKit";
 
 // The map of LAI CITY: where the streets run, what stands on each block, what
 // one bumps into, and the way from one place to another. x is east, z south,
@@ -64,9 +64,12 @@ const enters = (s: Solid, a: Spot, b: Spot, room: number) => {
   }
   return from < to ? from : 1;
 };
-const covers = (s: Solid, p: Spot, room: number) =>
+const covers = (s: Omit<Solid, "top" | "low">, p: Spot, room: number) =>
   Math.abs(p.x - s.x) < s.w + room && Math.abs(p.z - s.z) < s.d + room;
 export class Solids {
+  all: Solid[] = [];
+  // Canvas, tiles and tin over one's head, which nobody bumps into
+  roofs: Omit<Solid, "top">[] = [];
   private cells = new Map<number, Solid[]>();
   private key(i: number, j: number) {
     return (i + 512) * 4096 + j + 512;
@@ -74,6 +77,7 @@ export class Solids {
   // w and d are half sizes
   add(x: number, z: number, w: number, d: number, top: number, low = -9) {
     const solid = { x, z, w, d, top, low };
+    this.all.push(solid);
     for (
       let i = Math.floor((x - w) / CELL);
       i <= Math.floor((x + w) / CELL);
@@ -119,7 +123,7 @@ export class Solids {
           const cx = Math.abs(dx) - s.w;
           const cz = Math.abs(dz) - s.d;
           if (cx > 0 && cz > 0) {
-            const far = Math.hypot(cx, cz);
+            const far = dist(cx, cz);
             if (far >= radius) continue;
             nx = (Math.sign(dx) * cx) / far;
             nz = (Math.sign(dz) * cz) / far;
@@ -150,11 +154,23 @@ export class Solids {
         high = s.top;
     return high;
   }
+  shelter(x: number, z: number, w: number, d: number, low: number) {
+    this.roofs.push({ x, z, w, d, low });
+  }
+  // Whether something overhead keeps the rain off a place
+  roofed(x: number, y: number, z: number) {
+    const spot = { x, z };
+    return (
+      this.near(x, z).some(
+        (s) => s.low > y + 1.5 && s.low < y + 9 && covers(s, spot, 0),
+      ) || this.roofs.some((s) => s.low > y + 1.5 && covers(s, spot, 0))
+    );
+  }
   // The first thing that whoever walks from a to b would run into
   private between(a: Spot, b: Spot) {
     let first: Solid | null = null;
     let least = 1;
-    const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2);
+    const steps = Math.ceil(dist(b.x - a.x, b.z - a.z) / 2);
     for (let k = 0; k <= steps; k++) {
       const t = k / (steps || 1);
       for (const s of this.near(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)) {
@@ -195,10 +211,7 @@ export class Solids {
             long +=
               enters(wall!, legs[n - 1], legs[n], 0.3) < 1
                 ? Infinity
-                : Math.hypot(
-                    legs[n].x - legs[n - 1].x,
-                    legs[n].z - legs[n - 1].z,
-                  );
+                : dist(legs[n].x - legs[n - 1].x, legs[n].z - legs[n - 1].z);
           if (long < least) [best, least] = [past, long];
         }
       });
@@ -272,7 +285,7 @@ export function fence(spot: { x: number; z: number }, margin = 0) {
 // --- The way there: along the streets, for the map and for whoever is driven --
 export type Spot = { x: number; z: number };
 export function route(from: Spot, to: Spot): Spot[] {
-  if (Math.hypot(from.x - to.x, from.z - to.z) < 34) return [from, to];
+  if (dist(from.x - to.x, from.z - to.z) < 34) return [from, to];
   // Get onto the nearest street, go along it to a crossing, and so on; with a
   // grid the shortest way is one turn or two.
   const snap = (p: Spot) => {
@@ -315,7 +328,7 @@ export function route(from: Spot, to: Spot): Spot[] {
   } else way.push(a.along === "x" ? { x: b.x, z: a.z } : { x: a.x, z: b.z });
   way.push({ x: b.x, z: b.z }, to);
   return way.filter(
-    (p, i) => !i || Math.hypot(p.x - way[i - 1].x, p.z - way[i - 1].z) > 0.5,
+    (p, i) => !i || dist(p.x - way[i - 1].x, p.z - way[i - 1].z) > 0.5,
   );
 }
 function nearestLine(v: number, lo: number, hi: number) {
@@ -325,76 +338,101 @@ function nearestLine(v: number, lo: number, hi: number) {
   );
 }
 
-// --- Buildings -----------------------------------------------------------------
-export type House = {
-  x: number;
-  z: number;
-  w: number;
-  d: number;
-  h: number; // half sizes and height
-  style: number; // 0 tiled flats, 1 offices, 2 glass, 3 concrete
-  tint: string;
-  seed: number;
-  low?: number;
-};
-const tiles = [
-  "#b9a78f",
-  "#a88f7c",
-  "#c7bfae",
-  "#8f8b83",
-  "#b58f7a",
-  "#9aa39b",
-  "#d0c4b2",
-  "#a3806c",
-];
-const stones = ["#8b8d8f", "#a5a39c", "#74797f", "#b2aca0"];
-export function houses(): House[] {
-  const taken = new Set(Object.values(landmarks).map(([i, j]) => `${i},${j}`));
-  const roll = dice(4711);
-  const out: House[] = [];
-  for (let i = 0; i < 5; i++)
-    for (let j = 0; j < 5; j++) {
-      if (taken.has(`${i},${j}`)) continue;
-      const middle = 1 - Math.hypot(i - 2.3, j - 1.6) / 3.4;
-      const split = (x: number, z: number, w: number, d: number) => {
-        if (w > 15 || d > 15) {
-          const t = 0.4 + roll() * 0.2;
-          if (w > d) {
-            split(x - w * (1 - t), z, w * t, d);
-            split(x + w * t, z, w * (1 - t), d);
-          } else {
-            split(x, z - d * (1 - t), w, d * t);
-            split(x, z + d * t, w, d * (1 - t));
-          }
-          return;
-        }
-        const r = roll();
-        const tall = r < 0.14 + middle * 0.42;
-        const h = tall
-          ? 34 + roll() * 52 * (0.4 + middle)
-          : 11 + Math.floor(roll() * 6) * 3.2;
-        const style = tall
-          ? roll() < 0.55
-            ? 2
-            : 1
-          : roll() < 0.68
-            ? 0
-            : roll() < 0.5
-              ? 1
-              : 3;
-        const pick = style ? stones : tiles;
-        out.push({
-          x,
-          z,
-          w: w - 0.35 - roll() * 0.5,
-          d: d - 0.35 - roll() * 0.5,
-          h: h + 1.2,
-          style,
-          tint: pick[Math.floor(roll() * pick.length)],
-          seed: Math.floor(roll() * 997),
-        });
-      };
-      split(blockAt(i), blockAt(j), 31, 31);
+// --- Traffic lights ---------------------------------------------------------------
+// Every crossing has the same round, some a little later than others: green for
+// those who go north and south, then for those who go east and west
+export const ROUND = 38;
+const GREEN = 15;
+const YELLOW = 2.5;
+export const later = (i: number, j: number) => ((i * 7 + j * 12) % 19) * 2;
+export type Lamp = "green" | "yellow" | "red";
+// What is lit for whoever goes that way over the crossing of line i and line j,
+// and for how many seconds more
+export function lamp(
+  time: number,
+  i: number,
+  j: number,
+  northSouth: boolean,
+): { lamp: Lamp; left: number } {
+  const t = (time + later(i, j) + (northSouth ? 0 : ROUND / 2)) % ROUND;
+  return t < GREEN
+    ? { lamp: "green", left: GREEN - t }
+    : t < GREEN + YELLOW
+      ? { lamp: "yellow", left: GREEN + YELLOW - t }
+      : { lamp: "red", left: ROUND - t };
+}
+// The next light before somebody who goes along a street, and how far it is to
+// the middle of its crossing. s and c are the sine and cosine of where he goes
+const light = { to: 0, lamp: "green" as Lamp };
+export function lightAhead(
+  x: number,
+  z: number,
+  s: number,
+  c: number,
+  time: number,
+) {
+  const ns = Math.abs(c) > Math.abs(s);
+  const dir = Math.sign(ns ? c : s);
+  const p = ns ? z : x;
+  const q = ns ? x : z;
+  let next = -1;
+  let mine = 0;
+  for (let k = 0; k < LINES.length; k++) {
+    const to = (LINES[k] - p) * dir;
+    if (to > 11.5 && to < 84) {
+      next = k;
+      light.to = to;
     }
-  return out;
+    if (Math.abs(LINES[k] - q) < Math.abs(LINES[mine] - q)) mine = k;
+  }
+  if (next < 0) return null;
+  light.lamp = ns
+    ? lamp(time, mine, next, true).lamp
+    : lamp(time, next, mine, false).lamp;
+  return light;
+}
+// The same for the shaders: seconds into the round of a lamp
+export const LAMPS = /* glsl */ `
+  const float ROUND = ${ROUND.toFixed(1)}, GREEN = ${GREEN.toFixed(1)}, AMBER = ${(GREEN + YELLOW).toFixed(1)};`;
+
+// --- Road works -------------------------------------------------------------------
+// Half a lane of the street is shut there (eggs.ts); everybody goes round it
+export const works = {
+  x: 101,
+  z: -47.9,
+  heading: Math.PI / 2,
+  stood: 99,
+  car: { make: { length: 5.9, width: 1.7 } },
+};
+
+// --- Where one may park -------------------------------------------------------------
+// White boxes along the kerb, six metres each, on a third of all sides (drawn by
+// the street itself, land.ts): the middle of each, and which way it runs
+export function bays() {
+  const all: { x: number; z: number; northSouth: boolean; side: number }[] = [];
+  LINES.forEach((line, street) => {
+    for (let part = 0; part < 5; part++)
+      for (const side of [-1, 1])
+        for (const northSouth of [true, false]) {
+          const rule =
+            street * 2 +
+            part * 3 +
+            (side > 0 ? 1 : 0) +
+            (northSouth ? 0 : 1) +
+            Math.floor(part / 2);
+          if (rule % 3) continue;
+          for (let k = 0; k < 8; k++) {
+            // Up to four from either crossing
+            const on = 21 + (k % 4) * 6;
+            const along = -210 + 84 * part + (k < 4 ? on : 84 - on);
+            const across = line + side * 5.98;
+            all.push(
+              northSouth
+                ? { x: across, z: along, northSouth, side }
+                : { x: along, z: across, northSouth, side },
+            );
+          }
+        }
+  });
+  return all;
 }

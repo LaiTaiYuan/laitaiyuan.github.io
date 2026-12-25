@@ -15,22 +15,24 @@ import {
 import type { BufferGeometry } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mileStops } from "../data/lastMile";
-import { cheers, missions, questions } from "../data/city";
-import type { Mission, MissionId } from "../data/city";
+import { cheers, eggs, missions, questions } from "../data/city";
+import type { EggId, Mission, MissionId } from "../data/city";
 import { works } from "../data/works";
 import { t } from "../i18n";
 import {
   at,
   ball,
   box,
-  Clay,
   clamp,
+  Clay,
+  dist,
   drum,
   eighthNotes,
   plate,
   starShape,
   TAU,
 } from "../worldKit";
+import type { Egg } from "./kit";
 import { centre, ground, KERB, MILE, MILE_END } from "./plan";
 import type { Spot } from "./plan";
 import { built, haze } from "./skins";
@@ -61,9 +63,11 @@ export type Hud = {
   photos: string[];
   card: { mission: Mission; photos: string[] } | null;
   failed: string;
+  rushed: boolean; // it failed for want of time
   fade: boolean;
   done: MissionId[];
   stars: number[];
+  eggs: EggId[]; // what he has come across (src/data/city.ts)
 };
 const blank: Hud = {
   mission: null,
@@ -80,9 +84,11 @@ const blank: Hud = {
   photos: [],
   card: null,
   failed: "",
+  rushed: false,
   fade: false,
   done: [],
   stars: [],
+  eggs: [],
 };
 
 // Where each one starts
@@ -103,7 +109,7 @@ export const starts: Record<MissionId, Spot & { heading: number }> = (() => {
     cloud: by("cloud", 0, 26, Math.PI),
     office: by("office", 0, 31, Math.PI),
     homes: by("homes", 0, -31, 0),
-    hospital: by("campus", -31, 22, Math.PI),
+    hospital: by("park", 34, 22, Math.PI),
     exam: by("exam", 0, 26, Math.PI),
     plaza: by("plaza", 0, 29, Math.PI),
     wheel: by("wheel", 14, -31, -0.4),
@@ -242,17 +248,20 @@ function storey(name: string, tint: string) {
   return group;
 }
 class Left extends Error {}
+// Did not make it, though with more time one would
+class Late extends Error {}
 
 export type Game = ReturnType<typeof makeGame>;
 
 export function makeGame(
   world: World,
-  kept: { done: MissionId[]; stars: number[] },
+  kept: Pick<Hud, "done" | "stars" | "eggs">,
   save: (hud: Hud) => void,
+  patient = false, // nothing runs out, and what is said stays to be read
 ) {
   const { me, sound, view } = world;
   const later = new Set<() => void>();
-  let hud: Hud = { ...blank, done: kept.done, stars: kept.stars };
+  let hud: Hud = { ...blank, ...kept };
   const tell = (part: Partial<Hud>) => {
     hud = { ...hud, ...part };
     later.forEach((listen) => listen());
@@ -342,6 +351,7 @@ export function makeGame(
     me.act = null;
     world.setAuto(false);
     point(null);
+    if (patient) tell({ toast: "" });
     tell({
       goal: "",
       line: "",
@@ -354,6 +364,7 @@ export function makeGame(
       photo: false,
       photos: [],
       failed: "",
+      rushed: false,
       fade: false,
     });
   };
@@ -408,10 +419,13 @@ export function makeGame(
       };
       tell({ button: label });
     });
+  // Time to read what was said; whoever takes his own says when
+  const pause = (seconds: number) =>
+    patient ? pressed(t("繼續")) : wait(seconds);
   const isAt = (spot: Spot & { y?: number }, near: number) => {
     const who = world.at();
     return (
-      Math.hypot(who.x - spot.x, who.z - spot.z) < near &&
+      dist(who.x - spot.x, who.z - spot.z) < near &&
       Math.abs(who.y - (spot.y ?? who.y)) < 4
     );
   };
@@ -443,7 +457,7 @@ export function makeGame(
       time += dt;
       const who = world.at();
       const far = ({ spot }: { spot: Spot }) =>
-        Math.hypot(who.x - spot.x, who.z - spot.z);
+        dist(who.x - spot.x, who.z - spot.z);
       for (const item of [...left]) {
         item.mesh.rotation.y = time * 1.6;
         item.mesh.position.y =
@@ -484,11 +498,12 @@ export function makeGame(
   // Seconds on the clock; too late, and it is over
   const limit = (seconds: number) => {
     let last = Math.ceil(seconds);
-    tell({ clock: last });
     return new Promise<never>((_, reject) => {
       leave.signal.addEventListener("abort", () => reject(new Left()), {
         once: true,
       });
+      if (patient) return;
+      tell({ clock: last });
       const tick = (dt: number) => {
         seconds -= dt;
         const now = Math.max(0, Math.ceil(seconds));
@@ -499,7 +514,7 @@ export function makeGame(
         }
         if (seconds <= 0) {
           ticks = ticks.filter((item) => item !== tick);
-          reject(new Error(t("時間到了，差一點點！")));
+          reject(new Late(t("時間到了，差一點點！")));
         }
       };
       ticks.push(tick);
@@ -601,7 +616,7 @@ export function makeGame(
         const drop = pressed(t("放下")).then(() => (dropped = true));
         drop.catch(() => undefined); // left meanwhile: until() says so as well
         await until<void>((done) => (dt) => {
-          time += dt;
+          time += patient ? dt * 0.5 : dt;
           slab.position.set(
             px + Math.sin(time * (1.25 + placed * 0.22)) * 6.2,
             high,
@@ -696,7 +711,7 @@ export function makeGame(
           return;
         }
         const spot = way[k];
-        const far = Math.hypot(me.x - spot.x, me.z - spot.z);
+        const far = dist(me.x - spot.x, me.z - spot.z);
         const through = far < 5.5 && Math.abs(me.y + 1 - spot.y) < 7;
         const ahead =
           (spot.x - me.x) * Math.sin(me.heading) +
@@ -757,7 +772,7 @@ export function makeGame(
           if (
             safe < 0 &&
             me.mode === "foot" &&
-            Math.hypot(me.x - gx, me.z - gz) < 2.7
+            dist(me.x - gx, me.z - gz) < 2.7
           ) {
             safe = 3;
             sound.play("bad");
@@ -811,7 +826,7 @@ export function makeGame(
       const { van } = world;
       if (me.ride) world.leave();
       Object.assign(van, {
-        x: -122.7,
+        x: -129.6,
         z: -58,
         y: 0,
         heading: 0,
@@ -819,7 +834,7 @@ export function makeGame(
         side: 0,
       });
       // The van and who is on it look at him
-      world.moveTo(-117.8, -50.2, -2.9);
+      world.moveTo(-134.6, -53, 2.3);
       const robot = new Group();
       const clay = new Clay()
         .add(
@@ -864,7 +879,7 @@ export function makeGame(
         const [s, c] = [Math.sin(van.heading), Math.cos(van.heading)];
         robot.position.set(van.x - s * 0.7, van.y + 2.08, van.z - c * 0.7);
         robot.rotation.set(
-          -van.car.brake.value * 0.08,
+          -Math.max(0, van.car.brake.value) * 0.08,
           van.heading,
           van.lean * 3,
         );
@@ -908,10 +923,18 @@ export function makeGame(
       const { x, z } = centre("exam");
       world.moveTo(x, z - 4, Math.PI);
       me.held = true;
-      view.shot = {
-        from: new Vector3(x + 1.3, 1.9, z - 7.9),
-        to: new Vector3(x - 0.1, 0.72, z - 4),
-      };
+      // On a phone held upright he stands beside what there is to do, not behind
+      const aside = document.dir === "rtl" ? -1 : 1;
+      view.shot =
+        world.camera.aspect < 0.8
+          ? {
+              from: new Vector3(x + aside, 2, z - 8.6),
+              to: new Vector3(x + aside * 0.8, 0.2, z - 4),
+            }
+          : {
+              from: new Vector3(x + 1.3, 1.9, z - 7.9),
+              to: new Vector3(x - 0.1, 0.72, z - 4),
+            };
       world.lion.root.rotation.y = Math.PI;
       let right = 0;
       for (const [k, question] of questions.entries()) {
@@ -941,8 +964,9 @@ export function makeGame(
             right: question.right,
           },
         });
-        say(question.why, 3);
-        await wait(2.8);
+        say(question.why, Infinity);
+        await pressed(k < questions.length - 1 ? t("下一題") : t("交卷"));
+        tell({ line: "" });
       }
       tell({ quiz: null, count: null });
       if (right < 3) throw new Error(t("答對 {0} 題，再考一次吧！", right));
@@ -969,7 +993,7 @@ export function makeGame(
           one.heading = facing(one, to);
           one.speed = Math.min(
             1.6,
-            Math.hypot(to.x - one.x, to.z - one.z) / Math.max(dt, 0.001),
+            dist(to.x - one.x, to.z - one.z) / Math.max(dt, 0.001),
           );
           one.x = to.x;
           one.z = to.z;
@@ -981,7 +1005,7 @@ export function makeGame(
       const round = until<void>((done) => () => {
         const left = people.filter((one) => one.act === "walk");
         const who = world.at();
-        const far = (one: Spot) => Math.hypot(one.x - who.x, one.z - who.z);
+        const far = (one: Spot) => dist(one.x - who.x, one.z - who.z);
         const next = left.reduce<Person | null>(
           (best, one) => (!best || far(one) < far(best) ? one : best),
           null,
@@ -1049,12 +1073,12 @@ export function makeGame(
       ticks.push((dt) => {
         const who = world.at();
         const last = trail[0];
-        if (!last || Math.hypot(last.x - who.x, last.z - who.z) > 0.3)
+        if (!last || dist(last.x - who.x, last.z - who.z) > 0.3)
           trail.unshift({ x: who.x, z: who.z });
         trail.length = Math.min(trail.length, 90);
         line.forEach((one, k) => {
           const to = trail[Math.min(trail.length - 1, (k + 1) * 5)];
-          const far = Math.hypot(to.x - one.x, to.z - one.z);
+          const far = dist(to.x - one.x, to.z - one.z);
           const go = Math.min(far, dt * 7.5);
           one.act = "walk";
           one.speed = far > 0.15 ? Math.min(6.6, go / Math.max(dt, 0.001)) : 0;
@@ -1070,8 +1094,8 @@ export function makeGame(
         const next = guests
           .filter((one) => !line.includes(one))
           .reduce((best, one) =>
-            Math.hypot(one.x - who.x, one.z - who.z) <
-            Math.hypot(best.x - who.x, best.z - who.z)
+            dist(one.x - who.x, one.z - who.z) <
+            dist(best.x - who.x, best.z - who.z)
               ? one
               : best,
           );
@@ -1116,8 +1140,8 @@ export function makeGame(
       while (left.size) {
         const who = world.at();
         const k = [...left].reduce((best, i) =>
-          Math.hypot(clerks[i].x - who.x, clerks[i].z - who.z) <
-          Math.hypot(clerks[best].x - who.x, clerks[best].z - who.z)
+          dist(clerks[i].x - who.x, clerks[i].z - who.z) <
+          dist(clerks[best].x - who.x, clerks[best].z - who.z)
             ? i
             : best,
         );
@@ -1128,7 +1152,7 @@ export function makeGame(
         tell({ count: [++n, 4] });
         toast(`${names[k][0]} · ${names[k][1]}`);
       }
-      await wait(1.2);
+      await pause(1.2);
     },
 
     async stage() {
@@ -1152,6 +1176,11 @@ export function makeGame(
           "dance",
         );
       sound.tune(-1);
+      // What he says stays until it is read, and the notes want its place
+      if (patient) {
+        await pause(0);
+        tell({ line: "" });
+      }
       // An amber little tune over four chords; the lane is how high it is
       const bpm = 104;
       const unit = 60 / bpm / 2;
@@ -1183,6 +1212,9 @@ export function makeGame(
       let drum = 0;
       await until<void>((done) => (dt) => {
         beats.now += dt;
+        // For whoever takes his time, the song waits for every note
+        const next = patient && list.find((beat) => !beat.hit);
+        if (next) beats.now = Math.min(beats.now, next.at);
         if (beats.now > 3 + drum * unit * 2.5 && beats.now < end) {
           sound.drum(0.55);
           drum++;
@@ -1194,9 +1226,9 @@ export function makeGame(
       const good = list.filter((beat) => beat.hit === "good").length;
       tell({ beats: null });
       if (good < list.length * 0.5)
-        throw new Error(t("接到 {0} 個音符，再唱一次！", good));
+        throw new Late(t("接到 {0} 個音符，再唱一次！", good));
       say(t("謝謝大家！這首還沒有名字，你覺得叫什麼好？"));
-      await wait(1.6);
+      await pause(1.6);
     },
 
     async mile() {
@@ -1266,7 +1298,7 @@ export function makeGame(
         to: new Vector3(MILE_END + 10, 9, MILE + 1),
       };
       say(t("願這些歌成為經典，一代一代，持續詠唱。"), 4);
-      await wait(4);
+      await pause(4);
     },
   };
   let reply: ((answer: boolean) => void) | null = null;
@@ -1278,11 +1310,30 @@ export function makeGame(
   const open = missions.map((mission) => ({ mission, ...starts[mission.id] }));
   let offered: Mission | null = null;
 
+  // Every few minutes of looking around there is a thunderstorm, and one soon
+  // after two of the missions
+  let fair = 0; // for how long the sun has been out
+  let due = 200;
+  const stormy = new Set([4, 10]);
+  const weather = (dt: number) => {
+    const { rain, bow } = world.weather;
+    if (rain > 0 || hud.mission || hud.card || hud.failed) return;
+    // He says where to look for it
+    if (bow > 0.3 && !told) say(t("雨停了！彩虹在太陽的另一邊。"), 6);
+    told = bow > 0.3;
+    if ((fair += dt) < due) return;
+    [fair, due] = [0, 220 + Math.random() * 90];
+    world.pour(55);
+    say(t("下雨了！先找個騎樓躲一下。"), 5);
+  };
+  let told = false;
+
   // Out in the city, with nothing to do but look around
   const roam = () => {
     clean();
     tell({ mission: null, card: null });
     offered = null;
+    if (stormy.delete(hud.done.length)) due = fair + 6;
     const next = nextOne();
     if (next) {
       const { x, z } = starts[next.id];
@@ -1303,6 +1354,8 @@ export function makeGame(
     save(hud);
   };
 
+  const aim = ({ goal, calm }: Mission) => (patient && calm) || goal;
+
   // "cut" goes there at once, "here" is where he stands already, and "first"
   // is what the loading screen gives way to
   const start = async (
@@ -1313,11 +1366,15 @@ export function makeGame(
     const mission = missions.find((item) => item.id === id)!;
     const spot = starts[id];
     kept3 = [];
-    tell({ card: null, mission: id, goal: mission.goal });
+    tell({ card: null, mission: id, goal: aim(mission) });
     world.setHour(mission.hour, how !== "here");
     const { signal } = leave;
     try {
-      const go = () => world.moveTo(spot.x, spot.z, spot.heading);
+      const go = () => {
+        world.moveTo(spot.x, spot.z, spot.heading);
+        world.pour(0, true);
+      };
+      world.pour(0);
       if (how === "cut") await dark(go);
       else if (how === "first") go();
       say(mission.hello);
@@ -1329,11 +1386,11 @@ export function makeGame(
     } catch (error) {
       if (error instanceof Left || signal.aborted) return;
       if (!(error instanceof Error)) throw error;
-      const reason = error.message;
+      const { message: failed } = error;
       clean();
       me.held = true;
       sound.play("bad");
-      tell({ failed: reason, mission: id });
+      tell({ failed, rushed: error instanceof Late, mission: id });
     }
   };
 
@@ -1353,22 +1410,69 @@ export function makeGame(
     return mesh;
   });
 
+  // --- What else there is to find -------------------------------------------------------------------------
+  // The places have put it there (src/city/eggs.ts and theirs). Coming close is
+  // enough for most of it; for the rest the big button says what one may do
+  const about = new Map(eggs.map((egg) => [egg.id, egg]));
+  let beside: Egg | null = null; // waits for the button
+  let within = new Set<Egg>();
+  let rest = 0; // before the button does it once more
+  const find = ({ id }: Egg) => {
+    const egg = about.get(id)!;
+    const news = !hud.eggs.includes(id);
+    if (news) {
+      tell({ eggs: [...hud.eggs, id] });
+      save(hud);
+      const { length } = hud.eggs;
+      sound.play(length === eggs.length ? "win" : "ring");
+      toast(t("找到彩蛋 {0}/{1}：{2}", length, eggs.length, egg.title), 4);
+    }
+    if (hud.mission || !(news || egg.ask)) return;
+    say(egg.text);
+    if (news && hud.eggs.length === eggs.length) {
+      say(t("彩蛋全部找到了！你比我還熟這座城市。"), 9);
+      world.town.eggs.find(({ id }) => id === "fireworks")?.play?.();
+    }
+  };
+  const seek = (who: { x: number; z: number }) => {
+    beside = null;
+    if (me.held || hud.card || hud.failed) return;
+    const now = new Set<Egg>();
+    for (const egg of world.town.eggs) {
+      if (dist(egg.x - who.x, egg.z - who.z) > egg.reach) continue;
+      if (egg.when && !egg.when()) continue;
+      if (about.get(egg.id)!.ask) {
+        if (!me.ride && me.mode === "foot") beside ??= egg;
+        continue;
+      }
+      now.add(egg);
+      if (within.has(egg)) continue;
+      find(egg);
+      egg.play?.();
+    }
+    within = now;
+  };
+
   let turn = 0;
   const tick = (dt: number) => {
     turn += dt;
+    rest -= dt;
     for (const each of [...ticks]) each(dt);
-    if (toastFor > 0 && (toastFor -= dt) <= 0) tell({ toast: "" });
-    if (lineFor > 0 && (lineFor -= dt) <= 0) tell({ line: "" });
+    if (!patient) {
+      if (toastFor > 0 && (toastFor -= dt) <= 0) tell({ toast: "" });
+      if (lineFor > 0 && (lineFor -= dt) <= 0) tell({ line: "" });
+    }
+    weather(dt);
     const who = world.at();
     // It has shown the way once he is there
     const { x, z } = glow.position;
     beam.uniforms.uStrength.value =
-      0.75 * clamp((Math.hypot(who.x - x, who.z - z) - 1.2) / 2.4);
+      0.75 * clamp((dist(who.x - x, who.z - z) - 1.2) / 2.4);
     hung.forEach((mesh, k) => {
       if (!mesh.visible) return;
       mesh.rotation.y = turn * 1.8;
       if (
-        Math.hypot(who.x - mesh.position.x, who.z - mesh.position.z) > 2.2 ||
+        dist(who.x - mesh.position.x, who.z - mesh.position.z) > 2.2 ||
         Math.abs(who.y + 1 - mesh.position.y) > 2.8
       )
         return;
@@ -1378,10 +1482,11 @@ export function makeGame(
       toast(t("找到隱藏星星 {0} / {1}", hud.stars.length, stars.length), 3);
       save(hud);
     });
+    seek(who);
     // Beside the start of a mission, the button starts it
     if (!hud.mission) {
       const here =
-        open.find((spot) => Math.hypot(spot.x - who.x, spot.z - who.z) < 4.5)
+        open.find((spot) => dist(spot.x - who.x, spot.z - who.z) < 4.5)
           ?.mission ?? null;
       if (here !== offered) {
         offered = here;
@@ -1399,9 +1504,13 @@ export function makeGame(
             ? Math.abs(me.ride.ahead) < 4 && hud.mission !== "mile"
               ? t("下車")
               : ""
-            : ride
-              ? t("上車")
-              : "";
+            : beside
+              ? rest > 0
+                ? ""
+                : about.get(beside.id)!.ask!
+              : ride
+                ? t("上車")
+                : "";
     if (label !== hud.button) tell({ button: label });
   };
   world.listeners.tick.add(tick);
@@ -1411,6 +1520,7 @@ export function makeGame(
     get hud() {
       return hud;
     },
+    tell, // scripts/city/hud.mjs puts anything on the screen with it
     listen(run: () => void) {
       later.add(run);
       return () => void later.delete(run);
@@ -1428,10 +1538,22 @@ export function makeGame(
       else if (me.ride) {
         if (Math.abs(me.ride.ahead) < 4 && hud.mission !== "mile")
           world.leave();
+      } else if (beside) {
+        if (rest > 0) return;
+        rest = 1.6;
+        find(beside);
+        beside.play?.();
       } else {
         const ride = world.nearestRide();
         if (ride) world.enter(ride);
       }
+    },
+    // From now on nothing runs out, or as usual
+    take(time: boolean) {
+      patient = time;
+      if (time) clockOver?.();
+      const mission = missions.find(({ id }) => id === hud.mission);
+      if (mission?.calm && hud.goal) tell({ goal: aim(mission) });
     },
     answer(yes: boolean) {
       const to = reply;
