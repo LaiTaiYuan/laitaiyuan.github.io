@@ -1,6 +1,6 @@
 // Nothing that is on the screen of LAI CITY may cover anything else, in any
 // language, on phones, tablets and computers: puts on the screen whatever can be
-// there together, and measures. Takes about a minute and a half.
+// there together, and measures. Takes about five minutes.
 //
 //   npm run dev            (the game is only within reach on the dev server)
 //   NODE_PATH=… node scripts/city/hud.mjs [language …]
@@ -119,8 +119,8 @@ async function look(langs) {
                 button: long(missions.map((one) => t("開始：{0}", one.title))),
                 line: long(eggs.map((one) => one.text)),
                 toast: long(
-                  eggs.map((one) =>
-                    t("找到彩蛋 {0}/{1}：{2}", 40, 40, one.title),
+                  eggs.map((one, _, { length }) =>
+                    t("找到彩蛋 {0}/{1}：{2}", length, length, one.title),
                   ),
                 ),
                 aimed: true,

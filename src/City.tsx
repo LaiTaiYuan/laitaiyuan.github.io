@@ -98,7 +98,7 @@ export default function City() {
             <p className="city-small">
               {t(
                 "手機和電腦都能玩，不用安裝。第一次進城要下載大約 {0} MB。",
-                1.2,
+                2,
               )}
               {gap}
               {t("只用鍵盤、只用點的都能玩，選單裡還可以關掉倒數。")}
