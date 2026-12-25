@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { track } from "./analytics";
@@ -227,7 +227,17 @@ function Feed({ saved, keep, go }: Page) {
                   <Face who={post.by} />
                   <p>
                     <b>{name}</b>
-                    <small lang="en">@{handle}</small>
+                    {/* A long one goes on in the next line after a "_" */}
+                    <small lang="en">
+                      @
+                      {handle.split("_").map((part, i) => (
+                        <Fragment key={i}>
+                          {i > 0 && "_"}
+                          {i > 0 && <wbr />}
+                          {part}
+                        </Fragment>
+                      ))}
+                    </small>
                   </p>
                 </div>
                 <p className="isl-post-text">{post.text}</p>

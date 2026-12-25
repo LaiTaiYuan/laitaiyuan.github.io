@@ -450,10 +450,12 @@ html:has(.cd-page) {
   .cd-hero {
     padding-block: 24px 64px;
   }
-  /* Phones: the card first, then who and how to reach him, then the QR */
+  /* Phones: the card first, then who and how to reach him, then the QR; the Tab
+     key goes the same way, in browsers that know `reading-flow` */
   .cd-hero-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 28px;
+    reading-flow: grid-order;
   }
   .cd-visual {
     display: contents;

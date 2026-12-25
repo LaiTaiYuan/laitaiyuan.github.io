@@ -99,6 +99,9 @@ export async function tabThrough(tab, desk) {
           !at.labels?.length &&
           !at.querySelector("img[alt]:not([alt=''])"),
         box: { x: r.x, y: r.y, width: r.width, height: r.height },
+        letters: parseFloat(
+          getComputedStyle(document.documentElement).fontSize,
+        ),
         page: r.y + scrollY,
         shows,
         fixed,
@@ -126,12 +129,12 @@ export async function tabThrough(tab, desk) {
     if (stop.staged && last && last.scene !== stop.scene)
       faults.push(`it goes on by itself: ${last.name} → ${stop.name}`);
     last = stop;
-    const clip = {
-      x: Math.max(0, stop.box.x - 10),
-      y: Math.max(0, stop.box.y - 10),
-    };
-    clip.width = Math.min(width, stop.box.x + stop.box.width + 10) - clip.x;
-    clip.height = Math.min(height, stop.box.y + stop.box.height + 10) - clip.y;
+    // With its ring, which grows with the letters
+    const rim = (10 * stop.letters) / 16;
+    const { x, y } = stop.box;
+    const clip = { x: Math.max(0, x - rim), y: Math.max(0, y - rim) };
+    clip.width = Math.min(width, x + stop.box.width + rim) - clip.x;
+    clip.height = Math.min(height, y + stop.box.height + rim) - clip.y;
     if (clip.width < 4 || clip.height < 4) {
       faults.push(`outside the window while focused: ${stop.name}`);
       continue;

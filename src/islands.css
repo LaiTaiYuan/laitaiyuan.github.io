@@ -421,15 +421,16 @@
   box-shadow: var(--tb-shadow);
 }
 .isl-time button {
-  width: 30px;
+  min-width: 30px;
   height: 30px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: 999px;
   background: none;
   color: var(--tb-ink);
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 .isl-time svg {
@@ -1059,11 +1060,17 @@ html.has-full-stage {
      fourth has the row to itself. */
   :root:not(:lang(zh), :lang(ja), :lang(ko)) .isl-tag > span {
     width: max-content;
+    min-width: min-content;
     max-width: 104px;
     border-radius: 13px;
     line-height: 1.15;
     text-align: start;
     white-space: normal;
+  }
+  /* The longest word counts as the least width, so that it is never torn, not
+     even by a visitor's own letter spacing */
+  :root:not(:lang(zh), :lang(ja), :lang(ko)) .isl-tag span {
+    overflow-wrap: break-word;
   }
   :root:not(:lang(zh), :lang(ja), :lang(ko))
     .isl-tag[data-island="you"]
@@ -1132,7 +1139,7 @@ html.has-full-stage {
     font-size: 15px;
   }
   .isl-time button {
-    width: 28px;
+    min-width: 28px;
   }
   .isl-tour-back ~ .isl-tour-next > span {
     position: absolute;

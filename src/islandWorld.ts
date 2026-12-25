@@ -3249,14 +3249,18 @@ export function createIslandWorld(
   const bar = stage.querySelector<HTMLElement>(".isl-tour");
   let said: { left: number; right: number; top: number }[] = [];
   const measure = () => {
-    const { left, top } = stage.getBoundingClientRect();
+    // From inside the wooden frame, like the names; one may stand right beside
+    // a button, but keeps a little distance below it
+    const frame = stage.getBoundingClientRect();
+    const left = frame.left + stage.clientLeft;
+    const top = frame.top + stage.clientTop;
     taken = hud
       .flatMap(({ children }) => [...children])
       .map((part) => part.getBoundingClientRect())
       .filter((box) => box.width)
       .map((box) => ({
-        left: box.left - left - 6,
-        right: box.right - left + 6,
+        left: box.left - left - 2,
+        right: box.right - left + 2,
         bottom: box.bottom - top + 6,
       }));
     // Where the bubble will be: it pops up a little smaller than it is
@@ -3304,6 +3308,69 @@ export function createIslandWorld(
   const moveLabel = (element: HTMLElement, x: number, y: number) => {
     element.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
   };
+  // On a narrow phone long names would run into each other, so each one takes
+  // the nearest free height; the last goes first, as it has the lion's words
+  // right under it
+  type Name = {
+    tag: (typeof tags)[number];
+    x: number;
+    y: number;
+    to: number;
+    lowest: number;
+    highest: number;
+  };
+  const settle = (names: Name[]) => {
+    const set: Name[] = [];
+    const nearTo = ({ tag, x }: Name) =>
+      set.filter(
+        (other) => (other.tag.wide + tag.wide) / 2 > Math.abs(other.x - x),
+      );
+    const free = (name: Name) => {
+      const { y, to, lowest, highest } = name;
+      const { high } = name.tag;
+      const near = nearTo(name);
+      // Next to each other they may touch, on top of each other they may not
+      for (const gap of [3, 0]) {
+        const heights = [
+          to,
+          ...near.flatMap((other) => [
+            other.to - other.tag.high - gap,
+            other.to + high + gap,
+          ]),
+        ].filter(
+          (at) =>
+            at <= lowest &&
+            at >= highest &&
+            near.every(
+              (other) =>
+                at <= other.to - other.tag.high - gap ||
+                at >= other.to + high + gap,
+            ),
+        );
+        if (heights.length)
+          return heights.reduce((best, at) =>
+            Math.abs(at - y) < Math.abs(best - y) ? at : best,
+          );
+      }
+    };
+    for (const name of [...names].reverse()) {
+      const at = free(name);
+      if (at === undefined) break;
+      name.to = at;
+      set.push(name);
+    }
+    if (set.length === names.length) return;
+    // One found no room, with more space between its letters, say: all of them
+    // close up under the buttons, from the top down
+    set.length = 0;
+    for (const name of [...names].sort((a, b) => a.y - b.y)) {
+      name.to = Math.max(
+        name.highest,
+        ...nearTo(name).map((other) => other.to + name.tag.high),
+      );
+      set.push(name);
+    }
+  };
   // `share`: how much of the way a name moves aside in this frame
   const placeLabels = (share: number) => {
     // The pins from the front to the back, each clear of those before it
@@ -3332,14 +3399,11 @@ export function createIslandWorld(
           said.some((part) => meets(part) && y > part.top),
       );
     }
-    // On a narrow phone long names would run into each other, so each one
-    // takes the nearest free height; the last goes first, as it has the lion's
-    // words right under it
-    const set: { x: number; y: number; wide: number; high: number }[] = [];
-    for (const tag of width < 420 ? [...tags].reverse() : tags) {
+    // `lowest` and `highest`: how far it may go, clear of the lion's words and
+    // of the buttons
+    const names = tags.map((tag) => {
       const at = placeLabel(tag.element, tag.anchor, tag.wide);
       const x = keepIn(at.x, tag.wide / 2 + 6);
-      const { y } = at;
       const meets = ({ left, right }: { left: number; right: number }) =>
         x + tag.wide / 2 > left && x - tag.wide / 2 < right;
       let lowest = Infinity;
@@ -3348,38 +3412,14 @@ export function createIslandWorld(
         if (meets(part)) lowest = Math.min(lowest, part.top);
       for (const part of taken)
         if (meets(part)) highest = Math.max(highest, part.bottom + tag.high);
-      let to = Math.max(Math.min(y, lowest), highest);
-      if (width < 420) {
-        const near = set.filter(
-          (other) => (other.wide + tag.wide) / 2 > Math.abs(other.x - x),
-        );
-        // Next to each other they may touch, on top of each other they may not
-        for (const gap of [3, 0]) {
-          const free = [
-            to,
-            ...near.flatMap((other) => [
-              other.y - other.high - gap,
-              other.y + tag.high + gap,
-            ]),
-          ].filter(
-            (at) =>
-              at <= lowest &&
-              at >= highest &&
-              near.every(
-                (other) =>
-                  at <= other.y - other.high - gap ||
-                  at >= other.y + tag.high + gap,
-              ),
-          );
-          if (!free.length) continue;
-          to = free.reduce((best, at) =>
-            Math.abs(at - y) < Math.abs(best - y) ? at : best,
-          );
-          break;
-        }
-        if (tag.element.style.visibility !== "hidden")
-          set.push({ x, y: to, wide: tag.wide, high: tag.high });
-      }
+      const to = Math.max(Math.min(at.y, lowest), highest);
+      return { tag, x, y: at.y, to, lowest, highest };
+    });
+    if (width < 420)
+      settle(
+        names.filter(({ tag }) => tag.element.style.visibility !== "hidden"),
+      );
+    for (const { tag, x, y, to } of names) {
       tag.aside += (to - y - tag.aside) * share;
       tag.x = x;
       tag.y = y + tag.aside;
