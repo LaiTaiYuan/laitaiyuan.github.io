@@ -1032,11 +1032,11 @@ html:not(.tb-js) .lp-lion-poke {
    of it, the frame and the caption, each at its own depth. The figure's box is
    where it stands in the photo once that is cropped to 1.1 : 1. */
 .lp-portrait {
-  margin: 0;
   perspective: 1200px;
 }
 .lp-portrait-scene {
   position: relative;
+  margin: 0;
   aspect-ratio: 1.1;
   transform-style: preserve-3d;
   transform: rotateX(var(--lp-rx, 0deg))

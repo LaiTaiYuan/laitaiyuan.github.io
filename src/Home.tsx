@@ -2,14 +2,16 @@ import { LanguageMenu } from "./LanguageMenu";
 import { FaqSection } from "./Faq";
 import { english, langOf, withEnglish, withNames } from "./foreign";
 import { gap, language, pageBase, source, t } from "./i18n";
+import { withEmoji } from "./emoji";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { track } from "./analytics";
 import lion from "./data/lionScene.json";
 import { mileRests, mileSongs, mileStops, mileSubtitle } from "./data/lastMile";
 import { freshlyLanded, place } from "./data/places";
 import { lionMotto } from "./data/lionQuips";
 import { businessCard, profile, tracks } from "./data/profile";
+import { Link } from "./Link";
 import { useLionHead } from "./lionHead";
 import { PlayMark, TurnMark } from "./Marks";
 import { MileGlyph } from "./MileGlyph";
@@ -44,6 +46,26 @@ import type { Hit } from "./worldKit";
 
 const base = import.meta.env.BASE_URL;
 const links = profile.links;
+const press = [
+  {
+    href: links.university,
+    from: t("輔仁大學資管系"),
+    title: t("系友投入好理家在開發，團隊獲 AI 社會影響力獎"),
+    date: "2025-12-10",
+  },
+  {
+    href: links.award,
+    from: t("好理家在・馴錢師"),
+    title: t("2025 IT Matters Awards 獲獎消息"),
+    date: "2025-12-09",
+  },
+  {
+    href: links.hospital,
+    from: t("台大癌醫中心分院"),
+    title: t("乳房外科團隊獲「AI 賦能健康進行式」銅獎"),
+    date: "2026-04-23",
+  },
+];
 const navSections = ["work", "about", "music"] as const;
 const interests = [
   [t("軟體工程"), "code"],
@@ -380,7 +402,7 @@ function HeroArt({ daypart }: { daypart: Daypart }) {
   return (
     <div className="lp-hero-art">
       <span className="lp-art-note" ref={head.bubbleRef}>
-        {head.quip ?? lionMotto}
+        {withEmoji(head.quip ?? lionMotto)}
         <svg className="lp-art-tail" viewBox="0 0 28 26" aria-hidden="true">
           <path d="M4 0c4 9 3 16-3 25 11-5 18-14 24-25Z" />
           <path d="M4 0c4 9 3 16-3 25 11-5 18-14 24-25" />
@@ -435,7 +457,7 @@ function HeroArt({ daypart }: { daypart: Daypart }) {
         </span>
       </div>
       <span className="toolbox-sr-only" aria-live="polite">
-        {head.heard}
+        {withEmoji(head.heard)}
       </span>
     </div>
   );
@@ -457,30 +479,15 @@ function Arrow({ down = false }: { down?: boolean }) {
 }
 
 function External({
-  href,
-  children,
   className = "lp-text-link",
+  children,
   ...rest
-}: {
-  href: string;
-  children: ReactNode;
-  className?: string;
-  "data-reveal"?: string;
-  "data-cursor"?: string;
-  "data-magnet"?: string;
-}) {
+}: ComponentProps<typeof Link>) {
   return (
-    <a
-      href={href}
-      className={className}
-      target="_blank"
-      rel="noopener noreferrer"
-      {...rest}
-    >
+    <Link className={className} out {...rest}>
       {children}
       <Arrow />
-      <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
-    </a>
+    </Link>
   );
 }
 
@@ -497,7 +504,10 @@ function SkillIcon({ kind }: { kind: "code" | "spark" | "music" | "tools" }) {
     >
       {kind === "code" ? (
         <>
-          <rect x="4" y="8" width="40" height="32" rx="5" pathLength={1} />
+          <path
+            d="M9 8h30a5 5 0 0 1 5 5v22a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V13a5 5 0 0 1 5-5Z"
+            pathLength={1}
+          />
           <path
             d="M4 17h40m-26 7-5 5 5 5m12-10 5 5-5 5m-7 0 2-10"
             pathLength={1}
@@ -511,8 +521,8 @@ function SkillIcon({ kind }: { kind: "code" | "spark" | "music" | "tools" }) {
       ) : kind === "music" ? (
         <>
           <path d="M20 34V12l20-5v22M20 20l20-5" pathLength={1} />
-          <ellipse cx="13" cy="36" rx="7" ry="5" pathLength={1} />
-          <ellipse cx="33" cy="31" rx="7" ry="5" pathLength={1} />
+          <path d="M20 36a7 5 0 0 1-14 0 7 5 0 0 1 14 0Z" pathLength={1} />
+          <path d="M40 31a7 5 0 0 1-14 0 7 5 0 0 1 14 0Z" pathLength={1} />
         </>
       ) : (
         <>
@@ -643,10 +653,10 @@ function StorySection() {
                 </button>
               ))}
             </div>
-            <a href="#impact" className="lp-story-skip">
+            <Link href="#impact" className="lp-story-skip">
               {t("看看這些故事 ")}
               <Arrow down />
-            </a>
+            </Link>
           </div>
         </div>
         <span className="lp-story-progress" aria-hidden="true">
@@ -708,7 +718,7 @@ function CertBadge() {
 function StreetStill() {
   const file = (width: number) => `${base}images/tool-street-${width}.webp`;
   return (
-    <a
+    <Link
       className="lp-street"
       href={`${pageBase}tools/`}
       aria-label={t("前往工具小舖")}
@@ -726,7 +736,7 @@ function StreetStill() {
         loading="lazy"
         decoding="async"
       />
-    </a>
+    </Link>
   );
 }
 
@@ -763,8 +773,9 @@ function ToolStreet() {
       <ul className="lp-tool-signs">
         {toolShops.map(({ category, owner, name }, index) => (
           <li key={category}>
-            <a
+            <Link
               href={`${pageBase}tools/?category=${category}#collection`}
+              title={name}
               onPointerEnter={() => call(index)}
               onFocus={() => call(index)}
             >
@@ -774,7 +785,7 @@ function ToolStreet() {
                 {"\u2060" /* the arrow stays with the last word */}
                 <Arrow />
               </span>
-            </a>
+            </Link>
           </li>
         ))}
       </ul>
@@ -838,14 +849,14 @@ function CitySection() {
                 "跟著獅子走進一座海邊城市。開車、滑翔、上台唱歌，過完每一關，就認識我做過的每一件事。",
               )}
             </p>
-            <a
+            <Link
               className="lp-button lp-button-white"
               href={`${pageBase}city/`}
               data-magnet=""
               data-track="city/open"
             >
               {t("進入 LAI CITY")} <Arrow />
-            </a>
+            </Link>
           </div>
         </div>
       </div>
@@ -1039,7 +1050,7 @@ function SiteHeader() {
   return (
     <header className={scrolled ? "lp-header is-scrolled" : "lp-header"}>
       <div className="lp-container lp-header-inner">
-        <a className="lp-brand" href={pageBase}>
+        <Link className="lp-brand" href={pageBase} title={t("首頁")}>
           <span className="lp-monogram" aria-hidden="true">
             <BrandLogo />
           </span>
@@ -1047,31 +1058,31 @@ function SiteHeader() {
             LEONARD LAI<small>{withNames(t("賴泰元的創作基地"))}</small>
           </span>
           <span className="toolbox-sr-only">{t("首頁")}</span>
-        </a>
+        </Link>
         <nav aria-label={t("主要導覽")}>
-          <a
+          <Link
             href="#work"
             aria-current={activeSection === "work" ? "location" : undefined}
           >
             {t("作品")}
-          </a>
-          <a
+          </Link>
+          <Link
             href="#about"
             aria-current={activeSection === "about" ? "location" : undefined}
           >
             {t("關於我")}
-          </a>
-          <a
+          </Link>
+          <Link
             href="#music"
             aria-current={activeSection === "music" ? "location" : undefined}
           >
             {t("音樂")}
-          </a>
-          <a className="lp-nav-tools" href={`${pageBase}tools/`}>
+          </Link>
+          <Link className="lp-nav-tools" href={`${pageBase}tools/`}>
             {t("工具小舖 ")}
             <Arrow />
-          </a>
-          <a
+          </Link>
+          <Link
             className="lp-nav-card"
             href={`${pageBase}card/`}
             data-track="card/open-header"
@@ -1079,7 +1090,7 @@ function SiteHeader() {
           >
             <CardIcon />
             <span>{t("交換名片")}</span>
-          </a>
+          </Link>
         </nav>
         <LanguageMenu page="" />
       </div>
@@ -1100,9 +1111,9 @@ export default function Home() {
   return (
     <div className="portfolio-page is-home" id="top">
       <div className="lp-cursor" ref={cursorRef} aria-hidden="true" />
-      <a className="toolbox-skip" href="#main">
+      <Link className="toolbox-skip" href="#main">
         {t("跳至主要內容")}
-      </a>
+      </Link>
       <MotionToggle />
       <SiteHeader />
 
@@ -1154,11 +1165,11 @@ export default function Home() {
                     </span>
                   </p>
                   <div className="lp-actions">
-                    <a href="#work" className="lp-button" data-magnet="">
+                    <Link href="#work" className="lp-button" data-magnet="">
                       {t("飛進我的作品 ")}
                       <Arrow down />
-                    </a>
-                    <a
+                    </Link>
+                    <Link
                       href={`${pageBase}card/`}
                       className="lp-button lp-button-ghost"
                       data-track="card/open-hero"
@@ -1166,13 +1177,17 @@ export default function Home() {
                     >
                       <CardIcon />
                       {t("交換名片")}
-                    </a>
+                    </Link>
                   </div>
                   <Whereabouts />
                 </div>
               </div>
             </div>
-            <div className="lp-interest-strip" aria-label={t("創作領域")}>
+            <div
+              className="lp-interest-strip"
+              role="group"
+              aria-label={t("創作領域")}
+            >
               <div className="lp-marquee">
                 <div className="lp-marquee-track">
                   {[0, 1, 2, 3, 4, 5].map((copy) => (
@@ -1342,8 +1357,8 @@ export default function Home() {
           >
             <div className="lp-container">
               <div className="lp-about-grid">
-                <figure className="lp-portrait" data-reveal="tilt">
-                  <div className="lp-portrait-scene" data-tilt="">
+                <div className="lp-portrait" data-reveal="tilt">
+                  <figure className="lp-portrait-scene" data-tilt="">
                     {/* One photo in two pieces (docs/content-sources.md): the
                       wall of the ceremony and, a step in front of it, him */}
                     <div className="lp-portrait-back">
@@ -1378,8 +1393,8 @@ export default function Home() {
                       <span lang={english}>HELLO, I'M LEONARD.</span>
                       <span>IT Matters Awards · 2025</span>
                     </figcaption>
-                  </div>
-                </figure>
+                  </figure>
+                </div>
                 <div className="lp-about-copy">
                   <p className="lp-eyebrow" data-reveal="" lang={english}>
                     ABOUT ME
@@ -1434,7 +1449,11 @@ export default function Home() {
                   {t("了解目前工作的業務")}
                 </External>
               </div>
-              <div className="lp-skills" aria-label={t("能力與專長")}>
+              <div
+                className="lp-skills"
+                role="group"
+                aria-label={t("能力與專長")}
+              >
                 <div>
                   <Exhibit
                     name="code"
@@ -1705,15 +1724,11 @@ export default function Home() {
               <div className="lp-records">
                 {tracks.map((track) => (
                   <article className="lp-record" key={track.id}>
-                    <a
+                    <Link
                       className="lp-record-cover"
                       href={`https://open.spotify.com/track/${track.id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={t(
-                        "在 Spotify 聆聽 {0}（另開分頁）",
-                        track.title,
-                      )}
+                      aria-label={t("在 Spotify 聆聽 {0}", track.title)}
+                      out
                       data-cursor="▶ PLAY"
                     >
                       <span className="lp-record-box">
@@ -1734,7 +1749,7 @@ export default function Home() {
                           <PlayMark />
                         </span>
                       </span>
-                    </a>
+                    </Link>
                     <div className="lp-record-meta">
                       <time>{track.year}</time>
                       <span>{track.duration}</span>
@@ -1750,9 +1765,10 @@ export default function Home() {
                 label={t("點一下 3D 等化器，敲出一圈聲波")}
                 hot={t("敲一下 ♪")}
               />
-              <a
+              <Link
                 className="lp-mile-teaser"
                 href={`${pageBase}last-mile/`}
+                title={t("走這一哩路 ")}
                 data-reveal=""
               >
                 <span className="lp-mile-score" aria-hidden="true">
@@ -1780,14 +1796,18 @@ export default function Home() {
                   {t("走這一哩路 ")}
                   <Arrow />
                 </span>
-              </a>
-              <div className="lp-music-links" data-reveal="">
-                <span>{t("選一個喜歡的平台")}</span>
+              </Link>
+              <nav
+                className="lp-music-links"
+                aria-labelledby="music-platforms"
+                data-reveal=""
+              >
+                <span id="music-platforms">{t("選一個喜歡的平台")}</span>
                 <External href={links.spotify}>Spotify</External>
                 <External href={links.apple}>Apple Music</External>
                 <External href={links.youtubeMusic}>YouTube Music</External>
                 <External href={links.amazon}>Amazon Music</External>
-              </div>
+              </nav>
               <div className="lp-channel-link" data-reveal="">
                 <span>{t("更多影音與創作紀錄")}</span>
                 <External href={links.youtube}>
@@ -1852,14 +1872,14 @@ export default function Home() {
                   <br />
                   {t("把用過的好工具，放進你的創作口袋。")}
                 </p>
-                <a
+                <Link
                   className="lp-button"
                   href={`${pageBase}tools/`}
                   data-magnet=""
                 >
                   {t("逛逛工具小舖 ")}
                   <Arrow />
-                </a>
+                </Link>
               </div>
             </div>
             <ToolStreet />
@@ -1879,45 +1899,25 @@ export default function Home() {
                   <h2 id="press-title">{t("作品背後的紀錄")}</h2>
                 </div>
               </div>
-              <div className="lp-press-list">
-                <External
-                  href={links.university}
-                  className="lp-press-row"
-                  data-reveal=""
-                  data-cursor="READ ↗"
-                >
-                  <span>{t("輔仁大學資管系")}</span>
-                  {gap}
-                  <strong>
-                    {t("系友投入好理家在開發，團隊獲 AI 社會影響力獎")}
-                  </strong>
-                  <time dateTime="2025-12-10">2025.12</time>
-                </External>
-                <External
-                  href={links.award}
-                  className="lp-press-row"
-                  data-reveal=""
-                  data-cursor="READ ↗"
-                >
-                  <span>{withNames(t("好理家在・馴錢師"))}</span>
-                  {gap}
-                  <strong>{t("2025 IT Matters Awards 獲獎消息")}</strong>
-                  <time dateTime="2025-12-09">2025.12</time>
-                </External>
-                <External
-                  href={links.hospital}
-                  className="lp-press-row"
-                  data-reveal=""
-                  data-cursor="READ ↗"
-                >
-                  <span>{t("台大癌醫中心分院")}</span>
-                  {gap}
-                  <strong>
-                    {t("乳房外科團隊獲「AI 賦能健康進行式」銅獎")}
-                  </strong>
-                  <time dateTime="2026-04-23">2026.04</time>
-                </External>
-              </div>
+              <nav className="lp-press-list" aria-labelledby="press-title">
+                {press.map(({ href, from, title, date }) => (
+                  <External
+                    key={href}
+                    href={href}
+                    className="lp-press-row"
+                    title={title}
+                    data-reveal=""
+                    data-cursor="READ ↗"
+                  >
+                    <span>{withNames(from)}</span>
+                    {gap}
+                    <strong>{title}</strong>
+                    <time dateTime={date}>
+                      {date.slice(0, 7).replace("-", ".")}
+                    </time>
+                  </External>
+                ))}
+              </nav>
               <p className="lp-press-footnote" data-reveal="">
                 {t("也可閱讀輔大資管系的 ")}
                 <span>
@@ -1961,25 +1961,21 @@ export default function Home() {
                   )}
                 </p>
                 <div className="lp-actions" data-reveal="">
-                  <a
+                  <Link
                     href={businessCard.url}
                     className="lp-button"
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    out
                     data-magnet=""
                     data-track="card/open-contact"
                     data-track-title="聯繫：LynkYou 電子名片"
                   >
                     <CardIcon />
                     {t("打開我的電子名片")}
-                    {gap}
-                    <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
-                  </a>
-                  <a
+                  </Link>
+                  <Link
                     href={links.linkedin}
                     className="lp-button lp-button-ghost lp-button-plane"
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    out
                   >
                     {t("在 LinkedIn 分享故事")}
                     <span className="lp-plane-slot" aria-hidden="true">
@@ -1994,9 +1990,7 @@ export default function Home() {
                         />
                       </svg>
                     </span>
-                    {gap}
-                    <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
-                  </a>
+                  </Link>
                 </div>
               </div>
               <div className="lp-contact-card" data-reveal="scale">
@@ -2013,7 +2007,7 @@ export default function Home() {
               {withNames(t(" 賴泰元 Leonard Lai"))}
             </p>
             <span lang={english}>KEEP CURIOUS. KEEP CREATING.</span>
-            <a href="#top">{t("回到頂端 ↑")}</a>
+            <Link href="#top">{t("回到頂端 ↑")}</Link>
           </div>
         </footer>
       </Universe>

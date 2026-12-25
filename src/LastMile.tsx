@@ -12,6 +12,7 @@ import {
   mileWish,
 } from "./data/lastMile";
 import type { MileStop } from "./data/lastMile";
+import { Link } from "./Link";
 import { PlayMark } from "./Marks";
 import { MileGlyph } from "./MileGlyph";
 import { MotionToggle } from "./MotionToggle";
@@ -38,14 +39,13 @@ function Listen({ stop }: { stop: MileStop }) {
     <ul className="mile-listen" aria-label={t("聽寫給{0}的歌", stop.who)}>
       {stop.listen?.map((song) => (
         <li key={song.url}>
-          <a href={song.url} target="_blank" rel="noopener noreferrer">
+          <Link href={song.url} title={`${song.title}\n${song.on}`} out>
             <span className="mile-listen-play">
               <PlayMark />
             </span>
             <span lang={langOf(song.title)}>{song.title}</span>
             <small>{song.on}</small>
-            <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
-          </a>
+          </Link>
         </li>
       ))}
     </ul>
@@ -56,13 +56,13 @@ export default function LastMile() {
   const film = useLastMile(mileStops);
   return (
     <div className="mile-page" id="top">
-      <a className="toolbox-skip" href="#main">
+      <Link className="toolbox-skip" href="#main">
         {t("跳至主要內容")}
-      </a>
+      </Link>
       <MotionToggle />
       <header className="mile-header">
         <div className="mile-container mile-header-inner">
-          <a className="mile-brand" href={pageBase}>
+          <Link className="mile-brand" href={pageBase} title={t("首頁")}>
             <span className="mile-monogram" aria-hidden="true">
               <BrandLogo />
             </span>
@@ -70,11 +70,11 @@ export default function LastMile() {
               LEONARD LAI<small>{withNames(t("賴泰元的創作基地"))}</small>
             </span>
             <span className="toolbox-sr-only">{t("首頁")}</span>
-          </a>
+          </Link>
           <nav aria-label={t("人生最後一哩路導覽")}>
-            <a href={pageBase}>{t("個人首頁")}</a>
-            <a href={`${pageBase}#music`}>{t("音樂")}</a>
-            <a href="#credits">{t("片尾名單")}</a>
+            <Link href={pageBase}>{t("個人首頁")}</Link>
+            <Link href={`${pageBase}#music`}>{t("音樂")}</Link>
+            <Link href="#credits">{t("片尾名單")}</Link>
           </nav>
           <LanguageMenu page="last-mile/" />
         </div>
@@ -145,7 +145,7 @@ export default function LastMile() {
                 <b>{mileRests}</b>
                 {t(" 個休止符")}
               </p>
-              <a
+              <Link
                 className="mile-cue"
                 href="#mile-prologue"
                 data-track="mile/start"
@@ -158,7 +158,7 @@ export default function LastMile() {
               >
                 {t("往下捲，開始這一哩路 ")}
                 <span aria-hidden="true">↓</span>
-              </a>
+              </Link>
             </div>
 
             <div
@@ -232,10 +232,10 @@ export default function LastMile() {
               <p className="mile-wish">
                 {t("願這些歌成為經典，一代一代，持續詠唱。")}
               </p>
-              <a className="mile-button" href="#credits">
+              <Link className="mile-button" href="#credits">
                 {t("看片尾名單 ")}
                 <span aria-hidden="true">↓</span>
-              </a>
+              </Link>
             </div>
 
             <div className="mile-hud">
@@ -311,21 +311,22 @@ export default function LastMile() {
                     {stop.songs ? t("{0} 首", stop.songs) : t("還在路上")}
                     {stop.note && <small>{stop.note}</small>}
                     {stop.listen && (
-                      <small className="mile-credits-songs">
+                      <ul className="mile-credits-songs">
                         {stop.listen.map((song) => (
-                          <a
-                            key={song.url}
-                            href={song.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <span lang={langOf(song.title)}>{song.title}</span>
-                            <span className="toolbox-sr-only">
-                              {t("（在 {0} 聆聽，另開分頁）", song.on)}
-                            </span>
-                          </a>
+                          <li key={song.url}>
+                            <Link
+                              href={song.url}
+                              title={`${song.title}\n${song.on}`}
+                              out
+                            >
+                              <span lang={langOf(song.title)}>
+                                {song.title}
+                              </span>
+                              <span className="toolbox-sr-only">{song.on}</span>
+                            </Link>
+                          </li>
                         ))}
-                      </small>
+                      </ul>
                     )}
                   </dd>
                 </div>
@@ -361,13 +362,13 @@ export default function LastMile() {
               </span>
             </p>
             <div className="mile-credits-links">
-              <a className="mile-button" href={`${pageBase}#music`}>
+              <Link className="mile-button" href={`${pageBase}#music`}>
                 {t("先聽已經發表的歌 ")}
                 <span aria-hidden="true">♪</span>
-              </a>
-              <a className="mile-text-link" href={`${pageBase}#contact`}>
+              </Link>
+              <Link className="mile-text-link" href={`${pageBase}#contact`}>
                 {t("你也在這條路上嗎？跟我聊聊我們的故事")}
-              </a>
+              </Link>
             </div>
           </div>
         </section>
@@ -381,7 +382,7 @@ export default function LastMile() {
             {withNames(t(" 賴泰元 Leonard Lai"))}
           </p>
           <span lang={english}>ONE SONG AT A TIME.</span>
-          <a href="#top">{t("回到頂端 ↑")}</a>
+          <Link href="#top">{t("回到頂端 ↑")}</Link>
         </div>
       </footer>
     </div>

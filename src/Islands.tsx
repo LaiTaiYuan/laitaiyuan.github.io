@@ -1,3 +1,4 @@
+import { withEmoji } from "./emoji";
 import { english, withNames } from "./foreign";
 import { gap, language, source, t } from "./i18n";
 import { Rows } from "./Rows";
@@ -23,6 +24,7 @@ import {
 } from "./data/islands";
 import type { IslandId } from "./data/islands";
 import type { IslandEvents, IslandWorld } from "./islandWorld";
+import { Link } from "./Link";
 import { useDaypart } from "./motion";
 import type { Daypart } from "./motion";
 import type { PhoneTab } from "./IslandPhone";
@@ -48,6 +50,20 @@ const skies: Record<Daypart, string> = {
   evening: "M3 19h18M7 19a5 5 0 0 1 10 0M12 3.5V10M9.2 7.3 12 10l2.8-2.7",
   night: "M20 14.6A8.4 8.4 0 1 1 9.4 4a6.7 6.7 0 0 0 10.6 10.6Z",
 };
+// Drawn: the emoji of a hand is as yellow as the button it stands on
+const Finger = () => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M9 13.5V5.2a1.7 1.7 0 0 1 3.4 0v5.6l4.6.9a2.6 2.6 0 0 1 2.1 2.9l-.6 3.4a3.6 3.6 0 0 1-3.5 3h-2.6a3.8 3.8 0 0 1-3-1.4l-3.9-4.8a1.6 1.6 0 0 1 2.3-2.2z" />
+  </svg>
+);
 const carryLine = t("要放哪裡？點一下那個地方，或用方向鍵帶著走。");
 const walkLine = t("用方向鍵可以移動地圖，上了島就帶小獅子走動");
 // Every landmark in turn, island by island: the tour of the arrows below.
@@ -692,7 +708,7 @@ export function IslandsSection() {
                     className="isl-back isl-poke"
                     onClick={() => fun.out(() => worldRef.current?.poke())}
                   >
-                    <span aria-hidden="true">👆</span>
+                    <Finger />
                     {t(" 戳一下")}
                   </button>
                 )}
@@ -706,7 +722,7 @@ export function IslandsSection() {
                     onClick={() => fun.out(() => worldRef.current?.hold())}
                     onKeyDown={carry}
                   >
-                    <span aria-hidden="true">🤲</span>{" "}
+                    <span aria-hidden="true">{withEmoji("🤲")}</span>{" "}
                     {pet.held
                       ? t("放下")
                       : t("抱起{0}", playLines[pet.id].name)}
@@ -820,7 +836,7 @@ export function IslandsSection() {
                       aria-haspopup="dialog"
                       onClick={() => openPhone("feed")}
                     >
-                      <span aria-hidden="true">📱</span>
+                      <span aria-hidden="true">{withEmoji("📱")}</span>
                       <span className="isl-phone-name">島民機</span>
                     </button>
                   )}
@@ -828,7 +844,7 @@ export function IslandsSection() {
                     type="button"
                     className="isl-eggs"
                     aria-label={t(
-                      "彩蛋：找到 {0} 個，共 {1} 個。聽一個提示",
+                      "找到的彩蛋：{0}/{1}。聽一個提示",
                       fun.found.size,
                       islandEggs.length,
                     )}
@@ -879,13 +895,13 @@ export function IslandsSection() {
             <p className="isl-toast" role="status">
               {fun.toast && (
                 <span key={fun.toast.key}>
-                  <span aria-hidden="true">🥚 </span>
-                  {fun.toast.text}
+                  <span aria-hidden="true">{withEmoji("🥚 ")}</span>
+                  {withEmoji(fun.toast.text)}
                 </span>
               )}
             </p>
             <p className="toolbox-sr-only" aria-live="polite">
-              {fun.heard}
+              {withEmoji(fun.heard)}
             </p>
             <p
               className="isl-lion"
@@ -914,31 +930,31 @@ export function IslandsSection() {
                 {fun.say ? (
                   <>
                     <strong>{fun.say.name}</strong>
-                    {fun.say.line}
+                    {withEmoji(fun.say.line)}
                   </>
                 ) : pet?.held ? (
                   carryLine
                 ) : looking ? (
                   <>
                     <strong>{looking.name}</strong>
-                    {current?.lion}
+                    {current && withEmoji(current.lion)}
                   </>
                 ) : current ? (
                   walked ? (
-                    current.lion
+                    withEmoji(current.lion)
                   ) : (
                     <>
-                      <strong>{current.lion}</strong>
+                      <strong>{withEmoji(current.lion)}</strong>
                       {t("點地面，小獅子就走過去")}
                     </>
                   )
                 ) : world.revealed ? (
                   <>
-                    <strong>{t("從上面看，是 LAI 😎")}</strong>
+                    <strong>{withEmoji(t("從上面看，是 LAI 😎"))}</strong>
                     {t("點島飛過去，拖著地圖到處逛")}
                   </>
                 ) : (
-                  t("抓好，要起飛囉 ✈️")
+                  withEmoji(t("抓好，要起飛囉 ✈️"))
                 )}
               </span>
             </p>
@@ -953,25 +969,17 @@ export function IslandsSection() {
               {full && looking && (
                 <div className="isl-story">
                   <p>{withNames(looking.text)}</p>
-                  <a
+                  <Link
                     href={looking.link.href}
-                    {...(looking.link.external
-                      ? { target: "_blank", rel: "noopener noreferrer" }
-                      : {})}
+                    out={looking.link.external}
                     onClick={(event) => {
                       if (!looking.link.href.startsWith("#")) return;
                       event.preventDefault();
                       shrink(looking.link.href);
                     }}
                   >
-                    {looking.link.label}
-                    {looking.link.external && (
-                      <span className="toolbox-sr-only">
-                        {t("（另開分頁）")}
-                      </span>
-                    )}{" "}
-                    <span aria-hidden="true">→</span>
-                  </a>
+                    {looking.link.label} <span aria-hidden="true">→</span>
+                  </Link>
                 </div>
               )}
               {focus && (
@@ -1104,23 +1112,13 @@ export function IslandsSection() {
                                 </button>
                               </h4>
                               <p>{withNames(item.text)}</p>
-                              <a
+                              <Link
                                 href={item.link.href}
-                                {...(item.link.external
-                                  ? {
-                                      target: "_blank",
-                                      rel: "noopener noreferrer",
-                                    }
-                                  : {})}
+                                out={item.link.external}
                               >
-                                {item.link.label}
-                                {item.link.external && (
-                                  <span className="toolbox-sr-only">
-                                    {t("（另開分頁）")}
-                                  </span>
-                                )}{" "}
+                                {item.link.label}{" "}
                                 <span aria-hidden="true">→</span>
-                              </a>
+                              </Link>
                             </div>
                           </li>
                         ))}

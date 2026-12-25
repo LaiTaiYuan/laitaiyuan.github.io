@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import { track } from "./analytics";
 import {
   matches,
@@ -11,6 +12,7 @@ import {
   residents,
 } from "./data/islandPhone";
 import type { Post, Pun, Resident } from "./data/islandPhone";
+import { withEmoji } from "./emoji";
 
 // 「島民機」 (data/islandPhone.ts): the residents' phone over the island stage,
 // with their feed, the pun collection and the resident test. Loaded only when
@@ -71,6 +73,11 @@ const pick = (found: readonly string[], not?: Pun) => {
   const fresh = puns.filter((pun) => !found.includes(pun.a) && pun !== not);
   const from = fresh.length ? fresh : puns.filter((pun) => pun !== not);
   return from[Math.floor(Math.random() * from.length)];
+};
+// On to what a press has changed: its button is gone by then, or far below
+const goOn = (to: HTMLElement | null) => {
+  to?.focus({ preventScroll: true });
+  to?.closest(".isl-phone-page")?.scrollTo({ top: 0 });
 };
 const copy = async (text: string) => {
   try {
@@ -247,7 +254,10 @@ function Feed({ saved, keep, go }: Page) {
                       })
                     }
                   >
-                    <span aria-hidden="true">{liked ? "❤️" : "🤍"}</span> 讚
+                    <span aria-hidden="true">
+                      {withEmoji(liked ? "❤️" : "🤍")}
+                    </span>{" "}
+                    讚
                   </button>
                   <button
                     type="button"
@@ -257,7 +267,7 @@ function Feed({ saved, keep, go }: Page) {
                       ).then((done) => setCopied(done ? post : null))
                     }
                   >
-                    <span aria-hidden="true">📋</span>{" "}
+                    <span aria-hidden="true">{withEmoji("📋")}</span>{" "}
                     <span aria-live="polite">
                       {copied === post ? "複製好了" : "留友看"}
                     </span>
@@ -270,7 +280,7 @@ function Feed({ saved, keep, go }: Page) {
                       track("island/phone/fact", "島脆：我要驗牌");
                     }}
                   >
-                    <span aria-hidden="true">🃏</span> 我要驗牌
+                    <span aria-hidden="true">{withEmoji("🃏")}</span> 我要驗牌
                   </button>
                 </div>
                 {checked === post && (
@@ -302,13 +312,19 @@ function Puns({ saved, keep, mood }: Page) {
   const [heat, setHeat] = useState(26);
   const [said, setSaid] = useState("");
   const count = saved.puns.length;
+  const question = useRef<HTMLParagraphElement>(null);
+  const answer = useRef<HTMLParagraphElement>(null);
   const show = (next: Pun, at: boolean) => {
-    setPun(next);
-    setOpen(at);
-    setSaid("");
+    flushSync(() => {
+      setPun(next);
+      setOpen(at);
+      setSaid("");
+    });
+    goOn(question.current);
   };
   const reveal = () => {
-    setOpen(true);
+    flushSync(() => setOpen(true));
+    goOn(answer.current);
     if (saved.puns.includes(pun.a)) return;
     const next = [...saved.puns, pun.a];
     keep({ ...saved, puns: next });
@@ -325,17 +341,17 @@ function Puns({ saved, keep, mood }: Page) {
         data-cold={heat <= 14 ? "" : undefined}
       >
         <p className="isl-pun-heat">
-          <span aria-hidden="true">🌡️</span> 現場氣溫 {heat}°C
+          <span aria-hidden="true">{withEmoji("🌡️")}</span> 現場氣溫 {heat}°C
         </p>
-        <p className="isl-pun-q">{pun.q}</p>
-        <div aria-live="polite">
-          {open && (
-            <p className="isl-pun-a">
-              {pun.a}
-              {!pun.a.includes(pun.real) && <small>（{pun.real}）</small>}
-            </p>
-          )}
-        </div>
+        <p className="isl-pun-q" ref={question} tabIndex={-1}>
+          {pun.q}
+        </p>
+        {open && (
+          <p className="isl-pun-a" ref={answer} tabIndex={-1}>
+            {pun.a}
+            {!pun.a.includes(pun.real) && <small>（{pun.real}）</small>}
+          </p>
+        )}
         {open ? (
           <div className="isl-pun-acts">
             <button
@@ -351,7 +367,7 @@ function Puns({ saved, keep, mood }: Page) {
                 mood("cold");
               }}
             >
-              <span aria-hidden="true">🥶</span> 好冷
+              <span aria-hidden="true">{withEmoji("🥶")}</span> 好冷
             </button>
             <button
               type="button"
@@ -362,7 +378,7 @@ function Puns({ saved, keep, mood }: Page) {
                 mood("cheer");
               }}
             >
-              <span aria-hidden="true">😂</span> 笑死
+              <span aria-hidden="true">{withEmoji("😂")}</span> 笑死
             </button>
           </div>
         ) : (
@@ -378,7 +394,7 @@ function Puns({ saved, keep, mood }: Page) {
           className="isl-go"
           onClick={() => show(pick(saved.puns, pun), false)}
         >
-          再來一瓶 <span aria-hidden="true">🍾</span>
+          再來一瓶 <span aria-hidden="true">{withEmoji("🍾")}</span>
         </button>
       </div>
       <div className="isl-pun-score">
@@ -405,12 +421,7 @@ function Puns({ saved, keep, mood }: Page) {
                     type="button"
                     data-known={known ? "" : undefined}
                     aria-current={item === pun ? "true" : undefined}
-                    onClick={({ currentTarget }) => {
-                      show(item, known);
-                      currentTarget
-                        .closest(".isl-phone-page")
-                        ?.scrollTo({ top: 0 });
-                    }}
+                    onClick={() => show(item, known)}
                   >
                     {known ? item.a : item.q}
                   </button>
@@ -429,9 +440,10 @@ function Test({ go }: Props) {
   const [copied, setCopied] = useState(false);
   const step = answers.length;
   const top = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    if (step) top.current?.focus({ preventScroll: true });
-  }, [step]);
+  const turn = (next: number[]) => {
+    flushSync(() => setAnswers(next));
+    goOn(top.current);
+  };
   if (step < questions.length) {
     const { q, options } = questions[step];
     return (
@@ -449,7 +461,7 @@ function Test({ go }: Props) {
           <button
             type="button"
             key={option}
-            onClick={() => setAnswers([...answers, k])}
+            onClick={() => turn([...answers, k])}
           >
             {option}
           </button>
@@ -484,8 +496,8 @@ function Test({ go }: Props) {
       <button
         type="button"
         onClick={() => {
-          setAnswers([]);
           setCopied(false);
+          turn([]);
         }}
       >
         再測一次

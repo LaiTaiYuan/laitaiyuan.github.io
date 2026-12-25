@@ -344,7 +344,7 @@ export async function createStreet(
   const group = new Group();
   group.add(street);
 
-  const phone = window.matchMedia("(max-width: 760px)");
+  const phone = window.matchMedia("(max-width: 47.5em)");
   const last = people.length - 1;
   const spot = (place: readonly number[]) => new Vector3().fromArray(place);
   const actors = people.map(({ neck, tail, feet, arm, face }, i) => ({

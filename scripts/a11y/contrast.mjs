@@ -36,15 +36,34 @@ export function readTexts({ over, within }) {
     }
     return { alpha, there: alpha >= 0.05 && fixed === over && !moving };
   };
-  const inWindow = (r) => ({
-    left: Math.max(0, Math.floor(r.left)),
-    top: Math.max(0, Math.floor(r.top)),
-    right: Math.min(width, Math.ceil(r.right)),
-    bottom: Math.min(height, Math.ceil(r.bottom)),
+  // What shows of an element: the window, less what a box that scrolls cuts off
+  const frame = (element) => {
+    const seen = { left: 0, top: 0, right: width, bottom: height };
+    let { position } = getComputedStyle(element);
+    for (let at = element.parentElement; at; at = at.parentElement) {
+      if (position === "fixed" || at === document.body) break;
+      const style = getComputedStyle(at);
+      if (position === "absolute" && style.position === "static") continue;
+      if (/auto|scroll/.test(style.overflowY)) {
+        const { left, top, right, bottom } = at.getBoundingClientRect();
+        seen.left = Math.max(seen.left, Math.ceil(left));
+        seen.top = Math.max(seen.top, Math.ceil(top));
+        seen.right = Math.min(seen.right, Math.floor(right));
+        seen.bottom = Math.min(seen.bottom, Math.floor(bottom));
+      }
+      position = style.position;
+    }
+    return seen;
+  };
+  const cut = (r, seen) => ({
+    left: Math.max(seen.left, Math.floor(r.left)),
+    top: Math.max(seen.top, Math.floor(r.top)),
+    right: Math.min(seen.right, Math.ceil(r.right)),
+    bottom: Math.min(seen.bottom, Math.ceil(r.bottom)),
   });
-  // What is cut off by the edge of the window is whole at the next stop
-  const whole = ({ top, bottom }) =>
-    Math.max(-top, bottom - height, 0) < (bottom - top) * 0.3;
+  // What is cut off by its edge is whole at the next stop
+  const whole = ({ top, bottom }, seen) =>
+    Math.max(seen.top - top, bottom - seen.bottom, 0) < (bottom - top) * 0.3;
   while (walker.nextNode()) {
     const node = walker.currentNode;
     const text = node.data.trim();
@@ -69,9 +88,10 @@ export function readTexts({ over, within }) {
       if (style.filter.endsWith(" 0px)")) element.style.filter = "none";
     }
     range.selectNodeContents(node);
+    const seen = frame(element);
     const rects = [...range.getClientRects()]
-      .filter(whole)
-      .map(inWindow)
+      .filter((r) => whole(r, seen))
+      .map((r) => cut(r, seen))
       .filter((r) => r.right - r.left > 2 && r.bottom - r.top > 4);
     if (!rects.length) continue;
     // The sides of thick letters are part of the letters, not their background
@@ -104,7 +124,8 @@ export function readTexts({ over, within }) {
     if (!control.checkVisibility({ visibilityProperty: true })) continue;
     if (control.closest(":disabled, [aria-hidden=true]")) continue;
     if (!look(control).there) continue;
-    if (!whole(control.getBoundingClientRect())) continue;
+    const seen = frame(control);
+    if (!whole(control.getBoundingClientRect(), seen)) continue;
     if (control.querySelector("img")) continue;
     const icons = control.querySelectorAll("svg");
     const inside = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
@@ -120,7 +141,7 @@ export function readTexts({ over, within }) {
       if (/[\p{L}\p{N}]/u.test(data)) words = true;
       else signs = true;
     }
-    const rect = inWindow(control.getBoundingClientRect());
+    const rect = cut(control.getBoundingClientRect(), seen);
     const [wide, high] = [rect.right - rect.left, rect.bottom - rect.top];
     if (words || (!icons.length && !signs) || wide < 12 || high < 12) continue;
     for (const icon of icons) icon.dataset.icon = "";
@@ -141,7 +162,7 @@ export function readTexts({ over, within }) {
   for (const sign of document.querySelectorAll("summary > span:empty")) {
     if (within && !sign.closest(within)) continue;
     if (!sign.checkVisibility({ visibilityProperty: true })) continue;
-    const rect = inWindow(sign.getBoundingClientRect());
+    const rect = cut(sign.getBoundingClientRect(), frame(sign));
     if (rect.right - rect.left < 8 || rect.bottom - rect.top < 8) continue;
     sign.dataset.icon = "";
     texts.push({

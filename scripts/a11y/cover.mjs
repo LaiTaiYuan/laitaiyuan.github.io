@@ -400,15 +400,24 @@ export function overlaps(part = "body") {
     .filter((one) => one.checkVisibility({ visibilityProperty: true }))
     .map((one) => ({ one, box: one.getBoundingClientRect() }))
     .filter(({ one, box }) => inWindow(box) && shows(one));
-  // Cut off by the edge of the window, unless one can scroll there
+  // Cut off by the edge of the window or of what it stands in, unless one can
+  // scroll there
   for (const { one, box } of controls) {
-    const out = Math.max(box.right - width, -box.left);
-    if (out < 3) continue;
+    let past = "the window";
+    let out = Math.max(box.right - width, -box.left);
     let at = one.parentElement;
-    while (at && !/auto|scroll/.test(getComputedStyle(at).overflowX))
-      at = at.parentElement;
-    if (!at)
-      faults.add(`${name(one)}  is ${Math.round(out)}px past the window`);
+    for (; at; at = at.parentElement) {
+      const { overflowX } = getComputedStyle(at);
+      if (/auto|scroll/.test(overflowX)) break;
+      if (overflowX === "visible") continue;
+      const { left, right } = at.getBoundingClientRect();
+      const more = Math.max(box.right - right, left - box.left);
+      if (more <= out || box.right < left || box.left > right) continue;
+      out = more;
+      past = name(at);
+    }
+    if (!at && out >= 3)
+      faults.add(`${name(one)}  is ${Math.round(out)}px past ${past}`);
   }
   const holds = (outer, inner) =>
     inner.left > outer.left - 2 &&

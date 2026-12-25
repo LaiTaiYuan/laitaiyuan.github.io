@@ -4,7 +4,8 @@
 
 /* --- Motion on hold ---------------------------------------------------------- */
 /* Loops go to where they rest, entrances to their end; what follows the
-   scroll bar keeps following it. */
+   scroll bar keeps following it. No transitions at all: even one of no length
+   leaves a script that measures right after a change with what was before. */
 :root[data-motion="off"],
 :root[data-motion="off"] *,
 :root[data-motion="off"] *::before,
@@ -12,8 +13,7 @@
   animation-duration: 0.01ms !important;
   animation-delay: 0s !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-  transition-delay: 0s !important;
+  transition: none !important;
   scroll-behavior: auto !important;
 }
 

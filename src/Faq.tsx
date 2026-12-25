@@ -1,6 +1,7 @@
 import { faqs } from "./data/faq";
 import { english, withNames } from "./foreign";
 import { t } from "./i18n";
+import { Link } from "./Link";
 import { Rows } from "./Rows";
 
 // Questions and answers in native <details>: all of it is in the HTML, opens
@@ -33,20 +34,12 @@ export function FaqSection() {
                 <span className="lp-faq-mark" aria-hidden="true" />
               </summary>
               <p>{withNames(faq.answer)}</p>
-              <a
-                href={faq.link.href}
-                {...(faq.link.external
-                  ? { target: "_blank", rel: "noopener noreferrer" }
-                  : {})}
-              >
-                {faq.link.label}
-                {faq.link.external && (
-                  <span className="toolbox-sr-only">{t("（另開分頁）")}</span>
-                )}{" "}
+              <Link href={faq.link.href} out={faq.link.external}>
+                {faq.link.label}{" "}
                 <span className="lp-faq-go" aria-hidden="true">
                   →
                 </span>
-              </a>
+              </Link>
             </details>
           ))}
         </div>

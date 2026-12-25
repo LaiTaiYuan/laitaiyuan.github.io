@@ -245,6 +245,11 @@
   transform: scale(1);
   transition-delay: 0.75s, 0s;
 }
+.isl-stage[data-focus] .isl-pin[data-island][data-under] {
+  opacity: 0;
+  pointer-events: none;
+  transition-delay: 0s;
+}
 .isl-pin:hover > span,
 .isl-stage[data-spot="0"] .isl-pin[data-spot="0"] > span,
 .isl-stage[data-spot="1"] .isl-pin[data-spot="1"] > span,
@@ -371,6 +376,11 @@
 }
 .isl-poke:hover {
   background: var(--tb-coral);
+}
+.isl-poke svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
 }
 .isl-turns {
   display: flex;
@@ -1118,7 +1128,6 @@ html.has-full-stage {
     padding: 0;
     font-size: 0;
   }
-  .isl-poke > span,
   .isl-straighten > span {
     font-size: 15px;
   }
@@ -1135,6 +1144,10 @@ html.has-full-stage {
   }
   .isl-tour-back ~ .isl-tour-next {
     padding: 0;
+  }
+  .isl-tour-back ~ .isl-tour-next svg {
+    width: 18px;
+    height: 18px;
   }
 }
 /* With the story there, the lion only speaks when it has something to say */
