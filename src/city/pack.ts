@@ -1,4 +1,10 @@
-import { Box3, BufferAttribute, BufferGeometry, Sphere } from "three";
+import {
+  Box3,
+  BufferAttribute,
+  BufferGeometry,
+  InstancedBufferAttribute,
+  Sphere,
+} from "three";
 import type { Matrix4 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Clay } from "../worldKit";
@@ -45,6 +51,43 @@ export const again = (
 // The same shape once more, for other places
 export const twin = (shape: BufferGeometry) =>
   Object.assign(again(shape, shape.getIndex()!), { userData: shape.userData });
+
+// Numbers for each of many that are drawn at once. Only what is not as it was
+// for the picture before goes to the card
+export class Rows extends InstancedBufferAttribute {
+  private from = Infinity;
+  private to = 0;
+  constructor(most: number, size: number) {
+    super(new Float32Array(most * size), size);
+  }
+  put(row: number, numbers: ArrayLike<number>, first = 0) {
+    const { itemSize: size } = this;
+    for (let i = 0; i < size; i++)
+      this.set1(row * size + i, numbers[first + i]);
+  }
+  four(row: number, a: number, b: number, c: number, d: number) {
+    this.set1(row * 4, a);
+    this.set1(row * 4 + 1, b);
+    this.set1(row * 4 + 2, c);
+    this.set1(row * 4 + 3, d);
+  }
+  private set1(at: number, value: number) {
+    const { array } = this;
+    const before = array[at];
+    array[at] = value;
+    if (array[at] === before) return;
+    if (at < this.from) this.from = at;
+    if (at >= this.to) this.to = at + 1;
+  }
+  // Once they are all in place
+  send() {
+    if (this.from >= this.to) return;
+    this.addUpdateRange(this.from, this.to - this.from);
+    this.needsUpdate = true;
+    this.from = Infinity;
+    this.to = 0;
+  }
+}
 
 export async function unpack(url: string): Promise<Pack> {
   const response = await fetch(url);

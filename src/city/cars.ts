@@ -1,14 +1,6 @@
-import {
-  Color,
-  Group,
-  InstancedBufferAttribute,
-  InstancedMesh,
-  Matrix4,
-  Object3D,
-  Sphere,
-} from "three";
+import { Color, Group, InstancedMesh, Matrix4, Object3D, Sphere } from "three";
 import type { BufferGeometry, Frustum, Material, Vector3 } from "three";
-import { placed, twin, weld } from "./pack";
+import { placed, Rows, twin, weld } from "./pack";
 import type { Fineness, Pack, Step } from "./pack";
 import { Beams, Glints } from "./patches";
 import type { Footing } from "./patches";
@@ -149,48 +141,42 @@ const SHADE = 60; // and how far away it is dark under them
 const LAMPS = 100; // how far away their lamps light the road by night
 export const EMPTY = -1; // for a brake: nobody is in it, no lamp is on
 
-// Only as many of them as there are now
-const send = (list: InstancedBufferAttribute, count: number) => {
-  list.clearUpdateRanges();
-  list.addUpdateRange(0, count * list.itemSize);
-  list.needsUpdate = true;
-};
 // Many of one shape, drawn at once
 class Lot {
   mesh: InstancedMesh;
-  private dyes: InstancedBufferAttribute | null = null;
+  private places: Rows;
+  private dyes: Rows | null = null;
   constructor(
     shape: BufferGeometry,
     material: Material,
     most: number,
     { dyed = false, cast = false, mirrored = false } = {},
   ) {
-    this.mesh = new InstancedMesh(shape, material, most);
+    this.mesh = new InstancedMesh(shape, material, 0);
+    this.mesh.instanceMatrix = this.places = new Rows(most, 16);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = cast;
     this.mesh.customDepthMaterial = shade.crowd;
     this.mesh.receiveShadow = true;
     if (mirrored) this.mesh.layers.set(1);
     if (!dyed) return;
-    this.dyes = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
+    this.dyes = new Rows(most, 4);
     shape.setAttribute("dye", this.dyes);
   }
   clear() {
     this.mesh.count = 0;
   }
   put(place: Matrix4, dye?: Color, brake = 0) {
-    const { mesh, dyes } = this;
-    if (mesh.count >= mesh.instanceMatrix.count) return;
-    place.toArray(mesh.instanceMatrix.array, mesh.count * 16);
-    if (dyes && dye) dyes.setXYZW(mesh.count, dye.r, dye.g, dye.b, brake);
+    const { mesh, places, dyes } = this;
+    if (mesh.count >= places.count) return;
+    places.put(mesh.count, place.elements);
+    if (dye) dyes?.four(mesh.count, dye.r, dye.g, dye.b, brake);
     mesh.count++;
   }
   send() {
-    const { mesh, dyes } = this;
-    mesh.visible = mesh.count > 0;
-    if (!mesh.visible) return;
-    send(mesh.instanceMatrix, mesh.count);
-    if (dyes) send(dyes, mesh.count);
+    this.mesh.visible = this.mesh.count > 0;
+    this.places.send();
+    this.dyes?.send();
   }
 }
 

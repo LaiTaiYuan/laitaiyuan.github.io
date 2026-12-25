@@ -7,7 +7,6 @@ import {
   CylinderGeometry,
   Float32BufferAttribute,
   Group,
-  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   Object3D,
@@ -19,7 +18,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { at, Clay, TAU } from "../worldKit";
 import { animalShape, bakeMoves, skins } from "./cast";
 import type { Animal, Move } from "./cast";
-import { twin } from "./pack";
+import { Rows, twin } from "./pack";
 import type { Fineness, Pack, Step } from "./pack";
 import type { Footing } from "./patches";
 import { folk, shade } from "./skins";
@@ -359,28 +358,27 @@ function dressed(pack: Pack, kind: Animal): Fineness {
 
 class Many {
   mesh: InstancedMesh;
-  private act: InstancedBufferAttribute;
-  private shirt: InstancedBufferAttribute;
-  private slacks: InstancedBufferAttribute;
+  private places: Rows;
+  private act: Rows;
+  private shirt: Rows;
+  private slacks: Rows;
   constructor(
     shape: BufferGeometry,
     material: ReturnType<typeof folk>,
     most: number,
     { cast = false, mirrored = false },
   ) {
-    this.mesh = new InstancedMesh(shape, material, most);
+    this.mesh = new InstancedMesh(shape, material, 0);
+    this.mesh.instanceMatrix = this.places = new Rows(most, 16);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = cast;
     this.mesh.receiveShadow = true;
     this.mesh.customDepthMaterial = shade.folk;
     if (mirrored) this.mesh.layers.set(1);
     const each = (name: string) => {
-      const attribute = new InstancedBufferAttribute(
-        new Float32Array(most * 4),
-        4,
-      );
-      shape.setAttribute(name, attribute);
-      return attribute;
+      const rows = new Rows(most, 4);
+      shape.setAttribute(name, rows);
+      return rows;
     };
     this.act = each("act");
     this.shirt = each("shirt");
@@ -390,30 +388,22 @@ class Many {
     this.mesh.count = 0;
   }
   put({ place, kind, shirt, slacks, fur, things, hue }: Someone, line: number) {
-    const { mesh, act } = this;
+    const { mesh, places } = this;
     const k = mesh.count;
-    if (k >= mesh.instanceMatrix.count) return;
-    place.toArray(mesh.instanceMatrix.array, k * 16);
-    act.setXYZW(k, line, things, hue, 0);
+    if (k >= places.count) return;
+    places.put(k, place.elements);
+    this.act.four(k, line, things, hue, 0);
     const coat = kinds.indexOf(kind) * 4 + fur;
-    this.shirt.setXYZW(k, shirt.r, shirt.g, shirt.b, coat);
-    this.slacks.setXYZW(k, slacks.r, slacks.g, slacks.b, (hue * 5 + fur) % 6);
+    this.shirt.four(k, shirt.r, shirt.g, shirt.b, coat);
+    this.slacks.four(k, slacks.r, slacks.g, slacks.b, (hue * 5 + fur) % 6);
     mesh.count++;
   }
   send() {
-    const { mesh } = this;
-    mesh.visible = mesh.count > 0;
-    if (!mesh.visible) return;
-    for (const item of [
-      mesh.instanceMatrix,
-      this.act,
-      this.shirt,
-      this.slacks,
-    ]) {
-      item.clearUpdateRanges();
-      item.addUpdateRange(0, mesh.count * item.itemSize);
-      item.needsUpdate = true;
-    }
+    this.mesh.visible = this.mesh.count > 0;
+    this.places.send();
+    this.act.send();
+    this.shirt.send();
+    this.slacks.send();
   }
 }
 

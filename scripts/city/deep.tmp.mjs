@@ -362,6 +362,10 @@ for (const id of (process.env.AT ?? "stage,plaza,office,studio").split(",")) {
           tally.skip = true;
           return () => (tally.skip = false);
         },
+        "no sending": () => {
+          gl.bufferSubData = () => {};
+          return () => delete gl.bufferSubData;
+        },
         "no shadow maps": () => {
           const was = renderer.shadowMap.render;
           renderer.shadowMap.render = () => {};

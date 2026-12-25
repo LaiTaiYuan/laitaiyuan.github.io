@@ -140,8 +140,9 @@ export function makeNoise() {
   texture.wrapS = texture.wrapT = RepeatWrapping;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.magFilter = LinearFilter;
+  // It is soft anyway: looking along the street with more than one look for each
+  // dot would only cost time
   texture.generateMipmaps = true;
-  texture.anisotropy = 4;
   texture.needsUpdate = true;
   return texture;
 }

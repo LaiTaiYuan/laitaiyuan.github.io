@@ -152,7 +152,7 @@ export async function makeWorld(
   renderer.shadowMap.type = PCFShadowMap;
   renderer.info.autoReset = false;
   const noise = makeNoise();
-  const grain = makeGrain(renderer, coarse ? 256 : 512);
+  const grain = makeGrain(renderer, coarse ? 256 : 512, plain ? 2 : 4);
   claim({ uNoise: noise, uGrain: grain.texture });
   await sprout(breathe);
   const [cast, fleetPack, clouds, rooms] = await files;

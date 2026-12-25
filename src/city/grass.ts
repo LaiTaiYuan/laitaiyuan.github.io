@@ -3,13 +3,13 @@ import {
   Float32BufferAttribute,
   Frustum,
   Group,
-  InstancedBufferAttribute,
   InstancedBufferGeometry,
   Mesh,
   Sphere,
   Vector3,
 } from "three";
 import { dice, dist, TAU } from "../worldKit";
+import { Rows } from "./pack";
 import { surface } from "./skins";
 
 // Grass one can tell the blades of. The lawns (land.ts) are cut into tiles, and
@@ -146,7 +146,7 @@ export function makeGrass(lawns: readonly Lawn[], y: number, plain: boolean) {
     for (const [name, part] of Object.entries(one.attributes))
       shape.setAttribute(name, part);
     const most = (plain ? [20, 30, 40] : [30, 50, 70])[k];
-    const here = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
+    const here = new Rows(most, 4);
     shape.setAttribute("tile", here);
     shape.setDrawRange(0, first + Math.ceil(many * share) * 3);
     shape.instanceCount = 1;
@@ -176,16 +176,14 @@ export function makeGrass(lawns: readonly Lawn[], y: number, plain: boolean) {
           const ring = rings[share > SHARES[1] ? 0 : share > SHARES[2] ? 1 : 2];
           const { here, most, count } = ring;
           if (count === most) continue;
-          for (let i = 0; i < 4; i++) here.array[count * 4 + i] = tiles[k + i];
+          here.put(count, tiles, k);
           ring.count++;
         }
       for (const { mesh, shape, here, count } of rings) {
         mesh.visible = count > 0;
         if (!count) continue;
         shape.instanceCount = count;
-        here.clearUpdateRanges();
-        here.addUpdateRange(0, count * 4);
-        here.needsUpdate = true;
+        here.send();
       }
     },
   };

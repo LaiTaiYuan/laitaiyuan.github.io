@@ -15,7 +15,7 @@ import type { Frustum, Material, Plane } from "three";
 import { Clay, dice, dist, sweep, TAU, v3 } from "../worldKit";
 import { bunchesOf, DOTS, leaves } from "./leaves";
 import type { Leaf } from "./leaves";
-import { again } from "./pack";
+import { again, Rows } from "./pack";
 import { STILL, TOWN } from "./shadows";
 import { COVER, LEAFY, shade, surface } from "./skins";
 
@@ -642,6 +642,8 @@ type Grove = {
 // the others
 class Lot {
   mesh: InstancedMesh;
+  private places: Rows;
+  private dyes: Rows | null = null;
   private many = 0;
   private shines = 0;
   constructor(
@@ -650,12 +652,9 @@ class Lot {
     most: number,
     green: boolean,
   ) {
-    const mesh = new InstancedMesh(shape, coat, most);
-    if (green)
-      mesh.instanceColor = new InstancedBufferAttribute(
-        new Float32Array(most * 3),
-        3,
-      );
+    const mesh = new InstancedMesh(shape, coat, 0);
+    mesh.instanceMatrix = this.places = new Rows(most, 16);
+    if (green) mesh.instanceColor = this.dyes = new Rows(most, 3);
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     mesh.renderOrder = green ? 3 : 1;
@@ -668,26 +667,15 @@ class Lot {
     this.many = this.shines = 0;
   }
   put({ places, dyes }: Grove, k: number, far: number) {
-    const { instanceMatrix, instanceColor } = this.mesh;
-    const { many } = this;
-    for (let i = 0; i < 16; i++)
-      instanceMatrix.array[many * 16 + i] = places[k * 16 + i];
-    if (instanceColor)
-      for (let i = 0; i < 3; i++)
-        instanceColor.array[many * 3 + i] = dyes[k * 3 + i];
+    this.places.put(this.many, places, k * 16);
+    this.dyes?.put(this.many, dyes, k * 3);
     this.many++;
     if (far < SHINE) this.shines = this.many;
   }
   send() {
-    const { mesh, many } = this;
-    mesh.visible = many > 0;
-    if (!many) return;
-    for (const list of [mesh.instanceMatrix, mesh.instanceColor]) {
-      if (!list) continue;
-      list.clearUpdateRanges();
-      list.addUpdateRange(0, many * list.itemSize);
-      list.needsUpdate = true;
-    }
+    this.mesh.visible = this.many > 0;
+    this.places.send();
+    this.dyes?.send();
   }
 }
 

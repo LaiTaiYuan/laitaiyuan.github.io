@@ -1,7 +1,6 @@
 import {
   CustomBlending,
   DoubleSide,
-  InstancedBufferAttribute,
   InstancedMesh,
   OneFactor,
   PlaneGeometry,
@@ -10,22 +9,25 @@ import {
   ZeroFactor,
 } from "three";
 import type { Matrix4, ShaderMaterialParameters } from "three";
+import { Rows } from "./pack";
 import { LIGHT, shared } from "./skins";
 
 // Soft patches, all of one sort drawn at once: a matrix says where each of them
 // is, and four numbers (`spread`) what it is like
 class Patches {
   mesh: InstancedMesh;
-  private spread: InstancedBufferAttribute;
+  private places: Rows;
+  private spread: Rows;
   constructor(most: number, order: number, look: ShaderMaterialParameters) {
     const shape = new PlaneGeometry(2, 2);
-    this.spread = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
+    this.spread = new Rows(most, 4);
     shape.setAttribute("spread", this.spread);
     this.mesh = new InstancedMesh(
       shape,
       new ShaderMaterial({ depthWrite: false, transparent: true, ...look }),
-      most,
+      0,
     );
+    this.mesh.instanceMatrix = this.places = new Rows(most, 16);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = order;
     this.clear();
@@ -34,24 +36,17 @@ class Patches {
     this.mesh.count = 0;
   }
   put(place: Matrix4, a: number, b: number, c: number, d: number) {
-    const { mesh, spread } = this;
+    const { mesh, places, spread } = this;
     const k = mesh.count;
     if (k >= spread.count) return;
-    place.toArray(mesh.instanceMatrix.array, k * 16);
-    spread.setXYZW(k, a, b, c, d);
+    places.put(k, place.elements);
+    spread.four(k, a, b, c, d);
     mesh.count++;
   }
   send() {
-    const { mesh, spread } = this;
-    mesh.visible = mesh.count > 0;
-    for (const [item, size] of [
-      [mesh.instanceMatrix, 16],
-      [spread, 4],
-    ] as const) {
-      item.clearUpdateRanges();
-      item.addUpdateRange(0, mesh.count * size);
-      item.needsUpdate = true;
-    }
+    this.mesh.visible = this.mesh.count > 0;
+    this.places.send();
+    this.spread.send();
   }
 }
 

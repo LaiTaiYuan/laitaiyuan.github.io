@@ -255,7 +255,11 @@ export const GRAIN = /* glsl */ `
 
 // `texture` is the book, still empty; `paint` fills it. A chip needs a while to
 // understand how, and may begin with that as soon as this is called
-export function makeGrain(renderer: WebGLRenderer, size: number) {
+export function makeGrain(
+  renderer: WebGLRenderer,
+  size: number,
+  anisotropy: number,
+) {
   const book = new WebGLArrayRenderTarget(size, size, grains.length, {
     depthBuffer: false,
     generateMipmaps: true,
@@ -263,7 +267,7 @@ export function makeGrain(renderer: WebGLRenderer, size: number) {
     magFilter: LinearFilter,
     wrapS: RepeatWrapping,
     wrapT: RepeatWrapping,
-    anisotropy: 4,
+    anisotropy,
   });
   const numbers = (count: number) => new Array<number>(count).fill(0);
   const uniforms = {
