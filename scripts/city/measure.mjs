@@ -2,7 +2,7 @@
 // what would only go wrong on one.
 //
 //   npm run dev
-//   NODE_PATH=… node scripts/city/measure.mjs [frames | late | sums | pixels | again] [high | low]
+//   NODE_PATH=… node scripts/city/measure.mjs [frames | late | sums | ghosts | pixels | again] [high | low]
 //
 //   frames  what one frame asks for in five places: milliseconds of the main
 //           thread, draws, triangles, kilobytes thrown away
@@ -11,6 +11,10 @@
 //   sums    the picture on a machine that is strict about impossible sums. A
 //           graphics chip answers pow(-1.0, 2.4) with "not a number", which
 //           spreads; the software here forgives it. Fails if any place is dark
+//   ghosts  whether everybody is where he is. On the run and at the wheel every
+//           picture is painted twice, the way it comes and from scratch; where
+//           they differ, something was left over from the moment before, and one
+//           sees two of it. Fails if anything of any size does
 //   pixels  how long the software takes to paint a frame: only to compare one
 //           version with another on the same machine
 //   again   in and out of the city six times: what stays behind in memory. Fails
@@ -37,7 +41,9 @@ const require = createRequire(import.meta.url);
 const words = process.argv.slice(2);
 const quality = words.find((word) => /^(high|low)$/.test(word));
 const wanted = words.filter((word) => word !== quality);
-const jobs = wanted.length ? wanted : ["frames", "late", "sums", "pixels"];
+const jobs = wanted.length
+  ? wanted
+  : ["frames", "late", "sums", "ghosts", "pixels"];
 const url = process.env.URL ?? "http://localhost:5173/city/";
 const live = jobs.includes("live");
 const whole = jobs.includes("all");
@@ -438,6 +444,77 @@ const reports = {
       if (process.env.OUT)
         await writeFile(
           `${process.env.OUT}-${kind}-${id}.jpg`,
+          Buffer.from(all.picture.split(",")[1], "base64"),
+        );
+      if (bad) process.exitCode = 1;
+    }
+    await browser.close();
+  },
+
+  async ghosts(kind) {
+    const { browser, page } = await enterDev({ quality: kind });
+    for (const how of ["run", "drive"]) {
+      const all = await page.evaluate(
+        async ([how, kind]) => {
+          const { world, game } = window;
+          const { renderer, view, input, roadster } = world;
+          world.pace.use(kind); // the finest, however slow
+          game.roam();
+          world.setTarget(null);
+          if (how === "drive") {
+            Object.assign(roadster, { x: -123.2, z: 60, heading: Math.PI });
+            world.enter(roadster);
+            roadster.ahead = 18;
+          } else world.moveTo(-108, 40, Math.PI / 2);
+          view.yaw = world.at().heading + 0.6;
+          const paper = document.createElement("canvas");
+          const canvas = renderer.domElement;
+          [paper.width, paper.height] = [canvas.width, canvas.height];
+          const c = paper.getContext("2d", { willReadFrequently: true });
+          const seen = () => {
+            world.draw();
+            c.drawImage(canvas, 0, 0);
+            return c.getImageData(0, 0, paper.width, paper.height).data;
+          };
+          const move = () => {
+            input.y = 1;
+            input.run = true;
+            world.step(1 / 60);
+          };
+          for (let i = 0; i < 50; i++) move();
+          world.draw();
+          world.draw();
+          let worst = { share: -1 };
+          for (let i = 0; i < 4; i++) {
+            move();
+            const comes = seen();
+            const picture = canvas.toDataURL("image/jpeg", 0.9);
+            world.fit(); // nothing it kept is good any more
+            const fresh = seen();
+            let other = 0;
+            for (let k = 0; k < comes.length; k += 4)
+              if (
+                Math.abs(comes[k] - fresh[k]) +
+                  Math.abs(comes[k + 1] - fresh[k + 1]) +
+                  Math.abs(comes[k + 2] - fresh[k + 2]) >
+                36
+              )
+                other++;
+            const share = (other / comes.length) * 4;
+            if (share > worst.share) worst = { share, picture };
+          }
+          world.leave();
+          return worst;
+        },
+        [how, kind],
+      );
+      const bad = all.share > 0.0015;
+      console.log(
+        `${kind} ${how.padEnd(7)} ${bad ? "FAIL" : "ok  "} ${(all.share * 100).toFixed(2)}% of the picture was from the moment before`,
+      );
+      if (process.env.OUT)
+        await writeFile(
+          `${process.env.OUT}-${kind}-ghosts-${how}.jpg`,
           Buffer.from(all.picture.split(",")[1], "base64"),
         );
       if (bad) process.exitCode = 1;
