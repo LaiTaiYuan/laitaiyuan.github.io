@@ -174,8 +174,10 @@ function bunches(
       const way = v3(Math.cos(a) * out, high, Math.sin(a) * out);
       const at = v3(x + way.x * r, y + way.y * r * squash, z + way.z * r);
       const whole = at.clone().sub(middle).divideScalar(reach);
+      // On a flat crown they lie flat
       const face = v3(roll() - 0.5, roll() - 0.5, roll() - 0.5)
         .addScaledVector(way, 0.95)
+        .multiply(v3(squash, 1, squash))
         .normalize();
       const side = v3(0, 1, 0)
         .cross(face)
@@ -185,7 +187,8 @@ function bunches(
         .clone()
         .cross(side)
         .normalize()
-        .multiplyScalar(card * (0.8 + roll() * 0.3));
+        .multiplyScalar(card * (0.8 + roll() * 0.3))
+        .multiply(v3(1, 0.4 + 0.6 * squash, 1));
       const lit = way
         .clone()
         .multiplyScalar(0.75)
