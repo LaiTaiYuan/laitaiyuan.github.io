@@ -122,6 +122,7 @@ export function makeGlow(renderer: WebGLRenderer) {
     c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
     gl_FragColor = vec4(c, 1.0);`,
   );
+  let first = true; // everything is used once before anybody looks
   const sheet = new FullScreenQuad();
   const run = (
     material: ShaderMaterial,
@@ -145,10 +146,10 @@ export function makeGlow(renderer: WebGLRenderer) {
         pick.uniforms.uTint.value.copy(tint);
         run(pick, picture, copies[0]);
         for (let i = 1; i < SMALLER; i++) run(shrink, copies[i - 1], copies[i]);
-        if (sun?.w) {
+        if (sun?.w || first) {
           for (const { uniforms } of [around, drawn])
-            uniforms.uSun.value.copy(sun);
-          around.uniforms.uPower.value = sun.w;
+            if (sun) uniforms.uSun.value.copy(sun);
+          around.uniforms.uPower.value = sun?.w ?? 0;
           run(around, copies[1], shafts[0]);
           drawn.uniforms.uPower.value = 1 / 8;
           run(drawn, shafts[0], shafts[1]);
@@ -158,6 +159,7 @@ export function makeGlow(renderer: WebGLRenderer) {
         for (let i = SMALLER - 1; i > 0; i--)
           run(spread, copies[i], copies[i - 1]);
         if (sun?.w) run(spread, shafts[0], copies[0]);
+        first = false;
       }
       show.uniforms.uGlow.value = copies[0].texture;
       show.uniforms.uPower.value = power;
