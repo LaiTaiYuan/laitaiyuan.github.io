@@ -1031,6 +1031,11 @@ export async function makeWorld(
   const zoom = () => Math.tan((camera.fov * Math.PI) / 360) / 0.6;
   const draw = () => {
     renderer.info.reset();
+    // Three sends the bones and places of whatever moves once for each of its
+    // frames, and counts a picture without new shadows as the one before: every
+    // other time, the lion was where he had been a moment ago, and one saw two
+    // of him. So it hears that a new one begins
+    renderer.info.render.frame++;
     // The sun stands over whatever is being looked at, in whole steps of its map
     const spot = at();
     const step = (reach * 2) / shade;
@@ -1051,12 +1056,13 @@ export async function makeWorld(
       pace.look.reach,
       zoom(),
     );
-    // Shadows and the mirror are painted in turns, each every other time
+    // Shadows and the mirror are painted in turns, each every other time. Where
+    // nothing is mirrored, the shadows keep up with who throws them
     const even = picture++ % 2 === 0;
     const shine = pace.look.mirror && camera.position.y < 40;
     mirror.uShine.value = shine ? 1 : 0;
     if (shine && (!even || picture === 1)) reflectStreet();
-    renderer.shadowMap.needsUpdate = even;
+    renderer.shadowMap.needsUpdate = even || !shine;
     const next = paper();
     renderer.setRenderTarget(next);
     renderer.render(scene, camera);
