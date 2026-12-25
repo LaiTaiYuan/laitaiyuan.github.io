@@ -686,8 +686,20 @@ html:has(.is-home) {
   }
 }
 @media (max-width: 760px) {
+  /* The sky goes on behind the header. The first words begin below it, also
+     when wider letters give its menu another line (WCAG 1.4.12). */
+  .is-home .lp-header {
+    position: relative;
+    float: left;
+    width: 100%;
+    margin-bottom: -20px;
+  }
+  .is-home .lp-hero-grid {
+    clear: both;
+  }
   .is-home .lp-hero-stage {
     padding-top: 124px;
+    overflow: clip; /* unlike hidden, it lets the float in */
   }
   .uv-intro {
     min-height: 70svh;

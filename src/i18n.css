@@ -337,9 +337,6 @@
   :is(.lp-header-inner, .mile-header-inner) {
     gap: 16px;
   }
-  .lp-header nav {
-    gap: 12px;
-  }
   .mile-header nav {
     gap: 18px;
   }
@@ -358,12 +355,16 @@
   }
 }
 /* A tablet held upright: the row takes the brand without its second line, or the
-   language button is pushed over the edge of the window */
+   language button is pushed over the edge of the window. The menu closes up a
+   little, so that wider letters leave the brand's words whole (WCAG 1.4.12). */
 @media (min-width: 761px) and (max-width: 815px) {
   :root:not(:lang(zh), :lang(ja), :lang(ko))
     .lp-header:not(.cd-header)
     :is(.lp-brand small, .lp-nav-tools .lp-arrow) {
     display: none;
+  }
+  :root:not(:lang(zh), :lang(ja), :lang(ko)) .lp-header:not(.cd-header) nav {
+    gap: 20px;
   }
 }
 /* Only just wide enough for the second line of these two */
@@ -857,9 +858,17 @@
     display: none;
   }
 }
-/* A Chinese name in a line of another language, in one piece */
+/* A Chinese name in a line of another language, in one piece. With letters twice
+   as large, a narrow window may be too short for it (WCAG 1.4.4). */
 bdi:lang(zh) {
   white-space: nowrap;
+}
+@media (max-width: 290px) {
+  bdi:lang(zh) {
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
 }
 /* The words on the slide of the toolbox: two lines, clear of the star, also with
    more space between the letters (WCAG 1.4.12) */

@@ -2,7 +2,7 @@ import { faqs } from "./data/faq";
 import { english, withNames } from "./foreign";
 import { t } from "./i18n";
 import { Link } from "./Link";
-import { Rows } from "./Rows";
+import { Rows, Soft } from "./Rows";
 
 // Questions and answers in native <details>: all of it is in the HTML, opens
 // without JavaScript and can be found with the browser's own page search.
@@ -35,7 +35,9 @@ export function FaqSection() {
               </summary>
               <p>{withNames(faq.answer)}</p>
               <Link href={faq.link.href} out={faq.link.external}>
-                {faq.link.label}{" "}
+                <span>
+                  <Soft>{faq.link.label}</Soft>
+                </span>{" "}
                 <span className="lp-faq-go" aria-hidden="true">
                   →
                 </span>

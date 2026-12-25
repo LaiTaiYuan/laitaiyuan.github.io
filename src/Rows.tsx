@@ -21,7 +21,7 @@ export function Rows({ children }: { children: ReactNode }) {
 // browsers can't hyphenate (hyphens: auto in i18n.css) and would tear a word
 // apart anywhere.
 const longWords: Record<string, string> = {
-  de: "ausge|zeichnet mütterlicher|seits väterlicher|seits Schul|freunde Studien|freunde Wirtschafts|informatik",
+  de: "ausge|zeichnet Bewertungs|erfahrung mütterlicher|seits väterlicher|seits Schul|freunde Studien|freunde Wirtschafts|informatik",
   es: "herra|mientas",
   fr: "univer|sité",
   pt: "ferra|mentas",

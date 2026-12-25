@@ -1143,6 +1143,23 @@ html:has(.mile-page) {
     gap: 16px;
   }
 }
+/* A narrow window with letters twice as large (WCAG 1.4.4): the songs below
+   the names, and the menu on as many lines as it needs */
+@media (max-width: 290px) {
+  .mile-header nav {
+    flex-wrap: wrap;
+  }
+  .mile-credits-list > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .mile-credits-list :is(dt, dd) {
+    text-align: center;
+  }
+  .mile-credits-songs {
+    justify-content: center;
+  }
+}
 
 /* ---------------------------------------------------------------------------
    Low windows: small phones, phones on their side, a laptop zoomed in. Every

@@ -120,6 +120,12 @@
     padding-inline: 15px 2px;
   }
 }
+/* „und ausgezeichnet.“ on one line on the smallest phones too */
+@media (max-width: 354px) {
+  :root .lp-work h2 {
+    font-size: 9.4vw;
+  }
+}
 .cd-qr {
   --slab:
     radial-gradient(circle at 100% 0, #cf2a27 0 26px, transparent 26.6px), #fff;
