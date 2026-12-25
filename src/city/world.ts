@@ -335,7 +335,7 @@ export async function makeWorld(
   };
   const look = (dx: number, dy: number) => {
     view.yaw -= dx;
-    view.pitch = clamp(view.pitch + dy, view.photo ? -0.9 : -0.42, 1.15);
+    view.pitch = clamp(view.pitch + dy, view.photo ? -0.9 : -0.62, 1.15);
     view.idle = 0;
   };
   let auto = false; // he finds the way himself
@@ -796,7 +796,11 @@ export async function makeWorld(
       ? 1
       : solids.sight(aim.x, aim.y, aim.z, want.x, want.y, want.z);
     if (free < 1) want.lerpVectors(aim, want, Math.max(0.12, free));
-    want.y = Math.max(want.y, ground(want.x, want.z) + 0.35, -1);
+    // Who looks up to the sky comes closer to him instead of into the ground
+    const low = Math.max(ground(want.x, want.z) + 0.35, -1);
+    if (want.y < low && aim.y > low)
+      want.lerpVectors(aim, want, (aim.y - low) / (aim.y - want.y));
+    want.y = Math.max(want.y, low);
     if (view.shot) {
       want.copy(view.shot.from);
       aim.copy(view.shot.to);

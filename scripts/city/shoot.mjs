@@ -175,9 +175,9 @@ async function open(width, height, scale) {
         world.moveTo(x, z, heading);
         me.held = true;
         me.act = act;
-        for (const other of world.walkers)
-          if (Math.hypot(other.x - x, other.z - z) < 7)
-            other.body.root.visible = false;
+        // Whoever is in the way comes round some other corner
+        for (const other of world.folk.walkers)
+          if (Math.hypot(other.x - x, other.z - z) < 7) other.x = other.z = 900;
       }
       if (shot.fill) view.lights = spot(shot.fill);
       if (shot.from) {

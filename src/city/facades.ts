@@ -13,7 +13,6 @@ import {
 import { RAW } from "../worldKit";
 import { page } from "./grain";
 import type { Grain } from "./grain";
-import type { House } from "./plan";
 import roomsFile from "./rooms.webp?url";
 import { surface } from "./skins";
 
@@ -74,9 +73,41 @@ const rooms = {
   kitchen: 3.4 / 4,
   office: 9 / 5.4,
   meeting: 6.5 / 5.4,
+  lobby: 8 / 7,
+  classroom: 8.5 / 7.6,
+  cafe: 7 / 6.4,
+  hall: 11 / 8.6,
+  clinic: 8 / 7,
+  workshop: 7 / 6.4,
+  filmset: 8 / 7.4,
+  den: 6.5 / 6,
+  atelier: 7 / 7,
+  laundry: 6 / 5.6,
+  breakfast: 5.5 / 5.4,
+  flowers: 6 / 5.2,
 } as const;
 export type Room = keyof typeof rooms;
 const roomNames = Object.keys(rooms) as Room[];
+const ROWS = Math.ceil(roomNames.length / 4);
+// Nothing is written in these: they may be seen the other way round
+const turns: Room[] = [
+  ...(["books", "salon", "hardware", "living", "bedroom", "kitchen"] as const),
+  ...(["office", "den", "atelier"] as const),
+];
+// What lies side by side in a house that is more than one shop
+const mixes = {
+  work: ["lobby", "office", "cafe", "meeting"],
+  school: ["classroom", "books", "classroom", "office"],
+  care: ["lobby", "clinic", "pharmacy", "clinic"],
+  fair: ["hall", "cafe", "hall", "lobby"],
+  studio: ["atelier", "records", "atelier", "living"],
+  film: ["filmset", "records", "filmset", "cafe"],
+  works: ["workshop", "hardware", "workshop", "garage"],
+  lessons: ["classroom", "books", "classroom", "flowers"],
+  guide: ["den", "books", "den", "cafe"],
+} as const satisfies Record<string, readonly [Room, Room, Room, Room]>;
+export type Mix = keyof typeof mixes;
+const sets = [...roomNames, ...Object.keys(mixes)] as (Room | Mix)[];
 
 export async function fetchRooms() {
   const picture = await new ImageBitmapLoader()
@@ -114,6 +145,17 @@ export const facade = (sheet: Texture) =>
         const float DEEP[${roomNames.length}] = ${list(
           "float",
           roomNames.map((name) => rooms[name].toFixed(3)),
+        )};
+        const bool TURNS[${roomNames.length}] = ${list(
+          "bool",
+          roomNames.map((name) => String(turns.includes(name))),
+        )};
+        const ivec4 MIXES[${Object.keys(mixes).length}] = ${list(
+          "ivec4",
+          Object.values(mixes).map(
+            (four) =>
+              `ivec4(${four.map((name) => roomNames.indexOf(name)).join(", ")})`,
+          ),
         )};
         vec3 unroot(vec3 c) { c = max(c, 0.0); return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
         int kind = 0;
@@ -196,13 +238,14 @@ export const facade = (sheet: Texture) =>
 
           // The room
           bool office = kind == 3 || kind == 4, shop = kind == 5 || kind == 6;
-          float span = office ? 3.0 : 1.0;
+          float span = kind == 3 ? 3.0 : office ? 2.0 : 1.0;
           vec2 unit = vec2(floor(id.x / span), id.y), size = vec2(cell.x * span, cell.y);
           vec2 spot = vec2((id.x - unit.x * span) * cell.x + q.x, q.y) / size;
           float dice1 = hash1(unit * 1.31 + plot * 0.73), dice2 = hash1(unit.yx + plot * 1.9 + 3.0);
           int which = set > -0.5 ? int(set + 0.5) : office ? 14 + int(dice1 * 1.999) : 10 + int(dice1 * 3.999);
+          if (which >= ${roomNames.length}) which = MIXES[which - ${roomNames.length}][int(mod(unit.x + unit.y * 2.0 + plot, 4.0))];
           vec3 way = vec3(d.xy / size, d.z / size.x);
-          if (!shop && fract(dice1 * 17.0) > 0.5) { spot.x = 1.0 - spot.x; way.x = -way.x; }
+          if (TURNS[which] && fract(dice1 * 17.0) > 0.5) { spot.x = 1.0 - spot.x; way.x = -way.x; }
           way.xy += vec2(way.x < 0.0 ? -1e-5 : 1e-5, way.y < 0.0 ? -1e-5 : 1e-5);
           vec2 walls = (step(vec2(0.0), way.xy) - spot) / way.xy;
           float t = max(min(min(walls.x, walls.y), DEEP[which] / way.z), 0.0);
@@ -210,7 +253,7 @@ export const facade = (sheet: Texture) =>
           vec2 on = clamp(0.5 + (hit.xy - 0.5) * 0.9 / (0.9 + hit.z), 0.006, 0.994);
           vec2 step1 = min(fwidth(on), dots / size) * vec2(512.0, 320.0);
           float blur = max(log2(max(step1.x, step1.y)), 0.0);
-          vec3 room = textureLod(uRooms, (vec2(which % 4, which / 4) + vec2(on.x, 1.0 - on.y)) * 0.25, min(blur, 5.0)).rgb;
+          vec3 room = textureLod(uRooms, (vec2(which % 4, which / 4) + vec2(on.x, 1.0 - on.y)) * vec2(0.25, ${(1 / ROWS).toFixed(6)}), min(blur, 5.0)).rgb;
           float lit = shop ? 1.0 : step(dice2, office ? mix(0.3, 0.6, uNight) : mix(0.05, 0.6, uNight));
           float power = shop ? mix(0.5, 1.3, uNight) : office ? mix(0.22, 0.85, uNight) : mix(0.3, 0.8, uNight);
           vec3 lamp = shop ? vec3(1.0) : office ? vec3(1.0, 0.97, 0.92) : mix(vec3(1.0, 0.72, 0.42), vec3(0.86, 0.95, 1.0), step(0.6, fract(dice2 * 9.0)));
@@ -285,7 +328,24 @@ export type Coat = {
   wide?: number;
   high?: number;
   seed?: number;
-  room?: Room;
+  room?: Room | Mix;
+};
+
+// A whole building
+export type House = {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  h: number; // half sizes and height
+  style: number; // 0 tiled flats, 1 offices, 2 glass, 3 concrete
+  tint: string;
+  seed: number;
+  low?: number;
+  // What one sees behind the ground floor, if it is one of glass, and behind the
+  // windows over it
+  below?: Room | Mix;
+  above?: Room | Mix;
 };
 
 // Collects walls, floors and roofs into one geometry
@@ -320,7 +380,7 @@ export class Walls {
     const [wide, high] = [uv[1][0] - uv[0][0], uv[2][1] - uv[1][1]];
     const across = wide / Math.max(1, Math.round(wide / (coat.wide ?? wide)));
     const up = high / Math.max(1, Math.round(high / (coat.high ?? high)));
-    const plot = seed + (room ? 1000 * (roomNames.indexOf(room) + 1) : 0);
+    const plot = seed + (room ? 1000 * (sets.indexOf(room) + 1) : 0);
     corners.forEach((corner, i) => {
       this.position.push(corner[0], corner[1], corner[2]);
       this.normal.push(n[0] * 127, n[1] * 127, n[2] * 127, 0);
@@ -410,8 +470,8 @@ export class Walls {
     return this;
   }
 
-  // A whole building: half sizes; `low` is the height it starts at
-  add({ x, z, w, d, h, style, tint, seed, low = 0 }: House) {
+  // `low` is the height it starts at
+  add({ x, z, w, d, h, style, tint, seed, low = 0, below, above }: House) {
     const [cell, wide, high, grain] = (
       [
         ["window", 3.4, 3.2, "tile"],
@@ -420,15 +480,16 @@ export class Walls {
         ["window", 4.2, 3.4, "plaster"],
       ] as const
     )[style];
-    const coat: Coat = { tint, grain, cell, wide, high, seed };
-    const up = low < 1 ? 4.2 : 0; // the ground floor is higher, and all glass
+    const coat: Coat = { tint, grain, cell, wide, high, seed, room: above };
+    // The ground floor is higher, and all glass
+    const up = low < 1 && below ? 4.2 : 0;
     if (up)
       this.box(x, z, w, d, low, low + up, {
         ...coat,
         cell: "front",
-        wide: 5,
+        wide: 6.4,
         high: up,
-        room: seed % 2 ? "office" : "meeting",
+        room: below,
       });
     return this.box(x, z, w, d, low + up, low + h, coat);
   }

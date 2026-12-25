@@ -1,10 +1,10 @@
 """Writes src/city/rooms.webp, what one sees through the windows of LAI CITY.
 
     pip install -r scripts/city/requirements.txt
-    python scripts/city/rooms.py [paths=48] [name...]   # five minutes for all of them
+    python scripts/city/rooms.py [paths=28] [name...]   # five minutes for all of them
 
-Sixteen rooms, built out of boxes, tubes and balls: shops with their goods,
-kitchens, an office. Light is followed through each of them from lamp to lamp,
+Twenty-eight rooms, built out of boxes, tubes and balls: shops with their goods,
+kitchens, a classroom, a film set. Light is followed through each of them from lamp to lamp,
 as in a film, and looked at from the pavement. src/city/facades.ts puts these
 pictures behind the windows so that they turn with whoever walks past.
 Everything in them is made up; no brand, picture or text belongs to anybody.
@@ -23,7 +23,7 @@ WIDE, HIGH = 512, 320  # of one room in the picture; four rooms side by side
 TWICE = 2  # painted so many times as large first
 EYE = 0.9  # how far before the window the painter stands, in widths of it
 
-FLAT, TILE, WOOD, GOODS, LINES, PICTURE, MIRROR, SLATS = range(8)
+FLAT, TILE, WOOD, GOODS, LINES, PICTURE, MIRROR = range(7)
 
 
 def hexed(color):
@@ -102,6 +102,7 @@ class Room:
     def __init__(self, name, w, h, d, wall="#e6e2d8", floor="#c9c4b8", ceiling="#f2f0ea", tile=0.0, gloss=0.0, day=0.35):
         self.name, self.w, self.h, self.d = name, w, h, d
         self.day = day
+        self.tone = 1.0  # of a room that is meant to be darker than the others
         self.parts, self.lamps = [], []
         self.roll = np.random.default_rng(sum(map(ord, name)) * 7919)
         t = 0.2
@@ -302,7 +303,7 @@ def noodles():
 
 def claws():
     """Machines with claws, and what nobody ever gets out of them."""
-    r = Room("claws", 6.2, 3.0, 7.5, wall="#3a2f5a", floor="#5a5a66", ceiling="#2a2440", tile=0.6, gloss=0.4, day=0.15)
+    r = Room("claws", 6.2, 3.0, 7.5, wall="#3a2f5a", floor="#5a5a66", ceiling="#2a2440", tile=0.6, day=0.15)
     for x in (2.2, 4.0):
         for z in (0.8, 3.0, 5.2):
             r.lamp(x - 0.05, z, x + 0.05, z + 1.6, 9, ["#ff6fd0", "#6fd0ff"][int(x > 3)])
@@ -486,7 +487,7 @@ def records():
         for k in range(7):
             for j in range(2):
                 r.hang(0.5 + k * 0.82, 1.35 + j * 0.78, 1.15 + k * 0.82, 2.0 + j * 0.78, 0, prints.poster(20 + k * 4 + j * 2 + side, 90, 90), 0.0, side)
-    r.hang(1.4, 2.0, 3.8, 2.75, 6.46, prints.text(["LEONARDLAI", "唱片行"], 52, "#ff8a2a", "#1a0a1a", "#ff5fae"), 1.6)
+    r.hang(1.4, 2.0, 3.8, 2.75, 6.46, prints.text(["黑膠・CD・卡帶", "歡迎試聽"], 52, "#ff8a2a", "#1a0a1a", "#ff5fae"), 1.6)
     r.box(1.5, 0, 5.6, 3.7, 1.0, 6.1, "#3a2416", kind=WOOD)
     r.tube(2.1, 1.0, 5.85, 0.2, 0.03, "#111111", gloss=0.4)
     return r
@@ -630,7 +631,491 @@ def meeting():
     return r
 
 
-rooms = [store, tea, noodles, claws, garage, pharmacy, books, salon, hardware, records, living, altar, bedroom, kitchen, office, meeting]
+def plant(r, x, z, high=1.5, pot="#e9e4da"):
+    r.tube(x, 0, z, 0.19, 0.42, pot)
+    for k in range(20):
+        a = k * 2.4
+        t = k / 19
+        wide = 0.3 * np.sin(np.pi * (0.2 + 0.75 * t))
+        r.ball(x + wide * np.cos(a), 0.5 + (high - 0.5) * t, z + wide * np.sin(a), 0.12, ["#356b34", "#4a8040", "#2c5a30"][k % 3])
+
+
+def chair(r, x, z, color, way=1, leg="#8a8f94"):
+    """Whoever sits on it looks into the room (1) or out of it (-1)."""
+    r.box(x - 0.21, 0.42, z - 0.21, x + 0.21, 0.47, z + 0.21, color)
+    r.box(x - 0.21, 0.47, z - way * 0.21, x + 0.21, 0.88, z - way * 0.17, color)
+    for a in (-0.18, 0.18):
+        for b in (-0.18, 0.18):
+            r.box(x + a - 0.015, 0, z + b - 0.015, x + a + 0.015, 0.42, z + b + 0.015, leg)
+
+
+def pendant(r, x, z, low, color="#ffd09a", power=22, shade="#23262b"):
+    r.tube(x, low + 0.14, z, 0.012, r.h - low - 0.14, "#23262b")
+    r.tube(x, low, z, 0.17, 0.14, shade)
+    r.ball(x, low + 0.01, z, 0.08, "#ffffff", (color, 6))
+    r.lamps.append([x - 0.15, z - 0.15, x + 0.15, z + 0.15, low - 0.08, *(hexed(color) * power)])
+
+
+def lobby():
+    """Where one asks the way to the lifts."""
+    r = Room("lobby", 7.0, 4.0, 8.0, wall="#e4ddd0", floor="#cfc8ba", tile=0.9, gloss=0.3)
+    for z in (1.2, 3.6, 6.0):
+        r.lamp(1.0, z, 6.0, z + 0.16, 12, "#fff0da")
+    r.box(1.2, 0, 7.8, 5.8, 4.0, 7.98, "#8a5f3a", kind=WOOD)
+    r.box(1.2, 3.1, 7.74, 5.8, 3.16, 7.8, "#ffffff", ("#ffdca8", 5))
+    r.hang(2.5, 1.9, 4.5, 2.6, 7.78, prints.text(["服務台"], 64, "#fff3d8", "#4a2f1c"), 0.8)
+    r.box(2.0, 0, 5.6, 5.0, 1.05, 6.4, "#f2efe8")
+    r.box(1.94, 1.05, 5.54, 5.06, 1.1, 6.46, "#3a2f28", gloss=0.2)
+    r.box(2.0, 0.12, 5.57, 5.0, 0.17, 5.6, "#ffffff", ("#ffdca8", 4))
+    r.box(3.9, 1.1, 5.9, 4.5, 1.5, 5.95, "#1b1d22")
+    r.ball(2.5, 1.25, 6.0, 0.14, "#e8402c")
+    r.ball(2.7, 1.3, 6.05, 0.13, "#f6c61e")
+    for k in range(2):  # lifts
+        z = 1.8 + k * 2.3
+        r.box(6.96, 0, z, 7.0, 2.5, z + 1.6, "#b9bfc4", gloss=0.35)
+        r.box(6.94, 0, z + 0.79, 6.96, 2.5, z + 0.81, "#5a6066")
+        r.box(6.93, 2.62, z + 0.55, 6.96, 2.78, z + 1.05, "#ff8a2a", ("#ff8a2a", 1.5))
+    r.box(0.25, 0, 1.6, 1.05, 0.42, 4.4, "#2f5f6a")
+    r.box(0.1, 0, 1.6, 0.3, 0.85, 4.4, "#2f5f6a")
+    r.table(1.8, 3.0, 0.7, 1.3, 0.38, "#7a4f2c", "#3a2f28")
+    plant(r, 0.6, 5.2, 2.0)
+    plant(r, 0.6, 1.0, 1.8)
+    plant(r, 6.3, 7.0, 2.1)
+    for k in range(3):
+        r.hang(1.7 + k * 1.05, 1.5, 2.5 + k * 1.05, 2.5, 0, prints.poster(60 + k), 0.0, -1)
+    return r
+
+
+def classroom():
+    """It still says on the board whose turn it is to wipe it."""
+    r = Room("classroom", 7.6, 3.3, 8.5, wall="#dfe6dc", floor="#b9b2a2", tile=0.5, gloss=0.1)
+    for z in (1.1, 3.4, 5.7):
+        for x in (0.9, 4.5):
+            r.lamp(x, z, x + 2.0, z + 0.14, 12, "#f4fbff")
+    r.box(1.1, 0.92, 8.44, 6.5, 2.38, 8.5, "#7a5a3a", kind=WOOD)
+    board = prints.text(["SELECT 夢想 FROM 今天;", "             值日生：獅子"], 54, "#eef4ea", "#23503c", pad=0.8)
+    r.hang(1.2, 1.0, 6.4, 2.3, 8.44, board, 0.12)
+    r.box(1.2, 0.93, 8.3, 6.4, 0.97, 8.44, "#c9b48a")
+    r.tube(3.8, 2.8, 8.42, 0.2, 0.06, "#23262b", axis=2)
+    r.tube(3.8, 2.8, 8.4, 0.18, 0.06, "#ffffff", axis=2)
+    r.box(5.0, 0, 7.0, 6.4, 1.0, 7.6, "#9a6a3a", kind=WOOD)
+    for z in (1.5, 2.8, 4.1, 5.4):
+        for x in (1.1, 2.5, 5.1, 6.5):
+            r.table(x, z, 0.72, 0.46, 0.74, "#c98f52", "#5f7f6a")
+            chair(r, x, z - 0.42, "#c98f52", 1, "#5f7f6a")
+            if r.roll.random() < 0.6:
+                r.box(x - 0.2, 0.74, z - 0.1, x + 0.05, 0.74 + r.roll.uniform(0.03, 0.12), z + 0.1, SWEETS[r.roll.integers(10)], kind=GOODS, extra=[*hexed("#ffffff"), 0.4])
+    for z in (2.4, 5.0):  # fans that only ever move the heat about
+        for x in (2.2, 5.4):
+            r.tube(x, 2.75, z, 0.02, 0.55, "#e9ece8")
+            r.tube(x, 2.66, z, 0.12, 0.1, "#e9ece8")
+            r.box(x - 0.66, 2.7, z - 0.07, x + 0.66, 2.715, z + 0.07, "#cfe0d6")
+            r.box(x - 0.07, 2.7, z - 0.66, x + 0.07, 2.715, z + 0.66, "#cfe0d6")
+    for k in range(4):
+        r.box(0.0, 1.0, 0.9 + k * 1.85, 0.02, 2.4, 2.4 + k * 1.85, "#ffffff", ("#cfe6ff", 1.5))
+        r.box(0.0, 1.0, 1.62 + k * 1.85, 0.03, 2.4, 1.68 + k * 1.85, "#8a8f94")
+    for k in range(6):
+        r.hang(1.2 + k * 1.05, 1.1, 1.95 + k * 1.05, 2.1, 0, prints.poster(70 + k), 0.0, 1)
+    return r
+
+
+def cafe():
+    r = Room("cafe", 6.4, 3.4, 7.0, wall="#d9cdb8", floor="#7a5334", ceiling="#4a4038", gloss=0.08)
+    r.tone = 0.8
+    r.parts[0][13] = WOOD
+    r.box(0, 0, 6.97, 6.4, 3.4, 7.0, "#a8563c", kind=TILE, a=0.24)
+    for x, z in ((1.2, 1.4), (3.0, 1.9), (1.4, 3.6), (3.2, 4.1), (4.3, 5.0), (5.4, 5.0)):
+        pendant(r, x, z, 2.2)
+    r.box(3.5, 0, 4.7, 6.3, 1.05, 5.5, "#e9e2d2")
+    r.box(3.44, 1.05, 4.64, 6.3, 1.1, 5.56, "#6a4426", kind=WOOD)
+    r.box(3.6, 0.3, 4.66, 4.9, 0.95, 4.7, "#fff0d0", ("#ffdca8", 0.9))
+    for k in range(5):
+        r.ball(3.75 + k * 0.25, 0.62, 4.64, 0.07, ["#c98a44", "#e8b86a", "#8a4a2c"][k % 3])
+    r.box(5.2, 1.1, 4.95, 5.95, 1.55, 5.35, "#c4cace", gloss=0.5)
+    for k in range(4):
+        r.tube(5.28 + k * 0.17, 1.55, 5.1, 0.05, 0.1, "#ffffff")
+    r.hang(3.4, 2.0, 6.0, 2.95, 6.96, prints.text(["美式 60  拿鐵 90", "巴斯克蛋糕 120", "插座請自取"], 44, "#f4efe0", "#23262b"), 0.3)
+    r.goods(3.4, 6.2, 6.6, 6.95, [0.9, 1.25, 1.6], ["#f4f2ea", "#c9ced2", "#6a4426", "#e0a53a"], wide=(0.08, 0.14), board="#6a4426")
+    for x, z, hue in ((1.2, 1.4, "#c8502c"), (3.0, 1.9, "#2f5f6a"), (1.4, 3.6, "#e0a53a"), (3.2, 4.1, "#2f5f6a")):
+        r.tube(x, 0.7, z, 0.36, 0.04, "#8a5f3a")
+        r.tube(x, 0, z, 0.03, 0.7, "#23262b")
+        r.tube(x, 0, z, 0.2, 0.02, "#23262b")
+        r.tube(x + 0.1, 0.74, z - 0.1, 0.045, 0.09, "#ffffff")
+        chair(r, x, z - 0.62, hue, 1, "#23262b")
+        chair(r, x, z + 0.62, hue, -1, "#23262b")
+    r.goods(0, 0.3, 0.8, 6.2, [1.5, 1.85, 2.2], BOOKS, way="x", wide=(0.03, 0.06), tall=1, board="#6a4426")
+    plant(r, 0.45, 6.3, 1.9, "#8a4a2c")
+    plant(r, 5.9, 1.0, 1.7, "#8a4a2c")
+    return r
+
+
+def hall():
+    """A fair: stands in two rows, and a carpet between them."""
+    r = Room("hall", 8.6, 4.4, 11.0, wall="#dfe4e6", floor="#a83c34", ceiling="#3a3f45")
+    for z in (1.0, 3.4, 5.8, 8.2):
+        for x in (1.6, 5.2):
+            r.lamp(x, z, x + 1.8, z + 0.3, 13, "#fff8ec")
+    hues = ["#1b5be0", "#0f9a8a", "#ff8a2a", "#c23a8a", "#5a4ac8", "#2f8f5a"]
+    names = ["A01 新品", "A02 試玩", "A03 試吃", "B01 諮詢", "B02 體驗", "B03 抽獎"]
+    for k in range(3):
+        z = 1.0 + k * 3.2
+        for side in (-1, 1):
+            n = k + (3 if side > 0 else 0)
+            x0, x1 = (0.05, 2.7) if side < 0 else (5.9, 8.55)
+            r.box(x0, 0, z + 2.6, x1, 2.6, z + 2.68, "#f4f6f6")
+            back = x0 if side < 0 else x1 - 0.06
+            r.box(back, 0, z, back + 0.06, 2.6, z + 2.6, hues[n])
+            r.box(x0, 2.6, z - 0.04, x1, 3.05, z, hues[n], (hues[n], 0.25))
+            r.hang(x0 + 0.3, 2.64, x1 - 0.3, 3.0, z - 0.04, prints.text([names[n]], 48, "#ffffff", hues[n]), 0.7)
+            inner = x1 if side < 0 else x0
+            r.box(inner - side * 0.0 - 0.03, 2.6, z, inner + 0.03, 3.05, z + 2.6, hues[n], (hues[n], 0.2))
+            r.box(inner - 0.03, 0, z - 0.03, inner + 0.03, 2.6, z + 0.03, "#c4cace")
+            a = (x0 + x1) / 2
+            r.box(a - 0.7, 0, z + 0.7, a + 0.7, 1.0, z + 1.2, "#ffffff")
+            r.box(a - 0.7, 0.2, z + 0.68, a + 0.7, 0.8, z + 0.7, hues[(n + 2) % 6])
+            for j in range(4):
+                r.box(a - 0.55 + j * 0.32, 1.0, z + 0.85, a - 0.35 + j * 0.32, 1.0 + r.roll.uniform(0.08, 0.3), z + 1.05, SWEETS[r.roll.integers(10)])
+            r.hang(x0 + 0.5, 1.3, x0 + 1.3, 2.3, z + 2.6, prints.poster(80 + n))
+            r.box(x0 + 1.5, 1.4, z + 2.55, x0 + 2.3, 1.95, z + 2.6, "#101418", ("#4a90ff", 0.8))
+    r.hang(3.0, 2.3, 5.6, 3.4, 10.96, prints.text(["歡迎參觀", "WELCOME"], 64, "#ffffff", "#123a7a"), 1.0)
+    return r
+
+
+def clinic():
+    r = Room("clinic", 7.0, 3.1, 8.0, wall="#e6f0ee", floor="#d6dcd8", tile=0.6, gloss=0.25)
+    for z in (1.0, 3.2, 5.4):
+        for x in (0.8, 4.2):
+            r.lamp(x, z, x + 2.0, z + 0.4, 7, "#f4fcff")
+    for z in (1.5, 2.9, 4.3):  # seats in rows, joined to each other
+        r.box(0.7, 0.34, z - 0.03, 5.1, 0.39, z + 0.03, "#8a8f94", gloss=0.3)
+        for k in range(7):
+            x = 0.98 + k * 0.63
+            r.box(x - 0.27, 0.4, z - 0.22, x + 0.27, 0.45, z + 0.22, "#2f8f98")
+            r.box(x - 0.27, 0.47, z - 0.27, x + 0.27, 0.9, z - 0.22, "#2f8f98")
+        for x in (0.8, 2.9, 5.0):
+            r.box(x - 0.02, 0, z - 0.2, x + 0.02, 0.36, z + 0.2, "#8a8f94")
+    r.box(0.8, 0, 6.6, 6.2, 1.1, 7.2, "#f4f7f6")
+    r.box(0.8, 0.45, 6.58, 6.2, 0.6, 6.6, "#1f8f88", ("#1f8f88", 0.3))
+    for k, words in enumerate(["掛號", "批價", "領藥"]):
+        x = 1.1 + k * 1.75
+        r.hang(x, 2.1, x + 0.95, 2.55, 6.9, prints.text([words], 56, "#ffffff", "#0a6a6a"), 0.8)
+        r.box(x + 1.0, 2.1, 6.88, x + 1.5, 2.55, 6.9, "#101418")
+        r.hang(x + 1.04, 2.14, x + 1.46, 2.51, 6.87, prints.text([["036", "128", "007"][k]], 56, "#ff4a2a", "#180808"), 1.5)
+        r.box(x + 0.4, 1.1, 6.75, x + 0.85, 1.45, 6.8, "#1b1d22")
+    r.box(0.8, 1.9, 6.9, 6.2, 1.96, 7.0, "#c4cace")
+    plant(r, 6.4, 5.8, 1.9)
+    plant(r, 0.35, 6.1, 1.7)
+    r.box(6.6, 0, 2.6, 7.0, 1.35, 3.1, "#dfe6ea")
+    r.box(6.58, 0.8, 2.7, 6.6, 1.1, 3.0, "#4a90ff", ("#6fb0ff", 0.6))
+    for k in range(4):
+        r.hang(1.0 + k * 1.2, 1.3, 1.85 + k * 1.2, 2.2, 0, prints.poster(90 + k), 0.0, -1)
+    return r
+
+
+def workshop():
+    """Here something is always half finished."""
+    r = Room("workshop", 6.4, 3.6, 7.0, wall="#c9ac7c", floor="#9a8464", ceiling="#d8c49c", day=0.5)
+    r.parts[0][13] = WOOD
+    for x, z in ((1.6, 1.6), (4.4, 1.6), (3.0, 3.6), (1.6, 5.4), (4.8, 5.4)):
+        pendant(r, x, z, 2.5, "#ffdcae", 26, "#2f7d56")
+    r.box(0.6, 0.6, 6.9, 5.8, 2.9, 7.0, "#3f6a72")
+    for k in range(13):  # hammers, saws, spanners, each on its nail
+        x = 0.95 + k * 0.38
+        long = 0.35 + 0.3 * ((k * 5) % 3) / 2
+        r.box(x - 0.025, 2.55 - long, 6.86, x + 0.025, 2.55, 6.9, ["#8a5a30", "#c8261c", "#c4cace"][k % 3])
+        r.box(x - 0.1, 2.55, 6.84, x + 0.1, 2.65, 6.9, "#c4cace", gloss=0.3)
+        if k % 2:
+            r.tube(x, 1.35, 6.86, 0.13, 0.04, ["#e0a53a", "#c4cace"][k % 4 // 2], axis=2)
+            r.tube(x, 1.35, 6.84, 0.05, 0.04, "#23262b", axis=2)
+    r.box(1.5, 0.82, 2.7, 4.7, 0.92, 4.2, "#a8703c", kind=WOOD)
+    for x in (1.6, 4.4):
+        for z in (2.8, 3.9):
+            r.box(x, 0, z, x + 0.18, 0.82, z + 0.18, "#8a5a30", kind=WOOD)
+    # A little robot that has its head beside it
+    r.box(2.7, 0.92, 3.2, 3.2, 1.5, 3.55, "#e9e6dc", gloss=0.15)
+    r.box(2.82, 1.15, 3.18, 3.08, 1.35, 3.2, "#23262b", ("#5ff0ff", 0.8))
+    r.box(3.5, 0.92, 3.2, 3.85, 1.2, 3.5, "#e9e6dc", gloss=0.15)
+    for a in (3.58, 3.74):
+        r.ball(a, 1.08, 3.19, 0.035, "#23262b", ("#5ff0ff", 1.2))
+    r.box(1.7, 0.92, 3.1, 2.3, 1.08, 3.5, "#c8261c")
+    for k in range(7):  # timber
+        r.box(0.05, 0, 1.0 + k * 0.32, 0.16, 2.2 + 0.25 * (k % 3), 1.2 + k * 0.32, ["#c9945a", "#b07c48", "#d8a870"][k % 3], kind=WOOD)
+    for (y, z, s), hue in zip([(1.9, 1.5, 0.42), (2.35, 2.25, 0.3), (1.6, 2.35, 0.24), (2.1, 3.3, 0.52), (1.35, 4.1, 0.3)], ["#e0a53a", "#c8502c", "#5470a8", "#8a8f94", "#2f8f5a"]):
+        r.tube(6.28, y, z, s, 0.12, hue, axis=0)
+        r.tube(6.24, y, z, s * 0.3, 0.16, "#3a2f28", axis=0)
+    r.goods(5.6, 6.4, 5.0, 6.8, [0.1, 0.5, 0.9, 1.3], CRATES, way="x", wide=(0.2, 0.34), tall=1)
+    r.hang(4.6, 2.95, 5.7, 3.5, 6.88, prints.text(["安全第一"], 56, "#ffffff", "#0f7a4a"))
+    for k in range(60):
+        x, z = r.roll.uniform(1.2, 5.0), r.roll.uniform(2.0, 4.8)
+        r.box(x, 0, z, x + 0.05, 0.02, z + 0.03, "#e8c890")
+    return r
+
+
+def filmset():
+    """Quiet, please: a moon of paper before a green wall."""
+    r = Room("filmset", 7.4, 4.2, 8.0, wall="#2f333a", floor="#4a4d52", ceiling="#1b1d22", day=0.25)
+    r.tone = 0.5
+    r.lamp(2.2, 4.6, 5.2, 5.4, 9, "#fff4e0", 3.9)
+    r.lamp(1.0, 1.0, 6.4, 1.2, 9, "#ffe0b8", 3.9)
+    r.box(1.3, 0, 7.5, 6.1, 3.5, 7.56, "#35b858")
+    r.box(1.3, 0.0, 5.2, 6.1, 0.02, 7.5, "#35b858")
+    r.tube(3.9, 1.9, 6.9, 0.75, 0.06, "#ffd84a", axis=2, glow=("#ffd84a", 0.35))
+    r.tube(4.2, 2.1, 6.86, 0.62, 0.04, "#35b858", axis=2)
+    for k in range(5):
+        r.ball(2.0 + k * 0.95, 2.6 + 0.35 * (k % 2), 7.0, 0.08, "#fff4d8", ("#fff4d8", 1.2))
+        r.tube(2.0 + k * 0.95, 2.6 + 0.35 * (k % 2), 7.0, 0.006, 1.4, "#8a8f94")
+    r.box(2.6, 0, 6.0, 4.9, 0.35, 6.8, "#8a5f3a", kind=WOOD)
+    for x, way in ((0.7, 1), (6.7, -1)):  # soft boxes on stands
+        r.tube(x, 0, 4.6, 0.025, 2.4, "#23262b")
+        r.box(x - 0.05, 1.9, 4.0, x + 0.05, 3.1, 5.2, "#23262b")
+        r.box(x + way * 0.05, 1.95, 4.05, x + way * 0.08, 3.05, 5.15, "#ffffff", ("#fff2dc", 5))
+        for a in (-0.3, 0.3):
+            r.box(x - 0.02, 0, 4.6 + a - 0.2, x + 0.02, 0.05, 4.6 + a + 0.2, "#23262b")
+    # The camera, on its three legs
+    for a, b in ((-0.35, 0.3), (0.35, 0.3), (0.0, -0.4)):
+        for k in range(8):
+            t = k / 8
+            r.box(3.2 + a * (1 - t) - 0.02, 1.25 * t, 3.0 + b * (1 - t) - 0.02, 3.2 + a * (1 - t) + 0.02, 1.25 * (t + 0.14), 3.0 + b * (1 - t) + 0.02, "#c4cace")
+    r.box(2.98, 1.3, 2.6, 3.42, 1.7, 3.3, "#23262b", gloss=0.2)
+    r.tube(3.2, 1.5, 3.3, 0.13, 0.35, "#17181b", axis=2, gloss=0.3)
+    r.tube(3.05, 1.86, 2.8, 0.17, 0.06, "#23262b", axis=0)
+    r.tube(3.05, 1.86, 3.15, 0.17, 0.06, "#23262b", axis=0)
+    r.box(2.95, 1.42, 2.56, 3.2, 1.62, 2.6, "#4a90ff", ("#6fb0ff", 0.9))
+    # The chair of whoever says when
+    r.box(4.6, 0.52, 2.5, 5.2, 0.57, 3.0, "#f0862a")
+    r.box(4.6, 0.85, 2.46, 5.2, 1.2, 2.5, "#f0862a")
+    r.hang(4.64, 0.88, 5.16, 1.16, 2.46, prints.text(["導演"], 60, "#ffffff", "#f0862a"))
+    for a in (4.6, 5.17):
+        r.box(a, 0, 2.5, a + 0.03, 1.22, 2.53, "#8a5f3a")
+        r.box(a, 0, 2.97, a + 0.03, 0.75, 3.0, "#8a5f3a")
+    r.box(1.5, 0, 2.6, 2.2, 0.6, 3.1, "#3a3f45")
+    r.box(1.6, 0.6, 2.7, 2.1, 0.95, 2.74, "#17181b")
+    for k in range(5):
+        r.box(1.6 + k * 0.1, 0.95, 2.7, 1.65 + k * 0.1, 1.03, 2.74, "#ffffff")
+    return r
+
+
+def den():
+    """The hut of somebody who knows every path."""
+    r = Room("den", 6.0, 3.2, 6.5, wall="#a8794c", floor="#7a5334", ceiling="#8a6238", day=0.4)
+    r.tone = 0.72
+    for part in r.parts:
+        part[13] = WOOD
+    for x, z in ((1.4, 1.6), (4.6, 1.6), (3.0, 3.6)):
+        pendant(r, x, z, 2.2, "#ffc27a", 26, "#8a2f20")
+    # The map: hills, a river, the coast, and a line of dots to where it is worth going
+    sheet = Image.new("RGB", (420, 240), "#e8dcb4")
+    d = ImageDraw.Draw(sheet)
+    d.polygon([(0, 0), (70, 0), (50, 60), (84, 120), (40, 190), (60, 240), (0, 240)], fill="#8fc0cc")
+    for k in range(6):
+        s = 78 - k * 13
+        d.ellipse([270 - s, 90 - s * 0.7, 270 + s, 90 + s * 0.7], outline="#8a7a3c", fill=["#cfd09a", "#c0c888", "#a8b870", "#98a860", "#b89a5c", "#d8c8a0"][k], width=2)
+        s = 50 - k * 8
+        d.ellipse([150 - s, 180 - s * 0.6, 150 + s, 180 + s * 0.6], outline="#8a7a3c", fill=["#cfd09a", "#c0c888", "#a8b870", "#98a860", "#98a860", "#98a860"][k], width=2)
+    d.line([(330, 0), (300, 60), (220, 130), (200, 200), (90, 214), (50, 196)], fill="#5a9ab0", width=7)
+    for k in range(18):
+        t = k / 17
+        x, y = 100 + 240 * t, 60 + 90 * np.sin(t * 5) * (0.4 + 0.6 * t) + 40 * t
+        d.ellipse([x - 4, y - 4, x + 4, y + 4], fill="#c8261c")
+    d.polygon([(340, 60), (326, 30), (354, 30)], fill="#c8261c")
+    d.ellipse([324, 10, 356, 42], fill="#c8261c")
+    d.rectangle([2, 2, 417, 237], outline="#6a4426", width=6)
+    r.hang(0.9, 0.95, 5.1, 2.65, 6.46, prints.add(sheet))
+    r.box(1.6, 0.68, 3.0, 4.4, 0.74, 4.3, "#8a5f3a", kind=WOOD)
+    for x in (1.7, 4.15):
+        for z in (3.1, 4.05):
+            r.box(x, 0, z, x + 0.12, 0.68, z + 0.12, "#6a4426")
+    r.box(1.8, 0.74, 3.1, 3.4, 0.75, 4.1, "#efe3c0")
+    r.ball(3.95, 1.0, 3.7, 0.2, "#4a90b8", gloss=0.2)
+    r.tube(3.95, 0.74, 3.7, 0.1, 0.06, "#6a4426")
+    r.tube(1.95, 0.75, 3.3, 0.09, 0.03, "#d8a04a", gloss=0.4)
+    for k in range(5):  # rucksacks on their hooks
+        z = 1.0 + k * 1.0
+        hue = ["#c8502c", "#2f7d56", "#5470a8", "#e0a53a", "#5a4a3a"][k]
+        r.box(0.0, 1.0, z, 0.34, 1.75, z + 0.55, hue)
+        r.box(0.3, 1.05, z + 0.08, 0.44, 1.4, z + 0.47, hexed(hue) * 0.7)
+        r.tube(0.17, 1.78, z - 0.02, 0.12, 0.6, ["#e0a53a", "#5470a8", "#c8502c"][k % 3], axis=2)
+    r.goods(5.7, 6.0, 0.6, 5.8, [0.1, 0.5, 0.9, 1.3, 1.7, 2.1], BOOKS + ["#efe3c0", "#efe3c0"], way="x", wide=(0.06, 0.14), board="#6a4426")
+    for k in range(7):  # maps, rolled up in a barrel
+        r.tube(5.1 + 0.1 * (k % 3), 0.3, 5.5 + 0.09 * (k // 3), 0.045, 0.75 + 0.12 * (k % 4), "#efe3c0")
+    r.tube(5.2, 0, 5.6, 0.26, 0.6, "#8a4a2c")
+    r.box(0.9, 0, 5.3, 2.4, 0.9, 6.2, "#d8803c")
+    r.box(1.1, 0.9, 5.4, 2.2, 1.05, 6.1, "#d8803c")
+    return r
+
+
+def atelier():
+    """The lion's own: code on one screen, a song on the other."""
+    r = Room("atelier", 7.0, 3.6, 7.0, wall="#3a3548", floor="#8a5f3a", ceiling="#2a2634", day=0.3, gloss=0.08)
+    r.tone = 0.5
+    r.parts[0][13] = WOOD
+    for x, z in ((1.5, 1.8), (5.5, 1.8), (1.8, 4.6), (5.4, 4.6)):
+        pendant(r, x, z, 2.7, "#ffcf9a", 26)
+    r.box(0.3, 3.3, 6.8, 6.7, 3.36, 6.98, "#ffffff", ("#ff8a4a", 3.5))
+    r.box(1.9, 0.72, 5.6, 5.4, 0.78, 6.5, "#6a4426", kind=WOOD)
+    for x in (2.0, 5.2):
+        r.box(x, 0, 5.7, x + 0.1, 0.72, 6.4, "#23262b")
+    code = Image.new("RGB", (260, 150), "#12141c")
+    d = ImageDraw.Draw(code)
+    for k in range(13):
+        x = 12 + 16 * ((k * 7) % 4)
+        for j in range(1 + (k * 5) % 4):
+            long = 18 + (k * 31 + j * 17) % 46
+            d.rectangle([x, 10 + k * 10, x + long, 15 + k * 10], fill=["#ff8a2a", "#7ab4ff", "#8fe0a0", "#e9e6dc", "#c792ea"][(k + j * 2) % 5])
+            x += long + 8
+    wave = Image.new("RGB", (260, 150), "#1a1424")
+    d = ImageDraw.Draw(wave)
+    for k in range(4):
+        for x in range(8, 252, 4):
+            high = 4 + 13 * abs(np.sin(x * 0.11 + k * 1.7) * np.sin(x * 0.031 + k))
+            d.rectangle([x, 22 + k * 35 - high, x + 2, 22 + k * 35 + high], fill=["#ffb020", "#ff5fae", "#46e0ff", "#8fe0a0"][k])
+    for k, screen in enumerate((code, wave)):
+        x = 2.25 + k * 1.5
+        r.box(x - 0.04, 1.02, 6.2, x + 1.34, 1.84, 6.26, "#17181b")
+        r.hang(x, 1.06, x + 1.3, 1.8, 6.19, prints.add(screen), 1.6)
+        r.box(x + 0.6, 0.78, 6.22, x + 0.7, 1.02, 6.3, "#17181b")
+    r.box(2.6, 0.78, 5.75, 4.3, 0.84, 6.0, "#f4f2ea")
+    for k in range(17):
+        r.box(2.64 + k * 0.095, 0.84, 5.75, 2.67 + k * 0.095, 0.855, 5.9, "#17181b")
+    r.box(3.3, 0.45, 4.6, 3.9, 0.55, 5.2, "#c8502c")
+    r.box(3.3, 0.6, 4.5, 3.9, 1.3, 4.58, "#c8502c")
+    r.tube(3.6, 0, 4.9, 0.04, 0.45, "#c4cace")
+    # Two guitars, an amplifier, records on the wall
+    for x, hue in ((0.75, "#c8782c"), (6.2, "#a8281c")):
+        r.tube(x, 0.45, 6.55, 0.28, 0.1, hue, axis=2, gloss=0.3)
+        r.tube(x, 0.82, 6.55, 0.2, 0.1, hue, axis=2, gloss=0.3)
+        r.box(x - 0.035, 0.9, 6.52, x + 0.035, 1.75, 6.56, "#3a2416")
+        r.box(x - 0.06, 1.75, 6.52, x + 0.06, 1.95, 6.56, "#3a2416")
+    r.box(5.7, 0, 3.4, 6.6, 0.75, 3.9, "#23262b")
+    r.box(5.75, 0.08, 3.38, 6.55, 0.6, 3.4, "#5a5248")
+    for k in range(6):
+        r.hang(0.6 + k * 0.98, 2.35, 1.35 + k * 0.98, 3.1, 6.98, prints.poster(100 + k, 90, 90))
+    r.box(0.1, 0, 1.4, 1.0, 0.42, 3.6, "#5470a8")
+    r.box(0.02, 0, 1.4, 0.24, 0.85, 3.6, "#5470a8")
+    r.box(0.3, 0.44, 1.6, 0.42, 0.82, 2.1, "#ffb020")
+    plant(r, 0.6, 4.4, 1.8, "#c8502c")
+    plant(r, 6.4, 1.0, 1.7, "#c8502c")
+    return r
+
+
+def laundry():
+    """Open all night, warm in winter."""
+    r = Room("laundry", 5.6, 3.0, 6.0, wall="#eef2f4", floor="#cfd6d8", tile=0.4, gloss=0.2)
+    for z in (0.9, 2.8, 4.7):
+        r.lamp(1.0, z, 4.6, z + 0.14, 13, "#f2faff")
+    for k in range(5):  # the big ones along the back, two high
+        for j in range(2):
+            x, y = 0.4 + k * 0.98, j * 1.05
+            r.box(x, y, 5.2, x + 0.94, y + 1.02, 6.0, "#f4f6f6")
+            r.tube(x + 0.47, y + 0.5, 5.14, 0.34, 0.06, "#8a949a", axis=2)
+            r.tube(x + 0.47, y + 0.5, 5.12, 0.28, 0.06, "#2a3a48", axis=2, gloss=0.4)
+            r.box(x + 0.1, y + 0.88, 5.18, x + 0.84, y + 0.97, 5.2, "#1b5be0")
+            if (k + j) % 2:
+                for n in range(4):
+                    r.ball(x + 0.36 + n * 0.08, y + 0.4 + 0.05 * (n % 2), 5.13, 0.06, SWEETS[(k * 3 + n) % 10])
+    for side in (-1, 1):
+        for k in range(4):
+            z = 1.0 + k * 1.0
+            x0, x1 = (0, 0.75) if side < 0 else (4.85, 5.6)
+            r.box(x0, 0, z, x1, 1.0, z + 0.94, "#e4e9ea")
+            face = x1 if side < 0 else x0 - 0.05
+            r.tube(face, 0.5, z + 0.47, 0.3, 0.05, "#8a949a", axis=0)
+            r.tube(face - side * 0.02, 0.5, z + 0.47, 0.24, 0.05, "#2a3a48", axis=0, gloss=0.4)
+    r.box(1.9, 0.4, 2.2, 3.7, 0.46, 3.6, "#c98f52", kind=WOOD)
+    for x in (2.0, 3.5):
+        r.box(x, 0, 2.3, x + 0.1, 0.4, 3.5, "#8a8f94")
+    r.box(2.2, 0.46, 2.5, 2.8, 0.76, 2.95, "#4aa0c8")
+    r.box(2.24, 0.76, 2.54, 2.76, 0.84, 2.9, "#ffffff")
+    r.hang(0.9, 2.2, 4.7, 2.85, 5.18, prints.text(["自助洗衣 24H", "洗 60・烘 10 元／6 分"], 50, "#ffffff", "#1b5be0"), 0.9)
+    return r
+
+
+def breakfast():
+    """What gets a town out of bed."""
+    r = Room("breakfast", 5.4, 3.0, 5.5, wall="#f0ead8", floor="#b0a898", tile=0.3, gloss=0.12)
+    for z in (1.0, 3.2):
+        r.lamp(0.8, z, 2.2, z + 0.14, 14, "#fff4dc")
+        r.lamp(3.2, z, 4.6, z + 0.14, 14, "#fff4dc")
+    # The griddle by the street, eggs on it
+    r.box(0.15, 0, 0.4, 2.6, 0.84, 1.3, "#c4cace", gloss=0.3)
+    r.box(0.25, 0.84, 0.45, 2.0, 0.88, 1.25, "#3a3a3c", gloss=0.2)
+    for k in range(4):
+        x, z = 0.5 + (k % 2) * 0.62, 0.65 + (k // 2) * 0.36
+        r.tube(x, 0.88, z, 0.17, 0.012, ["#f0d48a", "#ffffff"][k % 2])
+        if k % 2:
+            r.tube(x, 0.892, z, 0.06, 0.02, "#ff9a1c")
+    r.box(1.7, 0.88, 0.6, 1.95, 0.93, 1.1, "#e8b86a")
+    r.tube(2.2, 0.84, 0.7, 0.05, 0.24, "#c8261c")
+    r.tube(2.35, 0.84, 0.72, 0.05, 0.24, "#f6c61e")
+    r.tube(2.48, 0.84, 0.95, 0.09, 0.3, "#f4f2ea")
+    r.box(0.2, 1.9, 0.5, 2.5, 2.25, 1.2, "#b9bfc4", gloss=0.35)
+    menu = prints.text(["原味蛋餅 30", "鐵板麵 50", "大冰奶 25"], 60, "#7a1c14", "#ffe37a")
+    r.hang(2.5, 1.85, 5.2, 2.75, 5.46, menu, 0.35)
+    r.box(3.4, 0, 4.7, 5.2, 0.95, 5.4, "#f4f2ea")
+    r.box(3.5, 0.95, 4.8, 4.1, 1.5, 5.2, "#c4cace", gloss=0.4)
+    r.box(0.2, 0, 4.7, 1.2, 1.8, 5.4, "#dfe6ea")
+    r.box(0.26, 0.3, 4.68, 1.14, 1.7, 4.7, "#dff0ff", ("#cfe8ff", 0.5))
+    for x, z in ((3.7, 1.5), (1.5, 3.1), (3.7, 3.3)):
+        r.table(x, z, 1.1, 0.7, 0.74, "#e9e4d4", "#8a8f94")
+        for a in (-0.3, 0.3):
+            for b in (-0.55, 0.55):
+                r.stool(x + a, z + b, "#1b5be0" if x > 3 else "#c8261c")
+        r.tube(x - 0.3, 0.74, z, 0.05, 0.17, "#3a2416")
+        r.tube(x + 0.2, 0.74, z - 0.1, 0.045, 0.16, "#d8b48a")
+        r.tube(x, 0.74, z + 0.1, 0.13, 0.02, "#ffffff")
+    for k in range(3):
+        r.hang(1.4 + k * 1.1, 1.3, 2.2 + k * 1.1, 2.3, 0, prints.poster(110 + k), 0.0, 1)
+    return r
+
+
+def flowers():
+    r = Room("flowers", 5.2, 3.1, 6.0, wall="#dfe6d8", floor="#8a857a", tile=0.4, gloss=0.1)
+    for z in (1.0, 3.0, 5.0):
+        r.lamp(1.4, z, 3.8, z + 0.14, 16, "#fff8ec")
+    hues = ["#e8402c", "#ff9ab8", "#ffd84a", "#ffffff", "#c23a8a", "#ff8a2a", "#b08aff"]
+
+    def bucket(x, y, z, hue):
+        r.tube(x, y, z, 0.13, 0.3, ["#8a8f94", "#5f7f6a", "#3a3f45"][int(z * 3) % 3])
+        for k in range(9):
+            a = k * 2.4
+            s = 0.05 * np.sqrt(k)
+            r.ball(x + s * np.cos(a), y + 0.52 + 0.05 * (k % 3), z + s * np.sin(a), 0.055, hue)
+        for k in range(4):
+            a = k * 1.6 + 0.4
+            r.ball(x + 0.1 * np.cos(a), y + 0.4, z + 0.1 * np.sin(a), 0.08, "#3f7a3a")
+
+    n = 0
+    for step in range(3):
+        for side in (-1, 1):
+            x = 0.25 + step * 0.36
+            x = x if side < 0 else 5.2 - x
+            for k in range(9):
+                bucket(x, 0.75 - step * 0.35, 0.7 + k * 0.5, hues[n % 7])
+                n += 1 if k % 2 else 0
+            n += 2
+        for side in (-1, 1):
+            a, b = (0.05 + step * 0.36, 0.45 + step * 0.36)
+            a, b = (a, b) if side < 0 else (5.2 - b, 5.2 - a)
+            r.box(a, 0, 0.45, b, 0.73 - step * 0.35, 5.0, "#8a5f3a", kind=WOOD)
+    r.box(1.5, 0, 4.6, 3.7, 0.95, 5.2, "#f2efe8")
+    r.box(1.45, 0.95, 4.55, 3.75, 1.0, 5.25, "#8a5f3a", kind=WOOD)
+    for k in range(3):
+        bucket(1.8 + k * 0.7, 1.0, 4.9, hues[(k * 2 + 1) % 7])
+    r.hang(1.4, 2.0, 3.8, 2.65, 5.96, prints.text(["花束・盆栽・開幕花籃"], 48, "#2f5a3a", "#fbf8ee"), 0.4)
+    for k in range(7):
+        x = 0.8 + k * 0.6
+        r.tube(x, 2.5, 2.0 + 0.4 * (k % 3), 0.008, 0.6, "#23262b")
+        for j in range(6):
+            a = j * 1.05
+            r.ball(x + 0.12 * np.cos(a), 2.42 - 0.04 * (j % 2), 2.0 + 0.4 * (k % 3) + 0.12 * np.sin(a), 0.09, "#4a8a44")
+    return r
+
+
+rooms = [
+    *(store, tea, noodles, claws, garage, pharmacy, books, salon, hardware, records),
+    *(living, altar, bedroom, kitchen, office, meeting, lobby, classroom, cafe, hall),
+    *(clinic, workshop, filmset, den, atelier, laundry, breakfast, flowers),
+]
 
 
 # --- Light ------------------------------------------------------------------------
@@ -976,7 +1461,7 @@ def show(make, paths):
     c = c.reshape(HIGH, TWICE, WIDE, TWICE, 3)
     # As bright as the others, whatever hangs from its ceiling
     middle = np.percentile(c @ np.array([0.2126, 0.7152, 0.0722]), 70)
-    c = c * (0.42 / middle)
+    c = c * (0.42 * room.tone / middle)
     c = c / (1 + 0.28 * c)
     c = np.clip(c.mean((1, 3)) * 1.1, 0, 1)
     c = np.where(c < 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
@@ -984,7 +1469,7 @@ def show(make, paths):
 
 
 if __name__ == "__main__":
-    paths = int(sys.argv[1]) if len(sys.argv) > 1 else 48
+    paths = int(sys.argv[1]) if len(sys.argv) > 1 else 28
     names = sys.argv[2:]
     if names:
         made = [show(make, paths)[0] for make in rooms if make.__name__ in names]
@@ -995,7 +1480,7 @@ if __name__ == "__main__":
             picture, count = show(make, paths)
             print(make.__name__, count, flush=True)
             made.append(picture)
-        rows = [np.concatenate(made[k : k + 4], 1) for k in range(0, 16, 4)]
+        rows = [np.concatenate(made[k : k + 4], 1) for k in range(0, len(made), 4)]
         whole = Image.fromarray(np.concatenate(rows))
         whole.save(OUT, quality=82, method=6)
         print(whole.size, os.path.getsize(OUT))

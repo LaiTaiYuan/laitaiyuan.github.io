@@ -167,11 +167,15 @@ const paving = () =>
         {
           bool top = vFace.y > 0.5;
           vec2 p = sideOf(vFace, vWorld);
-          vec4 n = texture2D(uNoise, p * 0.03), f = texture2D(uNoise, p * 0.41);
+          vec4 n = texture2D(uNoise, p * 0.03);
           stone = grainAt(int(vPage + 0.5), p);
           vec3 c = diffuseColor.rgb * (0.12 + 1.76 * stone.r) * (0.72 + 0.5 * n.r);
           // Chewing gum, oil and what trees let fall
-          c *= 1.0 - 0.3 * smoothstep(0.62, 0.8, f.r + 0.2 * n.g) - 0.35 * smoothstep(0.3, 0.8, texture2D(uNoise, p * 0.17).a);
+          float stain = texture2D(uNoise, p * 0.017 + 0.4).a * 0.62 + texture2D(uNoise, p.yx * 0.071).a * 0.38;
+          // Spots only here and there, or one sees them come again
+          vec2 other = vec2(0.83 * p.x + 0.55 * p.y, 0.83 * p.y - 0.55 * p.x);
+          float spots = texture2D(uNoise, other * 0.231).r * smoothstep(0.42, 0.62, texture2D(uNoise, other * 0.0131).g);
+          c *= 1.0 - 0.3 * smoothstep(0.55, 0.75, spots) - 0.32 * smoothstep(0.42, 0.72, stain);
           vec2 q = abs(mod(p + 210.0, 84.0) - 42.0);
           float edge = 35.0 - max(q.x, q.y);
           bool town1 = top && abs(p.x) < 217.0 && abs(p.y) < 217.0;
@@ -181,6 +185,12 @@ const paving = () =>
             float far = smoothstep(0.2, 0.6, fwidth(p.x * 8.33) + fwidth(p.y * 8.33));
             c = vec3(0.6, 0.39, 0.045) * mix(0.72 + 0.5 * smoothstep(0.36, 0.22, length(dots)), 0.95, far) * (0.7 + 0.5 * n.r);
             stone.gb = mix(0.5 + clamp(dots, -0.4, 0.4) * smoothstep(0.42, 0.3, length(dots)) * smoothstep(0.12, 0.26, length(dots)), vec2(0.5), far);
+          }
+          // Wide squares have dark lines of basalt, seven steps apart
+          if (town1 && edge > 3.0 && int(vPage + 0.5) == ${PAGE("slab")}) {
+            vec2 line = abs(mod(p, 8.4) - 4.2);
+            float w = 0.7 * max(fwidth(p.x), fwidth(p.y)) + 0.004;
+            c *= mix(1.0, 0.56, smoothstep(0.15 + w, 0.15 - w, 4.2 - max(line.x, line.y)));
           }
           // Kerb stones, a metre each
           if (!top || (town1 && edge < 0.3)) {

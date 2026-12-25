@@ -89,7 +89,7 @@ const shops: Shop[] = [
   },
   {
     room: "noodles",
-    names: ["牛肉麵", "滷肉飯", "水餃", "早餐店", "豆花", "火鍋", "小吃部"],
+    names: ["牛肉麵", "滷肉飯", "水餃", "豆花", "火鍋", "小吃部"],
     more: "內用・外帶",
     open: true,
     look: { back: "#f6c61e", ink: "#b0121c" },
@@ -138,6 +138,32 @@ const shops: Shop[] = [
     names: ["唱片行", "樂器行"],
     more: "黑膠・CD",
     look: { back: "#161022", ink: "#ff8a2a", edge: "#ff5fae" },
+  },
+  {
+    room: "breakfast",
+    names: ["早餐店", "豆漿・燒餅", "蛋餅・三明治"],
+    more: "05:30 開始",
+    open: true,
+    look: { back: "#ffffff", ink: "#d0252c", edge: "#f6a81e" },
+  },
+  {
+    room: "flowers",
+    names: ["花店", "花藝・盆栽"],
+    more: "花束・花籃",
+    open: true,
+    look: { back: "#f7efe4", ink: "#2f6b45", edge: "#e58aa8" },
+  },
+  {
+    room: "laundry",
+    names: ["自助洗衣"],
+    more: "24H・烘乾",
+    look: { back: "#1c6fd0", ink: "#ffffff", edge: "#8fd8ff" },
+  },
+  {
+    room: "cafe",
+    names: ["咖啡", "咖啡・甜點"],
+    more: "不限時",
+    look: { back: "#2a201a", ink: "#f3dcb8", edge: "#c98a4a" },
   },
 ];
 
@@ -700,7 +726,7 @@ export function builder(site: Site, seed: number) {
     const back = -ARCADE + 0.45;
     const y = KERB + 0.05;
     const kind = shop?.room;
-    if (kind === "noodles") {
+    if (kind === "noodles" || kind === "breakfast") {
       for (const a of [-w * 0.22, w * 0.24]) {
         put(s, a, y + 0.72, -1.5, slab(0.8, 0.04, 0.6), STEEL, bits);
         put(s, a, y + 0.36, -1.5, slab(0.06, 0.72, 0.06), "#6d7276", bits);
@@ -726,6 +752,37 @@ export function builder(site: Site, seed: number) {
             );
       }
       person(s, w * 0.02, back + 0.1, 0, "stand", { hue: 0 });
+    } else if (kind === "flowers") {
+      // Buckets on the pavement, the high ones behind
+      for (let k = 0; k < 10; k++) {
+        const a = ((Math.floor(k / 2) - 2) / 5) * w * 0.86;
+        if (Math.abs(a) < 0.8) continue;
+        const out = back + (k % 2) * 0.5;
+        const high = k % 2 ? 0.34 : 0.62;
+        const tint = pick(["#e0405a", "#f6c61e", "#ffffff", "#c45ad0", "#ff8a2a", "#ff9ab8"]); // prettier-ignore
+        put(
+          s,
+          a,
+          y + high / 2,
+          out,
+          new CylinderGeometry(0.17, 0.13, high, 8),
+          "#4b565c",
+          bits,
+        );
+        for (let i = 0; i < 7; i++) {
+          const [b, c] = [Math.cos(i * 2.4), Math.sin(i * 2.4)];
+          const far = 0.05 + 0.02 * i;
+          put(
+            s,
+            a + b * far,
+            y + high + 0.2 + (i % 3) * 0.06,
+            out + c * far,
+            new SphereGeometry(0.07, 5, 4),
+            i % 3 ? tint : "#3f7a3a",
+            bits,
+          );
+        }
+      }
     } else if (kind === "hardware") {
       for (let k = 0; k < 7; k++) {
         const a = (k / 6 - 0.5) * w * 0.8;
@@ -1176,8 +1233,8 @@ export function builder(site: Site, seed: number) {
       tint,
       grain: "slab",
       cell: "front",
-      room: "meeting",
-      wide: 5,
+      room: "work",
+      wide: 6.4,
       high: 4.4,
       seed: number(),
     });

@@ -34,6 +34,7 @@ import type { Coat } from "../worldKit";
 import type { Motorcade } from "./cars";
 import { quarters } from "./pack";
 import { facade, Walls } from "./facades";
+import type { House } from "./facades";
 import { Floor } from "./floor";
 import type { Post } from "./folk";
 import { makeGreens } from "./greens";
@@ -61,6 +62,7 @@ import { makeMarket } from "./market";
 import { makeTemple } from "./temple";
 import { makeOldStreet } from "./oldstreet";
 import { screen, Signs } from "./signs";
+import { makeSquares } from "./squares";
 import { furnish } from "./streets";
 import { makeTower } from "./tower";
 import type { SignLook } from "./signs";
@@ -170,19 +172,11 @@ export function makeTown(
     h: number,
     style: number,
     tint: string,
-    low = 0,
+    more: Partial<House> = {},
   ) => {
-    walls.add({
-      x,
-      z,
-      w,
-      d,
-      h,
-      style,
-      tint,
-      seed: Math.floor(roll() * 997),
-      low,
-    });
+    const seed = Math.floor(roll() * 997);
+    walls.add({ x, z, w, d, h, style, tint, seed, ...more });
+    const low = more.low ?? 0;
     solids.add(x, z, w, d, low + h, low - 0.5);
   };
 
@@ -262,6 +256,7 @@ export function makeTown(
   makeTower(site, 3, 0);
   lived.add("3,0");
   makeEggs(site, makeCoast(site));
+  makeSquares(site);
 
   // --- Streets: lamps, trees, scooters ----------------------------------------------
   const rows: [number, number, number][] = [];
@@ -272,7 +267,7 @@ export function makeTown(
   );
   // Sides of a block with a gate in the middle: no tree before it
   const gates = new Set([
-    ...["2,0,2", "1,0,2", "1,0,0", "1,4,0", "1,4,2", "3,0,0"],
+    ...["2,0,2", "1,0,2", "1,0,0", "1,4,0", "1,4,2", "3,0,0", "3,1,2"],
   ]);
   // What grows along each street, from the west and from the north
   const avenues: Record<"down" | "across", Species[]> = {
@@ -436,8 +431,8 @@ export function makeTown(
   {
     // The lion's studio: a house by the beach with his mark on the roof
     const { x, z } = centre("studio");
-    house(x + 8, z - 6, 14, 10, 7.6, 3, "#ece7dc");
-    house(x + 14, z - 6, 8, 10, 4.2, 3, "#ece7dc", 7.6);
+    house(x + 8, z - 6, 14, 10, 7.6, 3, "#ece7dc", { below: "studio" });
+    house(x + 14, z - 6, 8, 10, 4.2, 3, "#ece7dc", { low: 7.6 });
     block(x + 8, 7.6, z + 4.4, 28.6, 0.35, 2.4, "#c9955c", false);
     block(x - 14, KERB, z + 12, 12, 0.3, 9, "#a8713f");
     // L A I, and the star in the middle
@@ -513,9 +508,10 @@ export function makeTown(
   {
     // Fu Jen: two brick halls, a clock tower and the gate
     const { x, z } = centre("campus");
-    house(x - 18, z - 14, 7, 12, 14, 1, "#9c4a36");
-    house(x + 18, z - 14, 7, 12, 14, 1, "#9c4a36");
-    house(x, z - 22, 4, 4, 27, 3, "#a5533d");
+    const hall = { below: "school", above: "school" } as const;
+    house(x - 18, z - 14, 7, 12, 14, 1, "#9c4a36", hall);
+    house(x + 18, z - 14, 7, 12, 14, 1, "#9c4a36", hall);
+    house(x, z - 22, 4, 4, 27, 3, "#a5533d", { below: "books" });
     put(
       new CylinderGeometry(0, 6.2, 6, 4),
       "#4a5f5a",
@@ -638,9 +634,9 @@ export function makeTown(
   {
     // The cloud tower: glass in three steps, a cloud around its head
     const { x, z } = centre("cloud");
-    house(x, z, 14, 14, 30, 2, "#9fb4c4");
-    house(x, z, 11.5, 11.5, 32, 2, "#9fb4c4", 30);
-    house(x, z, 9, 9, roof - 62, 2, "#9fb4c4", 62);
+    house(x, z, 14, 14, 30, 2, "#9fb4c4", { below: "work" });
+    house(x, z, 11.5, 11.5, 32, 2, "#9fb4c4", { low: 30 });
+    house(x, z, 9, 9, roof - 62, 2, "#9fb4c4", { low: 62 });
     for (const [y, w] of [
       [30, 14.3],
       [62, 11.8],
@@ -686,8 +682,8 @@ export function makeTown(
   }
   {
     const { x, z } = centre("office");
-    house(x, z - 13, 17, 11, 37, 2, "#9aa8b6");
-    house(x - 8, z - 13, 7, 9, 8, 2, "#9aa8b6", 37);
+    house(x, z - 13, 17, 11, 37, 2, "#9aa8b6", { below: "work" });
+    house(x - 8, z - 13, 7, 9, 8, 2, "#9aa8b6", { low: 37 });
     signs.add("eGroupAI", x, 34.4, z - 1.95, 17, 3.4, 0, {
       back: "#0d2a52",
       ink: "#ffffff",
@@ -772,8 +768,9 @@ export function makeTown(
   }
   {
     const { x, z } = centre("hospital");
-    house(x, z - 11, 23, 11, 23, 1, "#e8ecec");
-    house(x - 14, z + 9, 8, 9, 11, 1, "#e8ecec");
+    const ward = { below: "care" } as const;
+    house(x, z - 11, 23, 11, 23, 1, "#e8ecec", ward);
+    house(x - 14, z + 9, 8, 9, 11, 1, "#e8ecec", ward);
     block(x + 8, 4.2, z + 5, 15, 0.5, 9, "#dfe6e6", false);
     for (const dx of [1.5, 14.5])
       block(x + dx, KERB, z + 8.6, 0.5, 4, 0.5, STEEL);
@@ -788,7 +785,7 @@ export function makeTown(
   {
     // The exam hall, and the track beside it
     const { x, z } = centre("exam");
-    house(x, z - 20, 24, 8, 10, 2, "#93a6ae");
+    house(x, z - 20, 24, 8, 10, 2, "#93a6ae", { below: "school" });
     signs.add("AIEC 送測站", x, 7.2, z - 11.9, 15, 2.2, 0, NAME);
     for (const [k, glow] of ["#37d06a", "#37d06a", "#37d06a"].entries())
       put(
@@ -822,17 +819,11 @@ export function makeTown(
     put(drum(0.8, 2.2, 16), "#b9b2a4", at(x, KERB, z));
     solids.add(x, z, 1.2, 1.2, 8);
     screens.push(["lynkyou", x, 7, z - 27, 0]);
-    for (const [dx, dz] of [
-      [-16, 0],
-      [16, 0],
-      [0, 17],
-    ])
-      block(x + dx, KERB, z + dz, 2.6, 0.5, 0.7, "#8a5f3a");
   }
   {
     // The hall: a long roof like a wave
     const { x, z } = centre("expo");
-    house(x, z - 6, 27, 17, 11, 2, "#a9b4ba");
+    house(x, z - 6, 27, 17, 11, 2, "#a9b4ba", { below: "fair" });
     for (let k = 0; k < 9; k++) {
       const t = (k - 4) / 4;
       put(
@@ -845,14 +836,6 @@ export function makeTown(
       back: "#0b5f86",
       ink: "#ffffff",
     });
-    for (let k = 0; k < 5; k++) {
-      const gx = x - 8 + k * 4;
-      block(gx, KERB, z + 17, 0.5, 1.2, 2, {
-        tint: "#2cc4f0",
-        gloss: 0.6,
-        glow: 0.4,
-      });
-    }
     screens.push(["micepass", x + 24, 7, z + 21, -0.3]);
   }
   let wheel: Group | null = null;
@@ -997,15 +980,15 @@ export function makeTown(
     // The street of tools: four shops of the animals from the homepage
     const { x, z } = centre("tools");
     const four = [
-      ["貓導演的片場", "#f0862a"],
-      ["海狸工程師工坊", "#e0b030"],
-      ["鸚鵡老師的教室", "#39a27c"],
-      ["浣熊嚮導小屋", "#5470a8"],
+      ["貓導演的片場", "#f0862a", "film"],
+      ["海狸工程師工坊", "#e0b030", "works"],
+      ["鸚鵡老師的教室", "#39a27c", "lessons"],
+      ["浣熊嚮導小屋", "#5470a8", "guide"],
     ] as const;
-    four.forEach(([name, tint], k) => {
+    four.forEach(([name, tint, behind], k) => {
       const side = k % 2 ? 1 : -1;
       const [sx, sz] = [x + side * 14, z + (k < 2 ? -13 : 13)];
-      house(sx, sz, 8, 9, 6.4, 3, "#d8cbb4");
+      house(sx, sz, 8, 9, 6.4, 3, "#d8cbb4", { below: behind });
       put(
         slab(2.2, 0.14, 17),
         tint,
@@ -1218,16 +1201,12 @@ export function makeTown(
     if (high > 6 && Math.min(w, d) > 2)
       floor.shade(x, z, w, d, 0.3 + high * 0.004, 5 + high * 0.28, true);
   }
+  const crowns: Partial<Record<Species, number>> = {
+    ...{ banyan: 5.4, bamboo: 2.2, bush: 0.8, bloom: 0.8 },
+  };
   for (const { x, z, size, kind } of plants)
     if (!/palm|betel|royal/.test(kind))
-      floor.shade(
-        x,
-        z,
-        0,
-        0,
-        0.45,
-        (kind === "banyan" ? 5.4 : kind === "bamboo" ? 2.2 : 3.4) * size,
-      );
+      floor.shade(x, z, 0, 0, 0.45, (crowns[kind] ?? 3.4) * size);
   for (const { x, z } of lamps) floor.lamp(x, z, 13, "#ffb56a", 0.95);
   const maps = floor.bake(renderer, coarse ? 512 : 1024);
   // And the air around every lamp

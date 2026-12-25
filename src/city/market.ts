@@ -17,7 +17,7 @@ const TOP = KERB + 0.88; // of a counter
 const WIDE = 3.3;
 
 type Goods = (p: Spot) => void;
-type Stall = {
+export type Stall = {
   name: string;
   back: string;
   ink: string;
@@ -173,7 +173,7 @@ const RED: [string, string] = ["#c9302a", "#f2ead8"];
 const BLUE: [string, string] = ["#2a62a8", "#f2ead8"];
 const GREEN: [string, string] = ["#2f7d56", "#f2ead8"];
 const GOLD: [string, string] = ["#e0a52c", "#f6eed8"];
-const stalls: Stall[] = [
+export const stalls: Stall[] = [
   { name: "大腸包小腸", back: "#c4201c", ink: "#fff3c4", tarp: RED, goods: sticks({ tint: "#a83c24", gloss: 0.6 }, 0.05, 0.42) }, // prettier-ignore
   { name: "臭豆腐", back: "#1c1a18", ink: "#ffd23c", tarp: BLUE, goods: wok("#c8963c", 0.1, 22) }, // prettier-ignore
   { name: "蚵仔煎", back: "#0d57b8", ink: "#ffffff", tarp: BLUE, goods: buns("#e6c878", 0.35) }, // prettier-ignore
@@ -207,7 +207,7 @@ const stalls: Stall[] = [
 // Light comes through the box from behind
 const FONT = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
 
-function stall(p: Spot, what: Stall, guests: number) {
+export function stall(p: Spot, what: Stall, guests: number) {
   const { roll, pick } = p;
   const h = WIDE / 2;
   // The cart, its wheels, and the board with what it costs

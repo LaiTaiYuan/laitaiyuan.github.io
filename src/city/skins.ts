@@ -812,7 +812,38 @@ export const darkGlass = () =>
     { name: "glass" },
   );
 
-// --- Fur: thin shells around the skin, more of them where the machine can ---------
+// --- Hair -----------------------------------------------------------------------
+// The locks of the mane (mane.ts). `lock` is how far along one, how far across
+// it, from -1 to 1, and which one
+export const locks = () =>
+  surface(
+    { side: DoubleSide },
+    {
+      ...TINT,
+      name: "locks",
+      vertexHead: `${TINT.vertexHead} attribute vec3 lock; varying vec3 vLock; uniform float uTime;`,
+      vertex: `{
+        // Their tips are never quite still
+        float t = lock.x * lock.x, a = lock.z * 40.0;
+        transformed += t * 0.006 * vec3(sin(uTime * 2.1 + a), 0.4 * sin(uTime * 1.7 + a * 1.3), cos(uTime * 1.9 + a * 0.7));
+      }`,
+      world: `${TINT.world} vLock = lock;`,
+      head: `${TINT.head} varying vec3 vLock;`,
+      color: `
+      // Hair by hair: dark where they grow, pale where the sun has been at them
+      float hair = texture2D(uNoise, vec2(vLock.y * 0.05 + vLock.z * 7.0, vLock.x * 0.022 + vLock.z * 3.0)).b;
+      float shade = fract(vLock.z * 13.7);
+      diffuseColor.rgb = unroot(vTint.rgb) * mix(0.24, 1.45, smoothstep(0.0, 0.85, vLock.x)) * (0.6 + 0.8 * hair) * (0.6 + 0.8 * shade);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.52, 0.235, 0.055), 0.5 * vLock.x * vLock.x * shade);`,
+      rough: "roughnessFactor = 0.62; metalnessFactor = 0.0;",
+      emissive: `{
+        // The low sun shines through the tips
+        float rim = clamp(1.0 - abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0);
+        totalEmissiveRadiance += diffuseColor.rgb * rim * rim * rim * vLock.x * 0.5 * (1.0 - uNight * 0.8);
+      }`,
+    },
+  );
+// Fur: thin shells around the skin, more of them where the machine can
 export function fur(long: number) {
   // How many there are now (`hair` in pace.ts)
   const uShells = { value: 12 };

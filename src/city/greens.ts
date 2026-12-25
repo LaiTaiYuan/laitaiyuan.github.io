@@ -28,7 +28,9 @@ export type Species =
   | "banyan"
   | "royal"
   | "betel"
-  | "bamboo";
+  | "bamboo"
+  | "bush"
+  | "bloom";
 type Leaf = "frond" | "leaf" | "blossom" | "golden" | "blade";
 
 const leaves = (kind: Leaf) =>
@@ -618,11 +620,29 @@ function bamboo(fine: boolean) {
   return { trunk: clay.build(), crown: sheets.build() };
 }
 
+// What is clipped every other month: no more than leaves, as high as a knee
+const bush = () => ({
+  trunk: null,
+  crown: bunches(
+    [
+      [0, 0.4, 0, 0.36, 9],
+      [0.32, 0.32, 0.12, 0.28, 5],
+      [-0.3, 0.3, -0.12, 0.29, 5],
+    ],
+    0.3,
+    0.9,
+    19,
+  ),
+});
+
 const species: Record<
   Species,
   [
     leaf: Leaf,
-    grow: (fine: boolean) => { trunk: BufferGeometry; crown: BufferGeometry },
+    grow: (fine: boolean) => {
+      trunk: BufferGeometry | null;
+      crown: BufferGeometry;
+    },
   ]
 > = {
   palm: ["frond", palm],
@@ -633,6 +653,8 @@ const species: Record<
   flame: ["blossom", flame],
   banyan: ["leaf", banyan],
   bamboo: ["blade", bamboo],
+  bush: ["leaf", bush],
+  bloom: ["blossom", bush],
 };
 
 export type Plant = {
@@ -645,12 +667,14 @@ export type Plant = {
 const WIDE = 84; // how big a patch is
 const FAR = 62; // from here on their trunks are plainer
 const SHINE = 90; // and from here on the wet street does without them
+const LOW = 96; // so far one sees what is no higher than a knee
 
 export function makeGreens(plants: Plant[], bark: Material) {
   const group = new Group();
   const roll = dice(77);
   const coats = new Map<Leaf, Material>();
   const near: Record<"fine" | "plain" | "green", Object3D>[] = [];
+  const low: InstancedMesh[] = [];
   for (const kind of Object.keys(species) as Species[]) {
     const all = plants.filter((plant) => plant.kind === kind);
     if (!all.length) continue;
@@ -667,9 +691,10 @@ export function makeGreens(plants: Plant[], bark: Material) {
       patches.set(key, [...(patches.get(key) ?? []), plant]);
     }
     for (const patch of patches.values()) {
-      const wood = new InstancedMesh(trunk, bark, patch.length);
-      const plain = new InstancedMesh(stump, bark, patch.length);
       const green = new InstancedMesh(crown, coat, patch.length);
+      const woods = [trunk, stump].flatMap((shape) =>
+        shape ? [new InstancedMesh(shape, bark, patch.length)] : [],
+      );
       const spot = new Object3D();
       patch.forEach(({ x, y, z, size }, k) => {
         spot.position.set(x, y, z);
@@ -677,22 +702,22 @@ export function makeGreens(plants: Plant[], bark: Material) {
         const grown = size * (0.86 + roll() * 0.3);
         spot.scale.set(grown, grown * (0.92 + roll() * 0.2), grown);
         spot.updateMatrix();
-        for (const item of [wood, plain, green])
-          item.setMatrixAt(k, spot.matrix);
+        for (const item of [...woods, green]) item.setMatrixAt(k, spot.matrix);
         const light = 0.8 + roll() * 0.4;
         green.setColorAt(
           k,
           new Color(light, light * (0.95 + roll() * 0.1), light * 0.9),
         );
       });
-      wood.customDepthMaterial = plain.customDepthMaterial = shade.crowd;
-      for (const item of [wood, plain, green]) {
+      for (const wood of woods) wood.customDepthMaterial = shade.crowd;
+      for (const item of [...woods, green]) {
         stays(item).receiveShadow = true;
         item.renderOrder = item === green ? 3 : 1;
         item.computeBoundingSphere();
         group.add(item);
       }
-      near.push({ fine: wood, plain, green });
+      if (woods.length) near.push({ fine: woods[0], plain: woods[1], green });
+      else low.push(green);
     }
   }
   // What shows from here: the plain trunks far away, and always in the wet street
@@ -704,6 +729,10 @@ export function makeGreens(plants: Plant[], bark: Material) {
       fine.visible = far < FAR;
       green.layers.mask = fine.layers.mask | shines;
       plain.layers.mask = far < FAR ? shines : green.layers.mask;
+    }
+    for (const green of low) {
+      const { center, radius } = green.boundingSphere!;
+      green.visible = Math.hypot(center.x - x, center.z - z) - radius < LOW;
     }
   };
   around(0, 0);

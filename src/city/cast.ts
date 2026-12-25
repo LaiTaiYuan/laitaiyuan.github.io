@@ -22,7 +22,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clamp, mix, TAU } from "../worldKit";
 import { weld } from "./pack";
 import type { Fineness, Pack } from "./pack";
-import { dressed, fur, LIMIT, sculpted, shade } from "./skins";
+import { growLocks } from "./mane";
+import { dressed, fur, LIMIT, locks, sculpted, shade } from "./skins";
 
 // The lion and the others, on their bones: how they stand, walk, run, sit,
 // glide and wave. All of it is worked out from a few numbers, so that one way
@@ -686,7 +687,7 @@ export function makeLion(pack: Pack) {
   // good as it gets, so it grows on plainer shapes than the skin under it
   const coats = (
     [
-      [["mane"], 0.085, 1],
+      [["mane"], 0.042, 0.34],
       [["head", "arms", "tail"], 0.05, 0.5],
     ] as const
   ).map(([names, long, share]) => {
@@ -699,9 +700,13 @@ export function makeLion(pack: Pack) {
       mesh.visible = count > 0;
     };
   });
+  const [mane, gear, head] = ["mane", "gear", "head"].map(
+    (name) => pack.meshes.get(name)![0],
+  );
+  wear(growLocks(mane, [gear, head], 0.022), locks());
   // Eyes: amber, wet, a little shaded by the brow
   const [x, y, z, r] = pack.eye;
-  const [, , , , head] = pack.bones;
+  const [, , , , skull] = pack.bones;
   const eye = new MeshStandardMaterial({ roughness: 0.08 });
   eye.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -725,7 +730,7 @@ export function makeLion(pack: Pack) {
   const balls = [-1, 1].map((side) =>
     new SphereGeometry(r, 20, 14)
       .rotateX(Math.PI / 2)
-      .translate(side * x - head.at[0], y - head.at[1], z - head.at[2]),
+      .translate(side * x - skull.at[0], y - skull.at[1], z - skull.at[2]),
   );
   joints.head.add(new Mesh(mergeGeometries(balls), eye));
   return {

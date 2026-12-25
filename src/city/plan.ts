@@ -327,19 +327,6 @@ function nearestLine(v: number, lo: number, hi: number) {
   );
 }
 
-// --- Buildings -----------------------------------------------------------------
-export type House = {
-  x: number;
-  z: number;
-  w: number;
-  d: number;
-  h: number; // half sizes and height
-  style: number; // 0 tiled flats, 1 offices, 2 glass, 3 concrete
-  tint: string;
-  seed: number;
-  low?: number;
-};
-
 // --- Traffic lights ---------------------------------------------------------------
 // Every crossing has the same round, some a little later than others: green for
 // those who go north and south, then for those who go east and west
