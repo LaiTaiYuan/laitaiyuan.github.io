@@ -184,10 +184,11 @@
   padding-top: 0.08em;
 }
 
-/* «Университетские» has to fit into a card in one piece; as a page, beside the
-   song, there is not always room for it */
+/* «Университетские» has to fit into a card in one piece, «Двоюродные» also with
+   more space between the letters (WCAG 1.4.12); as a page, beside the song,
+   there is not always room for it */
 :root .mile-film:not(.is-live) .mile-stop h2 {
-  font-size: clamp(24px, 2.2vw, 28px);
+  font-size: clamp(24px, 2vw, 28px);
   hyphens: auto;
 }
 :root .mile-film.is-live .mile-stop h2 {

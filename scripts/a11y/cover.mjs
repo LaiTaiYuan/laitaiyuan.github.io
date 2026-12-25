@@ -56,6 +56,16 @@ export function overlaps(part = "body") {
     if (element.localName === "img") return solid(element, x, y);
     return /^(video|canvas)$/.test(element.localName) || backed(element);
   };
+  // In a 3D scene, the list of what is at a point goes by the order in the page
+  // and not by depth. The topmost is right: so the others step aside.
+  const inFront = (one, all, x, y) => {
+    const others = all.filter((other) => other !== one);
+    for (const { style } of others)
+      style.setProperty("pointer-events", "none", "important");
+    const top = document.elementFromPoint(x, y);
+    for (const { style } of others) style.removeProperty("pointer-events");
+    return top === one;
+  };
   // What a word or an icon of a control has to stay inside of
   const plate = (element) => {
     const control = element.closest("a, button, summary, label");
@@ -112,7 +122,7 @@ export function overlaps(part = "body") {
       if (
         style.overflowY !== "visible" &&
         at !== document.body &&
-        (x < left || y < top || x > right || y > bottom)
+        (x < left || y < top || x >= right || y >= bottom)
       )
         return true;
       position = style.position;
@@ -189,7 +199,8 @@ export function overlaps(part = "body") {
         (one) => one.contains(element) || element.contains(one),
       );
       const lid = stack.slice(0, Math.max(0, own));
-      return cut(element, x, y) ? null : lid.find((one) => painted(one, x, y));
+      if (cut(element, x, y)) return null;
+      return lid.find((one) => painted(one, x, y) && inFront(one, lid, x, y));
     };
     for (let i = 0; i < steps * rows.length; i++) {
       const lid = lidOn(Math.floor(i / rows.length), rows[i % rows.length]);

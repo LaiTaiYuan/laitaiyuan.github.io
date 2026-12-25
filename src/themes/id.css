@@ -75,6 +75,12 @@
   font-size: clamp(31px, 4vw, 60px);
   line-height: 1.35;
 }
+/* „benar-benar" in one piece, also with more space between the letters */
+@media (max-width: 345px) {
+  .uv-intro h2 {
+    font-size: 35px;
+  }
+}
 .mile-stop h2,
 .mile-intro h1 {
   line-height: 1.3;

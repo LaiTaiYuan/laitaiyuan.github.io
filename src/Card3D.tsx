@@ -233,18 +233,20 @@ export function Card3D() {
               </picture>
               <span className="c3-foil" />
             </div>
-            <div className="c3-who">
-              <p className="c3-name">{profile.chineseName}</p>
-              <p className="c3-latin">{profile.name}</p>
-              <p className="c3-line">{businessCard.tagline}</p>
-            </div>
-            <div className="c3-role">
-              <p>
-                AI Technical
-                <br />
-                Program Manager
-              </p>
-              <span>{businessCard.company}</span>
+            <div className="c3-words">
+              <div className="c3-who">
+                <div className="c3-name">{profile.chineseName}</div>
+                <div className="c3-latin">{profile.name}</div>
+                <div className="c3-line">{businessCard.tagline}</div>
+              </div>
+              <div className="c3-role">
+                <div className="c3-title">
+                  AI Technical
+                  <br />
+                  Program Manager
+                </div>
+                <span>{businessCard.company}</span>
+              </div>
             </div>
             <span className="c3-shade" />
             <img
@@ -274,10 +276,10 @@ export function Card3D() {
             <div className="c3-qr">
               <CardQr />
             </div>
-            <p className="c3-scan">
+            <div className="c3-scan">
               {t("掃一下，認識{0}", profile.chineseName)}
               <span>lynkyou.com/@leonard</span>
-            </p>
+            </div>
           </div>
         </div>
       </div>

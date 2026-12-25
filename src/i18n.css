@@ -121,6 +121,9 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  /* The name goes above the picture where its longest word has no room beside
+     it: a small phone, or more space between the letters (WCAG 1.4.12) */
+  flex-wrap: wrap-reverse;
   min-height: 64px;
   height: 100%;
   padding: 5px 8px 5px 5px;
@@ -144,7 +147,12 @@
 }
 .lang-name {
   display: grid;
+  flex: 1 1 min-content;
   min-width: 0;
+}
+.lang-name,
+.lang-name > span {
+  overflow-wrap: break-word;
 }
 .lang-name b {
   font-size: 15px;
@@ -393,8 +401,9 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
+  /* «инструменты» in one piece, also with more space between the letters */
   :root:lang(ru) .toolbox-hero h1 {
-    font-size: clamp(36px, 10.5vw, 60px);
+    font-size: clamp(29px, 9.3vw, 57px);
   }
 }
 /* On a tablet these two titles break before their dash, which then stands alone:
@@ -418,6 +427,22 @@
     order: 1;
   }
   :root:not(:lang(zh), :lang(en)) .mile-header nav {
+    order: 2;
+    align-items: center;
+    width: 100%;
+    min-height: 40px;
+  }
+}
+@media (max-width: 640px) {
+  :root:is(:lang(vi), :lang(id)) .mile-header-inner {
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    padding-top: 11px;
+  }
+  :root:is(:lang(vi), :lang(id)) .mile-header .lang {
+    order: 1;
+  }
+  :root:is(:lang(vi), :lang(id)) .mile-header nav {
     order: 2;
     align-items: center;
     width: 100%;
@@ -472,6 +497,10 @@
   :root .lp-header:not(.cd-header) nav {
     width: calc(100% + 24px);
     margin-inline: -12px;
+  }
+  /* „zusammen" in one piece, also with more space between the letters */
+  :root:lang(de) .toolbox-hero h1 {
+    font-size: 47px;
   }
   :root .cd-back span {
     position: absolute;
@@ -658,8 +687,20 @@
   font-size: 4.1cqw;
   line-height: 1.3;
 }
+/* It takes two lines: the title below keeps its place all the same */
+:root:not(:lang(zh), :lang(ja), :lang(ko)) .c3-who {
+  padding-bottom: 4.6cqw;
+}
+.kept {
+  display: inline-block;
+}
+/* A line may end after it (Soft in Rows.tsx); nobody is told */
+.soft::after {
+  content: "\200b" / "";
+}
 :root:is(:lang(de), :lang(ru), :lang(fr), :lang(es), :lang(pt))
-  :is(h1, h2, h3, p, dd, li) {
+  :is(h1, h2, h3, p, dd, li),
+:root:lang(de) .lp-press-row span {
   hyphens: auto;
   hyphenate-limit-chars: 11 5 5;
 }
@@ -701,7 +742,7 @@
   text-align: center;
 }
 /* No last line of a single character or word, in browsers that can see it coming */
-:where(p, dd, li, figcaption span, .lp-press-row strong) {
+:where(p, dd, li, figcaption span, .lp-press-row strong, .c3-line, .c3-scan) {
   text-wrap-style: pretty;
 }
 /* A few words beside a mark: lines of the same length */
@@ -746,6 +787,8 @@
     .mile-page p,
     .cd-save-hint,
     .cd-more-copy,
+    .c3-line,
+    .c3-scan,
     .lang-landed p
   ),
 :root:not(:lang(zh)) :where(h3, span):lang(zh) {
@@ -799,14 +842,18 @@
 bdi:lang(zh) {
   white-space: nowrap;
 }
-/* The words on the slide of the toolbox: two lines, clear of the star */
+/* The words on the slide of the toolbox: two lines, clear of the star, also with
+   more space between the letters (WCAG 1.4.12) */
 :root:not(:lang(zh), :lang(ja), :lang(ko)) .toolbox-slide-sheet > strong {
   font-size: 24px;
 }
+:root:is(:lang(de), :lang(id)) .toolbox-slide-sheet > strong {
+  font-size: 21px;
+}
 /* The names of the entries on the card, in one piece */
 @media (min-width: 346px) and (max-width: 760px) {
-  :is(:lang(id), :lang(ru), :lang(fr)) .cd-company > div {
-    grid-template-columns: 94px minmax(0, 1fr);
+  :is(:lang(id), :lang(ru), :lang(fr)) .cd-company {
+    --cd-names: 94px;
   }
 }
 
