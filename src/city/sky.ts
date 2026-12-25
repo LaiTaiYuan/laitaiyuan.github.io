@@ -26,6 +26,7 @@ import { AIR, bright, shared } from "./skins";
 // 2 night, 3 sunrise. The story moves this clock; sun, sky, fog, lamps and
 // what is reflected everywhere follow.
 type Hour = {
+  at: number;
   zenith: string;
   middle: string;
   low: string;
@@ -33,6 +34,7 @@ type Hour = {
   power: number;
   east: number;
   high: number; // where the light stands
+  glow: number; // how much of its colour is in the air
   night: number;
   ambient: number;
   lit: string; // clouds, where the sun gets to them and where it does not
@@ -42,6 +44,7 @@ type Hour = {
 };
 const hours: Hour[] = [
   {
+    at: 0,
     zenith: "#1f5cab",
     middle: "#6ba3d8",
     low: "#cfdcdf",
@@ -49,6 +52,7 @@ const hours: Hour[] = [
     power: 5.4,
     east: -1,
     high: 0.4,
+    glow: 1,
     night: 0,
     ambient: 1.75,
     lit: "#fff1dc",
@@ -56,14 +60,34 @@ const hours: Hour[] = [
     thick: 0.075,
     wet: 0.1,
   },
+  // The hour that photographers wait for
   {
-    zenith: "#36578f",
-    middle: "#b98c93",
+    at: 0.6,
+    zenith: "#2b62ab",
+    middle: "#94b3d3",
+    low: "#ffdfab",
+    sun: "#ffb562",
+    power: 5.4,
+    east: -1,
+    high: 0.23,
+    glow: 1,
+    night: 0.22,
+    ambient: 1.5,
+    lit: "#ffdfb0",
+    dark: "#8c93b6",
+    thick: 0.095,
+    wet: 0.14,
+  },
+  {
+    at: 1,
+    zenith: "#345794",
+    middle: "#c68e8c",
     low: "#ffb066",
     sun: "#ff9148",
     power: 4.6,
     east: -1,
     high: 0.15,
+    glow: 1,
     night: 0.62,
     ambient: 1.35,
     lit: "#ffb074",
@@ -71,7 +95,26 @@ const hours: Hour[] = [
     thick: 0.11,
     wet: 0.2,
   },
+  // The sun has gone, the lamps are on, and everything is blue
   {
+    at: 1.4,
+    zenith: "#142450",
+    middle: "#46568a",
+    low: "#d08a63",
+    sun: "#ff8f5c",
+    power: 0,
+    east: -1,
+    high: 0.12,
+    glow: 0.4,
+    night: 0.92,
+    ambient: 2.2,
+    lit: "#8a7288",
+    dark: "#3c4364",
+    thick: 0.1,
+    wet: 0.27,
+  },
+  {
+    at: 2,
     zenith: "#050a1a",
     middle: "#141d34",
     low: "#474341",
@@ -79,6 +122,7 @@ const hours: Hour[] = [
     power: 1.3,
     east: 0.6,
     high: 0.56,
+    glow: 1,
     night: 1,
     ambient: 1.7,
     lit: "#4a4c58",
@@ -87,6 +131,7 @@ const hours: Hour[] = [
     wet: 0.36,
   },
   {
+    at: 3,
     zenith: "#3a6aae",
     middle: "#c9a7bb",
     low: "#ffd29c",
@@ -94,6 +139,7 @@ const hours: Hour[] = [
     power: 4.8,
     east: 1,
     high: 0.18,
+    glow: 1,
     night: 0.2,
     ambient: 1.4,
     lit: "#ffd9b4",
@@ -102,6 +148,13 @@ const hours: Hour[] = [
     wet: 0.24,
   },
 ];
+// Between which two it is, and how far on the way
+const between = (hour: number) => {
+  let i = hours.length - 2;
+  while (i > 0 && hours[i].at > hour) i--;
+  const [a, b] = [hours[i], hours[i + 1]];
+  return { i, a, b, t: (hour - a.at) / (b.at - a.at) };
+};
 
 // The clouds (scripts/city/clouds.py): four pictures in grey come one below the
 // other, and go onto the graphics chip as the four numbers of one picture
@@ -295,8 +348,8 @@ export function makeSky(
     if (!skies.length) {
       const maker = new PMREMGenerator(renderer);
       uniforms.uDisc.value = 0;
-      skies = hours.map((_, i) => {
-        paint(i);
+      skies = hours.map(({ at }) => {
+        paint(at);
         return maker.fromScene(studio, 0, 0.1, 100, { size: 128 });
       });
       uniforms.uDisc.value = 1;
@@ -309,11 +362,11 @@ export function makeSky(
       around.texture.mapping = CubeUVReflectionMapping;
       scene.environment = around.texture;
     }
-    const i = Math.min(2, Math.floor(hour));
+    const { i, t } = between(hour);
     const { uFrom, uTo, uShare } = (blend.material as ShaderMaterial).uniforms;
     uFrom.value = skies[i].texture;
     uTo.value = skies[i + 1].texture;
-    uShare.value = hour - i;
+    uShare.value = t;
     const before = renderer.getRenderTarget();
     renderer.setRenderTarget(around);
     blend.render(renderer);
@@ -384,10 +437,7 @@ export function makeSky(
   const two = new Color();
   const glare = new Color();
   const paint = (hour: number) => {
-    const i = Math.min(2, Math.floor(hour));
-    const t = hour - i;
-    const a = hours[i];
-    const b = hours[i + 1];
+    const { a, b, t } = between(hour);
     const mixed = (
       to: Color,
       key: "zenith" | "middle" | "low" | "lit" | "dark",
@@ -422,7 +472,9 @@ export function makeSky(
       .normalize();
     shared.uAirSun.value
       .copy(sun.color)
-      .multiplyScalar(now ? Math.abs(1 - 2 * t) : 1);
+      .multiplyScalar(
+        now ? now.glow * Math.abs(1 - 2 * t) : mix(a.glow, b.glow, t),
+      );
     sun.userData.way = shared.uSunWay.value;
     skylight(scene.environmentIntensity);
   };

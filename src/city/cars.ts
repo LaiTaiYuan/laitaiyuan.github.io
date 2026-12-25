@@ -10,6 +10,7 @@ import {
 import type { BufferGeometry, Frustum, Material, Vector3 } from "three";
 import { placed, twin, weld } from "./pack";
 import type { Fineness, Pack, Step } from "./pack";
+import type { Footing } from "./shadows";
 import { bodywork, darkGlass, shade } from "./skins";
 import { addWagons } from "./wagons";
 
@@ -143,6 +144,7 @@ export type Car = {
 const PLAIN = { car: [8, 26, 60], scooter: [5, 15, 34] };
 const SIGHT = 260;
 const SHINE = 70; // how far away the wet street still mirrors them
+const SHADE = 60; // and how far away it is dark under them
 
 // Many of one shape, drawn at once
 class Lot {
@@ -218,7 +220,10 @@ export class Motorcade {
   private wheels: Lot[];
   private all: Lot[] = [];
 
-  constructor(pack: Pack) {
+  private footing: Footing;
+
+  constructor(pack: Pack, footing: Footing) {
+    this.footing = footing;
     addWagons(pack);
     const paint = bodywork();
     const glass = darkGlass();
@@ -253,6 +258,8 @@ export class Motorcade {
         [get(`${name}.body`), 1],
         [get(`${name}.lights`), 2],
       ];
+      const marks = pack.meshes.get(`${name}.marks`);
+      if (marks) parts.push([marks, 0, 0, name === "scooter" ? 0 : 1]);
       // From afar the windows are dark paint
       if (pane) parts.push([pane, 3, 2]);
       // Seen from afar no wheel turns, and those of scooters that stand never do
@@ -321,6 +328,11 @@ export class Motorcade {
     car.root.rotation.y = heading;
   }
 
+  private shade(place: Matrix4, { track, width, length }: Make) {
+    if (track) this.footing.put(place, width - 0.12, length - 0.12, 0.42, 0.62);
+    else this.footing.put(place, 0.12, length - 0.2, 0.26, 0.45);
+  }
+
   // One of each, wherever it is, in one of its finenesses
   rehearse(step: Step) {
     for (const lot of this.all) lot.clear();
@@ -349,6 +361,7 @@ export class Motorcade {
       const lots = this.bodies.get(kind)!;
       lots[step].put(whole, dye, car.brake.value);
       if (far < SHINE) lots[4].put(whole, dye, car.brake.value);
+      if (far < SHADE) this.shade(root.matrix, make);
       if (step > 1) continue;
       this.windows.get(kind)?.put(whole);
       const wide = make.track ? 0.38 : 0.17;
@@ -370,6 +383,7 @@ export class Motorcade {
       for (const { place, dye } of scooters) {
         lot.put(place, dye);
         if (far < SHINE * 0.6) lots[4].put(place, dye);
+        if (far < SHADE * 0.5) this.shade(place, makes.scooter);
       }
     }
     for (const lot of this.all) lot.send();

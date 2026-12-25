@@ -274,6 +274,11 @@ html.city-open #root {
 .city-game:focus-visible {
   outline: 0;
 }
+/* Over the city: the yellow lies between two dark lines, so that it is to be
+   seen on a white wall and in a bright sky too */
+.city-hud :focus-visible {
+  box-shadow: 0 0 0 8px #0a0c1c;
+}
 /* The keys are with the city, not with a button: four corners say so */
 .city-here {
   position: absolute;
@@ -459,6 +464,7 @@ html.city-open #root {
   background: var(--glass);
   font-size: 14px;
   font-weight: 700;
+  overflow-wrap: normal;
   text-align: start;
 }
 .city-tools svg {
@@ -512,6 +518,7 @@ html.city-open #root {
 .city-says {
   grid-area: says;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 10px;
   text-align: center;
@@ -614,7 +621,7 @@ html.city-open #root {
   height: 128px;
   border: 2px solid rgb(255 255 255 / 0.6);
   border-radius: 50%;
-  background: rgb(10 12 28 / 0.42);
+  background: rgb(10 12 28 / 0.62);
   touch-action: none;
 }
 .city-stick span {
@@ -717,6 +724,12 @@ html.city-open #root {
 .city-frame {
   inset: 12% 8%;
 }
+/* On an upright screen the photo is a band across the middle */
+@media (max-aspect-ratio: 1/1) {
+  .city-frame {
+    inset: calc(50% - 29vw) 2vw;
+  }
+}
 .city-frame i {
   position: absolute;
   inset: 0 auto auto 0;
@@ -728,11 +741,12 @@ html.city-open #root {
   position: absolute;
   inset: 0 0 auto;
   height: 2px;
-  background: rgb(255 255 255 / 0.8);
+  outline: 1.5px solid #0a0c1c;
+  background: #fff;
   content: "";
 }
 .city-frame i::after {
-  inset: 2px auto 0 0;
+  inset: 0 auto 0 0;
   width: 2px;
   height: auto;
 }
@@ -836,6 +850,11 @@ html.city-open #root {
   box-shadow:
     0 0 0 4px #14132e,
     0 0 0 9px #fff;
+}
+.city-game .city-beats-keys .is-due:focus-visible {
+  box-shadow:
+    0 0 0 8px #14132e,
+    0 0 0 13px #fff;
 }
 
 /* What opens over the city */
@@ -1066,7 +1085,7 @@ html.city-open #root {
 }
 .city-keylist div {
   display: grid;
-  grid-template-columns: minmax(150px, 1fr) 1.4fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
   align-items: center;
   gap: 4px 14px;
 }
@@ -1201,6 +1220,9 @@ html.city-open #root {
   }
 }
 @media (max-width: 340px) {
+  .city-side {
+    min-width: 42vw;
+  }
   .city-tools button {
     gap: 6px;
     padding-inline: 10px;
@@ -1208,6 +1230,9 @@ html.city-open #root {
   .is-touch .city-map {
     width: 64px;
     height: 64px;
+  }
+  .is-touch .city-hud:has(.city-toast) .city-map {
+    display: none;
   }
 }
 /* Little room for many words */

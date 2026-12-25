@@ -62,151 +62,156 @@ async function look(langs) {
       for (const [width, height, finger] of sizes) {
         if (Boolean(finger) !== touch) continue;
         await page.setViewportSize({ width, height });
-        const found = await page.evaluate(async () => {
-          const { game, world } = window;
-          const { missions, eggs, questions } =
-            await import("/src/data/city.ts");
-          const { t } = await import("/src/i18n.ts");
-          const long = (list) =>
-            list.reduce((a, b) =>
-              (a ?? "").length >= (b ?? "").length ? a : b,
-            );
-          const bare = {
-            mission: "homes",
-            goal: "",
-            line: "",
-            toast: "",
-            count: null,
-            clock: null,
-            meter: null,
-            button: "",
-            quiz: null,
-            beats: null,
-            photo: false,
-            photos: [],
-            card: null,
-            failed: "",
-          };
-          const by = (id) => missions.find((one) => one.id === id);
-          const question = questions.reduce((a, b) =>
-            a.text.length >= b.text.length ? a : b,
-          );
-          const why = long(questions.map((one) => one.why));
-          const paper = document.createElement("canvas");
-          [paper.width, paper.height] = [64, 40]; // as wide as world.photo()
-          const dot = paper.toDataURL();
-          const beats = {
-            now: 0,
-            list: [0, 1, 2, 0, 1].map((lane, k) => ({ at: k * 0.5, lane })),
-          };
-          const states = {
-            "about town": {
-              mission: null,
-              goal: long(missions.map((one) => one.title)),
-              button: long(missions.map((one) => t("開始：{0}", one.title))),
-              line: long(eggs.map((one) => one.text)),
-              toast: long(
-                eggs.map((one) =>
-                  t("找到彩蛋 {0}/{1}：{2}", 40, 40, one.title),
-                ),
-              ),
-              aimed: true,
-            },
-            question: {
-              mission: "exam",
-              goal: by("exam").goal,
-              count: [3, 4],
-              quiz: { text: question.text, answered: null, right: true },
-              line: by("exam").hello,
-            },
-            answer: {
-              mission: "exam",
-              goal: by("exam").goal,
-              count: [3, 4],
-              quiz: { text: question.text, answered: false, right: true },
-              line: why,
-              button: t("下一題"),
-            },
-            notes: { mission: "stage", goal: by("stage").goal, beats },
-            ...Object.fromEntries(
-              missions.map(({ id, goal, calm, hello }) => [
-                id,
-                {
-                  mission: id,
-                  goal,
-                  line: hello,
-                  toast: t("找到隱藏星星 {0} / {1}", 20, 20),
-                  count: id === "hospital" ? null : [3, 5],
-                  clock: calm ? 80 : null,
-                  meter: id === "hospital" ? 0.8 : null,
-                  button: t("上車"),
-                  aimed: true,
-                },
-              ]),
-            ),
-            photo: {
-              mission: "wheel",
-              goal: by("wheel").goal,
-              count: [2, 3],
-              photo: true,
-              photos: [`${dot}#1`, `${dot}#2`, `${dot}#3`],
-              button: t("拍照"),
-            },
-          };
-          const out = [];
-          const hud = document.querySelector(".city-hud");
-          for (const [name, { aimed, ...part }] of Object.entries(states)) {
-            world.setTarget(aimed ? { x: 0, z: 0 } : null);
-            for (const tell of world.listeners.tick) tell(0, 0);
-            game.tell({ ...bare, ...part });
-            await new Promise((go) => setTimeout(go, 40));
-            const parts = {
-              goal: ".city-goal",
-              tools: ".city-tools",
-              map: ".city-map",
-              toast: ".city-toast",
-              quiz: ".city-quiz",
-              line: ".city-line",
-              roll: ".city-roll",
-              notes: ".city-beats",
-              stick: ".city-stick",
-              button: ".city-acts > .city-key",
-              pads: ".city-pads",
-              keys: ".city-keys",
+        const found = await page.evaluate(
+          async ([width, height]) => {
+            const { game, world } = window;
+            const { missions, eggs, questions } =
+              await import("/src/data/city.ts");
+            const { t } = await import("/src/i18n.ts");
+            const long = (list) =>
+              list.reduce((a, b) =>
+                (a ?? "").length >= (b ?? "").length ? a : b,
+              );
+            const bare = {
+              mission: "homes",
+              goal: "",
+              line: "",
+              toast: "",
+              count: null,
+              clock: null,
+              meter: null,
+              button: "",
+              quiz: null,
+              beats: null,
+              photo: false,
+              photos: [],
+              card: null,
+              failed: "",
             };
-            const boxes = Object.entries(parts).flatMap(([part, css]) => {
-              const node = hud.querySelector(css);
-              if (!node || node.offsetParent === null) {
-                if (!node || getComputedStyle(node).position !== "fixed")
-                  return [];
-                if (getComputedStyle(node).display === "none") return [];
-              }
-              const { left, top, right, bottom } = node.getBoundingClientRect();
-              if (right - left < 2 || bottom - top < 2) return [];
-              return [{ part, left, top, right, bottom }];
-            });
-            for (const [k, a] of boxes.entries()) {
-              if (
-                a.left < -0.5 ||
-                a.top < -0.5 ||
-                a.right > innerWidth + 0.5 ||
-                a.bottom > innerHeight + 0.5
-              )
-                out.push(`${name}: ${a.part} leaves the screen`);
-              for (const b of boxes.slice(k + 1)) {
-                const wide =
-                  Math.min(a.right, b.right) - Math.max(a.left, b.left);
-                const high =
-                  Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-                if (wide > 1 && high > 1)
-                  out.push(
-                    `${name}: ${a.part} and ${b.part} share ${Math.round(wide)}×${Math.round(high)}`,
-                  );
+            const by = (id) => missions.find((one) => one.id === id);
+            const question = questions.reduce((a, b) =>
+              a.text.length >= b.text.length ? a : b,
+            );
+            const why = long(questions.map((one) => one.why));
+            const paper = document.createElement("canvas");
+            [paper.width, paper.height] = [64, 40]; // as wide as world.photo()
+            const dot = paper.toDataURL();
+            const beats = {
+              now: 0,
+              list: [0, 1, 2, 0, 1].map((lane, k) => ({ at: k * 0.5, lane })),
+            };
+            const states = {
+              "about town": {
+                mission: null,
+                goal: long(missions.map((one) => one.title)),
+                button: long(missions.map((one) => t("開始：{0}", one.title))),
+                line: long(eggs.map((one) => one.text)),
+                toast: long(
+                  eggs.map((one) =>
+                    t("找到彩蛋 {0}/{1}：{2}", 40, 40, one.title),
+                  ),
+                ),
+                aimed: true,
+              },
+              question: {
+                mission: "exam",
+                goal: by("exam").goal,
+                count: [3, 4],
+                quiz: { text: question.text, answered: null, right: true },
+                line: by("exam").hello,
+              },
+              answer: {
+                mission: "exam",
+                goal: by("exam").goal,
+                count: [3, 4],
+                quiz: { text: question.text, answered: false, right: true },
+                line: why,
+                button: t("下一題"),
+              },
+              notes: { mission: "stage", goal: by("stage").goal, beats },
+              ...Object.fromEntries(
+                missions.map(({ id, goal, calm, hello }) => [
+                  id,
+                  {
+                    mission: id,
+                    goal,
+                    line: hello,
+                    toast: t("找到隱藏星星 {0} / {1}", 20, 20),
+                    count: id === "hospital" ? null : [3, 5],
+                    clock: calm ? 80 : null,
+                    meter: id === "hospital" ? 0.8 : null,
+                    button: t("上車"),
+                    aimed: true,
+                  },
+                ]),
+              ),
+              photo: {
+                mission: "wheel",
+                goal: by("wheel").goal,
+                count: [2, 3],
+                photo: true,
+                photos: [`${dot}#1`, `${dot}#2`, `${dot}#3`],
+                button: t("拍照"),
+              },
+            };
+            const out = [];
+            const hud = document.querySelector(".city-hud");
+            for (const [name, { aimed, ...part }] of Object.entries(states)) {
+              world.setTarget(aimed ? { x: 0, z: 0 } : null);
+              for (const tell of world.listeners.tick) tell(0, 0);
+              game.tell({ ...bare, ...part });
+              await new Promise((go) => setTimeout(go, 40));
+              const parts = {
+                goal: ".city-goal",
+                tools: ".city-tools",
+                map: ".city-map",
+                toast: ".city-toast",
+                quiz: ".city-quiz",
+                line: ".city-line",
+                roll: ".city-roll",
+                notes: ".city-beats",
+                stick: ".city-stick",
+                button: ".city-acts > .city-key",
+                pads: ".city-pads",
+                keys: ".city-keys",
+              };
+              const boxes = Object.entries(parts).flatMap(([part, css]) => {
+                const node = hud.querySelector(css);
+                if (!node || node.offsetParent === null) {
+                  if (!node || getComputedStyle(node).position !== "fixed")
+                    return [];
+                  if (getComputedStyle(node).display === "none") return [];
+                }
+                const { left, top, right, bottom } =
+                  node.getBoundingClientRect();
+                if (right - left < 2 || bottom - top < 2) return [];
+                return [{ part, left, top, right, bottom }];
+              });
+              for (const [k, a] of boxes.entries()) {
+                if (
+                  a.left < -0.5 ||
+                  a.top < -0.5 ||
+                  // Not innerWidth: a phone zooms out for what is too wide
+                  a.right > width + 0.5 ||
+                  a.bottom > height + 0.5
+                )
+                  out.push(`${name}: ${a.part} leaves the screen`);
+                for (const b of boxes.slice(k + 1)) {
+                  const wide =
+                    Math.min(a.right, b.right) - Math.max(a.left, b.left);
+                  const high =
+                    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+                  if (wide > 1 && high > 1)
+                    out.push(
+                      `${name}: ${a.part} and ${b.part} share ${Math.round(wide)}×${Math.round(high)}`,
+                    );
+                }
               }
             }
-          }
-          return out;
-        });
+            return out;
+          },
+          [width, height],
+        );
         failed += found.length;
         for (const line of found)
           console.log(`${lang} ${width}×${height} ${line}`);

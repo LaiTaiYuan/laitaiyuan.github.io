@@ -1093,18 +1093,13 @@ export default function CityGame({
             <Dotted>{hud.card.mission.deed.title}</Dotted>
           </h2>
           {hud.card.photos.length > 0 && (
-            <div className="city-strip">
+            <nav className="city-strip" aria-label={hud.card.mission.title}>
               {hud.card.photos.map((src, k) => (
-                <a
-                  key={k}
-                  href={src}
-                  download={`lai-city-${k + 1}.jpg`}
-                  aria-label={t("下載第 {0} 張照片", k + 1)}
-                >
-                  <img src={src} alt="" />
+                <a key={k} href={src} download={`lai-city-${k + 1}.jpg`}>
+                  <img src={src} alt={t("下載第 {0} 張照片", k + 1)} />
                 </a>
               ))}
-            </div>
+            </nav>
           )}
           <p>{hud.card.mission.deed.text}</p>
           {hud.card.mission.deed.tags && (

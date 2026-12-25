@@ -2,7 +2,12 @@ import {
   BoxGeometry,
   CircleGeometry,
   CylinderGeometry,
+  Matrix4,
+  PlaneGeometry,
+  Shape,
+  ShapeGeometry,
   SphereGeometry,
+  Vector2,
 } from "three";
 import type { BufferGeometry } from "three";
 import { at, box, Clay } from "../worldKit";
@@ -269,6 +274,93 @@ const disc = () => {
   return shape;
 };
 
+// Number plates, white with black letters as in Taiwan. The letters are made of
+// little squares, five by seven, and the squares of a row in one piece
+const LETTERS: Record<string, string> = {
+  A: "0e11111f111111",
+  E: "1f10101e10101f",
+  I: "0e04040404040e",
+  L: "1010101010101f",
+  O: "0e11111111110e",
+  "0": "0e13151515190e",
+  "1": "040c040404040e",
+  "2": "0e11010204081f",
+  "3": "1f02040201110e",
+  "5": "1f101e0101110e",
+  "8": "0e11110e11110e",
+  "-": "0000000e000000",
+};
+// Facing +z, in the middle of its plate
+function plate(clay: Clay, text: string, wide: number, place: Matrix4) {
+  const dot = wide / (text.length * 6 + 3);
+  const put = (
+    w: number,
+    h: number,
+    x: number,
+    y: number,
+    z: number,
+    tint: string,
+  ) =>
+    clay.add(
+      new PlaneGeometry(w, h),
+      { tint, gloss: 0.5 },
+      new Matrix4().makeTranslation(x, y, z).premultiply(place),
+    );
+  put(wide, dot * 13, 0, 0, 0, "#0f1114");
+  put(wide - dot, dot * 12, 0, 0, 0.002, "#e8ebec");
+  [...text].forEach((letter, i) => {
+    for (let row = 0; row < 7; row++) {
+      const bits = parseInt(LETTERS[letter].slice(row * 2, row * 2 + 2), 16);
+      for (let from = 0; from < 5; from++) {
+        if (!(bits & (16 >> from))) continue;
+        let long = 1;
+        while (from + long < 5 && bits & (16 >> (from + long))) long++;
+        const x = (i - text.length / 2) * 6 + 0.5 + from + long / 2;
+        put(long * dot, dot, x * dot, (3 - row) * dot, 0.004, "#101215");
+        from += long;
+      }
+    }
+  });
+}
+// Where each has its plates (behind, in front), and what it says there
+const PLATES = {
+  roadster: ["LAI-1010", 0.36, [0.5, -2.158], [0.375, 2.165]],
+  taxi: ["LEO-0520", 0.36, [0.62, -2.298], [0.35, 2.292]],
+  van: ["LEO-2350", 0.36, [0.66, -2.394], [0.45, 2.42]],
+  scooter: ["LEO-0123", 0.2, [0.5, -0.948], null],
+} as const;
+const marks = (kind: keyof typeof PLATES) => {
+  const clay = new Clay();
+  const [text, wide, behind, before] = PLATES[kind];
+  plate(clay, text, wide, at(0, behind[0], behind[1], 0, Math.PI));
+  if (before) plate(clay, text, wide, at(0, before[0], before[1]));
+  // His own has his face on it: a mane of gold
+  if (kind === "roadster")
+    for (const [y, z, tilt, turn] of [
+      [0.765, -2.118, -0.3, Math.PI],
+      [0.655, 2.106, -0.62, 0],
+    ]) {
+      const mane = new Shape(
+        Array.from({ length: 24 }, (_, k) => {
+          const r = k % 2 ? 0.036 : 0.05;
+          const a = (k / 24) * Math.PI * 2;
+          return new Vector2(Math.cos(a) * r, Math.sin(a) * r);
+        }),
+      );
+      const place = at(0, y, z, tilt, turn);
+      clay
+        .add(new ShapeGeometry(mane), { tint: "#d9a441", gloss: 0.95 }, place)
+        .add(
+          new CircleGeometry(0.028, 16).translate(0, 0, 0.002),
+          { tint: "#f6dc9a", gloss: 0.9 },
+          place,
+        );
+    }
+  const shape = clay.build();
+  shape.deleteAttribute("glow");
+  return shape;
+};
+
 export function addWagons(pack: Pack) {
   if (pack.meshes.has("bus.body")) return;
   // Once for those cars and once for the sculpted ones, which keep their
@@ -278,6 +370,11 @@ export function addWagons(pack: Pack) {
     [shape, shape, shape, shape] as unknown as Fineness;
   pack.meshes.set("disc", same(like(plain, pack.meshes.get("wheel")![0])));
   pack.meshes.set("disc.built", same(plain));
+  for (const kind of ["roadster", "taxi", "van", "scooter"] as const)
+    pack.meshes.set(
+      `${kind}.marks`,
+      same(like(marks(kind), pack.meshes.get(`${kind}.trim`)![0])),
+    );
   for (const [name, make] of [
     ["bus", bus],
     ["truck", truck],

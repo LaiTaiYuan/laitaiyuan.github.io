@@ -19,7 +19,7 @@ import { makeAnimal, makeLion } from "./cast";
 import type { Act, Animal, Body } from "./cast";
 import { Motorcade } from "./cars";
 import { makeChauffeur } from "./chauffeur";
-import { Crowd } from "./crowd";
+import { Crowd, FEET } from "./crowd";
 import type { Car, CarKind } from "./cars";
 import fleetFile from "./fleet.bin?url";
 import { fetchRooms } from "./facades";
@@ -35,7 +35,7 @@ import { unpack } from "./pack";
 import type { Pack, Step } from "./pack";
 import { centre, fence, ground, route, works } from "./plan";
 import type { Spot } from "./plan";
-import { makeShadows } from "./shadows";
+import { Footing, makeShadows } from "./shadows";
 import { fetchClouds, makeSky } from "./sky";
 import { built, claim, forget, makeNoise, shared } from "./skins";
 import type { Sound } from "./sound";
@@ -129,7 +129,8 @@ export async function makeWorld(
     fetchClouds(),
     fetchRooms(),
   ]);
-  const motorcade = new Motorcade(fleetPack);
+  const footing = new Footing(coarse ? 160 : 320);
+  const motorcade = new Motorcade(fleetPack, footing);
   progress(0.3);
   await breathe();
   renderer.toneMapping = CustomToneMapping;
@@ -152,7 +153,7 @@ export async function makeWorld(
   progress(0.4);
   await breathe();
   const town = makeTown(motorcade, coarse, renderer, rooms);
-  scene.add(town.group, motorcade.group);
+  scene.add(town.group, motorcade.group, footing.mesh);
   const { solids } = town;
   progress(0.7);
   await breathe();
@@ -265,7 +266,7 @@ export async function makeWorld(
   const van = addRide("van", "#eef2f2", 72, 37, -Math.PI / 2);
 
   // --- Traffic, and everybody who has nothing to do with the story ------------------------
-  const crowd = new Crowd(cast, coarse ? 80 : 160);
+  const crowd = new Crowd(cast, coarse ? 80 : 160, footing);
   scene.add(crowd.group);
   // What this city is painted with (claim in skins.ts)
   const own = {
@@ -923,6 +924,7 @@ export async function makeWorld(
   const stood = { x: 1e4, z: 0 }; // where the small things were put out for
   const seen = new Frustum();
   const lens = new Matrix4();
+  const foot = new Matrix4();
   // A narrow lens brings things nearer, and they have to be finer
   const zoom = () => Math.tan((camera.fov * Math.PI) / 360) / 0.6;
   const draw = () => {
@@ -938,6 +940,7 @@ export async function makeWorld(
     camera.updateMatrixWorld();
     lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     seen.setFromProjectionMatrix(lens);
+    footing.clear();
     motorcade.draw(camera.position, seen, pace.look.reach, zoom());
     crowd.clear();
     const { reach } = pace.look;
@@ -946,6 +949,19 @@ export async function makeWorld(
     crowd.send();
     drewAt = time;
     const spot = at();
+    // The lion and whoever has to do with the story
+    for (const { root } of [lion, ...people.map(({ body }) => body)]) {
+      if (!root.parent || !root.visible || (root === lion.root && me.ride))
+        continue;
+      if (root.position.distanceTo(camera.position) > 30) continue;
+      const { x, y, z } = root.position;
+      const under = solids.floor(x, y + 0.3, z);
+      const [wide, long, soft, dark] = FEET;
+      const less = clamp(1 - (y - under) / 1.3);
+      foot.copy(root.matrixWorld).setPosition(x, under, z);
+      footing.put(foot, wide, long, soft, dark * less);
+    }
+    footing.send();
     shadows.follow(spot.x, spot.y, spot.z, view.yaw, shared.uSunWay.value);
     // Not before there are shadows to look up
     const shine =
@@ -1217,6 +1233,9 @@ export async function makeWorld(
       for (const body of bodies) body.finer(fineness);
       motorcade.rehearse(fineness);
       crowd.rehearse(fineness);
+      footing.clear();
+      footing.put(foot, ...FEET);
+      footing.send();
       scene.updateMatrixWorld();
       renderer.setRenderTarget(paper());
       renderer.render(scene, camera);

@@ -20,6 +20,7 @@ import { animalShape, bakeMoves, skins } from "./cast";
 import type { Animal, Move } from "./cast";
 import { twin } from "./pack";
 import type { Fineness, Pack, Step } from "./pack";
+import type { Footing } from "./shadows";
 import { folk, shade } from "./skins";
 
 // The people of LAI CITY, all of them painted at once: nine draws however many
@@ -369,6 +370,7 @@ class Many {
 // Up to where they are as fine as they can be, and up to where in between
 const FINE = [5, 16, 34];
 const SHINE = 26; // how far away the wet street still mirrors them
+export const FEET = [0.14, 0.12, 0.26, 0.42] as const; // see Footing in shadows.ts
 
 export class Crowd {
   group = new Group();
@@ -376,8 +378,10 @@ export class Crowd {
   private all: Many[] = [];
   readonly moves: ReturnType<typeof bakeMoves>;
   private ball = new Sphere();
+  private footing: Footing;
 
-  constructor(pack: Pack, most: number) {
+  constructor(pack: Pack, most: number, footing: Footing) {
+    this.footing = footing;
     this.moves = bakeMoves(pack);
     const material = folk();
     this.lots = Object.fromEntries(
@@ -420,7 +424,10 @@ export class Crowd {
     const lots = this.lots[who.kind];
     const line = moves.line(who.move, who.round);
     lots[FINE.filter((until) => size > until).length].put(who, line);
-    if (far < SHINE) lots[4].put(who, line);
+    if (far < SHINE) {
+      lots[4].put(who, line);
+      this.footing.put(who.place, ...FEET);
+    }
   }
   send() {
     for (const lot of this.all) lot.send();

@@ -1,10 +1,18 @@
 import {
+  CustomBlending,
   DirectionalLight,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  OneFactor,
   OrthographicCamera,
+  PlaneGeometry,
+  ShaderMaterial,
+  SrcColorFactor,
   Vector3,
   WebGLRenderTarget,
+  ZeroFactor,
 } from "three";
-import type { Object3D, Scene, WebGLRenderer } from "three";
+import type { Matrix4, Object3D, Scene, WebGLRenderer } from "three";
 
 // The sun throws its shadows onto two maps. A fine one follows the lion and is
 // painted anew for every picture, with everybody and everything that moves. A
@@ -113,6 +121,81 @@ export function makeShadows(
       nowhere.dispose();
     },
   };
+}
+
+// What stands on the ground keeps the light of the sky off it. Where there is
+// shade already, no other shadow shows that, and a car seems to hover: so there
+// is a soft dark patch under each car and each pair of feet, all of them at once
+export class Footing {
+  mesh: InstancedMesh;
+  private patch: InstancedBufferAttribute; // half wide, half long, how soft, how dark
+  constructor(most: number) {
+    const shape = new PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+    this.patch = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
+    shape.setAttribute("spread", this.patch);
+    this.mesh = new InstancedMesh(
+      shape,
+      new ShaderMaterial({
+        // It takes away from what is there, and leaves alone how bright it is
+        // beyond white (glow.ts)
+        blending: CustomBlending,
+        blendSrc: ZeroFactor,
+        blendDst: SrcColorFactor,
+        blendSrcAlpha: ZeroFactor,
+        blendDstAlpha: OneFactor,
+        depthWrite: false,
+        transparent: true,
+        vertexShader: /* glsl */ `
+          attribute vec4 spread;
+          varying vec2 vAt; varying vec4 vSpread;
+          void main() {
+            vSpread = spread;
+            vAt = position.xz * (spread.xy + spread.z);
+            vec4 p = modelViewMatrix * instanceMatrix * vec4(vAt.x, 0.015, vAt.y, 1.0);
+            // Fades in the haze like all the rest
+            vSpread.w *= clamp(1.4 + p.z * 0.02, 0.0, 1.0);
+            p.xyz *= 1.0 - 0.03 / max(length(p.xyz), 0.1);
+            gl_Position = projectionMatrix * p;
+          }`,
+        fragmentShader: /* glsl */ `
+          varying vec2 vAt; varying vec4 vSpread;
+          void main() {
+            float r = min(vSpread.x, vSpread.y) * 0.8;
+            vec2 q = abs(vAt) - vSpread.xy + r;
+            float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+            float dark = vSpread.w * (1.0 - smoothstep(-0.7 * vSpread.z, vSpread.z, d));
+            gl_FragColor = vec4(vec3(1.0 - dark), 1.0);
+          }`,
+      }),
+      most,
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -1; // before the other things one sees through
+    this.clear();
+  }
+  clear() {
+    this.mesh.count = 0;
+  }
+  put(place: Matrix4, wide: number, long: number, soft: number, dark: number) {
+    const { mesh, patch } = this;
+    const k = mesh.count;
+    if (k >= patch.count) return;
+    place.toArray(mesh.instanceMatrix.array, k * 16);
+    patch.setXYZW(k, wide, long, soft, dark);
+    mesh.count++;
+  }
+  send() {
+    const { mesh, patch } = this;
+    mesh.visible = mesh.count > 0;
+    for (const [item, size] of [
+      [mesh.instanceMatrix, 16],
+      [patch, 4],
+    ] as const) {
+      item.clearUpdateRanges();
+      item.addUpdateRange(0, mesh.count * size);
+      item.needsUpdate = true;
+    }
+  }
 }
 
 // Throws a shadow and stays where it is

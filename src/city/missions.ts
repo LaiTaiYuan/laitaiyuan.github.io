@@ -833,7 +833,7 @@ export function makeGame(
         side: 0,
       });
       // The van and who is on it look at him
-      world.moveTo(-134.2, -50.2, 2.9);
+      world.moveTo(-134.6, -53, 2.3);
       const robot = new Group();
       const clay = new Clay()
         .add(
