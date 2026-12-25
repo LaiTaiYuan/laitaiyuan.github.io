@@ -544,8 +544,8 @@ export function makeSky(
     // Heaps of cloud only stand before a sun that is high enough. The lower it
     // is, the more air it shines through
     const day = clamp(power / 4) * (1 - uniforms.uStars.value) * (1 - rain);
-    shared.uSail.value =
-      night > 0.9 ? 0 : 0.62 * day * smooth(0.16, 0.32, high);
+    shared.uSunLight.value.copy(sun.color).multiplyScalar(sun.intensity);
+    shared.uSail.value = night > 0.9 ? 0 : 0.5 * day * smooth(0.16, 0.32, high);
     heaven.shafts =
       night > 0.9 ? 0 : day * mix(0.75, 0.35, smooth(0.15, 0.4, high));
     // Without the sun there is none

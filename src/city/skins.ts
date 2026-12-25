@@ -54,6 +54,7 @@ export const shared = {
   uSunWay: { value: new Vector3(0, 1, 0) },
   uAir: { value: 0.001 },
   uSail: { value: 0 }, // how dark it is in the shadow of a cloud
+  uSunLight: { value: new Color() }, // how bright the sun is just now
   // Maps of the ground (floor.ts): how much of the sky it sees, and what light
   // falls on it by night
   uOpen: { value: null as Texture | null },
@@ -73,13 +74,13 @@ export const AIR = /* glsl */ `
     float beside = max(dot(normalize(d.xz + 1e-4), normalize(uSunWay.xz)), 0.0);
     return mix(uAirLow, uAirMiddle, 0.55 * (1.0 - beside * beside)) + uAirSun * 0.3 * s2 * s2 * s2 * s;
   }
-  vec3 air(vec3 c, vec3 way) {
-    float far = length(way);
-    vec3 d = way / max(far, 0.01);
-    float rise = d.y * far * 0.0075;
+  float hazy(vec3 way) {
+    float rise = way.y * 0.0075;
     float thin = abs(rise) > 0.001 ? (1.0 - exp(-rise)) / rise : 1.0;
-    float much = 1.0 - exp(-uAir * far * thin * exp(-max(cameraPosition.y, 0.0) * 0.0075));
-    return mix(c, horizon(d) * 0.94, much);
+    return 1.0 - exp(-uAir * length(way) * thin * exp(-max(cameraPosition.y, 0.0) * 0.0075));
+  }
+  vec3 air(vec3 c, vec3 way) {
+    return mix(c, horizon(way / max(length(way), 0.01)) * 0.94, hazy(way));
   }`;
 
 // How light becomes colour on a screen: just as it is up to a light grey, then
@@ -233,7 +234,7 @@ export const LIMIT = `outgoingLight = min(max(outgoingLight, 0.0), 60.0);
 // up the sky five times for every point. Here there is one sun, one sky and
 // three lamps, which nobody works out by day; and most of a city is rough: what
 // the sky does to that are nine colours (skylight in sky.ts), not a picture
-const LIGHT_HEAD = /* glsl */ `
+const SKYLIGHT = /* glsl */ `
   uniform vec3 uSky[9];
   // What the whole sky sends to a side that looks this way
   vec3 skylight(vec3 d) {
@@ -241,18 +242,49 @@ const LIGHT_HEAD = /* glsl */ `
       + uSky[4] * (d.x * d.y) + uSky[5] * (d.y * d.z) + uSky[6] * (d.z * d.x)
       + uSky[7] * (d.x * d.x - d.z * d.z) + uSky[8] * (3.0 * d.y * d.y - 1.0), 0.0);
   }
-  // Four soft looks, turned against the grid: an edge without steps
+  // Clouds sail past the sun, and their shadows over the town
+  uniform float uSail;
+  float cloudless() {
+    vec2 at = vWorld.xz - uSunWay.xz * (vWorld.y / max(uSunWay.y, 0.2));
+    return 1.0 - uSail * smoothstep(0.55, 0.68, textureLod(uNoise, at / 900.0 + uTime * vec2(0.0055, 0.002), 0.0).r);
+  }
+  uniform sampler2D uOpen, uLit;
+  vec2 onFloor() { return vWorld.xz / 600.0 + 0.5; }
+  // How much of the sky a place sees: what stands next to it takes some away,
+  // less the higher one is
+  vec2 openness() {
+    vec2 seen = textureLod(uOpen, onFloor(), 0.0).rg;
+    return mix(seen, vec2(1.0), vec2(smoothstep(2.6, 4.6, vWorld.y), clamp(vWorld.y / 26.0, 0.0, 1.0)));
+  }
+  // What the lamps and the shops of the whole street throw on the ground, and on
+  // whoever stands there
+  vec3 streetlight(float up) {
+    return textureLod(uLit, onFloor(), 0.0).rgb * (smoothstep(0.25, 0.95, uNight) * smoothstep(9.0, 2.0, vWorld.y) * (0.62 + 0.38 * up));
+  }
+  // One of the three lamps close by: how bright it is here, and the way to it
+  vec4 lamp(int k, vec3 facing) {
+    vec3 to = uLamps[k].xyz - vWorld;
+    float far = max(length(to), 0.1);
+    to /= far;
+    float fade = clamp(1.0 - pow4(far / (k < 2 ? 22.0 : 46.0)), 0.0, 1.0);
+    float power = abs(uLamps[k].w) * fade * fade * pow(far, k < 2 ? -1.6 : -1.2) * clamp(dot(facing, to), 0.0, 1.0);
+    if (k == 2) power *= smoothstep(0.765, 1.0, -dot(to, uAhead));
+    return vec4(to, power);
+  }
+  vec3 lampHue(int k) { return k < 2 ? vec3(1.0, 0.56, 0.25) : vec3(1.0, 0.87, 0.66); }`;
+const LIGHT_HEAD = /* glsl */ `
+  ${SKYLIGHT}
+  // Four soft looks, turned against the grid: an edge without steps. Among
+  // leaves nobody sees the steps
+  #ifdef LEAVES
+  #define FOUR(map, at, dots) textureLod(map, at, 0.0)
+  #else
   #define FOUR(map, at, dots) 0.25 * ( \
     textureLod(map, at + vec3(vec2(-0.9, -0.3) * dots, 0.0), 0.0) + \
     textureLod(map, at + vec3(vec2(0.3, -0.9) * dots, 0.0), 0.0) + \
     textureLod(map, at + vec3(vec2(0.9, 0.3) * dots, 0.0), 0.0) + \
     textureLod(map, at + vec3(vec2(-0.3, 0.9) * dots, 0.0), 0.0))
-  // Clouds sail past the sun, and their shadows over the town
-  uniform float uSail;
-  float cloudless() {
-    vec2 at = vWorld.xz - uSunWay.xz * (vWorld.y / max(uSunWay.y, 0.2));
-    return 1.0 - uSail * smoothstep(0.52, 0.66, texture2D(uNoise, at / 900.0 + uTime * vec2(0.0055, 0.002)).r);
-  }
+  #endif
   // 1 in the sun, 0 where something stands before it: near him on the fine map,
   // and from its edges on on the wide one (shadows.ts)
   float sunlight() {
@@ -281,14 +313,9 @@ const LIGHT_HEAD = /* glsl */ `
     return 1.0;
     #endif
   }
-  uniform sampler2D uOpen, uLit;
-  vec2 onFloor() { return vWorld.xz / 600.0 + 0.5; }
-  // How much of the sky a place sees: what stands next to it takes some away,
-  // less the higher one is
-  vec2 openness() {
-    vec2 seen = texture2D(uOpen, onFloor()).rg;
-    return mix(seen, vec2(1.0), vec2(smoothstep(2.6, 4.6, vWorld.y), clamp(vWorld.y / 26.0, 0.0, 1.0)));
-  }
+  #ifdef LEAVES
+  varying vec3 vLight, vSunny, vSheen; varying vec4 vAir;
+  #endif
   #ifdef ACROSS
   // A window does not only mirror the sky, but the other side of the street: a
   // row of houses that is not there, with their own windows
@@ -311,7 +338,12 @@ const LIGHT_HEAD = /* glsl */ `
     return air(c, hit - vWorld);
   }
   #endif`;
-const LIGHTS = /* glsl */ `{
+const LIGHTS = /* glsl */ `
+  #ifdef LEAVES
+  // The rest is known from the corners of each twig (LEAFY)
+  reflectedLight.indirectDiffuse += vSheen + diffuseColor.rgb * (vLight + (vSunny.g > 0.0 ? vSunny * sunlight() : vec3(0.0)));
+  #else
+  {
     vec3 eye = normalize(vViewPosition);
     // Where a surface bends within one dot it glitters less
     vec3 bend = max(abs(dFdx(nonPerturbedNormal)), abs(dFdy(nonPerturbedNormal)));
@@ -330,10 +362,6 @@ const LIGHTS = /* glsl */ `{
       float nh = clamp(dot(normal, between), 0.0, 1.0);
       float away = 1.0 - clamp(dot(eye, between), 0.0, 1.0);
       vec3 back = gloss + (1.0 - gloss) * (away * pow4(away));
-      #ifdef LEAVES
-      // A crown is no ball of wax: its leaves lie every way
-      back *= 0.12;
-      #endif
       float spread = nh * nh * (soft2 - 1.0) + 1.0;
       float seen = 0.5 / max(nl * sqrt(soft2 + (1.0 - soft2) * nv * nv) + nv * sqrt(soft2 + (1.0 - soft2) * nl * nl), 1e-5);
       reflectedLight.directDiffuse += light * dye * RECIPROCAL_PI * (1.0 - back);
@@ -362,27 +390,53 @@ const LIGHTS = /* glsl */ `{
     reflectedLight.indirectSpecular += back * there * mix(sees, 1.0, 0.35);
 
     if (uNight > 0.25) {
-      // What the lamps and the shops of the whole street throw on the ground,
-      // and on whoever stands there
-      vec3 lit = texture2D(uLit, onFloor()).rgb * (smoothstep(0.25, 0.95, uNight) * smoothstep(9.0, 2.0, vWorld.y));
-      reflectedLight.directDiffuse += lit * dye * (0.62 + 0.38 * facing.y);
+      reflectedLight.directDiffuse += streetlight(facing.y) * dye;
       vec3 look = normalize(cameraPosition - vWorld);
       for (int k = 0; k < 3; k++) {
-        vec3 to = uLamps[k].xyz - vWorld;
-        float far = max(length(to), 0.1);
-        to /= far;
-        float fade = clamp(1.0 - pow4(far / (k < 2 ? 22.0 : 46.0)), 0.0, 1.0);
-        float power = abs(uLamps[k].w) * fade * fade * pow(far, k < 2 ? -1.6 : -1.2) * clamp(dot(facing, to), 0.0, 1.0);
-        if (k == 2) power *= smoothstep(0.765, 1.0, -dot(to, uAhead));
-        vec3 light = power * (k < 2 ? vec3(1.0, 0.56, 0.25) : vec3(1.0, 0.87, 0.66));
-        float mirrored = clamp(dot(facing, normalize(to + look + vec3(0.0, 1e-4, 0.0))), 0.0, 1.0);
+        vec4 near = lamp(k, facing);
+        vec3 light = near.w * lampHue(k);
+        float mirrored = clamp(dot(facing, normalize(near.xyz + look + vec3(0.0, 1e-4, 0.0))), 0.0, 1.0);
         float spread = mirrored * mirrored * (soft2 - 1.0) + 1.0;
         // That of a street lamp is on the map already: here it only glitters
         if (uLamps[k].w > 0.0) reflectedLight.directDiffuse += light * dye * RECIPROCAL_PI;
         reflectedLight.directSpecular += light * gloss * min(soft2 / (4.0 * PI * spread * spread), 40.0);
       }
     }
-  }`;
+  }
+  #endif`;
+
+// Leaves are many, thin, and one behind the other: every dot of the screen is
+// painted several times over. So all that is the same for a whole twig is worked
+// out at its corners. It is lit as the round crown it belongs to, not as the
+// leaf that it is, so nothing is lost by that. `deep` is how much light still
+// gets there between the others
+export const LEAFY = {
+  vertexHead: /* glsl */ `
+    uniform float uTime, uNight; uniform sampler2D uNoise;
+    uniform vec4 uLamps[3]; uniform vec3 uAhead, uSunLight;
+    varying vec3 vLight, vSunny, vSheen; varying vec4 vAir;
+    ${AIR}
+    ${SKYLIGHT}`,
+  world: /* glsl */ `{
+    vec3 way = vWorld - cameraPosition, sky = skylight(vFace);
+    float high = length(way), sees = 1.0;
+    vec3 d = way / max(high, 0.01);
+    { vec2 open = openness(); sees = open.x * open.y; }
+    vSheen = 0.042 * sky * mix(sees, 1.0, 0.35);
+    // The low sun shines through them
+    float through = pow(max(dot(d, uSunWay), 0.0), 3.0);
+    vLight = 0.95 * sky * sees + uAirSun * (0.9 * through * deep) + 0.05 * (1.0 - uNight);
+    if (uNight > 0.25) {
+      vLight += streetlight(vFace.y);
+      for (int k = 0; k < 3; k++)
+        if (uLamps[k].w > 0.0) vLight += lamp(k, vFace).w * lampHue(k) * RECIPROCAL_PI;
+    }
+    float dim = 0.28 + 0.86 * deep;
+    vLight *= dim;
+    vSunny = uSunLight * (0.95 * RECIPROCAL_PI * dim * max(dot(vFace, uSunWay), 0.0) * cloudless());
+    vAir = vec4(horizon(d) * 0.94, hazy(way));
+  }`,
+};
 
 // What casts the shadows. Three has one material for that, and would look for
 // another of its shaders each time a crowd (instances) follows a house, or
@@ -549,7 +603,12 @@ export function surface(
       .replace("#include <lights_fragment_end>", "")
       .replace(
         "#include <opaque_fragment>",
-        `outgoingLight = air(outgoingLight, vWorld - cameraPosition);\n${LIMIT}`,
+        `#ifdef LEAVES
+        outgoingLight = mix(outgoingLight, vAir.rgb, vAir.a);
+        #else
+        outgoingLight = air(outgoingLight, vWorld - cameraPosition);
+        #endif
+        ${LIMIT}`,
       );
   };
   material.customProgramCacheKey = () => patch.name;

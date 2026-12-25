@@ -15,7 +15,7 @@ import { Clay, dice, sweep, TAU, v3 } from "../worldKit";
 import { bunchesOf, DOTS, leaves } from "./leaves";
 import type { Leaf } from "./leaves";
 import { stays } from "./shadows";
-import { COVER, shade, surface } from "./skins";
+import { COVER, LEAFY, shade, surface } from "./skins";
 
 // What grows in LAI CITY: camphor trees along the streets, coconut palms by the
 // beach, a banyan that lets its roots hang down, a flame tree in blossom, royal
@@ -46,36 +46,24 @@ const foliage = (kind: Leaf) => {
     {
       name: `foliage-${kind}`,
       defines: { LEAVES: 1 },
-      // `deep`: how much light still gets there between the other leaves
-      vertexHead:
-        "uniform float uTime; attribute float deep; varying float vDeep;",
+      vertexHead: `attribute float deep; ${LEAFY.vertexHead}`,
       vertex: /* glsl */ `{
-        vDeep = deep;
         vec4 root = instanceMatrix[3];
         float loose = ${kind === "frond" ? "uv.x * uv.x * 0.42" : "0.055 * smoothstep(1.0, 5.0, transformed.y)"};
         transformed += vec3(sin(uTime * 1.4 + root.x + transformed.y * 0.8 + uv.x * 3.0), 0.6 * sin(uTime * 1.9 + root.z + uv.x * 2.0), cos(uTime * 1.1 + root.z + transformed.x)) * loose;
       }`,
-      head: "varying float vDeep;",
-      color: `diffuseColor.rgb *= 0.28 + 0.86 * vDeep;${
+      world: LEAFY.world,
+      color:
         kind === "frond"
           ? ""
-          : /* glsl */ `
-        {
+          : /* glsl */ `{
           // Seen from its edge a bunch of leaves would be a stroke in the air
           vec3 face = cross(dFdx(vWorld), dFdy(vWorld));
           diffuseColor.a *= smoothstep(0.05, 0.34, abs(dot(face, normalize(vWorld - cameraPosition))) / max(length(face), 1e-9));
           // From afar the gaps would eat up what is between them
           vec2 dots = fwidth(vMapUv) * ${(DOTS * bunchesOf(kind)).toFixed(1)};
           diffuseColor.a *= 1.0 + 0.25 * max(log2(max(max(dots.x, dots.y), 1.0)), 0.0);
-        }`
-      }`,
-      // Leaves are lit as the round crown they belong to, from both sides
-      normal: "normal = normalize(vNormal);",
-      // The low sun shines through them
-      emissive: `{
-        float back = pow(max(dot(normalize(vWorld - cameraPosition), uSunWay), 0.0), 3.0);
-        totalEmissiveRadiance += diffuseColor.rgb * (uAirSun * 0.9 * back * vDeep + 0.05 * (1.0 - uNight));
-      }`,
+        }`,
     },
   );
 };
