@@ -1185,6 +1185,9 @@ html.has-full-stage {
   white-space: nowrap;
 }
 @media (max-width: 760px) {
+  .isl-corner:has(.isl-phone-open) {
+    gap: 4px;
+  }
   .isl-phone-open {
     justify-content: center;
     width: 36px;
