@@ -255,7 +255,7 @@ export default function LastMile() {
                     aria-label={t(
                       "第 {0} 站：{1}{2}",
                       index + 1,
-                      stop.who,
+                      stop.who.replace("\u200b", ""),
                       stop.songs
                         ? t("，已完成 {0} 首", stop.songs)
                         : t("，還沒寫"),

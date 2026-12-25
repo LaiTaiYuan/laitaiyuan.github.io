@@ -9,7 +9,9 @@ function wordsOf(node: ReactNode): string {
     const { alt, children, "aria-hidden": hidden } = node.props;
     return hidden ? "" : (alt ?? wordsOf(children));
   }
-  return typeof node === "string" || typeof node === "number" ? `${node}` : "";
+  return typeof node === "string" || typeof node === "number"
+    ? `${node}`.replace(/\u200b/g, "")
+    : "";
 }
 
 // Every link of the site. Taiwan's 網站無障礙規範 asks for a title on each link

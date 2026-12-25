@@ -36,7 +36,7 @@ import { CardIcon } from "./CardIcon";
 import { IslandsSection } from "./Islands";
 import { MotionToggle } from "./MotionToggle";
 import { SiteLinks } from "./SiteLinks";
-import { Dotted, Rows } from "./Rows";
+import { Dotted, Kept, Name, Rows, Soft } from "./Rows";
 import { PostcardsSection, Whereabouts } from "./World";
 import { worldImage } from "./travel";
 import taiwanHexes from "./data/taiwanHexes.json";
@@ -1140,7 +1140,9 @@ export default function Home() {
                   </h1>
                   <p className="lp-hero-statement">
                     <span className="lp-line">
-                      <span>{t("聽故事、寫故事，")}</span>
+                      <span>
+                        <Kept>{t("聽故事、寫故事，")}</Kept>
+                      </span>
                     </span>
                     <span className="lp-line">
                       <span>{t("一起創造故事。")}</span>
@@ -1270,7 +1272,7 @@ export default function Home() {
                 <div className="lp-project-copy uv-slab" data-reveal="scale">
                   <p className="lp-eyebrow">{t("AI 應用 ／ 系統開發與營運")}</p>
                   <h3>
-                    {t("好理家在")}
+                    <Name>{t("好理家在")}</Name>
                     {gap}
                     <span>{t("財務健檢網")}</span>
                   </h3>
@@ -1296,7 +1298,9 @@ export default function Home() {
                       href={links.family}
                       className="lp-button lp-button-small"
                     >
-                      {t("前往好理家在")}
+                      <span>
+                        <Name>{t("前往好理家在")}</Name>
+                      </span>
                     </External>
                     <External href={links.university}>
                       {t("閱讀系友報導")}
@@ -1634,7 +1638,9 @@ export default function Home() {
                     </div>
                   </li>
                   <li data-reveal="">
-                    <time dateTime="2024">{t("2024 起")}</time>
+                    <time dateTime="2024">
+                      <Soft>{t("2024 起")}</Soft>
+                    </time>
                     <div>
                       <h3>{t("以 LeonardLai 發表音樂")}</h3>
                       <p>

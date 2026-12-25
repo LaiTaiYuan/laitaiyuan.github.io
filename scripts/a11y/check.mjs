@@ -423,6 +423,10 @@ async function pose(tab, state) {
     };
     await press('.isl-entry[data-island="i"] h3 button');
     await press('.isl-entry[data-island="i"] .isl-zoom');
+    // The lion's bubble stands above the bar, as with the 3D (islandWorld.ts)
+    const stage = document.querySelector(".isl-stage");
+    const bar = stage?.querySelector(".isl-tour").offsetHeight;
+    stage?.style.setProperty("--isl-tour", `${bar}px`);
     for (const fold of document.querySelectorAll("details:not(.lang)"))
       fold.open = true;
     for (const toggle of document.querySelectorAll("[aria-pressed]"))

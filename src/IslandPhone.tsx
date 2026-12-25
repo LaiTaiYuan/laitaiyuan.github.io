@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { track } from "./analytics";
@@ -13,6 +13,7 @@ import {
 } from "./data/islandPhone";
 import type { Post, Pun, Resident } from "./data/islandPhone";
 import { withEmoji } from "./emoji";
+import { Soft } from "./Rows";
 
 // 「島民機」 (data/islandPhone.ts): the residents' phone over the island stage,
 // with their feed, the pun collection and the resident test. Loaded only when
@@ -229,14 +230,7 @@ function Feed({ saved, keep, go }: Page) {
                     <b>{name}</b>
                     {/* A long one goes on in the next line after a "_" */}
                     <small lang="en">
-                      @
-                      {handle.split("_").map((part, i) => (
-                        <Fragment key={i}>
-                          {i > 0 && "_"}
-                          {i > 0 && <wbr />}
-                          {part}
-                        </Fragment>
-                      ))}
+                      <Soft>{`@${handle.replace(/_/g, "_\u200b")}`}</Soft>
                     </small>
                   </p>
                 </div>
